@@ -902,6 +902,80 @@ export type Database = {
           },
         ];
       };
+      cooking_sessions: {
+        Row: {
+          actor_account_id: string | null;
+          completed_at: string;
+          created_at: string;
+          domain_day: string;
+          evidence_id: string | null;
+          household_id: string;
+          id: string;
+          last_operation_id: string | null;
+          recipe_id: string;
+          source_revision: number;
+          started_at: string;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_account_id?: string | null;
+          completed_at: string;
+          created_at?: string;
+          domain_day: string;
+          evidence_id?: string | null;
+          household_id: string;
+          id: string;
+          last_operation_id?: string | null;
+          recipe_id: string;
+          source_revision?: number;
+          started_at: string;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          actor_account_id?: string | null;
+          completed_at?: string;
+          created_at?: string;
+          domain_day?: string;
+          evidence_id?: string | null;
+          household_id?: string;
+          id?: string;
+          last_operation_id?: string | null;
+          recipe_id?: string;
+          source_revision?: number;
+          started_at?: string;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cooking_sessions_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cooking_sessions_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cooking_sessions_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "recipes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       exercises: {
         Row: {
           category: string;
@@ -1135,6 +1209,7 @@ export type Database = {
           kcal: number | null;
           logged_at: string;
           logged_on: string;
+          meal_log_id: string | null;
           meal_type: string;
           name: string;
           product_id: string | null;
@@ -1156,6 +1231,7 @@ export type Database = {
           kcal?: number | null;
           logged_at?: string;
           logged_on?: string;
+          meal_log_id?: string | null;
           meal_type: string;
           name: string;
           product_id?: string | null;
@@ -1176,6 +1252,7 @@ export type Database = {
           kcal?: number | null;
           logged_at?: string;
           logged_on?: string;
+          meal_log_id?: string | null;
           meal_type?: string;
           name?: string;
           product_id?: string | null;
@@ -1191,6 +1268,13 @@ export type Database = {
             columns: ["child_profile_id"];
             isOneToOne: false;
             referencedRelation: "child_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "food_entries_meal_log_id_fkey";
+            columns: ["meal_log_id"];
+            isOneToOne: false;
+            referencedRelation: "private_meal_logs";
             referencedColumns: ["id"];
           },
           {
@@ -1383,6 +1467,914 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      gamification_account_timezone_versions: {
+        Row: {
+          created_at: string;
+          effective_at: string;
+          id: string;
+          owner_account_id: string;
+          sync_revision: number;
+          timezone_name: string;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          effective_at: string;
+          id?: string;
+          owner_account_id: string;
+          sync_revision?: number;
+          timezone_name: string;
+          timezone_revision: number;
+        };
+        Update: {
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          owner_account_id?: string;
+          sync_revision?: number;
+          timezone_name?: string;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_account_timezone_versions_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_achievement_definitions: {
+        Row: {
+          allowed_source_types: string[];
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          id: string;
+          sync_revision: number;
+          threshold: number;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types: string[];
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at?: string;
+          id?: string;
+          sync_revision?: number;
+          threshold: number;
+          unit: string;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          effective_at?: string;
+          id?: string;
+          sync_revision?: number;
+          threshold?: number;
+          unit?: string;
+        };
+        Relationships: [];
+      };
+      gamification_command_results: {
+        Row: {
+          accepted_at: string;
+          actor_account_id: string;
+          command_kind: string;
+          id: string;
+          normalized_command: NonNullable<Json>;
+          operation_id: string;
+          payload_digest: string;
+          result_code: string;
+          result_payload: NonNullable<Json>;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string;
+          actor_account_id: string;
+          command_kind: string;
+          id?: string;
+          normalized_command?: NonNullable<Json>;
+          operation_id: string;
+          payload_digest: string;
+          result_code?: string;
+          result_payload?: NonNullable<Json>;
+          sync_revision?: number;
+        };
+        Update: {
+          accepted_at?: string;
+          actor_account_id?: string;
+          command_kind?: string;
+          id?: string;
+          normalized_command?: NonNullable<Json>;
+          operation_id?: string;
+          payload_digest?: string;
+          result_code?: string;
+          result_payload?: NonNullable<Json>;
+          sync_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_command_results_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_household_challenge_definitions: {
+        Row: {
+          allowed_source_types: string[];
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          end_at: string;
+          id: string;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types: string[];
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at?: string;
+          end_at?: string;
+          id?: string;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          sync_revision?: number;
+          target: number;
+          timezone_basis?: string;
+          unit: string;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          effective_at?: string;
+          end_at?: string;
+          id?: string;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          sync_revision?: number;
+          target?: number;
+          timezone_basis?: string;
+          unit?: string;
+        };
+        Relationships: [];
+      };
+      gamification_household_evidence: {
+        Row: {
+          action: string;
+          actor_account_id: string | null;
+          created_at: string;
+          domain_day: string;
+          household_id: string;
+          id: string;
+          occurred_at: string;
+          operation_id: string;
+          payload: NonNullable<Json>;
+          projection_state: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number | null;
+          source_type: string;
+          sync_revision: number;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_account_id?: string | null;
+          created_at?: string;
+          domain_day: string;
+          household_id: string;
+          id?: string;
+          occurred_at: string;
+          operation_id: string;
+          payload?: NonNullable<Json>;
+          projection_state?: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision?: number | null;
+          source_type: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Update: {
+          action?: string;
+          actor_account_id?: string | null;
+          created_at?: string;
+          domain_day?: string;
+          household_id?: string;
+          id?: string;
+          occurred_at?: string;
+          operation_id?: string;
+          payload?: NonNullable<Json>;
+          projection_state?: string;
+          source_completion_id?: string;
+          source_definition_version?: number;
+          source_revision?: number | null;
+          source_type?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_evidence_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_evidence_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_evidence_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions";
+            referencedColumns: ["source_type", "version"];
+          },
+          {
+            foreignKeyName: "gamification_household_evidence_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions_v";
+            referencedColumns: ["source_type", "version"];
+          },
+        ];
+      };
+      gamification_household_intervals: {
+        Row: {
+          ended_at: string | null;
+          household_id: string;
+          id: string;
+          owner_account_id: string;
+          start_revision: number;
+          started_at: string;
+          sync_revision: number;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          ended_at?: string | null;
+          household_id: string;
+          id?: string;
+          owner_account_id: string;
+          start_revision: number;
+          started_at: string;
+          sync_revision?: number;
+          timezone_revision: number;
+        };
+        Update: {
+          ended_at?: string | null;
+          household_id?: string;
+          id?: string;
+          owner_account_id?: string;
+          start_revision?: number;
+          started_at?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_intervals_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_intervals_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_household_participation: {
+        Row: {
+          created_at: string;
+          effective_at: string;
+          household_id: string;
+          id: string;
+          last_operation_id: string | null;
+          owner_account_id: string;
+          participation_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          effective_at?: string;
+          household_id: string;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id: string;
+          participation_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          effective_at?: string;
+          household_id?: string;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id?: string;
+          participation_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_participation_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_participation_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_household_timezone_versions: {
+        Row: {
+          created_at: string;
+          effective_at: string;
+          household_id: string;
+          id: string;
+          sync_revision: number;
+          timezone_name: string;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          effective_at: string;
+          household_id: string;
+          id?: string;
+          sync_revision?: number;
+          timezone_name: string;
+          timezone_revision: number;
+        };
+        Update: {
+          created_at?: string;
+          effective_at?: string;
+          household_id?: string;
+          id?: string;
+          sync_revision?: number;
+          timezone_name?: string;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_timezone_versions_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_personal_intervals: {
+        Row: {
+          ended_at: string | null;
+          id: string;
+          owner_account_id: string;
+          start_revision: number;
+          started_at: string;
+          sync_revision: number;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          ended_at?: string | null;
+          id?: string;
+          owner_account_id: string;
+          start_revision: number;
+          started_at: string;
+          sync_revision?: number;
+          timezone_revision: number;
+        };
+        Update: {
+          ended_at?: string | null;
+          id?: string;
+          owner_account_id?: string;
+          start_revision?: number;
+          started_at?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_personal_intervals_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_personal_participation: {
+        Row: {
+          created_at: string;
+          effective_at: string;
+          id: string;
+          last_operation_id: string | null;
+          owner_account_id: string;
+          participation_revision: number;
+          personal_reset_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id: string;
+          participation_revision?: number;
+          personal_reset_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id?: string;
+          participation_revision?: number;
+          personal_reset_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_personal_participation_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_private_challenge_definitions: {
+        Row: {
+          allowed_source_types: string[];
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          end_at: string;
+          id: string;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types: string[];
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          effective_at?: string;
+          end_at?: string;
+          id?: string;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          sync_revision?: number;
+          target: number;
+          timezone_basis?: string;
+          unit: string;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          effective_at?: string;
+          end_at?: string;
+          id?: string;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          sync_revision?: number;
+          target?: number;
+          timezone_basis?: string;
+          unit?: string;
+        };
+        Relationships: [];
+      };
+      gamification_private_evidence: {
+        Row: {
+          action: string;
+          created_at: string;
+          domain_day: string;
+          id: string;
+          occurred_at: string;
+          operation_id: string;
+          owner_account_id: string;
+          payload: NonNullable<Json>;
+          projection_state: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number | null;
+          source_type: string;
+          sync_revision: number;
+          timezone_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          domain_day: string;
+          id?: string;
+          occurred_at: string;
+          operation_id: string;
+          owner_account_id: string;
+          payload?: NonNullable<Json>;
+          projection_state?: string;
+          source_completion_id: string;
+          source_definition_version?: number;
+          source_revision?: number | null;
+          source_type?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          domain_day?: string;
+          id?: string;
+          occurred_at?: string;
+          operation_id?: string;
+          owner_account_id?: string;
+          payload?: NonNullable<Json>;
+          projection_state?: string;
+          source_completion_id?: string;
+          source_definition_version?: number;
+          source_revision?: number | null;
+          source_type?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_private_evidence_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_private_evidence_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions";
+            referencedColumns: ["source_type", "version"];
+          },
+          {
+            foreignKeyName: "gamification_private_evidence_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions_v";
+            referencedColumns: ["source_type", "version"];
+          },
+        ];
+      };
+      gamification_projection_jobs: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          household_evidence_id: string | null;
+          id: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          private_evidence_id: string | null;
+          status: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          household_evidence_id?: string | null;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          private_evidence_id?: string | null;
+          status?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          household_evidence_id?: string | null;
+          id?: string;
+          last_error?: string | null;
+          next_attempt_at?: string;
+          private_evidence_id?: string | null;
+          status?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_projection_jobs_household_evidence_id_fkey";
+            columns: ["household_evidence_id"];
+            isOneToOne: true;
+            referencedRelation: "gamification_household_evidence";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_projection_jobs_private_evidence_id_fkey";
+            columns: ["private_evidence_id"];
+            isOneToOne: true;
+            referencedRelation: "gamification_private_evidence";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_source_definitions: {
+        Row: {
+          completion_id_kind: string;
+          created_at: string;
+          effective_at: string;
+          id: string;
+          scope_type: string;
+          source_type: string;
+          sync_revision: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          completion_id_kind: string;
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          scope_type: string;
+          source_type: string;
+          sync_revision?: number;
+          version: number;
+        };
+        Update: {
+          completion_id_kind?: string;
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          scope_type?: string;
+          source_type?: string;
+          sync_revision?: number;
+          version?: number;
+        };
+        Relationships: [];
+      };
+      gamification_source_operations: {
+        Row: {
+          accepted_at: string;
+          action: string;
+          actor_account_id: string;
+          domain_day: string;
+          id: string;
+          logical_source_key: string | null;
+          occurred_at: string;
+          operation_id: string;
+          payload_digest: string;
+          result_state: string;
+          scope_id: string;
+          scope_type: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number;
+          source_type: string;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string;
+          action: string;
+          actor_account_id: string;
+          domain_day: string;
+          id?: string;
+          logical_source_key?: never;
+          occurred_at: string;
+          operation_id: string;
+          payload_digest: string;
+          result_state: string;
+          scope_id: string;
+          scope_type: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number;
+          source_type: string;
+          sync_revision?: number;
+        };
+        Update: {
+          accepted_at?: string;
+          action?: string;
+          actor_account_id?: string;
+          domain_day?: string;
+          id?: string;
+          logical_source_key?: never;
+          occurred_at?: string;
+          operation_id?: string;
+          payload_digest?: string;
+          result_state?: string;
+          scope_id?: string;
+          scope_type?: string;
+          source_completion_id?: string;
+          source_definition_version?: number;
+          source_revision?: number;
+          source_type?: string;
+          sync_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_source_operations_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_source_operations_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions";
+            referencedColumns: ["source_type", "version"];
+          },
+          {
+            foreignKeyName: "gamification_source_operations_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions_v";
+            referencedColumns: ["source_type", "version"];
+          },
+        ];
+      };
+      gamification_source_outcomes: {
+        Row: {
+          actor_account_id: string | null;
+          created_at: string;
+          domain_day: string;
+          evidence_id: string | null;
+          id: string;
+          last_operation_id: string;
+          logical_source_key: string | null;
+          occurred_at: string;
+          scope_id: string;
+          scope_type: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+          timezone_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_account_id?: string | null;
+          created_at?: string;
+          domain_day: string;
+          evidence_id?: string | null;
+          id?: string;
+          last_operation_id: string;
+          logical_source_key?: never;
+          occurred_at: string;
+          scope_id: string;
+          scope_type: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number;
+          source_type: string;
+          state: string;
+          sync_revision?: number;
+          timezone_revision: number;
+          updated_at?: string;
+        };
+        Update: {
+          actor_account_id?: string | null;
+          created_at?: string;
+          domain_day?: string;
+          evidence_id?: string | null;
+          id?: string;
+          last_operation_id?: string;
+          logical_source_key?: never;
+          occurred_at?: string;
+          scope_id?: string;
+          scope_type?: string;
+          source_completion_id?: string;
+          source_definition_version?: number;
+          source_revision?: number;
+          source_type?: string;
+          state?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_source_outcomes_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_source_outcomes_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions";
+            referencedColumns: ["source_type", "version"];
+          },
+          {
+            foreignKeyName: "gamification_source_outcomes_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions_v";
+            referencedColumns: ["source_type", "version"];
+          },
+        ];
+      };
+      gamification_xp_rules: {
+        Row: {
+          allowed_source_types: string[];
+          awarded_xp: number;
+          created_at: string;
+          effective_at: string;
+          id: string;
+          rule_id: string;
+          rule_version: number;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types: string[];
+          awarded_xp: number;
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          rule_id: string;
+          rule_version: number;
+          sync_revision?: number;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          awarded_xp?: number;
+          created_at?: string;
+          effective_at?: string;
+          id?: string;
+          rule_id?: string;
+          rule_version?: number;
+          sync_revision?: number;
+        };
+        Relationships: [];
       };
       glucose_entries: {
         Row: {
@@ -1799,6 +2791,89 @@ export type Database = {
           },
         ];
       };
+      meal_plan_completion_operations: {
+        Row: {
+          action: string;
+          actor_account_id: string;
+          created_at: string;
+          household_id: string;
+          id: number;
+          meal_plan_id: string;
+          occurred_at: string;
+          operation_id: string;
+          result_completed_at: string | null;
+          result_completion_id: string;
+          result_completion_revision: number;
+          result_completion_state: string;
+          result_logical_source_key: string;
+          result_source_state: string;
+          result_updated_at: string;
+          source_type: string;
+          week_start_date: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_account_id: string;
+          created_at?: string;
+          household_id: string;
+          id?: never;
+          meal_plan_id: string;
+          occurred_at: string;
+          operation_id: string;
+          result_completed_at?: string | null;
+          result_completion_id: string;
+          result_completion_revision: number;
+          result_completion_state: string;
+          result_logical_source_key: string;
+          result_source_state: string;
+          result_updated_at: string;
+          source_type?: string;
+          week_start_date: string;
+        };
+        Update: {
+          action?: string;
+          actor_account_id?: string;
+          created_at?: string;
+          household_id?: string;
+          id?: never;
+          meal_plan_id?: string;
+          occurred_at?: string;
+          operation_id?: string;
+          result_completed_at?: string | null;
+          result_completion_id?: string;
+          result_completion_revision?: number;
+          result_completion_state?: string;
+          result_logical_source_key?: string;
+          result_source_state?: string;
+          result_updated_at?: string;
+          source_type?: string;
+          week_start_date?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_plan_completion_operations_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meal_plan_completion_operations_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meal_plan_completion_operations_meal_plan_id_fkey";
+            columns: ["meal_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       meal_plan_entries: {
         Row: {
           created_at: string;
@@ -1885,6 +2960,10 @@ export type Database = {
       };
       meal_plans: {
         Row: {
+          completed_at: string | null;
+          completion_id: string | null;
+          completion_revision: number;
+          completion_state: string;
           created_at: string;
           created_by: string | null;
           deleted_at: string | null;
@@ -1896,6 +2975,10 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          completed_at?: string | null;
+          completion_id?: string | null;
+          completion_revision?: number;
+          completion_state?: string;
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
@@ -1906,6 +2989,10 @@ export type Database = {
           week_start_date: string;
         };
         Update: {
+          completed_at?: string | null;
+          completion_id?: string | null;
+          completion_revision?: number;
+          completion_state?: string;
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
@@ -1987,6 +3074,154 @@ export type Database = {
           {
             foreignKeyName: "medication_logs_user_id_fkey";
             columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      private_meal_log_operations: {
+        Row: {
+          action: string;
+          actor_account_id: string;
+          command_kind: string;
+          created_at: string;
+          domain_day: string;
+          id: number;
+          meal_log_id: string;
+          occurred_at: string;
+          operation_id: string;
+          request_payload: NonNullable<Json>;
+          result_entry_ids: NonNullable<Json>;
+          result_logged_on: string;
+          result_logical_source_key: string;
+          result_save_revision: number;
+          result_source_domain_day: string;
+          result_source_occurred_at: string;
+          result_source_state: string;
+          result_source_type: string;
+          result_state: string;
+          result_updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_account_id: string;
+          command_kind: string;
+          created_at?: string;
+          domain_day: string;
+          id?: never;
+          meal_log_id: string;
+          occurred_at: string;
+          operation_id: string;
+          request_payload: NonNullable<Json>;
+          result_entry_ids: NonNullable<Json>;
+          result_logged_on: string;
+          result_logical_source_key: string;
+          result_save_revision: number;
+          result_source_domain_day: string;
+          result_source_occurred_at: string;
+          result_source_state: string;
+          result_source_type?: string;
+          result_state: string;
+          result_updated_at: string;
+        };
+        Update: {
+          action?: string;
+          actor_account_id?: string;
+          command_kind?: string;
+          created_at?: string;
+          domain_day?: string;
+          id?: never;
+          meal_log_id?: string;
+          occurred_at?: string;
+          operation_id?: string;
+          request_payload?: NonNullable<Json>;
+          result_entry_ids?: NonNullable<Json>;
+          result_logged_on?: string;
+          result_logical_source_key?: string;
+          result_save_revision?: number;
+          result_source_domain_day?: string;
+          result_source_occurred_at?: string;
+          result_source_state?: string;
+          result_source_type?: string;
+          result_state?: string;
+          result_updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "private_meal_log_operations_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "private_meal_log_operations_meal_log_id_fkey";
+            columns: ["meal_log_id"];
+            isOneToOne: false;
+            referencedRelation: "private_meal_logs";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      private_meal_logs: {
+        Row: {
+          active_position_count: number;
+          created_at: string;
+          deleted_at: string | null;
+          domain_day: string;
+          evidence_id: string | null;
+          id: string;
+          last_operation_id: string | null;
+          occurred_at: string;
+          owner_account_id: string;
+          position_count: number;
+          source_revision: number;
+          state: string;
+          sync_revision: number;
+          timezone_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_position_count?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          domain_day: string;
+          evidence_id?: string | null;
+          id?: string;
+          last_operation_id?: string | null;
+          occurred_at: string;
+          owner_account_id: string;
+          position_count?: number;
+          source_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          active_position_count?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          domain_day?: string;
+          evidence_id?: string | null;
+          id?: string;
+          last_operation_id?: string | null;
+          occurred_at?: string;
+          owner_account_id?: string;
+          position_count?: number;
+          source_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "private_meal_logs_owner_account_id_fkey";
+            columns: ["owner_account_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -2537,6 +3772,92 @@ export type Database = {
           },
           {
             foreignKeyName: "recipe_components_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "recipes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      recipe_publications: {
+        Row: {
+          actor_account_id: string | null;
+          completion_operation_id: string;
+          created_at: string;
+          domain_day: string;
+          household_id: string;
+          id: string;
+          last_operation_id: string;
+          logical_source_key: string | null;
+          occurred_at: string;
+          payload_digest: string;
+          recipe_id: string;
+          snapshot: NonNullable<Json>;
+          source_revision: number;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+          timezone_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_account_id?: string | null;
+          completion_operation_id: string;
+          created_at?: string;
+          domain_day: string;
+          household_id: string;
+          id: string;
+          last_operation_id: string;
+          logical_source_key?: never;
+          occurred_at: string;
+          payload_digest: string;
+          recipe_id: string;
+          snapshot: NonNullable<Json>;
+          source_revision?: number;
+          source_type?: string;
+          state: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          actor_account_id?: string | null;
+          completion_operation_id?: string;
+          created_at?: string;
+          domain_day?: string;
+          household_id?: string;
+          id?: string;
+          last_operation_id?: string;
+          logical_source_key?: never;
+          occurred_at?: string;
+          payload_digest?: string;
+          recipe_id?: string;
+          snapshot?: NonNullable<Json>;
+          source_revision?: number;
+          source_type?: string;
+          state?: string;
+          sync_revision?: number;
+          timezone_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recipe_publications_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recipe_publications_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recipe_publications_recipe_id_fkey";
             columns: ["recipe_id"];
             isOneToOne: false;
             referencedRelation: "recipes";
@@ -3484,6 +4805,82 @@ export type Database = {
           },
         ];
       };
+      shopping_runs: {
+        Row: {
+          actor_account_id: string | null;
+          completion_operation_id: string;
+          created_at: string;
+          domain_day: string;
+          household_id: string;
+          id: string;
+          inventory_item_count: number;
+          inventory_item_ids: string[];
+          last_operation_id: string;
+          occurred_at: string;
+          source_revision: number;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+          transfer_leg_count: number;
+          transfer_leg_ids: string[];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_account_id?: string | null;
+          completion_operation_id: string;
+          created_at?: string;
+          domain_day: string;
+          household_id: string;
+          id: string;
+          inventory_item_count: number;
+          inventory_item_ids: string[];
+          last_operation_id: string;
+          occurred_at: string;
+          source_revision?: number;
+          source_type?: string;
+          state: string;
+          sync_revision?: number;
+          transfer_leg_count: number;
+          transfer_leg_ids: string[];
+          updated_at?: string;
+        };
+        Update: {
+          actor_account_id?: string | null;
+          completion_operation_id?: string;
+          created_at?: string;
+          domain_day?: string;
+          household_id?: string;
+          id?: string;
+          inventory_item_count?: number;
+          inventory_item_ids?: string[];
+          last_operation_id?: string;
+          occurred_at?: string;
+          source_revision?: number;
+          source_type?: string;
+          state?: string;
+          sync_revision?: number;
+          transfer_leg_count?: number;
+          transfer_leg_ids?: string[];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shopping_runs_actor_account_id_fkey";
+            columns: ["actor_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shopping_runs_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       storage_locations: {
         Row: {
           created_at: string;
@@ -3641,6 +5038,8 @@ export type Database = {
       transactions: {
         Row: {
           actor: string | null;
+          consume_action: string | null;
+          consume_operation_id: string | null;
           created_at: string;
           fridge_item_id: string | null;
           household_id: string;
@@ -3662,6 +5061,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           actor?: string | null;
+          consume_action?: string | null;
+          consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
           household_id: string;
@@ -3682,6 +5083,8 @@ export type Database = {
         };
         Update: {
           actor?: string | null;
+          consume_action?: string | null;
+          consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
           household_id?: string;
@@ -3994,7 +5397,194 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      gamification_achievement_definitions_v: {
+        Row: {
+          allowed_source_types: string[];
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          id: string;
+          sync_revision: number;
+          threshold: number;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          id?: string | null;
+          sync_revision?: number | null;
+          threshold?: number | null;
+          unit?: string | null;
+        };
+        Update: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          id?: string | null;
+          sync_revision?: number | null;
+          threshold?: number | null;
+          unit?: string | null;
+        };
+        Relationships: [];
+      };
+      gamification_household_challenge_definitions_v: {
+        Row: {
+          allowed_source_types: string[];
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          end_at: string;
+          id: string;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          end_at?: string | null;
+          id?: string | null;
+          rule_payload?: Json | null;
+          start_at?: string | null;
+          sync_revision?: number | null;
+          target?: number | null;
+          timezone_basis?: string | null;
+          unit?: string | null;
+        };
+        Update: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          end_at?: string | null;
+          id?: string | null;
+          rule_payload?: Json | null;
+          start_at?: string | null;
+          sync_revision?: number | null;
+          target?: number | null;
+          timezone_basis?: string | null;
+          unit?: string | null;
+        };
+        Relationships: [];
+      };
+      gamification_private_challenge_definitions_v: {
+        Row: {
+          allowed_source_types: string[];
+          definition_id: string;
+          definition_version: number;
+          effective_at: string;
+          end_at: string;
+          id: string;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          end_at?: string | null;
+          id?: string | null;
+          rule_payload?: Json | null;
+          start_at?: string | null;
+          sync_revision?: number | null;
+          target?: number | null;
+          timezone_basis?: string | null;
+          unit?: string | null;
+        };
+        Update: {
+          allowed_source_types?: string[] | null;
+          definition_id?: string | null;
+          definition_version?: number | null;
+          effective_at?: string | null;
+          end_at?: string | null;
+          id?: string | null;
+          rule_payload?: Json | null;
+          start_at?: string | null;
+          sync_revision?: number | null;
+          target?: number | null;
+          timezone_basis?: string | null;
+          unit?: string | null;
+        };
+        Relationships: [];
+      };
+      gamification_source_definitions_v: {
+        Row: {
+          completion_id_kind: string;
+          effective_at: string;
+          id: string;
+          scope_type: string;
+          source_type: string;
+          sync_revision: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          completion_id_kind?: string | null;
+          effective_at?: string | null;
+          id?: string | null;
+          scope_type?: string | null;
+          source_type?: string | null;
+          sync_revision?: number | null;
+          version?: number | null;
+        };
+        Update: {
+          completion_id_kind?: string | null;
+          effective_at?: string | null;
+          id?: string | null;
+          scope_type?: string | null;
+          source_type?: string | null;
+          sync_revision?: number | null;
+          version?: number | null;
+        };
+        Relationships: [];
+      };
+      gamification_xp_rules_v: {
+        Row: {
+          allowed_source_types: string[];
+          awarded_xp: number;
+          effective_at: string;
+          id: string;
+          rule_id: string;
+          rule_version: number;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[] | null;
+          awarded_xp?: number | null;
+          effective_at?: string | null;
+          id?: string | null;
+          rule_id?: string | null;
+          rule_version?: number | null;
+          sync_revision?: number | null;
+        };
+        Update: {
+          allowed_source_types?: string[] | null;
+          awarded_xp?: number | null;
+          effective_at?: string | null;
+          id?: string | null;
+          rule_id?: string | null;
+          rule_version?: number | null;
+          sync_revision?: number | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       adjust_fridge_item_quantity: {
@@ -4008,6 +5598,10 @@ export type Database = {
         };
         Returns: string;
       };
+      apply_gamification_command: {
+        Args: { p_command: Json; p_operation_id: string };
+        Returns: Json;
+      };
       apply_plus_household_event: {
         Args: {
           p_active: boolean;
@@ -4018,6 +5612,21 @@ export type Database = {
           p_subscriber_user_id: string;
         };
         Returns: boolean;
+      };
+      apply_shopping_run: {
+        Args: {
+          p_action: string;
+          p_domain_day: string;
+          p_household_id: string;
+          p_inventory_item_ids: string[];
+          p_occurred_at: string;
+          p_operation_id: string;
+          p_payload: Json;
+          p_shopping_run_id: string;
+          p_timezone_revision: number;
+          p_transfer_leg_ids: string[];
+        };
+        Returns: Json;
       };
       assign_ai_household: {
         Args: {
@@ -4045,6 +5654,34 @@ export type Database = {
           warning_reached: boolean;
         }[];
       };
+      complete_cooking_session: {
+        Args: {
+          p_action: string;
+          p_completed_at: string;
+          p_cooking_session_id: string;
+          p_domain_day: string;
+          p_evidence_id: string;
+          p_household_id: string;
+          p_operation_id: string;
+          p_payload: Json;
+          p_recipe_id: string;
+          p_started_at: string;
+          p_timezone_revision: number;
+        };
+        Returns: Json;
+      };
+      consume_fridge_item_quantity: {
+        Args: {
+          p_consume_operation_id: string;
+          p_created_at: string;
+          p_delta: number;
+          p_household_id: string;
+          p_item_id: string;
+          p_operation_id: string;
+          p_transaction_id: string;
+        };
+        Returns: string;
+      };
       correct_fridge_item_quantity: {
         Args: {
           p_created_at: string;
@@ -4061,6 +5698,16 @@ export type Database = {
       deactivate_ai_household: {
         Args: { p_event_id?: string; p_event_timestamp_ms?: number; p_subscriber_user_id: string };
         Returns: boolean;
+      };
+      delete_fridge_item_quantity: {
+        Args: {
+          p_created_at: string;
+          p_household_id: string;
+          p_item_id: string;
+          p_operation_id: string;
+          p_transaction_id: string;
+        };
+        Returns: string;
       };
       get_ai_credit_status: {
         Args: { p_household_id: string; p_monthly_limit?: number };
@@ -4126,6 +5773,21 @@ export type Database = {
         Returns: string;
       };
       prepare_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined };
+      publish_recipe: {
+        Args: {
+          p_action: string;
+          p_domain_day: string;
+          p_household_id: string;
+          p_occurred_at: string;
+          p_operation_id: string;
+          p_payload: Json;
+          p_publication_id: string;
+          p_recipe_id: string;
+          p_timezone_revision: number;
+        };
+        Returns: Json;
+      };
+      reconcile_gamification_projection: { Args: { p_evidence_id: string }; Returns: Json };
       record_brochure_zip_scan_failure: {
         Args: { p_error: string; p_zip_code: string };
         Returns: undefined;
@@ -4146,6 +5808,30 @@ export type Database = {
           next_attempt_at: string;
           requested_at: string;
         }[];
+      };
+      restore_inventory_consume_transaction: {
+        Args: {
+          p_consume_operation_id: string;
+          p_created_at: string;
+          p_household_id: string;
+          p_item_id: string;
+          p_operation_id: string;
+          p_reversal_of: string;
+          p_transaction_id: string;
+        };
+        Returns: string;
+      };
+      reverse_inventory_consume_transaction: {
+        Args: {
+          p_consume_operation_id: string;
+          p_created_at: string;
+          p_household_id: string;
+          p_item_id: string;
+          p_operation_id: string;
+          p_reversal_of: string;
+          p_reversal_transaction_id: string;
+        };
+        Returns: string;
       };
       reverse_inventory_quantity_transaction: {
         Args: {
@@ -4173,6 +5859,64 @@ export type Database = {
           p_reversal_of: string;
         };
         Returns: string;
+      };
+      save_private_meal_log: {
+        Args: {
+          p_action: string;
+          p_domain_day: string;
+          p_entries: Json;
+          p_logged_on: string;
+          p_meal_log_id: string;
+          p_occurred_at: string;
+          p_operation_id: string;
+          p_timezone_revision: number;
+        };
+        Returns: {
+          command_kind: string;
+          domain_day: string;
+          entry_ids: Json;
+          logged_on: string;
+          logical_source_key: string;
+          meal_log_id: string;
+          operation_id: string;
+          owner_account_id: string;
+          save_revision: number;
+          saved_at: string;
+          source_domain_day: string;
+          source_occurred_at: string;
+          source_state: string;
+          source_type: string;
+          state: string;
+          updated_at: string;
+        }[];
+      };
+      set_gamification_timezone: {
+        Args: { p_scope_id: string; p_scope_type: string; p_timezone_name: string };
+        Returns: Json;
+      };
+      set_meal_plan_completion: {
+        Args: {
+          p_action: string;
+          p_household_id: string;
+          p_meal_plan_id: string;
+          p_occurred_at: string;
+          p_operation_id: string;
+          p_week_start_date: string;
+        };
+        Returns: {
+          completed_at: string;
+          completion_id: string;
+          completion_revision: number;
+          completion_state: string;
+          household_id: string;
+          logical_source_key: string;
+          meal_plan_id: string;
+          operation_id: string;
+          source_state: string;
+          source_type: string;
+          updated_at: string;
+          week_start_date: string;
+        }[];
       };
       split_fridge_item_open: {
         Args: {
