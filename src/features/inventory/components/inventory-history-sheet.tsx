@@ -14,6 +14,7 @@ import { formatAmount } from '@/lib/format/package-size';
 import { debugLog } from '@/lib/observability/debug-log';
 import {
   groupTransactionsByDay,
+  isInventoryTransactionRedoable,
   isInventoryTransactionUndoable,
   type LocalInventoryTransaction,
   transactionLabel,
@@ -40,7 +41,9 @@ type InventoryHistorySheetProps = {
   lotLabels?: ReadonlyMap<string, string>;
   fullScreen?: boolean;
   onUndo?: (transaction: LocalInventoryTransaction) => void;
+  onRedo?: (transaction: LocalInventoryTransaction) => void;
   undoPending?: boolean;
+  redoPending?: boolean;
   loading?: boolean;
   error?: boolean;
   offline?: boolean;
@@ -245,7 +248,9 @@ export function InventoryHistorySheet({
   lotLabels,
   fullScreen = false,
   onUndo,
+  onRedo,
   undoPending = false,
+  redoPending = false,
   loading = false,
   error = false,
   offline = false,
@@ -398,7 +403,9 @@ export function InventoryHistorySheet({
                   : undefined
               }
               onUndo={onUndo}
+              onRedo={onRedo}
               undoPending={undoPending}
+              redoPending={redoPending}
             />
           )
         }
@@ -513,14 +520,18 @@ function HistoryTransactionRow({
   compactLabel,
   lotLabel,
   onUndo,
+  onRedo,
   undoPending,
+  redoPending,
 }: {
   transaction: LocalInventoryTransaction;
   colors: ReturnType<typeof useTheme>['colors'];
   compactLabel: boolean;
   lotLabel?: string;
   onUndo?: (transaction: LocalInventoryTransaction) => void;
+  onRedo?: (transaction: LocalInventoryTransaction) => void;
   undoPending: boolean;
+  redoPending: boolean;
 }) {
   const isWaste = transaction.type === 'waste';
   const edgeColor = isWaste
@@ -581,7 +592,18 @@ function HistoryTransactionRow({
           {quantityPrefix}
           {formatAmount(transaction.quantity, transaction.item_unit ?? '')}
         </Txt>
-        {undoAvailable && onUndo ? (
+        {isInventoryTransactionRedoable(transaction) && onRedo ? (
+          <Press
+            disabled={redoPending}
+            onPress={() => onRedo(transaction)}
+            accessibilityRole="button"
+            accessibilityLabel={transactionUndoLabel(transaction)}
+            accessibilityState={{ disabled: redoPending }}>
+            <Txt variant="caption" color={colors.accent} weight="700">
+              Erneut ausführen
+            </Txt>
+          </Press>
+        ) : undoAvailable && onUndo ? (
           <Press
             disabled={undoPending}
             onPress={() => onUndo(transaction)}

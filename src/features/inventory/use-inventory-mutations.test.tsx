@@ -10,8 +10,11 @@ import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import type { LocalInventoryItem } from './use-inventory-items';
 import {
   useAddFridgeItemMutation,
+  useConsumeInventoryItemMutation,
+  useDeleteInventoryItemMutation,
   useMoveInventoryItemMutation,
   useOpenInventoryItemMutation,
+  useRedoInventoryTransactionMutation,
   useUndoInventoryTransactionMutation,
   useUpdateFridgeItemMutation,
   useUpdateInventoryItemQuantityMutation,
@@ -185,6 +188,144 @@ describe('inventory mutation hooks', () => {
     ]);
   });
 
+  it('schreibt den fachlichen Consume-Reason und beide IDs vor dem lokalen Commit', async () => {
+    mockGetFirstAsync.mockResolvedValue({
+      quantity: 3_000,
+      product_id: 'product-1',
+      location_id: 'loc-1',
+      deleted_at: null,
+    });
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('consume-operation-1')
+      .mockReturnValueOnce('consume-source-1')
+      .mockReturnValueOnce('consume-transaction-1');
+    const { result } = await renderHook(() => useConsumeInventoryItemMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'item-1', household_id: 'hh-1' });
+    });
+
+    expect(lastMutations()).toEqual([
+      expect.objectContaining({
+        entity: 'fridge_items',
+        op: 'adjust_quantity',
+        payload: expect.objectContaining({
+          operation_id: 'consume-operation-1',
+          consume_operation_id: 'consume-source-1',
+          consume_action: 'consume',
+          reason: 'consume',
+          delta: -3_000,
+        }),
+      }),
+    ]);
+    await lastMutations()[0].applyLocally?.({} as never);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      expect.anything(),
+      'transactions',
+      'insert',
+      expect.objectContaining({
+        operation_id: 'consume-operation-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'consume',
+        reason: 'consume',
+        type: 'out',
+        quantity: 3_000,
+      }),
+      expect.any(Number),
+    );
+    expect(result.current.data?.sourceEvidence).toEqual(
+      expect.objectContaining({
+        sourceType: 'inventory_consumed',
+        sourceCompletionId: 'consume-source-1',
+        sourceAction: 'complete',
+      }),
+    );
+  });
+
+  it('erzeugt bei fehlendem lokalem Bestand weder Outbox noch Evidence', async () => {
+    mockGetFirstAsync.mockResolvedValue({
+      quantity: 0,
+      product_id: 'product-1',
+      location_id: 'loc-1',
+      deleted_at: null,
+    });
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('failed-operation-1')
+      .mockReturnValueOnce('failed-consume-1');
+    const { result } = await renderHook(() => useConsumeInventoryItemMutation(), { wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ id: 'item-1', household_id: 'hh-1', quantity: 1 }),
+      ).rejects.toThrow('Der Bestand ist lokal nicht vorhanden oder leer.');
+    });
+
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it('aktiviert keine Evidence, wenn der lokale Commit selbst fehlschlägt', async () => {
+    mockGetFirstAsync.mockResolvedValue({
+      quantity: 3_000,
+      product_id: 'product-1',
+      location_id: 'loc-1',
+      deleted_at: null,
+    });
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('commit-failed-operation-1')
+      .mockReturnValueOnce('commit-failed-consume-1')
+      .mockReturnValueOnce('commit-failed-transaction-1');
+    jest
+      .mocked(Outbox.enqueueMutationsInExclusiveTransaction)
+      .mockRejectedValueOnce(new Error('local commit failed'));
+    const { result } = await renderHook(() => useConsumeInventoryItemMutation(), { wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ id: 'item-1', household_id: 'hh-1', quantity: 1 }),
+      ).rejects.toThrow('local commit failed');
+    });
+
+    expect(result.current.data).toBeUndefined();
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('schreibt Delete getrennt vom Consume-Pfad als nicht qualifizierende Ledgerzeile', async () => {
+    mockGetFirstAsync.mockResolvedValue({
+      quantity: 3_000,
+      product_id: 'product-1',
+      location_id: 'loc-1',
+      deleted_at: null,
+    });
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('delete-operation-1')
+      .mockReturnValueOnce('delete-transaction-1');
+    const { result } = await renderHook(() => useDeleteInventoryItemMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ item: ITEM });
+    });
+
+    expect(lastMutations()).toEqual([
+      expect.objectContaining({
+        entity: 'fridge_items',
+        op: 'delete_quantity',
+        payload: expect.objectContaining({ operation_id: 'delete-operation-1' }),
+      }),
+    ]);
+    await lastMutations()[0].applyLocally?.({} as never);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      expect.anything(),
+      'transactions',
+      'insert',
+      expect.objectContaining({ reason: 'delete', consume_operation_id: null }),
+      expect.any(Number),
+    );
+  });
   it('bucht beim Verbrauch bis auf null nur die effektive Menge und löscht lokal', async () => {
     mockGetFirstAsync.mockResolvedValue({
       quantity: 3000,
@@ -250,6 +391,342 @@ describe('inventory mutation hooks', () => {
     });
   });
 
+  it('verdrahtet Consume-Undo mit neuer Operation ID und derselben Consume-Quelle', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({
+        id: 'consume-transaction-1',
+        operation_id: 'consume-operation-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'consume',
+        household_id: 'hh-1',
+        fridge_item_id: 'item-1',
+        product_id: 'product-1',
+        quantity: 3_000,
+        location_id: 'loc-1',
+        reason: 'consume',
+        created_at: '2026-09-04T10:00:00.000Z',
+        sync_sequence: 10,
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...ITEM, quantity: 0, deleted_at: 1 })
+      .mockResolvedValueOnce(null);
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('undo-operation-1')
+      .mockReturnValueOnce('undo-transaction-1');
+    const transaction: LocalInventoryTransaction = {
+      id: 'consume-transaction-1',
+      operation_id: 'consume-operation-1',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+      household_id: 'hh-1',
+      fridge_item_id: 'item-1',
+      product_id: 'product-1',
+      actor: 'actor-1',
+      type: 'out',
+      quantity: 3,
+      location_id: 'loc-1',
+      reason: 'consume',
+      previous_expiry_date: null,
+      notes: null,
+      undone: false,
+      created_at: new Date().toISOString(),
+    };
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ transaction });
+    });
+
+    expect(lastMutations()[0]).toMatchObject({
+      entity: 'fridge_items',
+      op: 'reverse_quantity',
+      payload: {
+        operation_id: 'undo-operation-1',
+        reversal_transaction_id: 'undo-transaction-1',
+        reversal_of: 'consume-transaction-1',
+        consume_operation_id: 'consume-source-1',
+      },
+    });
+    await lastMutations()[0].applyLocally?.({} as never);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      expect.anything(),
+      'transactions',
+      'insert',
+      expect.objectContaining({ quantity: 3_000, consume_action: 'undo' }),
+      expect.any(Number),
+    );
+  });
+
+  it('verweigert Consume-Undo nach einer späteren Löschung trotz gelöschtem Artikel', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({
+        id: 'consume-transaction-1',
+        operation_id: 'consume-operation-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'consume',
+        household_id: 'hh-1',
+        fridge_item_id: 'item-1',
+        product_id: 'product-1',
+        quantity: 2_000,
+        location_id: 'loc-1',
+        reason: 'consume',
+        created_at: '2026-09-04T10:00:00.000Z',
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...ITEM, quantity: 3_000, deleted_at: 1 })
+      .mockResolvedValueOnce({ id: 'delete-transaction-1' });
+    const transaction: LocalInventoryTransaction = {
+      id: 'consume-transaction-1',
+      operation_id: 'consume-operation-1',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+      household_id: 'hh-1',
+      fridge_item_id: 'item-1',
+      product_id: 'product-1',
+      actor: 'actor-1',
+      type: 'out',
+      quantity: 2,
+      location_id: 'loc-1',
+      reason: 'consume',
+      previous_expiry_date: null,
+      notes: null,
+      undone: false,
+      created_at: '2026-09-04T10:00:00.000Z',
+    };
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(
+        'nach einer zwischenzeitlichen Bestandsänderung nicht sicher',
+      );
+    });
+
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'Löschung', id: 'delete-transaction-1', type: 'out', reason: 'delete' },
+    { label: 'Wegwerfen', id: 'waste-transaction-1', type: 'waste', reason: 'expired' },
+  ])(
+    'verweigert Consume-Undo nach späterer $label-Buchung mit älterem Ereigniszeitpunkt',
+    async ({ id, type, reason }) => {
+      mockGetFirstAsync
+        .mockResolvedValueOnce({
+          id: 'consume-transaction-1',
+          operation_id: 'consume-operation-1',
+          consume_operation_id: 'consume-source-1',
+          consume_action: 'consume',
+          household_id: 'hh-1',
+          fridge_item_id: 'item-1',
+          product_id: 'product-1',
+          quantity: 3_000,
+          location_id: 'loc-1',
+          reason: 'consume',
+          created_at: '2026-09-04T10:00:00.000Z',
+          sync_sequence: 10,
+        })
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...ITEM, quantity: 0, deleted_at: 1 })
+        .mockResolvedValueOnce({
+          id,
+          type,
+          reason,
+          created_at: '2026-09-04T09:00:00.000Z',
+          sync_sequence: 11,
+        });
+      const transaction: LocalInventoryTransaction = {
+        id: 'consume-transaction-1',
+        operation_id: 'consume-operation-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'consume',
+        household_id: 'hh-1',
+        fridge_item_id: 'item-1',
+        product_id: 'product-1',
+        actor: 'actor-1',
+        type: 'out',
+        quantity: 3,
+        location_id: 'loc-1',
+        reason: 'consume',
+        previous_expiry_date: null,
+        notes: null,
+        undone: false,
+        created_at: '2026-09-04T10:00:00.000Z',
+      };
+      const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+      await act(async () => {
+        await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(
+          'nach einer zwischenzeitlichen Bestandsänderung nicht sicher',
+        );
+      });
+
+      const orderingQuery = mockGetFirstAsync.mock.calls.at(-1);
+      expect(String(orderingQuery?.[0])).toMatch(/sync_sequence\s+is\s+null/);
+      expect(String(orderingQuery?.[0])).toMatch(/sync_sequence\s*>\s*\?/);
+      expect(String(orderingQuery?.[0])).not.toMatch(/created_at\s*>=/);
+      expect(orderingQuery?.[1]).toEqual(['hh-1', 'item-1', 'consume-transaction-1', 10]);
+      expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+    },
+  );
+
+  it('verweigert gelöschtes Consume-Undo ohne maßgebliche Quellsequenz', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({
+        id: 'consume-transaction-1',
+        operation_id: 'consume-operation-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'consume',
+        household_id: 'hh-1',
+        fridge_item_id: 'item-1',
+        product_id: 'product-1',
+        quantity: 3_000,
+        location_id: 'loc-1',
+        reason: 'consume',
+        created_at: '2026-09-04T10:00:00.000Z',
+        sync_sequence: null,
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...ITEM, quantity: 0, deleted_at: 1 });
+    const transaction: LocalInventoryTransaction = {
+      id: 'consume-transaction-1',
+      operation_id: 'consume-operation-1',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+      household_id: 'hh-1',
+      fridge_item_id: 'item-1',
+      product_id: 'product-1',
+      actor: 'actor-1',
+      type: 'out',
+      quantity: 3,
+      location_id: 'loc-1',
+      reason: 'consume',
+      previous_expiry_date: null,
+      notes: null,
+      undone: false,
+      created_at: '2026-09-04T10:00:00.000Z',
+    };
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(
+        'nach einer zwischenzeitlichen Bestandsänderung nicht sicher',
+      );
+    });
+
+    expect(mockGetFirstAsync).toHaveBeenCalledTimes(3);
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('verweigert Consume-Redo mit einer falsch großen Undo-Menge', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({
+        id: 'consume-transaction-1',
+        quantity: 3_000,
+        product_id: 'product-1',
+        location_id: 'loc-1',
+        fridge_item_id: 'item-1',
+      })
+      .mockResolvedValueOnce({
+        id: 'undo-transaction-1',
+        reversal_of: 'consume-transaction-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'undo',
+        type: 'in',
+        quantity: 2_000,
+      });
+    const transaction: LocalInventoryTransaction = {
+      id: 'undo-transaction-1',
+      operation_id: 'undo-operation-1',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'undo',
+      household_id: 'hh-1',
+      fridge_item_id: 'item-1',
+      product_id: 'product-1',
+      actor: 'actor-1',
+      type: 'in',
+      quantity: 2,
+      location_id: 'loc-1',
+      reason: null,
+      previous_expiry_date: null,
+      reversal_of: 'consume-transaction-1',
+      notes: '[Undone] Gegenbuchung',
+      undone: false,
+      created_at: new Date().toISOString(),
+    };
+    const { result } = await renderHook(() => useRedoInventoryTransactionMutation(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(
+        'bestätigte Consume-Undo',
+      );
+    });
+
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('verdrahtet Consume-Redo mit exakter Menge und derselben Consume-Quelle', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({
+        id: 'consume-transaction-1',
+        quantity: 3_000,
+        product_id: 'product-1',
+        location_id: 'loc-1',
+        fridge_item_id: 'item-1',
+      })
+      .mockResolvedValueOnce({
+        id: 'undo-transaction-1',
+        reversal_of: 'consume-transaction-1',
+        consume_operation_id: 'consume-source-1',
+        consume_action: 'undo',
+        type: 'in',
+        quantity: 3_000,
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...ITEM, quantity: 5_000, deleted_at: null });
+    jest
+      .mocked(Crypto.randomUUID)
+      .mockReturnValueOnce('redo-operation-1')
+      .mockReturnValueOnce('redo-transaction-1');
+    const transaction: LocalInventoryTransaction = {
+      id: 'undo-transaction-1',
+      operation_id: 'undo-operation-1',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'undo',
+      household_id: 'hh-1',
+      fridge_item_id: 'item-1',
+      product_id: 'product-1',
+      actor: 'actor-1',
+      type: 'in',
+      quantity: 3_000,
+      location_id: 'loc-1',
+      reason: null,
+      previous_expiry_date: '2026-09-04',
+      reversal_of: 'consume-transaction-1',
+      notes: '[Undone] Gegenbuchung',
+      undone: false,
+      created_at: new Date().toISOString(),
+    };
+    const { result } = await renderHook(() => useRedoInventoryTransactionMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ transaction });
+    });
+
+    expect(lastMutations()[0]).toMatchObject({
+      entity: 'fridge_items',
+      op: 'restore_quantity',
+      payload: {
+        operation_id: 'redo-operation-1',
+        transaction_id: 'redo-transaction-1',
+        reversal_of: 'undo-transaction-1',
+        consume_operation_id: 'consume-source-1',
+      },
+    });
+    expect(result.current.data?.sourceEvidence).toEqual(
+      expect.objectContaining({ sourceCompletionId: 'consume-source-1', sourceAction: 'restore' }),
+    );
+  });
   it('protokolliert eine Bestandserhöhung als Bestandsmutation', async () => {
     mockGetFirstAsync.mockResolvedValue({
       quantity: 3_000,

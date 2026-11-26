@@ -1,6 +1,7 @@
 import {
   filterTransactionsForProduct,
   groupTransactionsByDay,
+  isInventoryTransactionRedoable,
   isInventoryTransactionUndoable,
   type LocalInventoryTransaction,
   transactionLabel,
@@ -128,6 +129,27 @@ describe('inventory transaction presentation helpers', () => {
     expect(transactionUndoLabel(transaction({ type: 'open' }))).toBe('Öffnen rückgängig machen');
   });
 
+  it('zeigt Redo nur für ein Consume-Undo ohne aktives Redo', () => {
+    const undo = transaction({
+      type: 'in',
+      consume_operation_id: 'consume-1',
+      consume_action: 'undo',
+      reversal_of: 'consume-transaction-1',
+    });
+    expect(isInventoryTransactionRedoable(undo, new Date('2026-09-04T16:00:00.000Z'))).toBe(true);
+    expect(
+      isInventoryTransactionRedoable(
+        { ...undo, has_reversal: true },
+        new Date('2026-09-04T16:00:00.000Z'),
+      ),
+    ).toBe(false);
+    expect(
+      isInventoryTransactionRedoable(
+        { ...undo, consume_action: 'redo' },
+        new Date('2026-09-04T16:00:00.000Z'),
+      ),
+    ).toBe(false);
+  });
   it('blendet abgelaufene, zukünftige und bereits reversal-verknüpfte Buchungen aus', () => {
     const now = new Date('2026-09-04T16:00:00.000Z');
     expect(

@@ -14,9 +14,12 @@ import {
 import type { FridgeItemConflict } from '@/lib/db/outbox-conflicts';
 import { isPositiveIntegerThousandths, toInventoryQuantityUnits } from '@/lib/inventory-quantity';
 import {
+  createInventoryConsumeReversalMutation,
   createInventoryMoveMutation,
   createInventoryQuantityCorrectionMutation,
+  createInventoryQuantityDeleteMutation,
   createInventoryQuantityMutation,
+  createInventoryQuantityRestoreMutation,
   createInventoryQuantityReversalMutation,
   createInventorySplitMutation,
 } from '@/lib/sync/inventory-quantity';
@@ -27,6 +30,11 @@ import {
 } from '@/lib/sync/resolve-inventory-conflict';
 import { normalizeUnit } from '@/lib/units';
 import type { WasteReason } from './components/waste-inventory-item-sheet';
+import {
+  createInventoryConsumeEvidence,
+  createInventoryConsumeIds,
+  INVENTORY_CONSUME_REASON,
+} from './domain/consume-contract';
 import {
   inventoryUndoMode,
   inverseTransactionType,
@@ -59,10 +67,18 @@ export type FridgeItem = {
 
 type TransactionPayload = Omit<
   Database['public']['Tables']['transactions']['Row'],
-  'operation_id' | 'reversal_of' | 'sync_sequence' | 'origin_item_id' | 'origin_quantity'
+  | 'operation_id'
+  | 'reversal_of'
+  | 'consume_operation_id'
+  | 'consume_action'
+  | 'sync_sequence'
+  | 'origin_item_id'
+  | 'origin_quantity'
 > & {
   operation_id: string | null;
   reversal_of: string | null;
+  consume_operation_id?: string | null;
+  consume_action?: 'consume' | 'undo' | 'redo' | null;
   origin_item_id?: string | null;
   origin_quantity?: number | null;
 };
@@ -130,6 +146,8 @@ function groupedMoveMutation(input: {
     actor: input.actor,
     quantity: input.quantity,
     reason: null,
+    consume_operation_id: null,
+    consume_action: null,
     previous_expiry_date: null,
     notes: input.notes ?? null,
     undone: false,
@@ -386,21 +404,226 @@ export function useUpdateInventoryItemQuantityMutation() {
       return result;
     },
     onSuccess: (result, variables) => {
-      if (result) {
-        if (variables.delta < 0) {
-          trackAnalyticsEvent('inventory_item.consume.completed', {
-            depleted: result.newQuantityUnits === 0,
-          });
-          if (result.newQuantityUnits === 0) {
-            trackAnalyticsEvent('inventory_item.delete.completed');
-          }
-        } else {
-          trackAnalyticsEvent('inventory_item.update.completed');
-        }
+      if (result && variables.delta >= 0) {
+        trackAnalyticsEvent('inventory_item.update.completed');
       }
       queryClient.invalidateQueries({ queryKey: ['fridge_items', variables.household_id] });
       queryClient.invalidateQueries({ queryKey: ['fridge_items_grouped', variables.household_id] });
       queryClient.invalidateQueries({ queryKey: ['transactions', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+  });
+}
+
+export type InventoryConsumeMutationResult = {
+  readonly id: string;
+  readonly newQuantityUnits: number;
+  readonly operationId: string;
+  readonly consumeOperationId: string;
+  readonly sourceEvidence: NonNullable<ReturnType<typeof createInventoryConsumeEvidence>>;
+};
+
+/** Verbraucht ein Los ausdrücklich und erzeugt erst nach dem lokalen Commit Evidence. */
+export function useConsumeInventoryItemMutation() {
+  const queryClient = useQueryClient();
+  const actor = useInventoryActor();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({
+      id,
+      household_id,
+      quantity,
+    }: {
+      id: string;
+      household_id: string;
+      quantity?: number;
+    }): Promise<InventoryConsumeMutationResult> => {
+      if (quantity !== undefined && (!Number.isFinite(quantity) || quantity <= 0)) {
+        throw new Error('Verbrauchsmengen müssen positiv und endlich sein.');
+      }
+      const ids = createInventoryConsumeIds(Crypto.randomUUID);
+      const db = await getDatabase();
+      const now = new Date().toISOString();
+      const nowMs = Date.now();
+      let committed: {
+        id: string;
+        quantityUnits: number;
+        newQuantityUnits: number;
+        transactionId: string;
+      } | null = null;
+
+      await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+        const existing = await txn.getFirstAsync<{
+          quantity: number;
+          product_id: string | null;
+          location_id: string | null;
+          deleted_at: number | null;
+        }>(
+          'select quantity, product_id, location_id, deleted_at from fridge_items where id = ? and household_id = ?',
+          [id, household_id],
+        );
+        if (!existing || existing.deleted_at !== null || existing.quantity <= 0) return [];
+
+        const requestedQuantityUnits =
+          quantity === undefined ? existing.quantity : toInventoryQuantityUnits(quantity);
+        const consumedQuantityUnits = Math.min(existing.quantity, requestedQuantityUnits);
+        if (consumedQuantityUnits <= 0) return [];
+        const transactionId = Crypto.randomUUID();
+        const delta = -consumedQuantityUnits;
+        committed = {
+          id,
+          quantityUnits: consumedQuantityUnits,
+          newQuantityUnits: existing.quantity - consumedQuantityUnits,
+          transactionId,
+        };
+        return [
+          createInventoryQuantityMutation({
+            payload: {
+              operation_id: ids.operationId,
+              consume_operation_id: ids.consumeOperationId,
+              consume_action: 'consume',
+              transaction_id: transactionId,
+              item_id: id,
+              household_id,
+              delta,
+              reason: INVENTORY_CONSUME_REASON,
+              created_at: now,
+            },
+            transaction: {
+              id: transactionId,
+              operation_id: ids.operationId,
+              consume_operation_id: ids.consumeOperationId,
+              consume_action: 'consume',
+              household_id,
+              fridge_item_id: id,
+              product_id: existing.product_id,
+              actor,
+              type: 'out',
+              quantity: consumedQuantityUnits,
+              location_id: existing.location_id,
+              reason: INVENTORY_CONSUME_REASON,
+              previous_expiry_date: null,
+              notes: null,
+              undone: false,
+              created_at: now,
+            },
+            resultQuantity: existing.quantity - consumedQuantityUnits,
+            nowMs,
+          }),
+        ];
+      });
+
+      if (!committed) throw new Error('Der Bestand ist lokal nicht vorhanden oder leer.');
+      const committedResult = committed as {
+        id: string;
+        quantityUnits: number;
+        newQuantityUnits: number;
+        transactionId: string;
+      };
+      const sourceEvidence = createInventoryConsumeEvidence({
+        operationId: ids.operationId,
+        consumeOperationId: ids.consumeOperationId,
+        itemId: committedResult.id,
+        householdId: household_id,
+        type: 'out',
+        reason: INVENTORY_CONSUME_REASON,
+        quantity: committedResult.quantityUnits,
+        consumeAction: 'consume',
+        committed: true,
+      });
+      if (!sourceEvidence) throw new Error('Consume-Evidence konnte nicht aktiviert werden.');
+
+      return {
+        id: committedResult.id,
+        newQuantityUnits: committedResult.newQuantityUnits,
+        operationId: ids.operationId,
+        consumeOperationId: ids.consumeOperationId,
+        sourceEvidence,
+      };
+    },
+    onSuccess: (result, variables) => {
+      trackAnalyticsEvent('inventory_item.consume.completed', {
+        depleted: result.newQuantityUnits === 0,
+      });
+      queryClient.invalidateQueries({ queryKey: ['fridge_items', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['fridge_items_grouped', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+  });
+}
+
+/** Löscht ein Los ausdrücklich. Delete erzeugt keinen Consume-Outcome. */
+export function useDeleteInventoryItemMutation() {
+  const queryClient = useQueryClient();
+  const actor = useInventoryActor();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ item }: { item: LocalInventoryItem }) => {
+      const operationId = Crypto.randomUUID();
+      const db = await getDatabase();
+      const now = new Date().toISOString();
+      const nowMs = Date.now();
+      let deleted = false;
+
+      await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+        const existing = await txn.getFirstAsync<{
+          quantity: number;
+          product_id: string | null;
+          location_id: string | null;
+          deleted_at: number | null;
+        }>(
+          'select quantity, product_id, location_id, deleted_at from fridge_items where id = ? and household_id = ?',
+          [item.id, item.household_id],
+        );
+        if (!existing || existing.deleted_at !== null || existing.quantity <= 0) return [];
+
+        const transactionId = Crypto.randomUUID();
+        deleted = true;
+        return [
+          createInventoryQuantityDeleteMutation({
+            payload: {
+              operation_id: operationId,
+              transaction_id: transactionId,
+              item_id: item.id,
+              household_id: item.household_id,
+              created_at: now,
+            },
+            transaction: {
+              id: transactionId,
+              operation_id: operationId,
+              consume_operation_id: null,
+              consume_action: null,
+              household_id: item.household_id,
+              fridge_item_id: item.id,
+              product_id: existing.product_id,
+              actor,
+              type: 'out',
+              quantity: existing.quantity,
+              location_id: existing.location_id,
+              reason: 'delete',
+              previous_expiry_date: null,
+              notes: '[Delete] Bestand entfernt',
+              undone: false,
+              created_at: now,
+            },
+            nowMs,
+          }),
+        ];
+      });
+
+      if (!deleted) throw new Error('Der Bestand ist lokal nicht vorhanden oder leer.');
+      return item.id;
+    },
+    onSuccess: (_, variables) => {
+      trackAnalyticsEvent('inventory_item.delete.completed');
+      queryClient.invalidateQueries({ queryKey: ['fridge_items', variables.item.household_id] });
+      queryClient.invalidateQueries({
+        queryKey: ['fridge_items_grouped', variables.item.household_id],
+      });
+      queryClient.invalidateQueries({ queryKey: ['transactions', variables.item.household_id] });
       queryClient.invalidateQueries({ queryKey: ['sync-status'] });
     },
   });
@@ -854,6 +1077,140 @@ type MoveLedgerLeg = {
   reversal_of: string | null;
 };
 
+async function enqueueConsumeReversal(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  transaction: LocalInventoryTransaction,
+  actor: string | null,
+): Promise<void> {
+  const itemId = transaction.fridge_item_id;
+  const consumeOperationId = transaction.consume_operation_id;
+  if (!itemId || !consumeOperationId) {
+    throw new Error('Die Consume-Provenienz ist unvollständig.');
+  }
+
+  const operationId = Crypto.randomUUID();
+  const reversalTransactionId = Crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+    // The history query exposes decimal UI quantities. Read the persisted
+    // source row here so Undo always restores the exact integer quantity that
+    // the committed Consume wrote, regardless of the device that opened it.
+    const source = await txn.getFirstAsync<{
+      id: string;
+      operation_id: string | null;
+      consume_operation_id: string | null;
+      consume_action: string | null;
+      household_id: string;
+      fridge_item_id: string | null;
+      product_id: string | null;
+      quantity: number;
+      location_id: string | null;
+      reason: string | null;
+      sync_sequence: number | null;
+    }>(
+      `select id, operation_id, consume_operation_id, consume_action,
+              household_id, fridge_item_id, product_id, quantity, location_id, reason,
+              sync_sequence
+         from transactions
+        where id = ? and household_id = ?
+          and consume_operation_id = ? and consume_action = 'consume'
+        limit 1`,
+      [transaction.id, transaction.household_id, consumeOperationId],
+    );
+    if (!source) throw new Error('Die Consume-Provenienz ist unvollständig.');
+    const sourceConsumeOperationId = source.consume_operation_id;
+    const sourceItemId = source.fridge_item_id;
+    if (
+      source.operation_id === null ||
+      typeof sourceConsumeOperationId !== 'string' ||
+      typeof sourceItemId !== 'string' ||
+      sourceItemId !== itemId ||
+      source.reason !== INVENTORY_CONSUME_REASON ||
+      source.quantity <= 0
+    ) {
+      throw new Error('Die Consume-Provenienz ist unvollständig.');
+    }
+
+    const existingUndo = await txn.getFirstAsync<{ id: string }>(
+      `select id from transactions
+        where household_id = ? and consume_operation_id = ? and consume_action = 'undo'
+        limit 1`,
+      [transaction.household_id, consumeOperationId],
+    );
+    if (existingUndo) throw new Error('Dieser Verbrauch wurde bereits rückgängig gemacht.');
+
+    const item = await readFridgeItemRow(txn, {
+      id: itemId,
+      householdId: transaction.household_id,
+    });
+    if (!item) throw new Error('Der Bestand ist lokal nicht vorhanden.');
+
+    const itemUnits = toInventoryQuantityUnits(item.quantity);
+    if (item.deleted_at !== null) {
+      if (itemUnits !== 0 || !Number.isSafeInteger(source.sync_sequence)) {
+        throw new Error(
+          'Der Consume-Undo ist nach einer zwischenzeitlichen Bestandsänderung nicht sicher.',
+        );
+      }
+      // A deleted item needs a fully ordered ledger. An unsequenced local row
+      // could precede or follow the source, so event time cannot prove safety.
+      const interveningTransaction = await txn.getFirstAsync<{ id: string }>(
+        `select id
+           from transactions
+          where household_id = ?
+            and fridge_item_id = ?
+            and id <> ?
+            and (sync_sequence is null or sync_sequence > ?)
+          limit 1`,
+        [transaction.household_id, itemId, source.id, source.sync_sequence],
+      );
+      if (interveningTransaction) {
+        throw new Error(
+          'Der Consume-Undo ist nach einer zwischenzeitlichen Bestandsänderung nicht sicher.',
+        );
+      }
+    }
+    const resultUnits = item.deleted_at !== null ? source.quantity : itemUnits + source.quantity;
+    return [
+      createInventoryConsumeReversalMutation({
+        payload: {
+          operation_id: operationId,
+          reversal_transaction_id: reversalTransactionId,
+          reversal_of: source.id,
+          consume_operation_id: sourceConsumeOperationId,
+          item_id: sourceItemId,
+          household_id: source.household_id,
+          created_at: now,
+          notes: '[Undone] Gegenbuchung',
+        },
+        transaction: {
+          id: reversalTransactionId,
+          operation_id: operationId,
+          reversal_of: source.id,
+          consume_operation_id: sourceConsumeOperationId,
+          consume_action: 'undo',
+          household_id: source.household_id,
+          fridge_item_id: sourceItemId,
+          product_id: source.product_id ?? item.product_id,
+          actor,
+          type: 'in',
+          quantity: source.quantity,
+          location_id: item.location_id ?? source.location_id,
+          reason: null,
+          previous_expiry_date: null,
+          notes: '[Undone] Gegenbuchung',
+          undone: false,
+          created_at: now,
+        },
+        resultQuantity: resultUnits,
+        restore: item.deleted_at !== null,
+        nowMs: Date.now(),
+      }),
+    ];
+  });
+}
+
 async function enqueueQuantityReversal(
   db: Awaited<ReturnType<typeof getDatabase>>,
   transaction: LocalInventoryTransaction,
@@ -1033,6 +1390,147 @@ async function isMoveTransaction(
   return operation?.legs === 2;
 }
 
+async function enqueueConsumeRestoration(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  transaction: LocalInventoryTransaction,
+  actor: string | null,
+): Promise<{
+  householdId: string;
+  sourceEvidence: NonNullable<ReturnType<typeof createInventoryConsumeEvidence>>;
+}> {
+  const itemId = transaction.fridge_item_id;
+  const consumeOperationId = transaction.consume_operation_id;
+  if (!itemId || !consumeOperationId || transaction.consume_action !== 'undo') {
+    throw new Error('Diese Buchung ist kein Consume-Undo.');
+  }
+
+  const operationId = Crypto.randomUUID();
+  const transactionId = Crypto.randomUUID();
+  const now = new Date().toISOString();
+  let sourceQuantity: number | undefined;
+
+  await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+    const original = await txn.getFirstAsync<{
+      id: string;
+      quantity: number;
+      product_id: string | null;
+      location_id: string | null;
+      fridge_item_id: string | null;
+    }>(
+      `select id, quantity, product_id, location_id, fridge_item_id
+         from transactions
+        where household_id = ?
+          and consume_operation_id = ?
+          and consume_action = 'consume'
+        limit 1`,
+      [transaction.household_id, consumeOperationId],
+    );
+    if (!original) throw new Error('Der ursprüngliche Consume wurde nicht gefunden.');
+    const originalItemId = original.fridge_item_id;
+    if (typeof originalItemId !== 'string' || originalItemId !== itemId) {
+      throw new Error('Der ursprüngliche Consume wurde nicht gefunden.');
+    }
+
+    const undo = await txn.getFirstAsync<{
+      id: string;
+      reversal_of: string | null;
+      consume_operation_id: string | null;
+      consume_action: string | null;
+      type: string;
+      quantity: number;
+    }>(
+      `select id, reversal_of, consume_operation_id, consume_action, type, quantity
+         from transactions
+        where id = ? and household_id = ?
+          and consume_operation_id = ? and consume_action = 'undo'
+        limit 1`,
+      [transaction.id, transaction.household_id, consumeOperationId],
+    );
+    if (
+      !undo ||
+      undo.reversal_of !== original.id ||
+      undo.type !== 'in' ||
+      undo.quantity !== original.quantity
+    ) {
+      throw new Error('Consume-Redo benötigt das bestätigte Consume-Undo.');
+    }
+
+    const existingRedo = await txn.getFirstAsync<{ id: string }>(
+      `select id from transactions
+        where household_id = ? and consume_operation_id = ? and consume_action = 'redo'
+        limit 1`,
+      [transaction.household_id, consumeOperationId],
+    );
+    if (existingRedo) throw new Error('Dieser Verbrauch wurde bereits erneut ausgeführt.');
+
+    const item = await readFridgeItemRow(txn, {
+      id: itemId,
+      householdId: transaction.household_id,
+    });
+    if (!item || item.deleted_at !== null) {
+      throw new Error('Der Bestand wurde zwischenzeitlich verändert.');
+    }
+    const itemUnits = toInventoryQuantityUnits(item.quantity);
+    if (itemUnits < original.quantity) {
+      throw new Error('Der Bestand erlaubt den exakten Consume-Redo nicht.');
+    }
+
+    sourceQuantity = original.quantity;
+    return [
+      createInventoryQuantityRestoreMutation({
+        payload: {
+          operation_id: operationId,
+          transaction_id: transactionId,
+          reversal_of: undo.id,
+          consume_operation_id: consumeOperationId,
+          item_id: itemId,
+          household_id: transaction.household_id,
+          created_at: now,
+        },
+        transaction: {
+          id: transactionId,
+          operation_id: operationId,
+          reversal_of: undo.id,
+          consume_operation_id: consumeOperationId,
+          consume_action: 'redo',
+          household_id: transaction.household_id,
+          fridge_item_id: itemId,
+          product_id: original.product_id ?? item.product_id,
+          actor,
+          type: 'out',
+          quantity: original.quantity,
+          location_id: item.location_id ?? original.location_id,
+          reason: INVENTORY_CONSUME_REASON,
+          previous_expiry_date: null,
+          notes: '[Redo] Erneuter Verbrauch',
+          undone: false,
+          created_at: now,
+        },
+        resultQuantity: itemUnits - original.quantity,
+        nowMs: Date.now(),
+      }),
+    ];
+  });
+
+  if (sourceQuantity === undefined) {
+    throw new Error('Consume-Redo-Evidence konnte nicht aktiviert werden.');
+  }
+  const sourceEvidence = createInventoryConsumeEvidence({
+    operationId,
+    consumeOperationId,
+    itemId,
+    householdId: transaction.household_id,
+    type: 'out',
+    reason: INVENTORY_CONSUME_REASON,
+    quantity: sourceQuantity,
+    consumeAction: 'redo',
+    committed: true,
+  });
+  if (!sourceEvidence) throw new Error('Consume-Redo-Evidence konnte nicht aktiviert werden.');
+
+  return { householdId: transaction.household_id, sourceEvidence };
+}
+
 export function useUndoInventoryTransactionMutation() {
   const queryClient = useQueryClient();
   const actor = useInventoryActor();
@@ -1049,7 +1547,12 @@ export function useUndoInventoryTransactionMutation() {
 
       const mode = inventoryUndoMode(transaction.created_at, new Date());
       const db = await getDatabase();
-      if (await isMoveTransaction(db, transaction)) {
+      if (
+        transaction.consume_action === 'consume' &&
+        transaction.reason === INVENTORY_CONSUME_REASON
+      ) {
+        await enqueueConsumeReversal(db, transaction, actor);
+      } else if (await isMoveTransaction(db, transaction)) {
         await enqueueMoveReversal(db, transaction, actor, mode);
       } else {
         await enqueueQuantityReversal(db, transaction, actor, mode);
@@ -1057,6 +1560,31 @@ export function useUndoInventoryTransactionMutation() {
       return transaction.household_id;
     },
     onSuccess: (householdId) => {
+      queryClient.invalidateQueries({ queryKey: ['fridge_items', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['fridge_items_grouped', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+  });
+}
+
+export function useRedoInventoryTransactionMutation() {
+  const queryClient = useQueryClient();
+  const actor = useInventoryActor();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ transaction }: { transaction: LocalInventoryTransaction }) => {
+      if (transaction.consume_action !== 'undo') {
+        throw new Error('Nur ein Consume-Undo kann erneut ausgeführt werden.');
+      }
+      if (transaction.has_reversal === true || transaction.has_reversal === 1) {
+        throw new Error('Dieser Verbrauch wurde bereits erneut ausgeführt.');
+      }
+      const db = await getDatabase();
+      return enqueueConsumeRestoration(db, transaction, actor);
+    },
+    onSuccess: ({ householdId }) => {
       queryClient.invalidateQueries({ queryKey: ['fridge_items', householdId] });
       queryClient.invalidateQueries({ queryKey: ['fridge_items_grouped', householdId] });
       queryClient.invalidateQueries({ queryKey: ['transactions', householdId] });
