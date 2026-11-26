@@ -6,14 +6,64 @@ import {
 } from '@/features/calorie-tracking/domain/day-boundary';
 import type { GoalType } from '@/features/calorie-tracking/tdee';
 import { invalidateCorrelationSeries } from '@/features/glp1/hooks/invalidate-correlation';
-import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import { getSupabase, type TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import type { Database } from '@/lib/database.types';
+import {
+  type CreatePrivateMealLogCommandInput,
+  createPrivateMealLogCommand as createPrivateMealLogDomainCommand,
+  type MealLogCommandAction,
+  type MealLogEntryInput,
+  type MealLogMealType,
+  type PrivateMealLogCommand,
+} from './domain/meal-log';
 
 export type FoodEntryRow = Database['public']['Tables']['food_entries']['Row'];
+
+/**
+ * Temporary source model until the generated database types include the new table.
+ * The table itself remains declared in `supabase/schemas/09_tracking.sql`.
+ */
+export type PrivateMealLogRow = {
+  id: string;
+  owner_account_id: string;
+  state: 'active' | 'deleted';
+  occurred_at: string;
+  domain_day: string;
+  timezone_revision: number;
+  position_count: number;
+  active_position_count: number;
+  last_operation_id: string | null;
+  evidence_id: string | null;
+  source_revision: number;
+  sync_revision: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+type FoodEntryInsert = Database['public']['Tables']['food_entries']['Insert'] & {
+  meal_log_id?: string | null;
+};
+
+type PrivateMealLogQueryBuilder = {
+  select(columns: '*'): PrivateMealLogQueryBuilder;
+  eq(column: 'owner_account_id', value: string): PrivateMealLogQueryBuilder;
+  order(
+    column: 'domain_day',
+    options: { ascending: boolean },
+  ): PromiseLike<{ data: PrivateMealLogRow[] | null; error: { message: string } | null }>;
+};
+
+type PrivateMealLogClient = {
+  from(table: 'private_meal_logs'): PrivateMealLogQueryBuilder;
+};
+
 export type UserGoalRow = Database['public']['Tables']['user_goals']['Row'];
 export type WeightEntryRow = Database['public']['Tables']['weight_entries']['Row'];
 
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type MealType = MealLogMealType;
+export type { CreatePrivateMealLogCommandInput, MealLogEntryInput, PrivateMealLogCommand };
+export { createPrivateMealLogDomainCommand as createPrivateMealLogCommand };
 
 // --------------------------------------------------------------------- Ziele
 
@@ -381,7 +431,159 @@ export function useFoodEntriesForDateRange(
   });
 }
 
+type PrivateMealLogRpcResponse = {
+  data: PrivateMealLogCommandResult[] | PrivateMealLogCommandResult | null;
+  error: { code?: string; message: string } | null;
+  status: number;
+};
+
+type PrivateMealLogRpc = (
+  functionName: 'save_private_meal_log',
+  args: {
+    p_operation_id: string;
+    p_meal_log_id: string;
+    p_action: MealLogCommandAction;
+    p_occurred_at: string;
+    p_domain_day: string;
+    p_timezone_revision: number;
+    p_logged_on: string | null;
+    p_entries: readonly Record<string, unknown>[];
+  },
+) => PromiseLike<PrivateMealLogRpcResponse>;
+
+export type PrivateMealLogCommandResult = {
+  owner_account_id: string;
+  meal_log_id: string;
+  state: 'active' | 'deleted';
+  logged_on: string;
+  saved_at: string;
+  domain_day: string;
+  save_revision: number;
+  source_state: 'active' | 'reversed';
+  source_type: 'private_meal_log_saved';
+  command_kind: 'complete' | 'edit' | 'reverse' | 'restore';
+  source_occurred_at: string;
+  source_domain_day: string;
+  logical_source_key: string;
+  operation_id: string;
+  entry_ids: string[];
+  updated_at: string;
+};
+
+export function privateMealLogsQueryKey(userId: string | undefined) {
+  return ['meal-logs', userId] as const;
+}
+
+export async function fetchPrivateMealLogs(userId: string): Promise<PrivateMealLogRow[]> {
+  const { data, error } = await (getSupabase() as unknown as PrivateMealLogClient)
+    .from('private_meal_logs')
+    .select('*')
+    .eq('owner_account_id', userId)
+    .order('domain_day', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export function usePrivateMealLogs(userId: string | undefined) {
+  return useQuery({
+    queryKey: privateMealLogsQueryKey(userId),
+    queryFn: () => fetchPrivateMealLogs(userId as string),
+    enabled: Boolean(userId),
+  });
+}
+
+function mealLogEntryPayload(entry: PrivateMealLogCommand['entries'][number]) {
+  return {
+    id: entry.id,
+    meal_log_id: entry.mealLogId,
+    logged_on: entry.loggedOn,
+    logged_at: entry.loggedAt,
+    meal_type: entry.mealType,
+    name: entry.name,
+    quantity: entry.quantity,
+    unit: entry.unit,
+    kcal: entry.kcal,
+    protein_g: entry.proteinG,
+    carbs_g: entry.carbsG,
+    fat_g: entry.fatG,
+    fiber_g: entry.fiberG,
+    product_id: entry.productId,
+    child_profile_id: null,
+  } satisfies Record<string, unknown>;
+}
+
+/** Sends one whole-log command. The direct Food Entry path below remains network-only. */
+export async function executePrivateMealLogCommand(
+  command: PrivateMealLogCommand,
+  client: TypedSupabaseClient = getSupabase(),
+): Promise<PrivateMealLogCommandResult> {
+  const rpc = client.rpc.bind(client) as unknown as PrivateMealLogRpc;
+  const response = await rpc('save_private_meal_log', {
+    p_operation_id: command.operationId,
+    p_meal_log_id: command.mealLogId,
+    p_action: command.action,
+    p_occurred_at: command.occurredAt,
+    p_domain_day: command.domainDay,
+    p_timezone_revision: command.timezoneRevision,
+    p_logged_on: command.loggedOn,
+    p_entries: command.entries.map(mealLogEntryPayload),
+  });
+
+  if (response.error) {
+    throw new Error(
+      `${response.error.code ?? 'private_meal_log_failed'}: ${response.error.message}`,
+    );
+  }
+
+  const result = Array.isArray(response.data) ? response.data[0] : response.data;
+  if (!result) throw new Error('Der Private-Meal-Log-Command lieferte kein Ergebnis.');
+  return result;
+}
+
+export const savePrivateMealLog = executePrivateMealLogCommand;
+
+function invalidatePrivateMealLogQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  command: PrivateMealLogCommand,
+  result: PrivateMealLogCommandResult,
+) {
+  queryClient.invalidateQueries({ queryKey: privateMealLogsQueryKey(command.accountId) });
+  const loggedOn = result.logged_on ?? command.loggedOn;
+  if (loggedOn) {
+    queryClient.invalidateQueries({
+      queryKey: foodEntriesQueryKey(command.accountId, loggedOn),
+    });
+    queryClient.invalidateQueries({
+      queryKey: foodEntriesRangeScopeQueryKey(command.accountId),
+    });
+  }
+  invalidateCorrelationSeries(queryClient, command.accountId, null);
+}
+
+export function usePrivateMealLogCommandMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (command: PrivateMealLogCommand) => executePrivateMealLogCommand(command),
+    onSuccess: (result, command) => invalidatePrivateMealLogQueries(queryClient, command, result),
+  });
+}
+
+export function useSavePrivateMealLogMutation() {
+  return usePrivateMealLogCommandMutation();
+}
+
+export function useDeletePrivateMealLogMutation() {
+  return usePrivateMealLogCommandMutation();
+}
+
+export function useRestorePrivateMealLogMutation() {
+  return usePrivateMealLogCommandMutation();
+}
+
 export type FoodEntryInput = {
+  id?: string;
   userId: string;
   loggedOn: string;
   loggedAt?: string;
@@ -396,37 +598,48 @@ export type FoodEntryInput = {
   fiberG?: number | null;
   productId?: string | null;
   childProfileId?: string | null;
+  mealLogId?: string | null;
 };
+
+export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntryRow> {
+  if (input.mealLogId && input.childProfileId) {
+    throw new Error('Ein Food Entry mit Meal-Log-ID darf kein Child Profile enthalten.');
+  }
+
+  const insert: FoodEntryInsert = {
+    ...(input.id === undefined ? {} : { id: input.id }),
+    user_id: input.userId,
+    logged_on: input.loggedOn,
+    logged_at: input.loggedAt ?? new Date().toISOString(),
+    meal_type: input.mealType,
+    name: input.name,
+    quantity: input.quantity,
+    unit: input.unit,
+    kcal: input.kcal,
+    protein_g: input.proteinG,
+    carbs_g: input.carbsG,
+    fat_g: input.fatG,
+    fiber_g: input.fiberG ?? null,
+    product_id: input.productId ?? null,
+    child_profile_id: input.childProfileId ?? null,
+    ...(input.mealLogId === undefined ? {} : { meal_log_id: input.mealLogId }),
+  };
+
+  const { data, error } = await getSupabase()
+    .from('food_entries')
+    .insert(insert as unknown as Database['public']['Tables']['food_entries']['Insert'])
+    .select('*')
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
 
 export function useAddFoodEntryMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: FoodEntryInput) => {
-      const { data, error } = await getSupabase()
-        .from('food_entries')
-        .insert({
-          user_id: input.userId,
-          logged_on: input.loggedOn,
-          logged_at: input.loggedAt ?? new Date().toISOString(),
-          meal_type: input.mealType,
-          name: input.name,
-          quantity: input.quantity,
-          unit: input.unit,
-          kcal: input.kcal,
-          protein_g: input.proteinG,
-          carbs_g: input.carbsG,
-          fat_g: input.fatG,
-          fiber_g: input.fiberG ?? null,
-          product_id: input.productId ?? null,
-          child_profile_id: input.childProfileId ?? null,
-        })
-        .select('*')
-        .single();
-
-      if (error) throw new Error(error.message);
-      return data;
-    },
+    mutationFn: createFoodEntry,
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: foodEntriesQueryKey(

@@ -56,6 +56,48 @@ export const symptomLogs = sqliteTable(
   ],
 );
 
+export const privateMealLogs = sqliteTable(
+  'private_meal_logs',
+  {
+    id: text('id').notNull(),
+    ownerAccountId: text('owner_account_id').notNull(),
+    state: text('state').notNull().default('active'),
+    occurredAt: text('occurred_at').notNull(),
+    domainDay: text('domain_day').notNull(),
+    timezoneRevision: integer('timezone_revision').notNull().default(1),
+    positionCount: integer('position_count').notNull().default(0),
+    activePositionCount: integer('active_position_count').notNull().default(0),
+    lastOperationId: text('last_operation_id'),
+    evidenceId: text('evidence_id'),
+    sourceRevision: integer('source_revision').notNull().default(0),
+    syncRevision: integer('sync_revision').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check('private_meal_logs_state_check', sql`${table.state} in ('active', 'deleted')`),
+    check(
+      'private_meal_logs_state_tombstone_check',
+      sql`(${table.state} = 'active' and ${table.deletedAt} is null) or (${table.state} = 'deleted' and ${table.deletedAt} is not null)`,
+    ),
+    check('private_meal_logs_timezone_revision_check', sql`${table.timezoneRevision} > 0`),
+    check('private_meal_logs_source_revision_check', sql`${table.sourceRevision} >= 0`),
+    check('private_meal_logs_sync_revision_check', sql`${table.syncRevision} > 0`),
+    check(
+      'private_meal_logs_active_positions_check',
+      sql`${table.activePositionCount} >= 0 and ${table.activePositionCount} <= ${table.positionCount}`,
+    ),
+    index('private_meal_logs_owner_cursor_idx').on(
+      table.ownerAccountId,
+      table.sourceRevision,
+      table.id,
+    ),
+    index('private_meal_logs_owner_day_idx').on(table.ownerAccountId, table.domainDay),
+  ],
+);
+
 export const injectionPlans = sqliteTable(
   'injection_plans',
   {

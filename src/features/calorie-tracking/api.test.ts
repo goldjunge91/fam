@@ -2,6 +2,8 @@ import { renderHook } from '@testing-library/react-native';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import {
   type CreateWeightEntryInput,
+  createFoodEntry,
+  createPrivateMealLogCommand,
   createWeightEntry,
   currentGoalQueryKey,
   type FoodEntryInput,
@@ -16,10 +18,12 @@ import {
   useAddWeightEntryMutation,
   useCurrentGoal,
   useDeleteFoodEntryMutation,
+  useDeletePrivateMealLogMutation,
   useFoodEntries,
   useFoodEntriesForDateRange,
   useLatestWeightEntry,
   useRestoreFoodEntryMutation,
+  useRestorePrivateMealLogMutation,
   useSetGoalMutation,
   useUpdateFoodEntryMutation,
   useUpdateTrackingDayStartTimeMutation,
@@ -438,6 +442,51 @@ it('liest Ernährungseinträge eines Tages und eines Datumsbereichs', async () =
   await expect(range.queryFn()).rejects.toThrow('range unavailable');
 });
 
+it('invalidiert den Food-Entry-Tag und -Bereich aus dem RPC-Ergebnis bei Delete und Restore', async () => {
+  const deleteCommand = createPrivateMealLogCommand({
+    accountId: 'user-1',
+    action: 'delete',
+    currentState: 'active',
+    mealLogId: 'meal-log-1',
+    operationId: 'operation-delete',
+    occurredAt: '2026-08-18T12:00:00.000Z',
+    domainDay: '2026-08-18',
+  });
+
+  await renderHook(() => useDeletePrivateMealLogMutation());
+  const deleteMutation = currentMutationOptions<typeof deleteCommand>();
+  deleteMutation.onSuccess?.({ logged_on: '2026-08-18' }, deleteCommand);
+
+  expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: foodEntriesQueryKey('user-1', '2026-08-18'),
+  });
+  expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ['calorie-tracking', 'food-entries-range', 'user-1', null],
+  });
+
+  mockQueryClient.invalidateQueries.mockClear();
+  const restoreCommand = createPrivateMealLogCommand({
+    accountId: 'user-1',
+    action: 'restore',
+    currentState: 'reversed',
+    mealLogId: 'meal-log-1',
+    operationId: 'operation-restore',
+    occurredAt: '2026-08-18T13:00:00.000Z',
+    domainDay: '2026-08-18',
+  });
+
+  await renderHook(() => useRestorePrivateMealLogMutation());
+  const restoreMutation = currentMutationOptions<typeof restoreCommand>();
+  restoreMutation.onSuccess?.({ logged_on: '2026-08-18' }, restoreCommand);
+
+  expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: foodEntriesQueryKey('user-1', '2026-08-18'),
+  });
+  expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ['calorie-tracking', 'food-entries-range', 'user-1', null],
+  });
+});
+
 it('fügt Ernährungseinträge mit Standardwerten hinzu und behandelt Fehler', async () => {
   const input: FoodEntryInput = {
     userId: 'user-1',
@@ -485,6 +534,37 @@ it('fügt Ernährungseinträge mit Standardwerten hinzu und behandelt Fehler', a
   );
   mockSingle.mockResolvedValueOnce({ data: null, error: { message: 'food insert failed' } });
   await expect(addFood.mutationFn(input)).rejects.toThrow('food insert failed');
+});
+
+it('gibt die optionale Meal-Log-ID im direkten Food-Entry-Pfad weiter', async () => {
+  const input: FoodEntryInput = {
+    userId: 'user-1',
+    loggedOn: '2026-08-18',
+    mealType: 'lunch',
+    name: 'Salat',
+    quantity: 1,
+    unit: 'portion',
+    kcal: 320,
+    proteinG: 12,
+    carbsG: 35,
+    fatG: 14,
+    childProfileId: null,
+    mealLogId: 'meal-log-1',
+  };
+
+  await createFoodEntry(input);
+
+  expect(mockInsert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      meal_log_id: 'meal-log-1',
+      child_profile_id: null,
+    }),
+  );
+
+  await expect(createFoodEntry({ ...input, childProfileId: 'child-1' })).rejects.toThrow(
+    'Meal-Log-ID darf kein Child Profile enthalten',
+  );
+  expect(mockInsert).toHaveBeenCalledTimes(1);
 });
 
 it('aktualisiert optionale Ernährungswerte und kann sie unverändert lassen', async () => {
