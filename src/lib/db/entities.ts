@@ -124,6 +124,8 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     columns: [
       'id',
       'operation_id',
+      'consume_operation_id',
+      'consume_action',
       'reversal_of',
       'household_id',
       'fridge_item_id',
@@ -382,7 +384,18 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     table: 'meal_plans',
     hasServerTombstone: true,
     householdScoped: true,
-    columns: ['id', 'household_id', 'name', 'week_start_date', 'created_by', 'created_at'],
+    columns: [
+      'id',
+      'household_id',
+      'name',
+      'week_start_date',
+      'completion_state',
+      'completion_id',
+      'completed_at',
+      'completion_revision',
+      'created_by',
+      'created_at',
+    ],
   },
   meal_plan_entries: {
     entity: 'meal_plan_entries',

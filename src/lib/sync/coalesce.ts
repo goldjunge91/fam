@@ -86,8 +86,10 @@ export function coalesce(entries: readonly OutboxEntry[]): CoalesceResult {
     if (
       entry.op === 'move' ||
       entry.op === 'adjust_quantity' ||
+      entry.op === 'delete_quantity' ||
       entry.op === 'correct_quantity' ||
       entry.op === 'reverse_quantity' ||
+      entry.op === 'restore_quantity' ||
       entry.op === 'split_open' ||
       entry.op === 'merge_undo_open'
     ) {

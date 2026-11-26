@@ -7,10 +7,21 @@ describe('local SQLite schema registry', () => {
     const tables = Object.values(localDrizzleSchema).map((table) => getTableConfig(table));
     const tableNames = tables.map(({ name }) => name);
 
-    expect(tables).toHaveLength(35);
-    expect(new Set(tableNames).size).toBe(35);
+    expect(tables).toHaveLength(41);
+    expect(new Set(tableNames).size).toBe(41);
     expect(tables.every(({ columns }) => columns.length > 0)).toBe(true);
-    for (const name of ['households', 'shopping_list_items', 'purchase_receipt_items', 'outbox']) {
+    for (const name of [
+      'households',
+      'shopping_list_items',
+      'shopping_runs',
+      'shopping_run_evidence',
+      'shopping_run_operations',
+      'recipe_publications',
+      'recipe_publication_evidence',
+      'recipe_publication_operations',
+      'purchase_receipt_items',
+      'outbox',
+    ]) {
       expect(tableNames).toContain(name);
     }
 

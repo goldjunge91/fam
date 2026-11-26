@@ -56,8 +56,10 @@ export type OutboxOp =
   | 'restore'
   | 'move'
   | 'adjust_quantity'
+  | 'delete_quantity'
   | 'correct_quantity'
   | 'reverse_quantity'
+  | 'restore_quantity'
   | 'split_open'
   | 'merge_undo_open';
 

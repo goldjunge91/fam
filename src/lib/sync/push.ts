@@ -446,8 +446,10 @@ async function applyOnePush(
   }
   if (
     entry.op === 'adjust_quantity' ||
+    entry.op === 'delete_quantity' ||
     entry.op === 'correct_quantity' ||
-    entry.op === 'reverse_quantity'
+    entry.op === 'reverse_quantity' ||
+    entry.op === 'restore_quantity'
   ) {
     return applyInventoryQuantityPush(db, supabase, entry, nowMs, currentAttempts, signal);
   }

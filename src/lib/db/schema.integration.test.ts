@@ -94,6 +94,19 @@ describe('lokales Schema', () => {
     });
   });
 
+  it('spiegelt serverautoritatives Completion im lokalen Meal-Plan', async () => {
+    const planColumns = (await columnsOf(db, 'meal_plans')).map((column) => column.name);
+
+    expect(planColumns).toEqual(
+      expect.arrayContaining([
+        'completion_state',
+        'completion_id',
+        'completed_at',
+        'completion_revision',
+      ]),
+    );
+  });
+
   it('legt die Inventory-Lifecycle-Spalten und das Transaktionsschema an', async () => {
     const itemColumns = (await columnsOf(db, 'fridge_items')).map((column) => column.name);
     expect(itemColumns).toEqual(
@@ -103,6 +116,8 @@ describe('lokales Schema', () => {
       expect.arrayContaining([
         'id',
         'operation_id',
+        'consume_operation_id',
+        'consume_action',
         'household_id',
         'fridge_item_id',
         'product_id',
@@ -123,6 +138,44 @@ describe('lokales Schema', () => {
     );
   });
 
+  it('trennt Consume-Provenienz von Delete und generischem out', async () => {
+    await expect(
+      db.runAsync(
+        `insert into transactions
+           (id, operation_id, consume_operation_id, consume_action, household_id, type, quantity, reason, updated_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          'tx-consume',
+          'operation-consume',
+          'consume-source',
+          'consume',
+          'household-1',
+          'out',
+          1000,
+          'consume',
+          0,
+        ],
+      ),
+    ).resolves.toEqual(expect.objectContaining({ changes: 1 }));
+
+    await expect(
+      db.runAsync(
+        `insert into transactions
+           (id, household_id, type, quantity, reason, updated_at)
+         values (?, ?, ?, ?, ?, ?)`,
+        ['tx-consume-without-source', 'household-1', 'out', 1000, 'consume', 0],
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      db.runAsync(
+        `insert into transactions
+           (id, household_id, type, quantity, reason, updated_at)
+         values (?, ?, ?, ?, ?, ?)`,
+        ['tx-delete', 'household-1', 'out', 1000, 'delete', 0],
+      ),
+    ).resolves.toEqual(expect.objectContaining({ changes: 1 }));
+  });
   it('spiegelt Waivy-Rezeptmetadaten und optionale Zutaten lokal', async () => {
     expect((await columnsOf(db, 'recipes')).map(({ name }) => name)).toEqual(
       expect.arrayContaining([
