@@ -30,7 +30,10 @@ from (
       'recipe_templates',
       'recipe_template_items',
       'recipe_template_steps',
-      'recipe_template_components'
+      'recipe_template_components',
+      'gamification_source_definitions',
+      'gamification_xp_rules',
+      'gamification_achievement_definitions'
     )
 ) counts
 where cnt > 0;

@@ -978,3 +978,79 @@ on conflict (id) do nothing;
 -- sind die gleichnamigen Rezeptbilder in `assets/rezepte`.
 update public.recipe_templates
 set cover_image_path = format('templates/%s.jpg', id);
+
+-- ============================================================
+-- Gamification-Vertraege
+-- Versionierte Definitionen bleiben nach dem Seed unveraendert. Neue Regeln
+-- erhalten eine neue Version und veraendern keine historischen Projektionen.
+insert into public.gamification_source_definitions
+  (id, source_type, scope_type, version, completion_id_kind)
+values
+  ('10000000-0000-4000-8000-000000000001', 'cooking_session_completed', 'household', 1, 'client_uuid'),
+  ('10000000-0000-4000-8000-000000000002', 'shopping_run_completed', 'household', 1, 'client_uuid'),
+  ('10000000-0000-4000-8000-000000000003', 'meal_plan_completed', 'household', 1, 'server_uuid'),
+  ('10000000-0000-4000-8000-000000000004', 'inventory_consumed', 'household', 1, 'client_uuid'),
+  ('10000000-0000-4000-8000-000000000005', 'recipe_contributed', 'household', 1, 'client_uuid'),
+  ('10000000-0000-4000-8000-000000000006', 'private_meal_log_saved', 'account', 1, 'client_uuid')
+on conflict (source_type, version) do nothing;
+
+insert into public.gamification_xp_rules
+  (id, rule_id, rule_version, awarded_xp, allowed_source_types)
+values
+  (
+    '20000000-0000-4000-8000-000000000001',
+    'source-outcome-xp',
+    1,
+    10,
+    ARRAY[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'recipe_contributed',
+      'private_meal_log_saved'
+    ]::text[]
+  )
+on conflict (rule_id, rule_version) do nothing;
+
+insert into public.gamification_achievement_definitions
+  (id, definition_id, definition_version, threshold, unit, allowed_source_types)
+values
+  (
+    '30000000-0000-4000-8000-000000000001',
+    'first-outcome',
+    1,
+    1,
+    'active_outcomes',
+    ARRAY[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'recipe_contributed',
+      'private_meal_log_saved'
+    ]::text[]
+  ),
+  (
+    '30000000-0000-4000-8000-000000000002',
+    'household-helper-10',
+    1,
+    10,
+    'active_personal_contributions',
+    ARRAY[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'recipe_contributed'
+    ]::text[]
+  ),
+  (
+    '30000000-0000-4000-8000-000000000003',
+    'meal-logger-7',
+    1,
+    7,
+    'active_meal_logs',
+    ARRAY['private_meal_log_saved']::text[]
+  )
+on conflict (definition_id, definition_version) do nothing;
