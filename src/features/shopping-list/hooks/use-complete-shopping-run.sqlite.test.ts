@@ -1,3 +1,7 @@
+import {
+  applyShoppingRunCounteraction,
+  findShoppingRunForItems,
+} from '@/features/shopping-list/domain-logik/shopping-run';
 import { useCompleteShoppingRun } from '@/features/shopping-list/hooks/use-complete-shopping-run';
 import type { LocalShoppingItem } from '@/features/shopping-list/hooks/use-shopping-list';
 import type { TransferItem } from '@/features/shopping-list/sheets/complete-run-sheet';
@@ -61,6 +65,9 @@ const SNAPSHOT_TABLES = [
   'fridge_items',
   'transactions',
   'shopping_history',
+  'shopping_runs',
+  'shopping_run_evidence',
+  'shopping_run_operations',
   'outbox',
   'outbox_history',
 ] as const;
@@ -102,46 +109,51 @@ async function snapshotDatabase(db: TestDatabase): Promise<DatabaseSnapshot> {
     fridge_items: rows[1],
     transactions: rows[2],
     shopping_history: rows[3],
-    outbox: rows[4],
-    outbox_history: rows[5],
+    shopping_runs: rows[4],
+    shopping_run_evidence: rows[5],
+    shopping_run_operations: rows[6],
+    outbox: rows[7],
+    outbox_history: rows[8],
   };
 }
 
 async function seedCheckedItems(db: TestDatabase): Promise<void> {
-  for (const item of SOURCE_ITEMS) {
-    await db.runAsync(
-      `insert into shopping_list_items
-        (id, household_id, product_id, name, quantity, unit, package_size, package_size_unit,
-         category_id, category_source, category_classifier_version, sort_index, store_id,
-         price_estimate, recipe_names, checked_at, checked_by, added_by, created_at,
-         updated_at, deleted_at, _dirty)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        item.id,
-        item.household_id,
-        item.product_id,
-        item.name,
-        item.quantity,
-        item.unit,
-        item.package_size,
-        item.package_size_unit,
-        item.category_id,
-        item.category_source,
-        item.category_classifier_version,
-        item.sort_index,
-        item.store_id,
-        item.price_estimate,
-        JSON.stringify(item.recipe_names),
-        item.checked_at,
-        item.checked_by,
-        'user-1',
-        item.created_at,
-        Date.parse(item.updated_at),
-        null,
-        0,
-      ],
-    );
-  }
+  for (const item of SOURCE_ITEMS) await seedShoppingItem(db, item);
+}
+
+async function seedShoppingItem(db: TestDatabase, item: LocalShoppingItem): Promise<void> {
+  await db.runAsync(
+    `insert into shopping_list_items
+      (id, household_id, product_id, name, quantity, unit, package_size, package_size_unit,
+       category_id, category_source, category_classifier_version, sort_index, store_id,
+       price_estimate, recipe_names, checked_at, checked_by, added_by, created_at,
+       updated_at, deleted_at, _dirty)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      item.id,
+      item.household_id,
+      item.product_id,
+      item.name,
+      item.quantity,
+      item.unit,
+      item.package_size,
+      item.package_size_unit,
+      item.category_id,
+      item.category_source,
+      item.category_classifier_version,
+      item.sort_index,
+      item.store_id,
+      item.price_estimate,
+      JSON.stringify(item.recipe_names),
+      item.checked_at,
+      item.checked_by,
+      'user-1',
+      item.created_at,
+      Date.parse(item.updated_at),
+      null,
+      0,
+    ],
+  );
 }
 
 function MutationCapture(): CompleteMutation {
@@ -181,6 +193,33 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
 
     expect(getDatabase).not.toHaveBeenCalled();
     expect(await snapshotDatabase(db)).toEqual(before);
+  });
+
+  it('erzeugt für einen leeren Run keinen Outcome', async () => {
+    const before = await snapshotDatabase(db);
+
+    await MutationCapture()({
+      householdId: 'hh-1',
+      userId: 'user-1',
+      checkedItems: [],
+      transfers: [],
+    });
+
+    expect(await snapshotDatabase(db)).toEqual(before);
+    expect(mockUuidCounter).toBe(0);
+  });
+
+  it('writes Source Evidence only after all inventory transfer legs exist', async () => {
+    await db.execAsync(`
+      create trigger require_inventory_before_shopping_run
+      before insert on shopping_runs
+      when (select count(*) from fridge_items) < 2
+      begin select raise(abort, 'inventory transfer must precede source evidence'); end
+    `);
+
+    await MutationCapture()(VALID_INPUT);
+
+    expect(await db.getAllAsync('select id from shopping_run_evidence')).toHaveLength(2);
   });
 
   it.each([
@@ -233,10 +272,63 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
       { type: 'in', quantity: 2000 },
     ]);
     expect(
-      await db.getAllAsync('select item_name, quantity from shopping_history order by item_name'),
+      await db.getAllAsync('select id, shopping_run_id from shopping_history order by item_name'),
     ).toEqual([
-      { item_name: 'Brot', quantity: 1 },
-      { item_name: 'Milch', quantity: 2 },
+      { id: 'generated-5', shopping_run_id: 'generated-1' },
+      { id: 'generated-9', shopping_run_id: 'generated-1' },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select id, household_id, state, transfer_leg_count, inventory_item_count from shopping_runs',
+      ),
+    ).toEqual([
+      {
+        id: 'generated-1',
+        household_id: 'hh-1',
+        state: 'active',
+        transfer_leg_count: 2,
+        inventory_item_count: 2,
+      },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select shopping_run_id, shopping_item_id, inventory_item_id, state from shopping_run_evidence order by shopping_item_id',
+      ),
+    ).toEqual([
+      {
+        shopping_run_id: 'generated-1',
+        shopping_item_id: 'item-1',
+        inventory_item_id: 'generated-3',
+        state: 'active',
+      },
+      {
+        shopping_run_id: 'generated-1',
+        shopping_item_id: 'item-2',
+        inventory_item_id: 'generated-7',
+        state: 'active',
+      },
+    ]);
+    // Jede Transfer-Leg-Transaktion ist genau einmal über die Run-Evidence abgedeckt.
+    expect(
+      await db.getAllAsync(
+        'select transfer_leg_id from shopping_run_evidence order by transfer_leg_id',
+      ),
+    ).toEqual(
+      (await db.getAllAsync<{ id: string }>('select id from transactions order by id')).map(
+        ({ id }) => ({ transfer_leg_id: id }),
+      ),
+    );
+    expect(
+      await db.getAllAsync(
+        'select id, shopping_run_id, action, resulting_state from shopping_run_operations',
+      ),
+    ).toEqual([
+      {
+        id: 'generated-2',
+        shopping_run_id: 'generated-1',
+        action: 'complete',
+        resulting_state: 'active',
+      },
     ]);
     expect(
       await db.getAllAsync(
@@ -258,6 +350,181 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from outbox_history order by id')).toHaveLength(6);
   });
 
+  it('behält bei einem Retry nach verlorener Antwort denselben Run und Outcome', async () => {
+    await MutationCapture()(VALID_INPUT);
+    const uuidCountAfterFirstCommit = mockUuidCounter;
+    await MutationCapture()(VALID_INPUT);
+
+    expect(mockUuidCounter).toBe(uuidCountAfterFirstCommit);
+    expect(await db.getAllAsync('select id, completion_operation_id from shopping_runs')).toEqual([
+      { id: 'generated-1', completion_operation_id: 'generated-2' },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select shopping_run_id, count(*) as count from shopping_run_evidence group by shopping_run_id',
+      ),
+    ).toEqual([{ shopping_run_id: 'generated-1', count: 2 }]);
+    expect(
+      await db.getAllAsync(
+        'select shopping_run_id, action, count(*) as count from shopping_run_operations group by shopping_run_id, action',
+      ),
+    ).toEqual([{ shopping_run_id: 'generated-1', action: 'complete', count: 1 }]);
+    expect(await db.getAllAsync('select id from shopping_history order by id')).toHaveLength(2);
+  });
+
+  it('rekonstruiert keinen Run aus einer reinen Item-Historie', async () => {
+    await db.runAsync(
+      `insert into shopping_history
+        (id, household_id, completed_by, completed_at, item_name, quantity, unit,
+         category_id, category_source, category_classifier_version, product_id,
+         location_kind, expiry_date, shopping_run_id, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'history-only-1',
+        'hh-1',
+        'user-1',
+        '2026-11-04T10:00:00.000Z',
+        'Brot',
+        1,
+        'piece',
+        'bakery',
+        'name_fallback',
+        '2026-08-22',
+        null,
+        'pantry',
+        null,
+        'history-only-run',
+        '2026-11-04T10:00:00.000Z',
+      ],
+    );
+
+    expect(await findShoppingRunForItems(db, 'hh-1', ['item-1'])).toBeNull();
+    expect(await db.getAllAsync('select id from shopping_runs')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_run_evidence')).toEqual([]);
+  });
+
+  it('erzeugt beim Abhaken und Abwählen von Artikeln keinen Outcome', async () => {
+    // Checkbox-Wechsel schreiben nur den Listenstate. Erst ein atomarer
+    // Transfer darf Run, Evidence und Operation erzeugen.
+    const checkedAt = '2026-11-04T11:00:00.000Z';
+    await db.runAsync(
+      `update shopping_list_items
+          set checked_at = null, checked_by = null, updated_at = ?
+        where household_id = 'hh-1'`,
+      [Date.parse(checkedAt)],
+    );
+    await db.runAsync(
+      `update shopping_list_items
+          set checked_at = ?, checked_by = 'user-1', updated_at = ?
+        where household_id = 'hh-1'`,
+      [checkedAt, Date.parse(checkedAt)],
+    );
+
+    expect(await db.getAllAsync('select id from shopping_runs')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_run_evidence')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_run_operations')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_history')).toEqual([]);
+  });
+
+  it('reverses and restores the same persisted Shopping Run source', async () => {
+    await MutationCapture()(VALID_INPUT);
+
+    const reversed = await applyShoppingRunCounteraction(db, {
+      shoppingRunId: 'generated-1',
+      householdId: 'hh-1',
+      action: 'reverse',
+      operationId: 'reverse-operation-1',
+      createdAt: '2026-11-04T10:05:00.000Z',
+      actorAccountId: 'user-1',
+    });
+    expect(reversed.source.sourceCompletionId).toBe('generated-1');
+
+    expect(await db.getAllAsync('select id, state from shopping_runs')).toEqual([
+      { id: 'generated-1', state: 'reversed' },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select shopping_run_id, state, operation_id from shopping_run_evidence order by shopping_item_id',
+      ),
+    ).toEqual([
+      { shopping_run_id: 'generated-1', state: 'reversed', operation_id: 'reverse-operation-1' },
+      { shopping_run_id: 'generated-1', state: 'reversed', operation_id: 'reverse-operation-1' },
+    ]);
+
+    const retriedReverse = await applyShoppingRunCounteraction(db, {
+      shoppingRunId: 'generated-1',
+      householdId: 'hh-1',
+      action: 'reverse',
+      operationId: 'reverse-operation-1',
+      createdAt: '2026-11-04T10:05:00.000Z',
+      actorAccountId: 'user-1',
+    });
+    expect(retriedReverse.operationId).toBe('reverse-operation-1');
+    expect(await db.getAllAsync('select id from shopping_run_operations')).toHaveLength(2);
+
+    const restored = await applyShoppingRunCounteraction(db, {
+      shoppingRunId: 'generated-1',
+      householdId: 'hh-1',
+      action: 'restore',
+      operationId: 'restore-operation-1',
+      createdAt: '2026-11-04T10:06:00.000Z',
+      actorAccountId: 'user-1',
+    });
+    expect(restored.source.logicalSourceKey).toBe(reversed.source.logicalSourceKey);
+    expect(await db.getAllAsync('select id, state from shopping_runs')).toEqual([
+      { id: 'generated-1', state: 'active' },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select action, resulting_state from shopping_run_operations order by rowid',
+      ),
+    ).toEqual([
+      { action: 'complete', resulting_state: 'active' },
+      { action: 'reverse', resulting_state: 'reversed' },
+      { action: 'restore', resulting_state: 'active' },
+    ]);
+    // Complete, Reversal und Restoration bleiben eine logische Quelle.
+    expect(
+      await db.getAllAsync('select distinct logical_source_key from shopping_run_operations'),
+    ).toEqual([{ logical_source_key: 'household:hh-1:shopping_run_completed:generated-1' }]);
+  });
+
+  it('erzeugt für eine spätere Einkaufssitzung eine neue Run-ID', async () => {
+    await MutationCapture()(VALID_INPUT);
+
+    const laterItem = createCheckedItem({
+      id: 'item-3',
+      name: 'Äpfel',
+      category_id: 'produce',
+      sort_index: 2,
+    });
+    await seedShoppingItem(db, laterItem);
+    await MutationCapture()({
+      householdId: 'hh-1',
+      userId: 'user-1',
+      checkedItems: [laterItem],
+      transfers: [createTransfer(laterItem)],
+    });
+
+    expect(await db.getAllAsync('select id, state from shopping_runs order by rowid')).toEqual([
+      { id: 'generated-1', state: 'active' },
+      { id: 'generated-11', state: 'active' },
+    ]);
+    expect(
+      await db.getAllAsync('select id, shopping_run_id from shopping_history order by rowid'),
+    ).toEqual([
+      { id: 'generated-5', shopping_run_id: 'generated-1' },
+      { id: 'generated-9', shopping_run_id: 'generated-1' },
+      { id: 'generated-15', shopping_run_id: 'generated-11' },
+    ]);
+    await expect(findShoppingRunForItems(db, 'hh-1', ['item-1', 'item-2'])).resolves.toMatchObject({
+      shoppingRunId: 'generated-1',
+    });
+    await expect(findShoppingRunForItems(db, 'hh-1', ['item-3'])).resolves.toMatchObject({
+      shoppingRunId: 'generated-11',
+    });
+  });
+
   it('serializes simultaneous identical completions without creating duplicates', async () => {
     const mutation = MutationCapture();
 
@@ -266,6 +533,16 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from fridge_items')).toHaveLength(2);
     expect(await db.getAllAsync('select id from transactions')).toHaveLength(2);
     expect(await db.getAllAsync('select id from shopping_history')).toHaveLength(2);
+    expect(await db.getAllAsync('select id from shopping_runs')).toEqual([{ id: 'generated-1' }]);
+    expect(await db.getAllAsync('select id from shopping_run_evidence')).toHaveLength(2);
+    expect(await db.getAllAsync('select id from shopping_run_operations')).toEqual([
+      { id: 'generated-2' },
+    ]);
+    expect(
+      await db.getAllAsync(
+        'select shopping_run_id, count(*) as count from shopping_history group by shopping_run_id',
+      ),
+    ).toEqual([{ shopping_run_id: 'generated-1', count: 2 }]);
     expect(
       await db.getAllAsync(
         'select id from shopping_list_items where deleted_at is not null order by id',
@@ -273,6 +550,26 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     ).toEqual([{ id: 'item-1' }, { id: 'item-2' }]);
     expect(await db.getAllAsync('select id from outbox')).toHaveLength(6);
     expect(await db.getAllAsync('select id from outbox_history')).toHaveLength(6);
+    // Parallele Geräte behalten genau einen Logical Source Key für denselben Run.
+    expect(
+      await db.getAllAsync('select distinct logical_source_key from shopping_run_evidence'),
+    ).toEqual([{ logical_source_key: 'household:hh-1:shopping_run_completed:generated-1' }]);
+    expect(
+      await db.getAllAsync('select distinct logical_source_key from shopping_run_operations'),
+    ).toEqual([{ logical_source_key: 'household:hh-1:shopping_run_completed:generated-1' }]);
+  });
+
+  it('erzeugt für eine unabhängige negative Lagerbewegung keinen Shopping-Run', async () => {
+    await db.runAsync(
+      `insert into transactions
+         (id, household_id, type, quantity, updated_at)
+       values (?, ?, ?, ?, ?)`,
+      ['tx-generic-out', 'hh-1', 'out', 1000, 0],
+    );
+
+    expect(await db.getAllAsync('select id from shopping_runs')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_run_evidence')).toEqual([]);
+    expect(await db.getAllAsync('select id from shopping_run_operations')).toEqual([]);
   });
 });
 

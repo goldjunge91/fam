@@ -1,8 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
-import { celebrate } from '@/features/gamification/celebration';
-import { recordActivity } from '@/features/gamification/streak';
 import { useStorageLocations } from '@/features/inventory/use-storage-locations';
+import {
+  createShoppingRunEvidenceRows,
+  createShoppingRunIdentity,
+  createShoppingRunOperationRecord,
+  createShoppingRunRecord,
+  createShoppingRunSourceCommand,
+  findShoppingRunForItems,
+  persistShoppingRunCompletion,
+  type ShoppingRunEvidenceInput,
+} from '@/features/shopping-list/domain-logik/shopping-run';
 import type { Database } from '@/lib/database.types';
 import { getDatabase } from '@/lib/db/local-client';
 import {
@@ -176,7 +184,6 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
       const db = await getDatabase();
       const now = new Date().toISOString();
       const nowMs = Date.now();
-      let committed = false;
 
       // Lagerort-ID per kind nachschlagen
       function getLocationId(kind: string): string | null {
@@ -202,8 +209,11 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           throw new Error('Mindestens ein Einkaufsartikel ist nicht mehr verfügbar.');
         }
 
-        if (sources.every(({ deleted_at }) => deleted_at !== null)) {
+        const allSourcesDeleted = sources.every(({ deleted_at }) => deleted_at !== null);
+        if (allSourcesDeleted) {
           // Ein erneuter Aufruf nach erfolgreichem Commit darf keine Zugänge erzeugen.
+          // Die persistierte Run-Evidence bleibt der Retry-Anker.
+          await findShoppingRunForItems(txn, input.householdId, sourceIds);
           return;
         }
 
@@ -213,11 +223,14 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           throw new Error('Die abgehakten Artikel haben sich während des Abschlusses geändert.');
         }
 
+        const identity = createShoppingRunIdentity(() => Crypto.randomUUID());
         const historyRows: Array<{
           id: string;
           item: ShoppingRunSource;
           transfer: TransferItem;
+          shoppingRunId: string;
         }> = [];
+        const evidenceInputs: ShoppingRunEvidenceInput[] = [];
         const transferMutations: EnqueueMutationInput[] = [];
         const sourceMutations: EnqueueMutationInput[] = [];
 
@@ -301,6 +314,8 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
                 reason: null,
                 previous_expiry_date: null,
                 notes: null,
+                consume_action: null,
+                consume_operation_id: null,
                 undone: false,
                 created_at: now,
               },
@@ -309,7 +324,24 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           );
 
           const historyId = Crypto.randomUUID();
-          historyRows.push({ id: historyId, item, transfer });
+          const evidenceId = Crypto.randomUUID();
+          historyRows.push({
+            id: historyId,
+            item,
+            transfer,
+            shoppingRunId: identity.shoppingRunId,
+          });
+          evidenceInputs.push({
+            evidenceId,
+            transferLegId: transactionId,
+            shoppingItemId: item.id,
+            inventoryItemId: id,
+            transactionId,
+            quantity: quantityUnits,
+            unit: normUnit,
+            locationKind: transfer.locationKind,
+            expiryDate: transfer.expiryDate,
+          });
 
           sourceMutations.push({
             entity: 'shopping_list_items',
@@ -342,13 +374,56 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           });
         }
 
-        for (const { id, item, transfer } of historyRows) {
+        const sourceCommand = createShoppingRunSourceCommand({
+          action: 'complete',
+          currentState: 'absent',
+          householdId: input.householdId,
+          shoppingRunId: identity.shoppingRunId,
+          operationId: identity.operationId,
+          occurredAt: now,
+          domainDay: now.slice(0, 10),
+          evidenceIds: evidenceInputs.map(({ evidenceId }) => evidenceId),
+          transferLegIds: evidenceInputs.map(({ transferLegId }) => transferLegId),
+          inventoryItemIds: evidenceInputs.map(({ inventoryItemId }) => inventoryItemId),
+          actorAccountId: input.userId,
+          createdAt: now,
+        });
+        const evidence = createShoppingRunEvidenceRows({
+          command: sourceCommand,
+          evidence: evidenceInputs,
+        });
+        const record = createShoppingRunRecord({
+          command: sourceCommand,
+          actorUserId: input.userId,
+          transferLegCount: evidenceInputs.length,
+          inventoryItemCount: evidenceInputs.length,
+          createdAt: now,
+          updatedAt: now,
+        });
+        const operation = createShoppingRunOperationRecord({
+          command: sourceCommand,
+          evidenceIds: evidence.map(({ evidenceId }) => evidenceId),
+          transferLegCount: evidence.length,
+          inventoryItemCount: evidence.length,
+        });
+        // Source Evidence is written only after every Inventory Item and ledger leg
+        // exists in this transaction. A later failure still rolls back the whole run.
+        for (const mutation of transferMutations) await append(mutation);
+
+        await persistShoppingRunCompletion(txn, {
+          record,
+          command: sourceCommand,
+          evidence,
+          operation,
+        });
+
+        for (const { id, item, transfer, shoppingRunId } of historyRows) {
           await txn.runAsync(
             `insert into shopping_history
                (id, household_id, completed_by, completed_at, item_name, quantity, unit,
                 category_id, category_source, category_classifier_version,
-                product_id, location_kind, expiry_date, created_at)
-             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                product_id, location_kind, expiry_date, shopping_run_id, created_at)
+             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               id,
               input.householdId,
@@ -363,26 +438,14 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
               item.product_id,
               transfer.locationKind,
               transfer.expiryDate,
+              shoppingRunId,
               now,
             ],
           );
         }
 
-        for (const mutation of transferMutations) await append(mutation);
         for (const mutation of sourceMutations) await append(mutation);
-        committed = true;
       });
-
-      if (committed) {
-        try {
-          const result = recordActivity();
-          if (result.milestone) {
-            celebrate(`🔥 ${result.count} Tage Streak!`);
-          }
-        } catch {
-          // Optionale Gamification darf einen bestätigten Einkaufsabschluss nicht fehlschlagen lassen.
-        }
-      }
     },
 
     onSuccess: (_, variables) => {
