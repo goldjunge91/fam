@@ -236,7 +236,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** Kann nach `fam-fgbx` und der vorgelagerten Backend-/Command-Grenze in einer Source-Welle laufen.
   - **Risiko:** Root-first-Saves können Teilbeiträge fälschlich belohnen.
 
-  - [ ] 6.1 Publication ID, vollständige Evidence, Withdraw und Restore verdrahten
+  - [x] 6.1 Publication ID, vollständige Evidence, Withdraw und Restore verdrahten
     - Erzeuge die Recipe Publication ID vor dem ersten finalen Save-Versuch.
     - Prüfe Titel, aktive Component, gültiges aktives Item und aktiven Preparation Step.
     - Schreibe Root und abhängige Datensätze atomar als vollständige Publication Evidence.
