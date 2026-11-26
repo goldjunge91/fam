@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { getDatabase } from '@/lib/db/local-client';
 import { enqueueMutation } from '@/lib/db/outbox';
+import type { SqlDatabase } from '@/lib/db/types';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import {
   type CustomIngredient,
@@ -11,6 +12,13 @@ import {
   customTitleSchema,
   parseCustomIngredients,
 } from './domain/custom-ingredients';
+import {
+  createMealPlanCompletionCommand,
+  type MealPlanCompletionAction,
+  type MealPlanCompletionCommand,
+  type MealPlanCompletionCommandInput,
+  setMealPlanCompletion,
+} from './meal-plan-command';
 import { addDays, defaultWeekPlanName, previousWeekStart } from './week';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
@@ -21,6 +29,10 @@ export type MealPlan = {
   household_id: string;
   name: string;
   week_start_date: string;
+  completion_state: 'open' | 'completed';
+  completion_id: string | null;
+  completed_at: string | null;
+  completion_revision: number;
 };
 
 export type MealPlanEntry = {
@@ -53,6 +65,56 @@ function nowStamp() {
   return { iso: new Date().toISOString(), ms: Date.now() };
 }
 
+export const MEAL_PLAN_REOPEN_REQUIRED_ERROR =
+  'Abgeschlossener Meal Plan muss zuerst geoeffnet werden';
+
+async function assertMealPlanEditable(
+  db: SqlDatabase,
+  mealPlanId: string,
+  householdId: string,
+): Promise<void> {
+  const plan = await db.getFirstAsync<{ completion_state: string }>(
+    `select completion_state
+     from meal_plans
+     where id = ? and household_id = ? and deleted_at is null
+     limit 1`,
+    [mealPlanId, householdId],
+  );
+  if (plan?.completion_state === 'completed') {
+    throw new Error(MEAL_PLAN_REOPEN_REQUIRED_ERROR);
+  }
+}
+
+async function applyMealPlanCompletionLocally(
+  db: SqlDatabase,
+  result: {
+    meal_plan_id: string;
+    completion_id: string;
+    completion_state: 'open' | 'completed';
+    completed_at: string | null;
+    completion_revision: number;
+    updated_at: string;
+  },
+): Promise<void> {
+  const updatedAt = Date.parse(result.updated_at);
+  if (!Number.isFinite(updatedAt)) return;
+
+  await db.runAsync(
+    `update meal_plans
+     set completion_state = ?, completion_id = ?, completed_at = ?,
+         completion_revision = ?, updated_at = ?
+     where id = ?`,
+    [
+      result.completion_state,
+      result.completion_id,
+      result.completed_at,
+      result.completion_revision,
+      updatedAt,
+      result.meal_plan_id,
+    ],
+  );
+}
+
 // ------------------------------------------------------------------- Queries
 
 export function useMealPlan(householdId: string | undefined, weekStartDate: string) {
@@ -62,7 +124,8 @@ export function useMealPlan(householdId: string | undefined, weekStartDate: stri
       if (!householdId) return null;
       const db = await getDatabase();
       const row = await db.getFirstAsync<MealPlan>(
-        `select id, household_id, name, week_start_date
+        `select id, household_id, name, week_start_date,
+                completion_state, completion_id, completed_at, completion_revision
          from meal_plans
          where household_id = ? and week_start_date = ? and deleted_at is null
          limit 1`,
@@ -145,7 +208,8 @@ export function useEnsureMealPlanMutation() {
     }): Promise<MealPlan> => {
       const db = await getDatabase();
       const existing = await db.getFirstAsync<MealPlan>(
-        `select id, household_id, name, week_start_date
+        `select id, household_id, name, week_start_date,
+                completion_state, completion_id, completed_at, completion_revision
          from meal_plans
          where household_id = ? and week_start_date = ? and deleted_at is null
          limit 1`,
@@ -187,7 +251,16 @@ export function useEnsureMealPlanMutation() {
           ),
       });
 
-      return { id, household_id: input.household_id, name, week_start_date: input.week_start_date };
+      return {
+        id,
+        household_id: input.household_id,
+        name,
+        week_start_date: input.week_start_date,
+        completion_state: 'open',
+        completion_id: null,
+        completed_at: null,
+        completion_revision: 0,
+      };
     },
     onSuccess: (plan) => {
       queryClient.invalidateQueries({
@@ -196,6 +269,89 @@ export function useEnsureMealPlanMutation() {
       queryClient.invalidateQueries({ queryKey: ['sync-status'] });
     },
   });
+}
+
+export type MealPlanCompletionInput = MealPlanCompletionCommandInput;
+type MealPlanCompletionMutationInput =
+  | MealPlanCompletionInput
+  | Omit<MealPlanCompletionInput, 'action'>;
+
+const mealPlanCompletionCommandCache = new WeakMap<
+  object,
+  Map<MealPlanCompletionAction, MealPlanCompletionCommand>
+>();
+
+function getMealPlanCompletionCommand(
+  input: MealPlanCompletionMutationInput,
+  action: MealPlanCompletionAction,
+): MealPlanCompletionCommand {
+  let commands = mealPlanCompletionCommandCache.get(input);
+  if (!commands) {
+    commands = new Map();
+    mealPlanCompletionCommandCache.set(input, commands);
+  }
+
+  const existing = commands.get(action);
+  if (existing) return existing;
+
+  const command = createMealPlanCompletionCommand({ ...input, action });
+  commands.set(action, command);
+  return command;
+}
+
+function clearMealPlanCompletionCommand(input: MealPlanCompletionMutationInput): void {
+  mealPlanCompletionCommandCache.delete(input);
+}
+
+function invalidateMealPlanCompletionQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  result: { household_id: string; meal_plan_id: string; week_start_date: string },
+) {
+  queryClient.invalidateQueries({
+    queryKey: ['meal-plan', result.household_id, result.week_start_date],
+  });
+  queryClient.invalidateQueries({ queryKey: ['meal-plan-entries', result.meal_plan_id] });
+  queryClient.invalidateQueries({ queryKey: ['meal-plan-entries-range'] });
+  queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+}
+
+function useMealPlanCompletionActionMutation(action?: MealPlanCompletionAction) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (input: MealPlanCompletionMutationInput) => {
+      const selectedAction = action ?? ('action' in input ? input.action : undefined);
+      if (!selectedAction) {
+        throw new Error('Eine Meal-Plan-Completion-Aktion fehlt.');
+      }
+
+      const result = await setMealPlanCompletion(
+        getMealPlanCompletionCommand(input, selectedAction),
+      );
+      const db = await getDatabase();
+      await applyMealPlanCompletionLocally(db, result);
+      return result;
+    },
+    onSuccess: (result) => invalidateMealPlanCompletionQueries(queryClient, result),
+    onSettled: (_result, _error, input) => clearMealPlanCompletionCommand(input),
+  });
+}
+
+export function useMealPlanCompletionMutation() {
+  return useMealPlanCompletionActionMutation();
+}
+
+export function useCompleteMealPlanMutation() {
+  return useMealPlanCompletionActionMutation('complete');
+}
+
+export function useReopenMealPlanMutation() {
+  return useMealPlanCompletionActionMutation('reopen');
+}
+
+export function useRecompleteMealPlanMutation() {
+  return useMealPlanCompletionActionMutation('recomplete');
 }
 
 type EntryInputBase = {
@@ -236,6 +392,7 @@ export function useAddEntryMutation() {
     networkMode: 'always',
     mutationFn: async (input: EntryInput) => {
       const db = await getDatabase();
+      await assertMealPlanEditable(db, input.meal_plan_id, input.household_id);
       const id = Crypto.randomUUID();
       const { iso, ms } = nowStamp();
       const content = entryContent(input);
@@ -304,6 +461,7 @@ export function useUpdateEntryMutation() {
       }
 
       const db = await getDatabase();
+      await assertMealPlanEditable(db, input.meal_plan_id, input.household_id);
       const { iso, ms } = nowStamp();
       const changes =
         'custom_title' in input
@@ -365,6 +523,7 @@ export function useDeleteEntryMutation() {
     networkMode: 'always',
     mutationFn: async (input: { id: string; meal_plan_id: string; household_id: string }) => {
       const db = await getDatabase();
+      await assertMealPlanEditable(db, input.meal_plan_id, input.household_id);
       const { iso, ms } = nowStamp();
 
       await enqueueMutation(db, {
@@ -413,6 +572,8 @@ export function useReuseLastWeekMutation() {
         [input.household_id, lastWeekStart],
       );
       if (!lastPlan) return { copied: 0 };
+
+      await assertMealPlanEditable(db, input.target_meal_plan_id, input.household_id);
 
       const lastEntries = await db.getAllAsync<{
         recipe_id: string | null;
