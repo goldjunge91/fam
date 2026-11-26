@@ -156,6 +156,113 @@ export const recipeStepIngredients = sqliteTable(
   ],
 );
 
+export const recipePublications = sqliteTable(
+  'recipe_publications',
+  {
+    id: text('id').notNull(),
+    recipeId: text('recipe_id').notNull(),
+    householdId: text('household_id').notNull(),
+    actorAccountId: text('actor_account_id'),
+    sourceType: text('source_type').notNull().default('recipe_contributed'),
+    completionOperationId: text('completion_operation_id').notNull(),
+    lastOperationId: text('last_operation_id').notNull(),
+    state: text('state').notNull(),
+    sourceRevision: integer('source_revision').notNull().default(0),
+    logicalSourceKey: text('logical_source_key').notNull().default(''),
+    payloadDigest: text('payload_digest').notNull().default(''),
+    projectionState: text('projection_state').notNull().default('projection_pending'),
+    timezoneRevision: integer('timezone_revision').notNull().default(1),
+    occurredAt: text('occurred_at').notNull(),
+    domainDay: text('domain_day').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    uniqueIndex('recipe_publications_completion_operation_idx').on(table.completionOperationId),
+    check('recipe_publications_source_type_check', sql`${table.sourceType} = 'recipe_contributed'`),
+    check('recipe_publications_state_check', sql`${table.state} in ('active', 'reversed')`),
+    check('recipe_publications_source_revision_check', sql`${table.sourceRevision} >= 0`),
+    check(
+      'recipe_publications_projection_state_check',
+      sql`${table.projectionState} in ('projection_pending', 'projection_confirmed', 'projection_failed')`,
+    ),
+    check('recipe_publications_timezone_revision_check', sql`${table.timezoneRevision} > 0`),
+    index('recipe_publications_household_idx').on(table.householdId, table.updatedAt, table.id),
+  ],
+);
+
+export const recipePublicationEvidence = sqliteTable(
+  'recipe_publication_evidence',
+  {
+    id: text('id').notNull(),
+    publicationId: text('publication_id').notNull(),
+    recipeId: text('recipe_id').notNull(),
+    householdId: text('household_id').notNull(),
+    actorAccountId: text('actor_account_id'),
+    title: text('title').notNull(),
+    componentIds: text('component_ids').notNull(),
+    itemIds: text('item_ids').notNull(),
+    stepIds: text('step_ids').notNull(),
+    snapshot: text('snapshot').notNull(),
+    sourceType: text('source_type').notNull().default('recipe_contributed'),
+    logicalSourceKey: text('logical_source_key').notNull(),
+    payloadDigest: text('payload_digest').notNull(),
+    operationId: text('operation_id').notNull(),
+    state: text('state').notNull(),
+    occurredAt: text('occurred_at').notNull(),
+    domainDay: text('domain_day').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    uniqueIndex('recipe_publication_evidence_publication_idx').on(table.publicationId),
+    check(
+      'recipe_publication_evidence_source_type_check',
+      sql`${table.sourceType} = 'recipe_contributed'`,
+    ),
+    check('recipe_publication_evidence_state_check', sql`${table.state} in ('active', 'reversed')`),
+    index('recipe_publication_evidence_household_idx').on(
+      table.householdId,
+      table.publicationId,
+      table.id,
+    ),
+  ],
+);
+
+export const recipePublicationOperations = sqliteTable(
+  'recipe_publication_operations',
+  {
+    id: text('id').notNull(),
+    publicationId: text('publication_id').notNull(),
+    recipeId: text('recipe_id').notNull(),
+    householdId: text('household_id').notNull(),
+    action: text('action').notNull(),
+    resultingState: text('resulting_state').notNull(),
+    logicalSourceKey: text('logical_source_key').notNull(),
+    payloadDigest: text('payload_digest').notNull(),
+    evidenceId: text('evidence_id').notNull(),
+    occurredAt: text('occurred_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      'recipe_publication_operations_action_check',
+      sql`${table.action} in ('complete', 'reverse', 'restore')`,
+    ),
+    check(
+      'recipe_publication_operations_state_check',
+      sql`${table.resultingState} in ('active', 'reversed')`,
+    ),
+    index('recipe_publication_operations_publication_idx').on(
+      table.publicationId,
+      table.createdAt,
+      table.id,
+    ),
+  ],
+);
+
 export const localRecipePreferences = sqliteTable(
   'local_recipe_preferences',
   {

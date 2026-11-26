@@ -33,6 +33,10 @@ import m0029 from './20261108083750_gigantic_gambit/migration.sql';
 import m0030 from './20261108085548_peaceful_iron_lad/migration.sql';
 import m0031 from './20261108233625_far_gamma_corps/migration.sql';
 import m0032 from './20261115192113_steep_stature/migration.sql';
+import m0033 from './20261124085401_purple_sebastian_shaw/migration.sql';
+import m0034 from './20261124085532_supreme_bedlam/migration.sql';
+import m0035 from './20261124091544_big_omega_red/migration.sql';
+import m0036 from './20261124092724_ambiguous_redwing/migration.sql';
 
   export default {
     migrations: {
@@ -68,6 +72,10 @@ import m0032 from './20261115192113_steep_stature/migration.sql';
 "20261108083750_gigantic_gambit": m0029,
 "20261108085548_peaceful_iron_lad": m0030,
 "20261108233625_far_gamma_corps": m0031,
-"20261115192113_steep_stature": m0032
+"20261115192113_steep_stature": m0032,
+"20261124085401_purple_sebastian_shaw": m0033,
+"20261124085532_supreme_bedlam": m0034,
+"20261124091544_big_omega_red": m0035,
+"20261124092724_ambiguous_redwing": m0036
 }
   }

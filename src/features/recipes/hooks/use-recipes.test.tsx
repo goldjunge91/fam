@@ -9,6 +9,7 @@ import {
   useRecipes,
   useUpdateRecipeMutation,
 } from '@/features/recipes/hooks/use-recipes';
+import type { EnqueueMutationInput } from '@/lib/db/outbox';
 import { enqueueMutation } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
@@ -16,6 +17,8 @@ import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 const mockDbRunAsync = jest.fn().mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
 const mockDbGetAllAsync = jest.fn().mockResolvedValue([]);
 const mockDbGetFirstAsync = jest.fn().mockResolvedValue(null);
+const mockEnqueueMutationSteps = jest.fn();
+const mockEnqueuedSteps: EnqueueMutationInput[] = [];
 
 jest.mock('@/lib/analytics', () => ({ trackAnalyticsEvent: jest.fn() }));
 
@@ -29,6 +32,12 @@ jest.mock('@/lib/db/local-client', () => ({
 
 jest.mock('@/lib/db/outbox', () => ({
   enqueueMutation: jest.fn().mockResolvedValue(undefined),
+  enqueueMutationStepsInExclusiveTransaction: (
+    ...args: [
+      unknown,
+      (txn: SqlDatabase, append: (input: EnqueueMutationInput) => Promise<void>) => Promise<void>,
+    ]
+  ) => mockEnqueueMutationSteps(...args),
 }));
 
 jest.mock('@/lib/sync/mirror-write', () => ({
@@ -47,6 +56,27 @@ describe('use-recipes mutations', () => {
     onlineManager.setOnline(true);
     mockDbGetAllAsync.mockResolvedValue([]);
     mockDbGetFirstAsync.mockResolvedValue(null);
+    mockEnqueuedSteps.length = 0;
+    mockEnqueueMutationSteps.mockImplementation(
+      async (
+        _db: SqlDatabase,
+        build: (
+          txn: SqlDatabase,
+          append: (input: EnqueueMutationInput) => Promise<void>,
+        ) => Promise<void>,
+      ) => {
+        await build(
+          {
+            getAllAsync: (...args: unknown[]) => mockDbGetAllAsync(...args),
+            getFirstAsync: (...args: unknown[]) => mockDbGetFirstAsync(...args),
+          } as SqlDatabase,
+          async (input) => {
+            mockEnqueuedSteps.push(input);
+            await input.applyLocally({} as SqlDatabase);
+          },
+        );
+      },
+    );
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
@@ -107,17 +137,8 @@ describe('use-recipes mutations', () => {
     // Erst nach diesem sichtbaren Hook-Zustand ist die Mutation vollstaendig abgeschlossen.
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(enqueueMutation).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        entity: 'recipes',
-        entityId: 'rec-1',
-      }),
-    );
-
-    for (const [, mutation] of jest.mocked(enqueueMutation).mock.calls) {
-      await mutation.applyLocally({} as SqlDatabase);
-    }
+    expect(mockEnqueueMutationSteps).toHaveBeenCalledTimes(1);
+    expect(mockEnqueuedSteps.map(({ entity }) => entity)).toEqual(['recipes']);
     expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
       expect.anything(),
       'recipes',
@@ -485,16 +506,13 @@ describe('use-recipes mutations', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(jest.mocked(enqueueMutation).mock.calls.map(([, input]) => input.entity)).toEqual([
+    expect(mockEnqueuedSteps.map(({ entity }) => entity)).toEqual([
       'recipe_step_ingredients',
       'recipe_steps',
       'recipe_component_items',
       'recipe_components',
       'recipes',
     ]);
-    for (const [, mutation] of jest.mocked(enqueueMutation).mock.calls) {
-      await mutation.applyLocally({} as SqlDatabase);
-    }
     expect(applyLocalMirrorWrite).toHaveBeenCalledTimes(5);
   });
 });

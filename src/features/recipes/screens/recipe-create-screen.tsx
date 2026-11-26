@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -46,6 +46,12 @@ import {
   UNKNOWN_INGREDIENT_MAPPING,
 } from '../domain/ingredient-mapping';
 import {
+  createRecipePublicationIdentity,
+  isCompleteRecipePublication,
+  type RecipePublicationIdentity,
+  type RecipePublicationSnapshotInput,
+} from '../domain/recipe-publication';
+import {
   useAddComponentMutation,
   useAddItemMutation,
   useDeleteComponentMutation,
@@ -65,8 +71,10 @@ import {
 } from '../hooks/use-recipe-steps';
 import {
   type ProductRow,
+  type RecipeAggregateMutationInput,
   useAddRecipeMutation,
   useRecipeDetail,
+  useSaveRecipePublicationMutation,
   useUpdateRecipeMutation,
 } from '../hooks/use-recipes';
 import { RecipeWizardStepBasics } from '../wizard/recipe-wizard-step-basics';
@@ -206,6 +214,7 @@ export function RecipeCreateScreen() {
 
   const { data } = useRecipeDetail(id);
   const addRecipe = useAddRecipeMutation();
+  const saveRecipePublication = useSaveRecipePublicationMutation();
   const updateRecipe = useUpdateRecipeMutation();
   const addComponent = useAddComponentMutation();
   const updateComponent = useUpdateComponentMutation();
@@ -260,6 +269,8 @@ export function RecipeCreateScreen() {
   const [wizardSteps, setWizardSteps] = useState<WizardStepItem[]>([newWizardStep()]);
   const [importedDraft, setImportedDraft] = useState<RecipeImportDraftRecord | null>(null);
   const [showOriginalText, setShowOriginalText] = useState(false);
+  const publicationIdentityRef = useRef<RecipePublicationIdentity | null>(null);
+  const newRecipeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -602,6 +613,13 @@ export function RecipeCreateScreen() {
     hashtagsInput,
   }: RecipeFormValues) {
     if (!householdId || !userId) return;
+    let publicationIdentity: RecipePublicationIdentity | null = null;
+    if (!isEditing) {
+      if (publicationIdentityRef.current === null) {
+        publicationIdentityRef.current = createRecipePublicationIdentity(() => Crypto.randomUUID());
+      }
+      publicationIdentity = publicationIdentityRef.current;
+    }
     try {
       const db = await getDatabase();
       const resolvedItemsByComponent = new Map<string, ResolvedIngredient[]>();
@@ -747,18 +765,273 @@ export function RecipeCreateScreen() {
         default_servings: defaultServings,
       };
 
-      const newRecipeId = isEditing
-        ? data.recipe.id
-        : (
-            await addRecipe.mutateAsync({
-              household_id: householdId,
-              title: title.trim(),
-              created_by: userId,
-              ...metadata,
-            })
-          ).id;
-
+      let newRecipeId: string;
+      if (isEditing) {
+        newRecipeId = data.recipe.id;
+      } else {
+        if (newRecipeIdRef.current === null) newRecipeIdRef.current = Crypto.randomUUID();
+        newRecipeId = newRecipeIdRef.current;
+      }
       let coverPath = existingCoverPath;
+      const publicationCandidate: RecipePublicationSnapshotInput | null =
+        !isEditing && publicationIdentity
+          ? {
+              recipeId: newRecipeId,
+              householdId,
+              actorAccountId: userId,
+              title: title.trim(),
+              instructions: metadata.instructions,
+              components: components.map((component) => ({
+                id: component.id,
+                name: component.title,
+              })),
+              items: components.flatMap((component) =>
+                (resolvedItemsByComponent.get(component.id) ?? []).map((item) => ({
+                  id: item.existingItemId ?? item.sourceItemId,
+                  componentId: component.id,
+                  productId: item.productId ?? item.product?.productId ?? null,
+                  quantity: item.quantity,
+                  unit: item.unit,
+                })),
+              ),
+              steps: wizardSteps
+                .filter((step) => step.text.trim().length > 0)
+                .map((step) => ({ id: step.id, text: step.text, timerMinutes: step.timerMinutes })),
+            }
+          : null;
+
+      if (
+        publicationIdentity &&
+        publicationCandidate &&
+        isCompleteRecipePublication(publicationCandidate)
+      ) {
+        if (localCoverUri) {
+          coverPath = await uploadRecipeCoverImage(localCoverUri, householdId, newRecipeId);
+          await queryClient.invalidateQueries({ queryKey: ['RecipeCover', coverPath] });
+        }
+
+        const mutations: RecipeAggregateMutationInput[] = [];
+        const recipeRow = {
+          id: newRecipeId,
+          household_id: householdId,
+          title: title.trim(),
+          instructions: metadata.instructions,
+          cover_image_path: coverPath,
+          prep_time_minutes: null,
+          cook_time_minutes: metadata.cook_time_minutes,
+          storage_instructions: null,
+          reheating_instructions: null,
+          cheap_tips: [],
+          substitutions: [],
+          crispiness_level: null,
+          air_fryer_time_minutes: null,
+          air_fryer_temperature_f: null,
+          variant_group: null,
+          variant_type: null,
+          dorm_friendly: null,
+          meal_prep_friendly: null,
+          why_cheap: null,
+          healthier_tips: [],
+          batch_prep_tips: [],
+          optional_add_ins: [],
+          difficulty: metadata.difficulty,
+          dish_types: metadata.dish_types,
+          dietary_tags: metadata.dietary_tags,
+          hashtags: metadata.hashtags,
+          default_servings: metadata.default_servings,
+          created_by: userId,
+        };
+        mutations.push({
+          entity: 'recipes',
+          entityId: newRecipeId,
+          op: 'insert',
+          payload: recipeRow,
+        });
+
+        const publicationComponents: Array<RecipePublicationSnapshotInput['components'][number]> =
+          [];
+        const publicationItems: Array<RecipePublicationSnapshotInput['items'][number]> = [];
+        const localToRealItemId = new Map<string, string>();
+
+        for (const component of components) {
+          const resolvedItems = resolvedItemsByComponent.get(component.id) ?? [];
+          if (resolvedItems.length === 0) continue;
+
+          const componentId = Crypto.randomUUID();
+          const totalGrams = resolvedItems.reduce((sum, item) => sum + (item.grams ?? 0), 0);
+          mutations.push({
+            entity: 'recipe_components',
+            entityId: componentId,
+            op: 'insert',
+            payload: {
+              id: componentId,
+              recipe_id: newRecipeId,
+              household_id: householdId,
+              name: component.title.trim(),
+              serving_grams: totalGrams > 0 ? totalGrams : null,
+            },
+          });
+          publicationComponents.push({ id: componentId, name: component.title.trim() });
+
+          for (const resolved of resolvedItems) {
+            const source = component.items.find((item) => item.id === resolved.sourceItemId);
+            if (!source) continue;
+            const productId =
+              resolved.productId ??
+              (resolved.product
+                ? await persistOffProductIfNeeded(resolved.product, userId, addProduct)
+                : null);
+            const itemId = Crypto.randomUUID();
+            const ingredientSource = resolved.ingredientSource;
+            mutations.push({
+              entity: 'recipe_component_items',
+              entityId: itemId,
+              op: 'insert',
+              payload: {
+                id: itemId,
+                component_id: componentId,
+                recipe_id: newRecipeId,
+                household_id: householdId,
+                product_id: productId,
+                sub_component_id: null,
+                grams: resolved.grams,
+                quantity: resolved.quantity,
+                unit: resolved.unit,
+                optional: false,
+                note: null,
+                source_text: resolved.sourceText,
+                ingredient_source_type: ingredientSource?.source ?? null,
+                ingredient_source_id: ingredientSource?.sourceId ?? null,
+                ingredient_source_url: ingredientSource?.sourceUrl ?? null,
+                ingredient_source_version: ingredientSource?.sourceVersion ?? null,
+                ingredient_source_license: ingredientSource?.license ?? null,
+                ingredient_mapping: resolved.ingredientMapping,
+              },
+            });
+            localToRealItemId.set(resolved.sourceItemId, itemId);
+            publicationItems.push({
+              id: itemId,
+              componentId,
+              productId,
+              subComponentId: null,
+              quantity: resolved.quantity,
+              unit: resolved.unit,
+            });
+          }
+        }
+
+        const publicationSteps: Array<RecipePublicationSnapshotInput['steps'][number]> = [];
+        for (const [position, step] of wizardSteps
+          .filter((candidate) => candidate.text.trim().length > 0)
+          .entries()) {
+          const stepId = Crypto.randomUUID();
+          mutations.push({
+            entity: 'recipe_steps',
+            entityId: stepId,
+            op: 'insert',
+            payload: {
+              id: stepId,
+              recipe_id: newRecipeId,
+              household_id: householdId,
+              position,
+              text: step.text.trim(),
+              image_path: null,
+              timer_minutes: step.timerMinutes,
+            },
+          });
+          publicationSteps.push({
+            id: stepId,
+            text: step.text.trim(),
+            timerMinutes: step.timerMinutes,
+          });
+
+          if (step.localImageUris.length > MAX_RECIPE_STEP_IMAGES) {
+            throw new Error('Ein Rezeptschritt darf höchstens drei Bilder enthalten.');
+          }
+          for (const [imagePosition, uri] of step.localImageUris.entries()) {
+            const imageId = Crypto.randomUUID();
+            const storagePath = await uploadRecipeStepImage(uri, householdId, stepId, imageId);
+            await queryClient.invalidateQueries({ queryKey: ['RecipeStepImage', storagePath] });
+            mutations.push({
+              entity: 'recipe_step_images',
+              entityId: imageId,
+              op: 'insert',
+              payload: {
+                id: imageId,
+                step_id: stepId,
+                recipe_id: newRecipeId,
+                household_id: householdId,
+                storage_path: storagePath,
+                position: imagePosition,
+              },
+            });
+          }
+
+          for (const localItemId of step.ingredientIds) {
+            const realItemId = localToRealItemId.get(localItemId);
+            if (!realItemId) continue;
+            const linkId = Crypto.randomUUID();
+            mutations.push({
+              entity: 'recipe_step_ingredients',
+              entityId: linkId,
+              op: 'insert',
+              payload: {
+                id: linkId,
+                step_id: stepId,
+                item_id: realItemId,
+                household_id: householdId,
+              },
+            });
+          }
+        }
+
+        const publicationSnapshot: RecipePublicationSnapshotInput = {
+          recipeId: newRecipeId,
+          householdId,
+          actorAccountId: userId,
+          title: title.trim(),
+          instructions: metadata.instructions,
+          components: publicationComponents,
+          items: publicationItems,
+          steps: publicationSteps,
+        };
+        if (!isCompleteRecipePublication(publicationSnapshot)) {
+          throw new Error(
+            'Die vollständige Recipe-Publication-Evidence konnte nicht erstellt werden.',
+          );
+        }
+
+        await saveRecipePublication.mutateAsync({
+          recipeId: newRecipeId,
+          householdId,
+          mutations,
+          publication: {
+            identity: publicationIdentity,
+            snapshot: publicationSnapshot,
+            actorAccountId: userId,
+          },
+        });
+        trackAnalyticsEvent('recipe.create.completed');
+        if (importDraftId && userId) {
+          await completeRecipeImportDraft(userId, importDraftId, newRecipeId).catch(
+            () => undefined,
+          );
+        }
+        router.replace({ pathname: '/recipe/[id]', params: { id: newRecipeId } });
+        return;
+      }
+
+      if (!isEditing) {
+        newRecipeId = (
+          await addRecipe.mutateAsync({
+            household_id: householdId,
+            title: title.trim(),
+            created_by: userId,
+            ...metadata,
+          })
+        ).id;
+      }
+
       if (localCoverUri) {
         coverPath = await uploadRecipeCoverImage(localCoverUri, householdId, newRecipeId);
         await queryClient.invalidateQueries({ queryKey: ['RecipeCover', coverPath] });

@@ -7,6 +7,12 @@ import { RecipeCreateScreen } from '@/features/recipes/screens/recipe-create-scr
 
 const mockCreateRecipeMutateAsync = jest.fn().mockResolvedValue({ id: 'rec-1' });
 const mockUpdateRecipeMutateAsync = jest.fn().mockResolvedValue(undefined);
+const mockSaveRecipePublicationMutateAsync = jest.fn().mockResolvedValue({
+  recipeId: 'rec-1',
+  publicationId: 'publication-1',
+  operationId: 'operation-1',
+  contributed: true,
+});
 const mockAddComponentMutateAsync = jest.fn().mockResolvedValue({ id: 'component-1' });
 const mockUpdateComponentMutateAsync = jest.fn().mockResolvedValue(undefined);
 const mockAddItemMutateAsync = jest.fn().mockResolvedValue({ id: 'item-1' });
@@ -18,6 +24,11 @@ const mockSaveStepsMutateAsync = jest.fn().mockResolvedValue(undefined);
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 const mockCompleteRecipeImportDraft = jest.fn();
+let mockUuidCounter = 0;
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `recipe-screen-id-${++mockUuidCounter}`,
+}));
 
 let mockRecipeData: unknown = null;
 let mockParams: { id?: string; importDraftId?: string } = {};
@@ -50,6 +61,7 @@ jest.mock('@/features/recipe-import/data/recipe-import-storage', () => ({
 jest.mock('@/features/recipes/hooks/use-recipes', () => ({
   useRecipeDetail: () => ({ data: mockRecipeData, isLoading: false }),
   useAddRecipeMutation: () => ({ mutateAsync: mockCreateRecipeMutateAsync }),
+  useSaveRecipePublicationMutation: () => ({ mutateAsync: mockSaveRecipePublicationMutateAsync }),
   useUpdateRecipeMutation: () => ({ mutateAsync: mockUpdateRecipeMutateAsync }),
 }));
 
@@ -180,6 +192,13 @@ describe('RecipeCreateScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUuidCounter = 0;
+    mockSaveRecipePublicationMutateAsync.mockResolvedValue({
+      recipeId: 'rec-1',
+      publicationId: 'publication-1',
+      operationId: 'operation-1',
+      contributed: true,
+    });
     mockRecipeData = null;
     mockParams = {};
     mockLoadRecipeImportDrafts.mockResolvedValue([]);
@@ -496,35 +515,32 @@ describe('RecipeCreateScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
 
-    await waitFor(() => expect(mockCreateRecipeMutateAsync).toHaveBeenCalledTimes(1));
-    expect(mockAddComponentMutateAsync).toHaveBeenCalledWith(
+    await waitFor(() => expect(mockSaveRecipePublicationMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockCreateRecipeMutateAsync).not.toHaveBeenCalled();
+    const saveInput = mockSaveRecipePublicationMutateAsync.mock.calls[0]?.[0];
+    expect(saveInput).toEqual(
       expect.objectContaining({
-        recipe_id: 'rec-1',
-        household_id: 'hh-1',
-        name: 'Zutaten',
-        serving_grams: 100_000,
+        householdId: 'hh-1',
+        publication: expect.objectContaining({
+          snapshot: expect.objectContaining({
+            title: 'Tomatensuppe',
+            instructions: null,
+            components: [expect.objectContaining({ name: 'Zutaten' })],
+            items: [expect.objectContaining({ productId: 'product-1', quantity: 100, unit: 'kg' })],
+            steps: [expect.objectContaining({ text: 'Tomate waschen' })],
+          }),
+        }),
       }),
     );
-    expect(mockAddItemMutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        component_id: 'component-1',
-        product_id: 'product-1',
-        grams: 100_000,
-        quantity: 100,
-        unit: 'kg',
-      }),
-    );
-    expect(mockAddStepMutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipe_id: 'rec-1',
-        household_id: 'hh-1',
-        position: 0,
-        text: 'Tomate waschen',
-      }),
-    );
+    expect(saveInput.mutations.map(({ entity }: { entity: string }) => entity)).toEqual([
+      'recipes',
+      'recipe_components',
+      'recipe_component_items',
+      'recipe_steps',
+    ]);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/recipe/[id]',
-      params: { id: 'rec-1' },
+      params: { id: saveInput.recipeId },
     });
   });
 

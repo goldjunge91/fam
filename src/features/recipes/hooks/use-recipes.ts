@@ -9,6 +9,14 @@ import {
   type ProductNutritionRow,
   type RecipeComponentRow,
 } from '@/features/recipes/domain/nutrition';
+import {
+  applyRecipePublicationCounteractionInTransaction,
+  createRecipePublicationSourceCommand,
+  isCompleteRecipePublication,
+  persistRecipePublicationCompletion,
+  type RecipePublicationIdentity,
+  type RecipePublicationSnapshotInput,
+} from '@/features/recipes/domain/recipe-publication';
 import type {
   RecipeComponent,
   RecipeComponentItem,
@@ -17,7 +25,12 @@ import type { RecipeStep, RecipeStepImage } from '@/features/recipes/hooks/use-r
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { parseJsonArray } from '@/lib/db/json-array';
 import { getDatabase } from '@/lib/db/local-client';
-import { enqueueMutation } from '@/lib/db/outbox';
+import {
+  type EnqueueMutationInput,
+  enqueueMutation,
+  enqueueMutationStepsInExclusiveTransaction,
+} from '@/lib/db/outbox';
+import type { SqlDatabase } from '@/lib/db/types';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import type { DietaryTag, Difficulty, DishType } from '../wizard/recipe-metadata-options';
 
@@ -192,6 +205,157 @@ type RecipeMetadataInput = {
 
 function nowStamp() {
   return { iso: new Date().toISOString(), ms: Date.now() };
+}
+
+export type RecipeAggregateEntity =
+  | 'recipes'
+  | 'recipe_components'
+  | 'recipe_component_items'
+  | 'recipe_steps'
+  | 'recipe_step_images'
+  | 'recipe_step_ingredients';
+
+export type RecipeAggregateMutationOperation = 'insert' | 'update' | 'delete' | 'restore';
+
+export type RecipeAggregateMutationInput = {
+  readonly entity: RecipeAggregateEntity;
+  readonly entityId: string;
+  readonly op: RecipeAggregateMutationOperation;
+  readonly payload: Record<string, unknown>;
+  readonly localPayload?: Record<string, unknown>;
+};
+
+export type RecipePublicationSaveInput = {
+  readonly recipeId: string;
+  readonly householdId: string;
+  readonly mutations: readonly RecipeAggregateMutationInput[];
+  readonly publication?: {
+    readonly identity: RecipePublicationIdentity;
+    readonly snapshot: RecipePublicationSnapshotInput;
+    readonly actorAccountId?: string | null;
+    readonly occurredAt?: string;
+    readonly domainDay?: string;
+  };
+};
+
+export type RecipePublicationSaveResult = {
+  readonly recipeId: string;
+  readonly publicationId: string | null;
+  readonly operationId: string | null;
+  readonly contributed: boolean;
+};
+
+function toRecipeOutboxMutation(
+  input: RecipeAggregateMutationInput,
+  iso: string,
+  nowMs: number,
+): EnqueueMutationInput {
+  const payload = { ...input.payload };
+  if (input.op === 'insert') payload.created_at ??= iso;
+  if (input.op === 'delete') payload.deleted_at ??= iso;
+  if (input.op !== 'restore') payload.updated_at ??= iso;
+  else payload.deleted_at = null;
+
+  const localPayload =
+    input.localPayload ??
+    (input.op === 'insert'
+      ? { ...payload, created_at: payload.created_at ?? iso }
+      : input.op === 'delete' || input.op === 'restore'
+        ? { id: input.entityId }
+        : payload);
+
+  return {
+    entity: input.entity,
+    entityId: input.entityId,
+    op: input.op,
+    payload,
+    applyLocally: (txn) => applyLocalMirrorWrite(txn, input.entity, input.op, localPayload, nowMs),
+  };
+}
+
+export async function saveRecipePublicationAggregate(
+  db: SqlDatabase,
+  input: RecipePublicationSaveInput,
+): Promise<RecipePublicationSaveResult> {
+  const { iso, ms } = nowStamp();
+  let result: RecipePublicationSaveResult = {
+    recipeId: input.recipeId,
+    publicationId: input.publication?.identity.publicationId ?? null,
+    operationId: input.publication?.identity.operationId ?? null,
+    contributed: false,
+  };
+
+  await enqueueMutationStepsInExclusiveTransaction(db, async (txn, append) => {
+    if (input.publication) {
+      const existing = await txn.getFirstAsync<{
+        id: string;
+        state: 'active' | 'reversed';
+        completion_operation_id: string;
+        occurred_at: string;
+        domain_day: string;
+      }>(
+        `select id, state, completion_operation_id, occurred_at, domain_day
+           from recipe_publications where id = ? and household_id = ?`,
+        [input.publication.identity.publicationId, input.householdId],
+      );
+      if (existing) {
+        if (!isCompleteRecipePublication(input.publication.snapshot)) {
+          throw new Error('operation_payload_mismatch');
+        }
+        const expectedCommand = createRecipePublicationSourceCommand({
+          action: 'complete',
+          currentState: 'absent',
+          identity: input.publication.identity,
+          snapshot: input.publication.snapshot,
+          occurredAt: existing.occurred_at,
+          domainDay: existing.domain_day,
+          createdAt: existing.occurred_at,
+          actorAccountId: input.publication.actorAccountId,
+        });
+        const storedEvidence = await txn.getFirstAsync<{ payload_digest: string }>(
+          `select payload_digest from recipe_publication_evidence where publication_id = ?`,
+          [existing.id],
+        );
+        if (!storedEvidence || storedEvidence.payload_digest !== expectedCommand.payloadDigest) {
+          throw new Error('operation_payload_mismatch');
+        }
+        result = {
+          ...result,
+          operationId: existing.completion_operation_id,
+          contributed: existing.state === 'active',
+        };
+        return;
+      }
+    }
+
+    for (const mutation of input.mutations) {
+      await append(toRecipeOutboxMutation(mutation, iso, ms));
+    }
+
+    if (!input.publication || !isCompleteRecipePublication(input.publication.snapshot)) return;
+
+    const occurredAt = input.publication.occurredAt ?? new Date().toISOString();
+    const command = createRecipePublicationSourceCommand({
+      action: 'complete',
+      currentState: 'absent',
+      identity: input.publication.identity,
+      snapshot: input.publication.snapshot,
+      occurredAt,
+      domainDay: input.publication.domainDay ?? occurredAt.slice(0, 10),
+      createdAt: iso,
+      actorAccountId: input.publication.actorAccountId,
+    });
+    await persistRecipePublicationCompletion(txn, {
+      command,
+      snapshot: input.publication.snapshot,
+      actorAccountId: input.publication.actorAccountId,
+      createdAt: iso,
+      updatedAt: iso,
+    });
+    result = { ...result, contributed: true };
+  });
+
+  return result;
 }
 
 // ------------------------------------------------------------------- Queries
@@ -386,6 +550,23 @@ export function useRecipeDetail(recipeId: string | undefined) {
 
 // ----------------------------------------------------------------- Mutations
 
+export function useSaveRecipePublicationMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (input: RecipePublicationSaveInput) => {
+      const db = await getDatabase();
+      return saveRecipePublicationAggregate(db, input);
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['recipes', variables.householdId] });
+      queryClient.invalidateQueries({ queryKey: ['recipe-detail', variables.recipeId] });
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+  });
+}
+
 export function useAddRecipeMutation() {
   const queryClient = useQueryClient();
 
@@ -556,122 +737,123 @@ export function useUpdateRecipeMutation() {
   });
 }
 
+type RecipeCounteractionMutationInput = {
+  readonly id: string;
+  readonly household_id: string;
+  readonly operation_id?: string;
+  readonly operationId?: string;
+};
+
+function operationIdForCounteraction(input: RecipeCounteractionMutationInput): string {
+  return input.operation_id ?? input.operationId ?? Crypto.randomUUID();
+}
+
+async function loadRecipeChildIds(db: SqlDatabase, recipeId: string, includeDeleted: boolean) {
+  const deletedClause = includeDeleted ? '' : ' and deleted_at is null';
+  const components = await db.getAllAsync<{ id: string }>(
+    `select id from recipe_components where recipe_id = ?${deletedClause}`,
+    [recipeId],
+  );
+  const items = await db.getAllAsync<{ id: string }>(
+    `select id from recipe_component_items where recipe_id = ?${deletedClause}`,
+    [recipeId],
+  );
+  const steps = await db.getAllAsync<{ id: string }>(
+    `select id from recipe_steps where recipe_id = ?${deletedClause}`,
+    [recipeId],
+  );
+  const stepIds = steps.map(({ id }) => id);
+  const stepIngredients =
+    stepIds.length === 0
+      ? []
+      : await db.getAllAsync<{ id: string }>(
+          `select id from recipe_step_ingredients
+             where step_id in (${stepIds.map(() => '?').join(', ')})${deletedClause}`,
+          stepIds,
+        );
+  const stepImages =
+    stepIds.length === 0
+      ? []
+      : await db.getAllAsync<{ id: string }>(
+          `select id from recipe_step_images
+             where step_id in (${stepIds.map(() => '?').join(', ')})${deletedClause}`,
+          stepIds,
+        );
+
+  return { components, items, steps, stepIngredients, stepImages };
+}
+
+async function appendRecipeCounteractionMutations(
+  append: (input: EnqueueMutationInput) => Promise<void>,
+  input: RecipeCounteractionMutationInput,
+  ids: Awaited<ReturnType<typeof loadRecipeChildIds>>,
+  operation: 'delete' | 'restore',
+  iso: string,
+  ms: number,
+): Promise<void> {
+  const entityIds: Array<{ entity: RecipeAggregateEntity; id: string }> = [
+    ...ids.stepIngredients.map(({ id }) => ({ entity: 'recipe_step_ingredients' as const, id })),
+    ...ids.stepImages.map(({ id }) => ({ entity: 'recipe_step_images' as const, id })),
+    ...ids.steps.map(({ id }) => ({ entity: 'recipe_steps' as const, id })),
+    ...ids.items.map(({ id }) => ({ entity: 'recipe_component_items' as const, id })),
+    ...ids.components.map(({ id }) => ({ entity: 'recipe_components' as const, id })),
+    { entity: 'recipes', id: input.id },
+  ];
+
+  for (const row of entityIds) {
+    await append({
+      entity: row.entity,
+      entityId: row.id,
+      op: operation,
+      payload: {
+        id: row.id,
+        household_id: input.household_id,
+        ...(operation === 'delete' ? { deleted_at: iso } : { deleted_at: null }),
+        updated_at: iso,
+      },
+      applyLocally: (txn) => applyLocalMirrorWrite(txn, row.entity, operation, { id: row.id }, ms),
+    });
+  }
+}
+
 export function useDeleteRecipeMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
     networkMode: 'always',
-    mutationFn: async (input: { id: string; household_id: string }) => {
+    mutationFn: async (input: RecipeCounteractionMutationInput) => {
+      const operationId = operationIdForCounteraction(input);
       const db = await getDatabase();
       const { iso, ms } = nowStamp();
 
-      // Soft-Delete kaskadiert nicht serverseitig (kein Hard-Delete, siehe
-      // Kommentar in 11_recipes.sql) — Komponenten und Positionen muessen hier
-      // einzeln als geloescht markiert werden, sonst blieben sie im Spiegel
-      // und in der UI eines anderen Mitglieds sichtbar haengen.
-      const components = await db.getAllAsync<{ id: string }>(
-        'select id from recipe_components where recipe_id = ? and deleted_at is null',
-        [input.id],
-      );
-      const items = await db.getAllAsync<{ id: string }>(
-        'select id from recipe_component_items where recipe_id = ? and deleted_at is null',
-        [input.id],
-      );
-      const steps = await db.getAllAsync<{ id: string }>(
-        'select id from recipe_steps where recipe_id = ? and deleted_at is null',
-        [input.id],
-      );
-      const stepIngredients =
-        steps.length > 0
-          ? await db.getAllAsync<{ id: string }>(
-              `select id from recipe_step_ingredients
-               where step_id in (${steps.map(() => '?').join(', ')}) and deleted_at is null`,
-              steps.map((s) => s.id),
+      await enqueueMutationStepsInExclusiveTransaction(db, async (txn, append) => {
+        const ids = await loadRecipeChildIds(txn, input.id, false);
+        const publication = await txn.getFirstAsync<{
+          id: string;
+          state: 'active' | 'reversed';
+        }>(`select id, state from recipe_publications where recipe_id = ? and household_id = ?`, [
+          input.id,
+          input.household_id,
+        ]);
+        const existingOperation = publication
+          ? await txn.getFirstAsync<{ id: string }>(
+              `select id from recipe_publication_operations
+                 where id = ? and publication_id = ?`,
+              [operationId, publication.id],
             )
-          : [];
+          : null;
 
-      for (const stepIngredient of stepIngredients) {
-        await enqueueMutation(db, {
-          entity: 'recipe_step_ingredients',
-          entityId: stepIngredient.id,
-          op: 'delete',
-          payload: {
-            id: stepIngredient.id,
-            household_id: input.household_id,
-            deleted_at: iso,
-            updated_at: iso,
-          },
-          applyLocally: (txn) =>
-            applyLocalMirrorWrite(
-              txn,
-              'recipe_step_ingredients',
-              'delete',
-              { id: stepIngredient.id },
-              ms,
-            ),
-        });
-      }
-
-      for (const step of steps) {
-        await enqueueMutation(db, {
-          entity: 'recipe_steps',
-          entityId: step.id,
-          op: 'delete',
-          payload: {
-            id: step.id,
-            household_id: input.household_id,
-            deleted_at: iso,
-            updated_at: iso,
-          },
-          applyLocally: (txn) =>
-            applyLocalMirrorWrite(txn, 'recipe_steps', 'delete', { id: step.id }, ms),
-        });
-      }
-
-      for (const item of items) {
-        await enqueueMutation(db, {
-          entity: 'recipe_component_items',
-          entityId: item.id,
-          op: 'delete',
-          payload: {
-            id: item.id,
-            household_id: input.household_id,
-            deleted_at: iso,
-            updated_at: iso,
-          },
-          applyLocally: (txn) =>
-            applyLocalMirrorWrite(txn, 'recipe_component_items', 'delete', { id: item.id }, ms),
-        });
-      }
-
-      for (const component of components) {
-        await enqueueMutation(db, {
-          entity: 'recipe_components',
-          entityId: component.id,
-          op: 'delete',
-          payload: {
-            id: component.id,
-            household_id: input.household_id,
-            deleted_at: iso,
-            updated_at: iso,
-          },
-          applyLocally: (txn) =>
-            applyLocalMirrorWrite(txn, 'recipe_components', 'delete', { id: component.id }, ms),
-        });
-      }
-
-      await enqueueMutation(db, {
-        entity: 'recipes',
-        entityId: input.id,
-        op: 'delete',
-        payload: {
-          id: input.id,
-          household_id: input.household_id,
-          deleted_at: iso,
-          updated_at: iso,
-        },
-        applyLocally: (txn) =>
-          applyLocalMirrorWrite(txn, 'recipes', 'delete', { id: input.id }, ms),
+        if (publication && (publication.state === 'active' || existingOperation)) {
+          await applyRecipePublicationCounteractionInTransaction(txn, {
+            publicationId: publication.id,
+            householdId: input.household_id,
+            action: 'reverse',
+            operationId,
+            createdAt: iso,
+          });
+          if (existingOperation) return;
+        }
+        await appendRecipeCounteractionMutations(append, input, ids, 'delete', iso, ms);
       });
 
       return input.id;
@@ -679,7 +861,62 @@ export function useDeleteRecipeMutation() {
     onSuccess: (_, variables) => {
       trackAnalyticsEvent('recipe.delete.completed');
       queryClient.invalidateQueries({ queryKey: ['recipes', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['recipe-detail', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['sync-status'] });
     },
   });
+}
+
+export function useRestoreRecipeMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (input: RecipeCounteractionMutationInput) => {
+      const operationId = operationIdForCounteraction(input);
+      const db = await getDatabase();
+      const { iso, ms } = nowStamp();
+
+      await enqueueMutationStepsInExclusiveTransaction(db, async (txn, append) => {
+        const ids = await loadRecipeChildIds(txn, input.id, true);
+        const publication = await txn.getFirstAsync<{
+          id: string;
+          state: 'active' | 'reversed';
+        }>(`select id, state from recipe_publications where recipe_id = ? and household_id = ?`, [
+          input.id,
+          input.household_id,
+        ]);
+        const existingOperation = publication
+          ? await txn.getFirstAsync<{ id: string }>(
+              `select id from recipe_publication_operations
+                 where id = ? and publication_id = ?`,
+              [operationId, publication.id],
+            )
+          : null;
+
+        if (publication && (publication.state === 'reversed' || existingOperation)) {
+          await applyRecipePublicationCounteractionInTransaction(txn, {
+            publicationId: publication.id,
+            householdId: input.household_id,
+            action: 'restore',
+            operationId,
+            createdAt: iso,
+          });
+          if (existingOperation) return;
+        }
+        await appendRecipeCounteractionMutations(append, input, ids, 'restore', iso, ms);
+      });
+
+      return input.id;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['recipes', variables.household_id] });
+      queryClient.invalidateQueries({ queryKey: ['recipe-detail', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+  });
+}
+
+export function useRepublishRecipeMutation() {
+  return useRestoreRecipeMutation();
 }
