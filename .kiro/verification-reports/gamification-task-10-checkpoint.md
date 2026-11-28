@@ -121,6 +121,16 @@ Household Progress. Diese Tabellen entstehen in Tasks 13 bis 17 und werden dort 
 Risikoentscheidung: Source Evidence (Sync-Klasse) ist nicht vollständig belegt. Nach der
 Regel in tasks.md 10 darf kein Projection- oder UI-Schritt beginnen. Der Marker bleibt `[-]`.
 
+## Nachtrag 2026-11-28 (Marker-Auflösung)
+
+Die fünf oben genannten Pfade sind bewusst nie entstanden. Die Abdeckung läuft über die
+Property-Suites `supabase/tests/gamification-property-*.test.sql` (17 Dateien),
+`src/lib/sync/gamification-convergence.integration.test.ts`,
+`src/lib/sync/gamification-lifecycle-sync.integration.test.ts` und
+`supabase/tests/gamification-source-rls.test.sql` (55/55). Der Task-10-Marker wurde mit
+dem Property-Bogen auf `[x]` gesetzt. Details: unabhängiger Implementierungsreview vom
+2026-11-28, Abschnitte 5 und 11 (`gamification-implementation-independent-review.md`).
+
 ## Hash-Manifest (SHA-256)
 
 ```

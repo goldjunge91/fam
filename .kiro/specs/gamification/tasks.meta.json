@@ -1,5 +1,153 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+  "1": {
+    "task": "1.2",
+    "file": "src/features/gamification/domain/source-identity-property.test.ts",
+    "runner": "jest",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "2": {
+    "task": "11.3",
+    "file": "supabase/tests/gamification-property-02-source-revision.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "3": {
+    "task": "11.4",
+    "file": "supabase/tests/gamification-property-03-participation-isolation.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "4": {
+    "task": "11.5",
+    "file": "supabase/tests/gamification-property-04-evidence-boundary.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "5": {
+    "task": "11.6",
+    "file": "supabase/tests/gamification-property-05-source-counteractions.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "6": {
+    "task": "13.2",
+    "file": "supabase/tests/gamification-property-06-contribution-privacy.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "7": {
+    "task": "13.3",
+    "file": "supabase/tests/gamification-property-07-xp-ledger.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "8": {
+    "task": "13.4",
+    "file": "supabase/tests/gamification-property-08-achievement-thresholds.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "9": {
+    "task": "15.3",
+    "file": "supabase/tests/gamification-property-09-private-challenge.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "10": {
+    "task": "15.4",
+    "file": "supabase/tests/gamification-property-10-household-challenge.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "11": {
+    "task": "15.5",
+    "file": "supabase/tests/gamification-property-11-household-progress.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "12": {
+    "task": "14.2",
+    "file": "supabase/tests/gamification-property-12-active-days-dedupe.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "13": {
+    "task": "14.3",
+    "file": "supabase/tests/gamification-property-13-protection.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "14": {
+    "task": "16.3",
+    "file": "supabase/tests/gamification-property-14-legacy-migration.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "15": {
+    "task": "16.4",
+    "file": "src/lib/storage/installation-feedback-store.test.ts",
+    "runner": "jest",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "16": {
+    "task": "8.3",
+    "file": "supabase/tests/gamification-source-rls.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "17": {
+    "task": "17.3",
+    "file": "supabase/tests/gamification-property-17-lifecycle-retention.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "18": {
+    "task": "12.3",
+    "file": "src/lib/sync/gamification-convergence.integration.test.ts",
+    "runner": "jest-integration",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "19": {
+    "task": "11.7",
+    "file": "supabase/tests/gamification-property-19-timezone-versions.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "20": {
+    "task": "18.3",
+    "file": "supabase/tests/gamification-property-20-excluded-sources.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "21": {
+    "task": "12.4",
+    "file": "supabase/tests/gamification-property-21-reconciliation.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  }
+},
   "executionHistory": {
     "1.1 Source Types, Logical Source Keys und Operationen als TypeScript-Vertrag anlegen": [
       {

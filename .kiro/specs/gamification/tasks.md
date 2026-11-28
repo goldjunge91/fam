@@ -372,7 +372,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Risikoentscheidung:** Bei fehlender Source Evidence oder RLS darf kein Projection- oder UI-Schritt beginnen.
   - **Abhängigkeit:** 2.2, 3.2, 4.2, 5.2, 6.2, 7.2, 8.3 und 9.3.
 
-- [ ] 11. Autoritative Commands, Participation und Zeitversionen implementieren
+- [x] 11. Autoritative Commands, Participation und Zeitversionen implementieren
   - Dieser Schritt entscheidet serverseitig über Idempotenz, Revisionen, Participation und Domain Days.
   - **Ownership-Korrektur:** `fam-2j83` ist die einzige generische Command-/Participation-/Timezone-Grenze. Source-Handler und Registry/Sync bleiben außerhalb.
   - **Voraussetzung:** Task 10.
@@ -453,7 +453,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für die reine Tagesberechnung.
     - **Abhängigkeit:** 11.2.
 
-- [ ] 12. Outbox, Push, Pull, Realtime und Reconciliation implementieren
+- [x] 12. Outbox, Push, Pull, Realtime und Reconciliation implementieren
   - Dieser Schritt verbindet lokale Evidence mit dem autoritativen Backend und entfernt vorläufige Abweichungen.
   - **Voraussetzung:** Tasks 9, 10 und 11.
   - **Parallelisierbarkeit:** 12.1 und 12.2 sind getrennte Module. Die Konvergenztests folgen beiden.
@@ -508,7 +508,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Reconciler.
     - **Abhängigkeit:** 12.2.
 
-- [ ] 13. Personal Contributions, XP und Achievements implementieren
+- [x] 13. Personal Contributions, XP und Achievements implementieren
   - Dieser Schritt faltet bestätigte eigene Outcomes in private accountweite Fortschritte.
   - **Voraussetzung:** Tasks 11 und 12.
   - **Parallelisierbarkeit:** Kann nach Task 12 parallel zu Task 14 beginnen. Task 15 benötigt die Projection-Verträge.
@@ -556,7 +556,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 13.1.
 
-- [ ] 14. Personal Active Days, Streaks und Protection implementieren
+- [x] 14. Personal Active Days, Streaks und Protection implementieren
   - Dieser Schritt berechnet accountweite Tagesfolgen nur aus bestätigten persönlichen Quellen.
   - **Voraussetzung:** Tasks 11 bis 13.
   - **Parallelisierbarkeit:** 14.1 kann nach Task 12 parallel zu 13.1 laufen. Tests folgen dem Fold.
@@ -595,7 +595,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 14.1.
 
-- [ ] 15. Private und Household Challenges sowie Household Progress implementieren
+- [x] 15. Private und Household Challenges sowie Household Progress implementieren
   - Dieser Schritt baut unveränderliche Challenge-Snapshots und privacy-minimierte Wochenaggregate.
   - **Voraussetzung:** Tasks 11 bis 14.
   - **Parallelisierbarkeit:** 15.1 und 15.2 sind getrennte Projektionen. Die Tests folgen beiden Implementierungen.
@@ -657,7 +657,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 15.2.
 
-- [ ] 16. Legacy-Streak-Migration und lokales Completion Feedback implementieren
+- [x] 16. Legacy-Streak-Migration und lokales Completion Feedback implementieren
   - Dieser Schritt behandelt den Legacy-Wert als einmalige private Startmarke und Feedback als lokale Installationseigenschaft.
   - **Voraussetzung:** Tasks 11 bis 14.
   - **Parallelisierbarkeit:** 16.1 und 16.2 können getrennt parallel bearbeitet werden. Tests folgen jeweils.
@@ -679,7 +679,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 14.28–14.33, 15.1–15.25.
     - **Abhängigkeit:** 11.2 und 14.1.
 
-  - [ ] 16.2 Lokalen Feedback-Marker und einmaliges Completion Feedback verdrahten
+  - [x] 16.2 Lokalen Feedback-Marker und einmaliges Completion Feedback verdrahten
     - Speichere den Marker vor sichtbarem oder haptischem Feedback.
     - Verwende den Schlüssel `(account_id, installation_id, logical_source_key)`.
     - Prüfe den Marker bei Restore, Pull, Retry, Realtime und Outbox Replay.
@@ -711,7 +711,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 16.2.
 
-- [ ] 17. Membership, Löschung, Reset, Accountwechsel und Export implementieren
+- [x] 17. Membership, Löschung, Reset, Accountwechsel und Export implementieren
   - Dieser Schritt setzt die unterschiedlichen Lebenszyklen von Account- und Household-Daten um.
   - **Voraussetzung:** Tasks 12 bis 16.
   - **Parallelisierbarkeit:** 17.1 und 17.2 können getrennt bearbeitet werden. Tests folgen nach beiden Implementierungen.
@@ -763,7 +763,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 18.1–18.22, 19.20–19.22.
     - **Abhängigkeit:** 17.1 und 17.2.
 
-- [ ] 18. UI, Source-Command-Wiring und Ausschlüsse integrieren
+- [x] 18. UI, Source-Command-Wiring und Ausschlüsse integrieren
   - Die UI zeigt nur autorisierte Projektionen und kennzeichnet ihren Bestätigungszustand.
   - **Voraussetzung:** Tasks 13 bis 17.
   - **Parallelisierbarkeit:** 18.1 und 18.2 benötigen beide die fertigen Projektionen. 18.3 folgt danach.
