@@ -890,6 +890,12 @@ begin
 
   -- Gamification-Vorstufe (Design 17.2): private Contributor-Verknuepfungen
   -- und alle Account-owned Gamification-Daten vor dem Rest entfernen.
+  -- Die Vorstufe schliesst das Delete-Flag wieder. Die Household-Cascade
+  -- unten braucht es erneut: Zeitversionen und Household-Evidence haengen
+  -- per ON DELETE CASCADE und sperren sonst mit 55000 (Review R1).
+  -- Opt-out loescht diese Zeilen bewusst nicht. Ein lokaler Purge ohne
+  -- Server-Delete faellt in dieselbe Cursor-Falle wie der Austritt (Review
+  -- Issue 1). Tombstones waeren der saubere Weg und bleiben ein eigener Task.
   perform private.gamification_prepare_account_deletion(uid);
 
   -- AI/Plus vorher deaktivieren: sonst verletzt die FK-Aktion auf
@@ -937,6 +943,9 @@ begin
   -- komplett loeschen. Cascade raeumt household_members, child_profiles,
   -- fridge_items, shopping_list_items usw. mit ab (#98 AC "Haushalte mit
   -- weiteren Mitgliedern bleiben bestehen" — dieser Haushalt hat keine).
+  -- Die Vorstufe hat das Flag schon auf 0 gesetzt. Diese Cascade trifft die
+  -- append-only-Guards. Das Flag gehoert fuer genau diesen Delete hierher.
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '1', true);
   delete from public.households h
   where exists (
     select 1 from public.household_members hm
@@ -946,6 +955,7 @@ begin
     select count(*) from public.household_members hm2
     where hm2.household_id = h.id
   ) = 1;
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
 
   -- Verbleibende Haushalte, die dieser Nutzer erstellt hat: `created_by` auf
   -- ein verbleibendes Mitglied uebertragen (bevorzugt einen anderen Admin),
@@ -963,6 +973,7 @@ begin
       update public.households set created_by = new_owner where id = rec.id;
     end if;
   end loop;
+
 end;
 $$;
 

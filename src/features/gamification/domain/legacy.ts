@@ -8,7 +8,7 @@ import { getDeviceStorage } from '@/lib/storage/local-device-storage';
  */
 
 export const LEGACY_STREAK_KEY = 'srf:cook-streak';
-const LEGACY_DECIDED_KEY = 'srf:cook-streak-decided';
+export const LEGACY_STREAK_DECIDED_KEY = 'srf:cook-streak-decided';
 
 export type LegacyStreakSnapshot = {
   readonly count: number;
@@ -103,7 +103,7 @@ export function readLegacyStreakSnapshot(today?: Date): LegacyStreakSnapshot | n
  */
 export function markLegacyMigrationDecidedLocally(): void {
   try {
-    getDeviceStorage().set(LEGACY_DECIDED_KEY, '1');
+    getDeviceStorage().set(LEGACY_STREAK_DECIDED_KEY, '1');
   } catch {
     /* Marker ist best effort; der Server bleibt die autoritative Grenze. */
   }
@@ -111,7 +111,7 @@ export function markLegacyMigrationDecidedLocally(): void {
 
 export function isLegacyMigrationDecidedLocally(): boolean {
   try {
-    return getDeviceStorage().getString(LEGACY_DECIDED_KEY) === '1';
+    return getDeviceStorage().getString(LEGACY_STREAK_DECIDED_KEY) === '1';
   } catch {
     return false;
   }
@@ -119,8 +119,8 @@ export function isLegacyMigrationDecidedLocally(): boolean {
 
 /**
  * Loescht den Legacy-Wert nach bestaetigter Synchronisation (Push-Confirm).
- * Der Entscheidungsmarker bleibt: die Versiegelung gilt weiter, das Dashboard
- * liest den synchronisierten Server-Streak (Grok-Review #6). Bei unbekanntem
+ * Der Entscheidungsmarker bleibt: die Versiegelung gilt weiter. Die Karte
+ * liest die versiegelte Null-Sicht, nicht den Server-Streak. Bei unbekanntem
  * Ergebnis bleibt der lokale Wert erhalten.
  */
 export function clearLegacyStreakMarker(): void {

@@ -100,12 +100,12 @@ function participationCommand(
 
 /**
  * Participation-Opt-in/-Opt-out als atomare Outbox-Mutation (Design 7.1).
- * Der Pending-Overlay stoppt neue lokale Sammlung sofort: solange kein
- * bestaetigter Datensatz existiert, schreibt dieselbe Transaktion eine
- * Provisional-Zeile mit Revision 0; danach ersetzt der Pull sie anhand des
- * fachlichen Schluessels (Revision-Apply, Design 13). Bei einem bereits
- * bestaetigten Datensatz bleibt der Spiegel unangetastet — der Overlay lebt
- * ausschliesslich in der Outbox; nur das letzte ungesendete Overlay zaehlt.
+ * Der Pending-Overlay stoppt neue lokale Sammlung sofort. Dieselbe
+ * Transaktion schreibt den Zielzustand in den Spiegel: ohne bestaetigte
+ * Zeile als Revision 0, mit bestaetigter Zeile bleibt die Revision stehen
+ * und nur der Zustand wechselt (Review #7). Der Pull ersetzt das Overlay
+ * anhand des fachlichen Schluessels (Revision-Apply, Design 13). Nur das
+ * letzte ungesendete Overlay zaehlt.
  */
 export async function enqueueGamificationParticipation(
   db: SqlDatabase,
@@ -135,58 +135,80 @@ export async function enqueueGamificationParticipation(
           [input.accountId, householdId as string],
         );
 
-    const confirmed = existing !== null && existing.participation_revision >= 1;
     const rowId = existing?.id ?? idFactory();
 
-    if (!confirmed) {
-      // Erst-Opt-in oder noch unbestaetigter Overlay: Provisional-Zeile schreiben.
-      if (personal) {
-        await txn.runAsync(
-          `insert into gamification_personal_participation
-             (id, owner_account_id, state, participation_revision, last_operation_id,
-              effective_at, personal_reset_revision, sync_revision, created_at, updated_at)
-           values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
-           on conflict(id) do update set
-             state = excluded.state,
-             last_operation_id = excluded.last_operation_id,
-             effective_at = excluded.effective_at,
-             updated_at = excluded.updated_at`,
-          [
-            rowId,
-            input.accountId,
-            targetState,
-            input.operationId,
-            occurredAt,
-            existing?.personal_reset_revision ?? 0,
-            existing?.sync_revision ?? 1,
-            existing?.created_at ?? occurredAt,
-            occurredAt,
-          ],
-        );
-      } else {
-        await txn.runAsync(
-          `insert into gamification_household_participation
-             (id, owner_account_id, household_id, state, participation_revision,
-              last_operation_id, effective_at, sync_revision, created_at, updated_at)
-           values (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
-           on conflict(id) do update set
-             state = excluded.state,
-             last_operation_id = excluded.last_operation_id,
-             effective_at = excluded.effective_at,
-             updated_at = excluded.updated_at`,
-          [
-            rowId,
-            input.accountId,
-            householdId as string,
-            targetState,
-            input.operationId,
-            occurredAt,
-            existing?.sync_revision ?? 1,
-            existing?.created_at ?? occurredAt,
-            occurredAt,
-          ],
-        );
-      }
+    if (personal) {
+      await txn.runAsync(
+        `insert into gamification_personal_participation
+           (id, owner_account_id, state, participation_revision, last_operation_id,
+            effective_at, personal_reset_revision, sync_revision, created_at, updated_at)
+         values (?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+         on conflict(id) do update set
+           state = excluded.state,
+           participation_revision = case
+             when gamification_personal_participation.participation_revision >= 1
+               then gamification_personal_participation.participation_revision
+             else 0
+           end,
+           last_operation_id = case
+             when gamification_personal_participation.participation_revision >= 1
+               then gamification_personal_participation.last_operation_id
+             else excluded.last_operation_id
+           end,
+           effective_at = case
+             when gamification_personal_participation.participation_revision >= 1
+               then gamification_personal_participation.effective_at
+             else excluded.effective_at
+           end,
+           updated_at = excluded.updated_at`,
+        [
+          rowId,
+          input.accountId,
+          targetState,
+          input.operationId,
+          occurredAt,
+          existing?.personal_reset_revision ?? 0,
+          existing?.sync_revision ?? 1,
+          existing?.created_at ?? occurredAt,
+          occurredAt,
+        ],
+      );
+    } else {
+      await txn.runAsync(
+        `insert into gamification_household_participation
+           (id, owner_account_id, household_id, state, participation_revision,
+            last_operation_id, effective_at, sync_revision, created_at, updated_at)
+         values (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+         on conflict(id) do update set
+           state = excluded.state,
+           participation_revision = case
+             when gamification_household_participation.participation_revision >= 1
+               then gamification_household_participation.participation_revision
+             else 0
+           end,
+           last_operation_id = case
+             when gamification_household_participation.participation_revision >= 1
+               then gamification_household_participation.last_operation_id
+             else excluded.last_operation_id
+           end,
+           effective_at = case
+             when gamification_household_participation.participation_revision >= 1
+               then gamification_household_participation.effective_at
+             else excluded.effective_at
+           end,
+           updated_at = excluded.updated_at`,
+        [
+          rowId,
+          input.accountId,
+          householdId as string,
+          targetState,
+          input.operationId,
+          occurredAt,
+          existing?.sync_revision ?? 1,
+          existing?.created_at ?? occurredAt,
+          occurredAt,
+        ],
+      );
     }
 
     const payload: GamificationCommandPayload = {

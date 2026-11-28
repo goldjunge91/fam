@@ -108,39 +108,52 @@ export async function resetGamificationPersonalMirror(
  * Membership-Scope-Purge (Design 16, Requirement 19.22): nach dem autoritativen
  * Membership-Abgleich werden die Gamification-Spiegel der entfernten Scopes
  * geloescht — Household-Views, Household-Cursor und wartende Gamification-
- * Outbox-Befehle dieser Scopes. Wurde der Haushalt serverseitig geloescht,
- * verschwinden auch die Contributions und ihre Grants dort; der Spiegel folgt
- * (Grok-Review #1). Bei einem reinen Mitgliedschaftsverlust bleiben sie
- * serverseitig sichtbar und kehren mit dem naechsten Account-Pull zurueck.
+ * Outbox-Befehle dieser Scopes.
+ *
+ * Account-Scope-Zeilen (Contributions, Grants) bleiben lokal. Der Server
+ * loescht sie beim Austritt oder Rauswurf nicht; die Owner-RLS liest sie
+ * weiter. Ihr Cursor `account:<accountId>` wird hier nicht zurueckgesetzt,
+ * deshalb holt der Pull geloeschte Zeilen nicht zurueck (Review R2).
+ * `deletedHouseholdIds` nennt die Haushalte, deren Server-Loeschung die
+ * Zeilen wirklich entfernt hat — nur dort folgt der Spiegel.
+ *
+ * Opt-out ruft diesen Purge nicht auf. Der Server behaelt die Projektionen
+ * bei Disable. Ein lokaler Purge ohne Server-Delete waere dieselbe
+ * Cursor-Falle. Tombstones waeren der saubere Weg und bleiben eine eigene
+ * Aufgabe.
  */
 export async function purgeGamificationHouseholdScopes(
   db: SqlDatabase,
   removedHouseholdIds: readonly string[],
   signal?: AbortSignal,
+  deletedHouseholdIds: readonly string[] = [],
 ): Promise<void> {
   if (removedHouseholdIds.length === 0) return;
   throwIfSyncAborted(signal);
 
   const placeholders = removedHouseholdIds.map(() => '?').join(', ');
+  const deletedPlaceholders = deletedHouseholdIds.map(() => '?').join(', ');
   const stoppedOutboxIds: number[] = [];
 
   await db.withExclusiveTransactionAsync(
     async (txn) => {
-      // Erst die verlinkten Grants, dann die Contributions (gleiche
-      // Retention wie die Server-Loeschung in 43).
-      await txn.runAsync(
-        `delete from gamification_xp_grants
-          where contribution_id in (
-            select id from gamification_personal_contributions
-            where household_id in (${placeholders})
-          )`,
-        [...removedHouseholdIds],
-      );
-      await txn.runAsync(
-        `delete from gamification_personal_contributions
-          where household_id in (${placeholders})`,
-        [...removedHouseholdIds],
-      );
+      if (deletedHouseholdIds.length > 0) {
+        // Erst die verlinkten Grants, dann die Contributions (gleiche
+        // Retention wie die Server-Loeschung in 43).
+        await txn.runAsync(
+          `delete from gamification_xp_grants
+            where contribution_id in (
+              select id from gamification_personal_contributions
+              where household_id in (${deletedPlaceholders})
+            )`,
+          [...deletedHouseholdIds],
+        );
+        await txn.runAsync(
+          `delete from gamification_personal_contributions
+            where household_id in (${deletedPlaceholders})`,
+          [...deletedHouseholdIds],
+        );
+      }
       for (const entity of GAMIFICATION_HOUSEHOLD_SCOPED_ENTITIES) {
         const meta = metaOf(entity);
         await txn.runAsync(`delete from ${meta.table} where household_id in (${placeholders})`, [

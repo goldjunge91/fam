@@ -120,9 +120,7 @@ export function GamificationScreen() {
     );
   }
 
-  const personalEnabled =
-    participation.data?.personal.state === 'enabled' ||
-    (participation.data?.personal.provisional ?? false);
+  const personalEnabled = participation.data?.personal.state === 'enabled';
 
   if (!personalEnabled && !setupDone) {
     return (

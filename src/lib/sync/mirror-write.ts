@@ -494,6 +494,7 @@ function gamificationMismatchColumn(
   orderingColumn: string,
   localRow: Record<string, unknown>,
   remoteRow: Record<string, unknown>,
+  ignoredColumns?: ReadonlySet<string>,
 ): string | null {
   const jsonObjectColumns = new Set(meta.jsonObjectColumns ?? []);
   for (const column of meta.columns) {
@@ -501,7 +502,8 @@ function gamificationMismatchColumn(
       column === 'id' ||
       column === orderingColumn ||
       column === 'sync_revision' ||
-      column === 'updated_at'
+      column === 'updated_at' ||
+      ignoredColumns?.has(column) === true
     ) {
       continue;
     }
@@ -517,6 +519,21 @@ function gamificationMismatchColumn(
     if (!Object.is(actual, expected)) return column;
   }
   return null;
+}
+
+const PROVISIONAL_PARTICIPATION_COLUMNS: ReadonlySet<string> = new Set(['state']);
+
+/** Offenes Participation-Overlay: der lokale Zustand gilt bis zur hoeheren Server-Revision. */
+async function hasPendingParticipationOverlay(
+  txn: SqlDatabase,
+  entityId: string,
+): Promise<boolean> {
+  const row = await txn.getFirstAsync<{ n: number }>(
+    `select count(*) as n from outbox
+      where op = 'gamification_participation' and entity_id = ?`,
+    [entityId],
+  );
+  return (row?.n ?? 0) > 0;
 }
 
 /**
@@ -567,7 +584,17 @@ async function applyGamificationRemoteRow(
   }
   if (remoteOrdering < localOrdering) return 'local-wins';
 
-  const mismatch = gamificationMismatchColumn(meta, orderingColumn, local, remoteRow);
+  const provisionalParticipation =
+    (entity === 'gamification_personal_participation' ||
+      entity === 'gamification_household_participation') &&
+    (await hasPendingParticipationOverlay(txn, remoteRow.id));
+  const mismatch = gamificationMismatchColumn(
+    meta,
+    orderingColumn,
+    local,
+    remoteRow,
+    provisionalParticipation ? PROVISIONAL_PARTICIPATION_COLUMNS : undefined,
+  );
   if (mismatch !== null) {
     throw new GamificationIntegrityError(entity, remoteRow.id, mismatch);
   }

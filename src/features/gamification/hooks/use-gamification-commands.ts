@@ -2,6 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 
 import {
+  isLegacyMigrationDecidedLocally,
+  readLegacyStreakSnapshot,
+} from '@/features/gamification/domain/legacy';
+import {
   gamificationHouseholdParticipationQueryKey,
   gamificationParticipationQueryKey,
 } from '@/features/gamification/domain/query-keys';
@@ -10,6 +14,7 @@ import { getDatabase } from '@/lib/db/local-client';
 import {
   enqueueGamificationCommand,
   enqueueGamificationParticipation,
+  enqueueLegacyMigrationDecision,
 } from '@/lib/sync/gamification-outbox';
 
 /**
@@ -100,10 +105,32 @@ export function useGamificationParticipationCommands(accountId: string | undefin
         action: input.action,
         operationId: Crypto.randomUUID(),
       });
+      if (input.action === 'enable' && input.target.scope === 'personal') {
+        await enqueueLegacyMigrationDecisionOnce(db);
+      }
     },
     onSettled: (_data, _error, input) => {
       invalidate(input?.target.scope === 'household' ? input.target.householdId : undefined);
     },
+  });
+}
+
+/** Eine Legacy-Entscheidung je Account, ausgeloest beim persoenlichen Opt-in. */
+async function enqueueLegacyMigrationDecisionOnce(db: Awaited<ReturnType<typeof getDatabase>>) {
+  const existing = await db.getFirstAsync<{ id: string }>(
+    `select id from outbox
+      where op = 'gamification_command' and entity = 'gamification_legacy_migrations'
+      limit 1`,
+  );
+  const decided = await db.getFirstAsync<{ id: string }>(
+    `select id from gamification_legacy_migrations limit 1`,
+  );
+  if (existing !== null || decided !== null || isLegacyMigrationDecidedLocally()) return;
+  const snapshot = readLegacyStreakSnapshot();
+  await enqueueLegacyMigrationDecision(db, {
+    operationId: Crypto.randomUUID(),
+    decision: snapshot === null ? 'restart' : 'import',
+    ...(snapshot === null ? {} : { snapshot }),
   });
 }
 

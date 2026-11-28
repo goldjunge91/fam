@@ -232,6 +232,40 @@ async function applyGamificationPushConfirm(
   clearLegacyStreakMarker();
 }
 
+/** Stellt den bestaetigten Zustand wieder her, wenn der Server das Overlay ablehnt. */
+async function restoreConfirmedParticipationState(
+  txn: SqlDatabase,
+  entity: Entity,
+  rowId: string,
+  payload: GamificationCommandPayload,
+): Promise<void> {
+  if (
+    entity !== 'gamification_personal_participation' &&
+    entity !== 'gamification_household_participation'
+  ) {
+    return;
+  }
+  const command = payload.args.p_command;
+  const kind =
+    command !== null && typeof command === 'object' && 'kind' in command
+      ? (command as { kind?: unknown }).kind
+      : undefined;
+  const written =
+    kind === 'personal_participation.enable' || kind === 'household_participation.enable'
+      ? 'enabled'
+      : kind === 'personal_participation.disable' || kind === 'household_participation.disable'
+        ? 'disabled'
+        : null;
+  if (written === null) return;
+  const previous = written === 'enabled' ? 'disabled' : 'enabled';
+  await txn.runAsync(
+    `update ${metaOf(entity).table}
+        set state = ?
+      where id = ? and participation_revision >= 1 and state = ?`,
+    [previous, rowId, written],
+  );
+}
+
 /** Entfernt die vorlaeufige Participation-Zeile nach einer Server-Ablehnung. */
 async function removeProvisionalParticipationRow(
   txn: SqlDatabase,
@@ -343,6 +377,7 @@ export async function applyGamificationPush(
       await db.withExclusiveTransactionAsync(
         async (txn) => {
           throwIfSyncAborted(signal);
+          await restoreConfirmedParticipationState(txn, entry.entity, entry.entityId, payload);
           await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
           await revertMealPlanCompletionProvisional(txn, payload, nowMs);
         },

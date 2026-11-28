@@ -372,6 +372,7 @@ async function performHouseholdSync(
       }
     }
 
+    notifyGamificationChannelReconcile();
     return result;
   } catch (err) {
     if (signal.aborted || isSyncAbortError(err)) {
@@ -385,6 +386,20 @@ async function performHouseholdSync(
   } finally {
     finishAccountSyncRun();
   }
+}
+
+const gamificationChannelReconciles = new Set<() => void>();
+
+/** Registriert den Channel-Abgleich nach einem normalen Sync (Review #10). */
+export function registerGamificationChannelReconcile(reconcile: () => void): () => void {
+  gamificationChannelReconciles.add(reconcile);
+  return () => {
+    gamificationChannelReconciles.delete(reconcile);
+  };
+}
+
+function notifyGamificationChannelReconcile(): void {
+  for (const reconcile of gamificationChannelReconciles) reconcile();
 }
 
 let activeSyncEngineIntervals = 0;
@@ -551,9 +566,6 @@ export function useRealtimeSync(householdId: string | undefined) {
     const onReconnect = async () => {
       realtimeReconnectCount += 1;
       await triggerHouseholdSync([householdId], false, queryClient);
-      // Nach jedem Sync die Participation erneut bewerten: ein Opt-in oder
-      // Opt-out baut den Gamification-Channel um (Grok-Review #10).
-      reconcileRealtime();
     };
 
     let disposed = false;
@@ -663,6 +675,9 @@ export function useRealtimeSync(householdId: string | undefined) {
     };
 
     reconcileRealtime();
+    const unregisterChannelReconcile = registerGamificationChannelReconcile(() => {
+      reconcileRealtime();
+    });
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
       const wasBackgrounded = isBackgrounded;
       isBackgrounded = nextState === 'background';
@@ -674,6 +689,7 @@ export function useRealtimeSync(householdId: string | undefined) {
       if (disposed) return;
       disposed = true;
       isBackgrounded = true;
+      unregisterChannelReconcile();
       appStateSubscription.remove();
       lastRealtimeStatus = null;
       stopNetworkTrigger();

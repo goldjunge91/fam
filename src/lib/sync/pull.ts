@@ -298,6 +298,34 @@ async function sessionAccountId(supabase: TypedSupabaseClient): Promise<string |
   }
 }
 
+/**
+ * Haushalte, deren Contributions der Account nicht mehr lesen kann.
+ * Eine Zeile heisst Austritt: der Spiegel behaelt sie. Keine Zeile und kein
+ * Fehler heisst Server-Loeschung: der Household-Delete-Pfad raeumt lokal auf.
+ * Ein Lesefehler laesst die Zeilen stehen.
+ */
+async function householdIdsMissingReadableContributions(
+  supabase: TypedSupabaseClient,
+  householdIds: readonly string[],
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const deleted: string[] = [];
+  for (const householdId of householdIds) {
+    throwIfSyncAborted(signal);
+    let query = (
+      supabase.from('gamification_personal_contributions') as unknown as GenericQuery<PullResponse>
+    )
+      .select('id')
+      .in('household_id', [householdId])
+      .limit(1);
+    if (signal) query = query.abortSignal?.(signal) ?? query;
+    const { data, error } = await query;
+    if (error || !data) continue;
+    if ((data as { id: string }[]).length === 0) deleted.push(householdId);
+  }
+  return deleted;
+}
+
 async function reconcileHouseholdOrphans(
   db: SqlDatabase,
   supabase: TypedSupabaseClient,
@@ -323,9 +351,15 @@ async function reconcileHouseholdOrphans(
       `delete from households where id in (${orphanIds.map(() => '?').join(',')})`,
       orphanIds,
     );
-    // Design 16 / Requirement 19.22: die Gamification-Spiegel der entfernten
-    // Scopes folgen derselben autoritativen Membership-Entscheidung.
-    await purgeGamificationHouseholdScopes(db, orphanIds, signal);
+    // Design 16 / Requirement 19.22: Household-Spiegel folgen der Membership.
+    // Contributions bleiben, solange der Account sie noch lesen kann. Eine
+    // leere Antwort heisst: der Server hat sie geloescht (Household-Delete).
+    const deletedHouseholdIds = await householdIdsMissingReadableContributions(
+      supabase,
+      orphanIds,
+      signal,
+    );
+    await purgeGamificationHouseholdScopes(db, orphanIds, signal, deletedHouseholdIds);
   }
 }
 

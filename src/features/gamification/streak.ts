@@ -6,10 +6,20 @@
  */
 import { useSyncExternalStore } from 'react';
 
-import { isLegacyMigrationDecidedLocally } from '@/features/gamification/domain/legacy';
+import {
+  isLegacyMigrationDecidedLocally,
+  LEGACY_STREAK_DECIDED_KEY,
+} from '@/features/gamification/domain/legacy';
 import { getDeviceStorage } from '../../lib/storage/local-device-storage';
 
 const KEY = 'srf:cook-streak';
+let sealVersion = 0;
+const sealListeners = new Set<() => void>();
+
+function notifySeal(): void {
+  sealVersion += 1;
+  for (const listener of sealListeners) listener();
+}
 
 type StreakState = { count: number; lastDate: string | null; best: number };
 
@@ -103,11 +113,22 @@ export function recordActivity(): { count: number; increased: boolean; milestone
 
 /** Reactive streak for the dashboard card. */
 export function useStreak(): StreakView {
+  const seal = useSyncExternalStore(
+    (onStoreChange) => {
+      sealListeners.add(onStoreChange);
+      return () => sealListeners.delete(onStoreChange);
+    },
+    () => sealVersion,
+    () => sealVersion,
+  );
   const raw = useSyncExternalStore(
     (onStoreChange) => {
       try {
         const listener = getDeviceStorage().addOnValueChangedListener((key) => {
-          if (key === KEY) onStoreChange();
+          if (key === KEY || key === LEGACY_STREAK_DECIDED_KEY) {
+            if (key === LEGACY_STREAK_DECIDED_KEY) notifySeal();
+            onStoreChange();
+          }
         });
         return () => listener.remove();
       } catch {
@@ -117,6 +138,7 @@ export function useStreak(): StreakView {
     readRaw,
     readRaw,
   );
+  void seal;
   if (isLegacyMigrationDecidedLocally()) return SEALED_VIEW;
   const s = parse(raw);
   return toView(s, todayStr());
