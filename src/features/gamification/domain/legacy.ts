@@ -118,14 +118,14 @@ export function isLegacyMigrationDecidedLocally(): boolean {
 }
 
 /**
- * Loescht Legacy-Wert und Entscheidungsmarker — ausschliesslich nach
- * bestaetigter Synchronisation (Push-Confirm). Bei unbekanntem Ergebnis
- * bleibt der lokale Wert erhalten.
+ * Loescht den Legacy-Wert nach bestaetigter Synchronisation (Push-Confirm).
+ * Der Entscheidungsmarker bleibt: die Versiegelung gilt weiter, das Dashboard
+ * liest den synchronisierten Server-Streak (Grok-Review #6). Bei unbekanntem
+ * Ergebnis bleibt der lokale Wert erhalten.
  */
 export function clearLegacyStreakMarker(): void {
   try {
     getDeviceStorage().remove(LEGACY_STREAK_KEY);
-    getDeviceStorage().remove(LEGACY_DECIDED_KEY);
   } catch {
     /* Ein Loeschfehler aendert keinen Source- oder Command-Erfolg. */
   }

@@ -32,6 +32,7 @@ const STORE_ID = 'fam-installation-feedback-v1';
 const MARKER_PREFIX = 'marker:';
 const CANDIDATE_PREFIX = 'candidate:';
 const ACCOUNT_BUCKET_PREFIX = 'account:';
+const ACCOUNT_MARKER_BUCKET_PREFIX = 'account-marker:';
 
 let installationSecret: string | null = null;
 
@@ -140,15 +141,21 @@ export async function claimCompletionFeedback(key: CompletionFeedbackKey): Promi
   const store = await getFeedbackStore();
   const digest = await feedbackDigest(key);
   if (store.getString(`${CANDIDATE_PREFIX}${digest}`) !== '1') return false;
-  if (store.getString(`${MARKER_PREFIX}${digest}`) === '1') return false;
+  const accountDigest = await accountBucketDigest(key.accountId);
+  if (store.getString(`${MARKER_PREFIX}${digest}`) === '1') {
+    // Bereits gefeiert: der tote Kandidat faellt trotzdem weg (Grok-Review #8).
+    store.remove(`${CANDIDATE_PREFIX}${digest}`);
+    store.remove(`${ACCOUNT_BUCKET_PREFIX}${accountDigest}${digest}`);
+    return false;
+  }
   // Marker-Commit vor dem Verbrauch des Kandidaten: ein Abbruch danach
   // wiederholt das Feedback nicht.
   store.set(`${MARKER_PREFIX}${digest}`, '1');
   store.remove(`${CANDIDATE_PREFIX}${digest}`);
-  // Der Bucket-Eintrag des verbrauchten Kandidaten faellt weg: die
-  // Kandidatenliste enthaelt nur tatsaechlich offene Digests.
-  const accountDigest = await accountBucketDigest(key.accountId);
+  // Der Kandidaten-Bucket-Eintrag faellt weg (Liste nur offene Digests); der
+  // Marker-Bucket-Eintrag bleibt als Account-Index fuer die Loeschung (#8).
   store.remove(`${ACCOUNT_BUCKET_PREFIX}${accountDigest}${digest}`);
+  store.set(`${ACCOUNT_MARKER_BUCKET_PREFIX}${accountDigest}${digest}`, '1');
   return true;
 }
 
@@ -172,29 +179,51 @@ export async function listCompletionFeedbackCandidates(accountId: string): Promi
   return candidates;
 }
 
-/** Verbraucht einen vorgemerkten Kandidaten anhand seines Digests (Marker-Commit zuerst). */
-export async function claimCompletionFeedbackByDigest(digest: string): Promise<boolean> {
+/** Verbraucht einen vorgemerkten Kandidaten anhand seines Digests (Marker-Commit zuerst).
+ * Der Account geht mit, damit der Marker-Bucket-Eintrag indiziert werden kann. */
+export async function claimCompletionFeedbackByDigest(
+  digest: string,
+  accountId: string,
+): Promise<boolean> {
   const store = await getFeedbackStore();
+  const accountDigest = await accountBucketDigest(accountId);
   if (store.getString(`${CANDIDATE_PREFIX}${digest}`) !== '1') return false;
-  if (store.getString(`${MARKER_PREFIX}${digest}`) === '1') return false;
+  if (store.getString(`${MARKER_PREFIX}${digest}`) === '1') {
+    // Bereits gefeiert: der tote Kandidat faellt trotzdem weg (Grok-Review #8).
+    store.remove(`${CANDIDATE_PREFIX}${digest}`);
+    store.remove(`${ACCOUNT_BUCKET_PREFIX}${accountDigest}${digest}`);
+    return false;
+  }
   store.set(`${MARKER_PREFIX}${digest}`, '1');
   store.remove(`${CANDIDATE_PREFIX}${digest}`);
-  // Der Bucket-Schluessel endet mit dem Digest; der Account-Anteil ist aus
-  // dem Digest nicht rekonstruierbar, deshalb Suffix-Suche.
-  for (const key of store.getAllKeys()) {
-    if (key.startsWith(ACCOUNT_BUCKET_PREFIX) && key.endsWith(digest)) {
-      store.remove(key);
-    }
-  }
+  store.remove(`${ACCOUNT_BUCKET_PREFIX}${accountDigest}${digest}`);
+  store.set(`${ACCOUNT_MARKER_BUCKET_PREFIX}${accountDigest}${digest}`, '1');
   return true;
 }
 
-/** Account deletion entfernt den gesamten Marker-Bucket des Accounts (Design 18.2). */
+/** Account deletion entfernt den gesamten Feedback-Bestand des Accounts
+ * (Grok-Review #8): Kandidaten- und Marker-Bucket samt Kandidaten und Marker.
+ * Sign-out behaelt die Installationseigenschaft bewusst (kein Aufruf dort). */
+/** Account deletion entfernt den gesamten Feedback-Bestand des Accounts
+ * (Grok-Review #8): Kandidaten- und Marker-Bucket samt Kandidaten und Marker.
+ * Sign-out behaelt die Installationseigenschaft bewusst (kein Aufruf dort). */
 export async function removeAccountFeedbackBucket(accountId: string): Promise<void> {
   const store = await getFeedbackStore();
   const accountDigest = await accountBucketDigest(accountId);
-  const prefix = `${ACCOUNT_BUCKET_PREFIX}${accountDigest}`;
-  for (const key of store.getAllKeys()) {
-    if (key.startsWith(prefix)) store.remove(key);
+  const digests = new Set<string>();
+  for (const prefix of [
+    `${ACCOUNT_BUCKET_PREFIX}${accountDigest}`,
+    `${ACCOUNT_MARKER_BUCKET_PREFIX}${accountDigest}`,
+  ]) {
+    for (const key of store.getAllKeys()) {
+      if (key.startsWith(prefix)) {
+        digests.add(key.slice(prefix.length));
+        store.remove(key);
+      }
+    }
+  }
+  for (const digest of digests) {
+    store.remove(`${CANDIDATE_PREFIX}${digest}`);
+    store.remove(`${MARKER_PREFIX}${digest}`);
   }
 }

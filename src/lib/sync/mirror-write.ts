@@ -1,6 +1,7 @@
 import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import type { Entity, SqlDatabase, SqlParam } from '@/lib/db/types';
 import { toEpochMs } from '@/lib/sync/cursor';
+import { resetGamificationPersonalMirror } from '@/lib/sync/gamification-reconcile';
 import { resolve, type SyncSide } from '@/lib/sync/resolve';
 
 /** Gemeinsamer Remote→Lokal-Schreibpfad für Pull, Push-Antworten und Realtime. */
@@ -544,6 +545,23 @@ async function applyGamificationRemoteRow(
 
   const localOrdering = gamificationOrderingValue(local, orderingColumn);
   if (remoteOrdering > localOrdering) {
+    // Personal-Reset-Fold (Grok-Review #1): eine gestiegene Reset-Revision
+    // loescht die lokalen Projektionen des Accounts, bevor die neue Zeile
+    // angewendet wird — der Server hat sie bereits entfernt.
+    if (entity === 'gamification_personal_participation') {
+      const remoteReset = remoteRow.personal_reset_revision;
+      const localReset = local.personal_reset_revision;
+      if (
+        typeof remoteReset === 'number' &&
+        typeof localReset === 'number' &&
+        remoteReset > localReset
+      ) {
+        await resetGamificationPersonalMirror(
+          txn,
+          String(remoteRow.owner_account_id ?? local.owner_account_id),
+        );
+      }
+    }
     await upsertGamificationRow(txn, entity, remoteRow);
     return 'written';
   }

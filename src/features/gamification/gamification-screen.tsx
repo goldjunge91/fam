@@ -81,7 +81,7 @@ export function GamificationScreen() {
       const candidates = await listCompletionFeedbackCandidates(accountId);
       for (const digest of candidates) {
         if (cancelled) return;
-        const claimed = await claimCompletionFeedbackByDigest(digest);
+        const claimed = await claimCompletionFeedbackByDigest(digest, accountId);
         if (claimed) celebrate('✓ Verbucht · +10 XP');
       }
     })();

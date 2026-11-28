@@ -68,10 +68,11 @@ export function useGamificationParticipation(accountId: string | undefined) {
     > => {
       const db = await getDatabase();
       const participation = await db.getFirstAsync<{
+        id: string;
         state: string;
         participation_revision: number;
       }>(
-        `select state, participation_revision
+        `select id, state, participation_revision
            from gamification_personal_participation where owner_account_id = ?`,
         [accountId as string],
       );
@@ -93,9 +94,12 @@ export function useGamificationParticipation(accountId: string | undefined) {
         };
       }
 
+      // Grok-Review #7: die Outbox schluesselt Overlays ueber die
+      // Participation-Zeilen-ID, nicht ueber den Account — sonst wirken
+      // spaete Opt-outs nie als ausstehend.
       const provisional =
         participation.participation_revision === 0 ||
-        (await hasPendingParticipationOverlay(accountId as string));
+        (await hasPendingParticipationOverlay(participation.id));
       return {
         personal: {
           state: participation.state === 'enabled' ? 'enabled' : 'disabled',

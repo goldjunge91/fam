@@ -108,6 +108,53 @@ describe('Property 15: installationsbezogenes Completion Feedback', () => {
     expect(await store.listCompletionFeedbackCandidates('account-4')).toHaveLength(10);
   });
 
+  // **Validates: Grok-Review #8 — Account deletion entfernt Marker und Kandidaten.**
+  it('entfernt bei Account deletion Marker und Kandidaten restlos', async () => {
+    installMocks('installation-a');
+    const store =
+      require('@/lib/storage/installation-feedback-store') as typeof import('@/lib/storage/installation-feedback-store');
+    const key = keyFor(7, 'account-delete');
+
+    // Ein gefeierter Kandidat (Marker) und ein offener Kandidat.
+    await store.rememberCompletionFeedbackCandidate(key);
+    expect(await store.claimCompletionFeedback(key)).toBe(true);
+    const openKey = keyFor(8, 'account-delete');
+    await store.rememberCompletionFeedbackCandidate(openKey);
+
+    await store.removeAccountFeedbackBucket('account-delete');
+
+    // Weder Marker noch Kandidat noch Bucket-Eintrag ueberlebt die Loeschung.
+    expect(await store.hasCompletionFeedbackMarker(key)).toBe(false);
+    expect(
+      await store.claimCompletionFeedbackByDigest(
+        'digest:secret-installation-a||account-delete||account||scope-8||cooking_session_completed||completion-8',
+        'account-delete',
+      ),
+    ).toBe(false);
+    expect(await store.listCompletionFeedbackCandidates('account-delete')).toEqual([]);
+  });
+
+  // **Validates: Grok-Review #8 — ein toter Kandidat faellt beim Claim weg.**
+  it('raeumt einen toten Kandidaten beim Claim auf', async () => {
+    const { mmkvInstance } = installMocks('installation-a');
+    const store =
+      require('@/lib/storage/installation-feedback-store') as typeof import('@/lib/storage/installation-feedback-store');
+    const key = keyFor(9, 'account-stale');
+    const digest =
+      'digest:secret-installation-a||account-stale||account||scope-9||private_meal_log_saved||completion-9';
+    const bucketKey = `account:digest:secret-installation-a||account||account-stale${digest}`;
+
+    await store.rememberCompletionFeedbackCandidate(key);
+    expect(await store.claimCompletionFeedback(key)).toBe(true);
+    // Altbestand simulieren: Kandidat und Bucket-Eintrag trotz gesetztem Marker.
+    mmkvInstance.data.set(`candidate:${digest}`, '1');
+    mmkvInstance.data.set(bucketKey, '1');
+
+    expect(await store.claimCompletionFeedback(key)).toBe(false);
+    expect(await store.listCompletionFeedbackCandidates('account-stale')).toEqual([]);
+    expect([...mmkvInstance.data.keys()].some((k) => k.startsWith('candidate:'))).toBe(false);
+  });
+
   // **Validates: Requirements 16.5, 16.8**
   it('behandelt andere Installationen als unabhaengige Marker', async () => {
     installMocks('installation-a');
@@ -142,11 +189,13 @@ describe('Property 15: installationsbezogenes Completion Feedback', () => {
     expect(candidates).toHaveLength(ITERATION_COUNT);
 
     for (const digest of candidates) {
-      expect(await store.claimCompletionFeedbackByDigest(digest)).toBe(true);
-      expect(await store.claimCompletionFeedbackByDigest(digest)).toBe(false);
+      expect(await store.claimCompletionFeedbackByDigest(digest, 'account-digest')).toBe(true);
+      expect(await store.claimCompletionFeedbackByDigest(digest, 'account-digest')).toBe(false);
     }
     // Ohne vorgemerkten Kandidaten gibt es kein Feedback.
-    expect(await store.claimCompletionFeedbackByDigest('digest:unbekannt')).toBe(false);
+    expect(await store.claimCompletionFeedbackByDigest('digest:unbekannt', 'account-digest')).toBe(
+      false,
+    );
     expect(await store.listCompletionFeedbackCandidates('account-digest')).toEqual([]);
   });
 });

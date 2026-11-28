@@ -180,11 +180,15 @@ export function useDeleteHouseholdMutation() {
 
   return useMutation({
     mutationFn: async (householdId: string) => {
-      // Nur der Admin/Ersteller darf löschen (RLS regelt das)
-      const { data, error } = await getSupabase().from('households').delete().eq('id', householdId);
+      // Kontrollierte Loeschgrenze (Grok-Review #4): Admin-Pruefung,
+      // Contribution-Reversal, Grant-Neutralisierung, Refold und die
+      // Guard-konforme Loeschreihenfolge liegen serverseitig. Ein direkter
+      // PostgREST-Delete scheitert an den append-only-Guards.
+      const { error } = await getSupabase().rpc('delete_household_with_gamification', {
+        p_household_id: householdId,
+      });
 
       if (error) throw new Error(error.message);
-      return data;
     },
     onSuccess: async () => {
       if (userId) {

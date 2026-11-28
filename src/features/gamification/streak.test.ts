@@ -1,6 +1,7 @@
 const mockStorage = {
   getString: jest.fn((_key: string): string | undefined => undefined),
   set: jest.fn((_key: string, _value: string): void => undefined),
+  remove: jest.fn((_key: string): void => undefined),
   addOnValueChangedListener: jest.fn(() => ({ remove: jest.fn() })),
 };
 
@@ -8,7 +9,14 @@ jest.mock('@/lib/storage/local-device-storage', () => ({
   getDeviceStorage: () => mockStorage,
 }));
 
+import { clearLegacyStreakMarker, LEGACY_STREAK_KEY } from './domain/legacy';
 import { getStreak, recordActivity } from './streak';
+
+jest.mock('@/lib/db/outbox', () => ({
+  enqueueMutationsInExclusiveTransaction: jest.fn(async (_db: unknown, task: () => unknown) =>
+    task(),
+  ),
+}));
 
 describe('streak', () => {
   beforeEach(() => {
@@ -81,5 +89,39 @@ describe('streak', () => {
     expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
     expect(recordActivity()).toEqual({ count: 0, increased: false, milestone: false });
     expect(mockStorage.set).not.toHaveBeenCalled();
+  });
+
+  it('markiert die Entscheidung beim Enqueue und behaelt die Versiegelung nach dem Confirm-Clear', async () => {
+    const { enqueueLegacyMigrationDecision } =
+      require('@/lib/sync/gamification-outbox') as typeof import('@/lib/sync/gamification-outbox');
+    const stored = new Map<string, string>();
+    stored.set(LEGACY_STREAK_KEY, JSON.stringify({ count: 5, lastDate: '2026-09-04', best: 5 }));
+    mockStorage.getString.mockImplementation((key: string) => stored.get(key));
+    mockStorage.set.mockImplementation((key: string, value: string) => {
+      stored.set(key, value);
+    });
+    mockStorage.remove = jest.fn((key: string) => {
+      stored.delete(key);
+    });
+
+    // Vor der Entscheidung liest das Dashboard den Legacy-Wert.
+    expect(getStreak()).toEqual({ count: 5, best: 5, activeToday: true });
+
+    await enqueueLegacyMigrationDecision({} as never, {
+      operationId: 'op-1',
+      decision: 'import',
+      snapshot: { count: 5, best: 5, lastDate: '2026-09-03' },
+    });
+
+    // Ab der Entscheidung ist der Legacy-Pfad versiegelt (Grok-Review #6).
+    expect(stored.get('srf:cook-streak-decided')).toBe('1');
+    expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
+    expect(recordActivity()).toEqual({ count: 0, increased: false, milestone: false });
+
+    // Der Confirm-Clear loescht nur den Wert — die Versiegelung bleibt.
+    clearLegacyStreakMarker();
+    expect(stored.has(LEGACY_STREAK_KEY)).toBe(false);
+    expect(stored.get('srf:cook-streak-decided')).toBe('1');
+    expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
   });
 });

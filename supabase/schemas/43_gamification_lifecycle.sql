@@ -38,6 +38,9 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('gamification:reset:' || p_actor_account_id::text, 701)
   );
+  -- Delete-Bypass haerten (Grok-Review #12): ein fremd gesetztes Flag gilt
+  -- nicht; nur die eigenen Loeschungen oeffnen die Guards.
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
 
   insert into public.gamification_personal_participation (
     owner_account_id, state, participation_revision, effective_at
@@ -103,6 +106,7 @@ begin
     'participationRevision', v_participation_revision,
     'effectiveAt', v_effective_at
   );
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
   return jsonb_build_object('resultCode', 'accepted', 'response', v_response);
 end;
 $$;
@@ -123,6 +127,9 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Delete-Bypass haerten (Grok-Review #12): ein fremd gesetztes Flag gilt
+  -- nicht; nur die eigenen Loeschungen oeffnen die Guards.
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
   -- Append-only-Sperren der Historie-Tabellen (Evidence, Intervalle,
   -- Zeitversionen, Command Results) transaktionslokal oeffnen — einzig die
   -- Lifecycle-Folds duerfen loeschen (31/32 Guards).
@@ -179,6 +186,7 @@ begin
   -- Private Meal Logs und Food Entries folgen den Account-Loeschregeln.
   delete from public.food_entries where user_id = p_account_id;
   delete from public.private_meal_logs where owner_account_id = p_account_id;
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
 end;
 $$;
 
@@ -212,6 +220,9 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('gamification:household:delete:' || p_household_id::text, 701)
   );
+  -- Delete-Bypass haerten (Grok-Review #12): ein fremd gesetztes Flag gilt
+  -- nicht; nur die eigenen Loeschungen oeffnen die Guards.
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
   -- Append-only-Sperren der Historie-Tabellen transaktionslokal oeffnen
   -- (31/32 Guards erlauben nur den Lifecycle-Folds das Loeschen).
   perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '1', true);
@@ -281,6 +292,7 @@ begin
   delete from public.household_members
   where household_id = p_household_id;
   delete from public.households where id = p_household_id;
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
 end;
 $$;
 

@@ -12,7 +12,7 @@ import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db
 import { getDatabase } from '@/lib/db/local-client';
 import { onOutboxChanged } from '@/lib/db/outbox';
 import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
-import type { Entity } from '@/lib/db/types';
+import type { Entity, SqlDatabase } from '@/lib/db/types';
 import { startPerformanceSpan } from '@/lib/observability/performance';
 import { activeAccountId } from '@/lib/sync/active-account';
 import { isSyncAbortError } from '@/lib/sync/cancellation';
@@ -519,6 +519,29 @@ export function useSyncEngine(
   }, [householdId, queryClient, syncAndNotify, onSyncCompleted]);
 }
 
+/**
+ * Bewertet, ob der Gamification-Channel aktiv sein soll (Grok-Review #10):
+ * enabled Participation mit bestaetigter Revision im lokalen Spiegel — die
+ * Server-RLS sperrt die Gamification-Tabellen sonst und blockiert den Channel.
+ */
+export async function resolveGamificationChannelDesired(
+  db: SqlDatabase,
+  accountId: string | null,
+  householdId: string,
+): Promise<boolean> {
+  if (accountId === null) return false;
+  const participation = await db.getFirstAsync<{
+    state: string;
+    participation_revision: number;
+  }>(
+    `select state, participation_revision
+       from gamification_household_participation
+      where owner_account_id = ? and household_id = ?`,
+    [accountId, householdId],
+  );
+  return participation?.state === 'enabled' && participation.participation_revision >= 1;
+}
+
 export function useRealtimeSync(householdId: string | undefined) {
   const queryClient = useQueryClient();
 
@@ -528,11 +551,15 @@ export function useRealtimeSync(householdId: string | undefined) {
     const onReconnect = async () => {
       realtimeReconnectCount += 1;
       await triggerHouseholdSync([householdId], false, queryClient);
+      // Nach jedem Sync die Participation erneut bewerten: ein Opt-in oder
+      // Opt-out baut den Gamification-Channel um (Grok-Review #10).
+      reconcileRealtime();
     };
 
     let disposed = false;
     let isBackgrounded = AppState.currentState === 'background';
     let unsubscribeRealtime: (() => Promise<void>) | null = null;
+    let channelGamificationEnabled = false;
     let transition = Promise.resolve();
 
     const reconcileRealtime = (catchUp = false) => {
@@ -546,6 +573,23 @@ export function useRealtimeSync(householdId: string | undefined) {
             lastRealtimeStatus = null;
             await unsubscribe?.();
             return;
+          }
+
+          // Participation-Wechsel erzwingt einen Channel-Neuaufbau: der Stand
+          // der ersten Einrichtung gilt nicht dauerhaft (Grok-Review #10).
+          if (unsubscribeRealtime) {
+            const db = await getDatabase();
+            const desiredGamification = await resolveGamificationChannelDesired(
+              db,
+              activeAccountId(),
+              householdId,
+            );
+            if (desiredGamification !== channelGamificationEnabled) {
+              const unsubscribe = unsubscribeRealtime;
+              unsubscribeRealtime = null;
+              lastRealtimeStatus = null;
+              await unsubscribe();
+            }
           }
 
           if (!unsubscribeRealtime) {
@@ -562,22 +606,8 @@ export function useRealtimeSync(householdId: string | undefined) {
               // wuerde den ganzen Channel blockieren.
               const gamificationHouseholdIds: string[] = [];
               const accountId = activeAccountId();
-              if (accountId !== null) {
-                const participation = await db.getFirstAsync<{
-                  state: string;
-                  participation_revision: number;
-                }>(
-                  `select state, participation_revision
-                     from gamification_household_participation
-                    where owner_account_id = ? and household_id = ?`,
-                  [accountId, householdId],
-                );
-                if (
-                  participation?.state === 'enabled' &&
-                  participation.participation_revision >= 1
-                ) {
-                  gamificationHouseholdIds.push(householdId);
-                }
+              if (await resolveGamificationChannelDesired(db, accountId, householdId)) {
+                gamificationHouseholdIds.push(householdId);
               }
 
               const supabase = getSupabase();
@@ -609,7 +639,10 @@ export function useRealtimeSync(householdId: string | undefined) {
               });
 
               if (disposed || isBackgrounded) await unsubscribe();
-              else unsubscribeRealtime = unsubscribe;
+              else {
+                unsubscribeRealtime = unsubscribe;
+                channelGamificationEnabled = gamificationHouseholdIds.length > 0;
+              }
             } finally {
               finishAccountSyncSetup();
             }

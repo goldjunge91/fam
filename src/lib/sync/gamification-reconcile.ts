@@ -70,12 +70,48 @@ function gamificationPayloadHouseholdId(payloadJson: string): string | null {
   }
 }
 
+/** Persoenliche Projektionen des Reset-Vertrags (43): identisch zur
+ * Server-Loeschliste, ohne private Meal Logs, Food Entries, die Migration
+ * Decision und die Participation-Historie. */
+const PERSONAL_RESET_MIRROR_ENTITIES = [
+  'gamification_private_challenge_inputs',
+  'gamification_private_challenge_instances',
+  'gamification_xp_grants',
+  'gamification_achievement_states',
+  'gamification_personal_contributions',
+  'gamification_personal_active_days',
+  'gamification_protection_days',
+  'gamification_personal_streaks',
+  'gamification_private_evidence',
+  'gamification_private_source_outcomes',
+] as const;
+
+/**
+ * Personal-Reset-Fold des Spiegels (Grok-Review #1): eine gestiegene
+ * `personal_reset_revision` loescht dieselben lokalen Projektionen, die der
+ * Server beim Reset entfernt. Private Meal Logs, die Migration Decision (der
+ * Pull liefert den genullten Snapshot) und die Interval-Historie bleiben —
+ * der Server beweist beides weiter. Idempotent: nur veraenderte Zeilen.
+ */
+export async function resetGamificationPersonalMirror(
+  txn: SqlDatabase,
+  accountId: string,
+): Promise<void> {
+  for (const entity of PERSONAL_RESET_MIRROR_ENTITIES) {
+    const scopeColumn =
+      entity === 'gamification_private_source_outcomes' ? 'scope_id' : 'owner_account_id';
+    await txn.runAsync(`delete from ${entity} where ${scopeColumn} = ?`, [accountId]);
+  }
+}
+
 /**
  * Membership-Scope-Purge (Design 16, Requirement 19.22): nach dem autoritativen
  * Membership-Abgleich werden die Gamification-Spiegel der entfernten Scopes
  * geloescht — Household-Views, Household-Cursor und wartende Gamification-
- * Outbox-Befehle dieser Scopes. Account-eigene Participation-Zeilen und
- * Contribution-Historie bleiben bewusst erhalten.
+ * Outbox-Befehle dieser Scopes. Wurde der Haushalt serverseitig geloescht,
+ * verschwinden auch die Contributions und ihre Grants dort; der Spiegel folgt
+ * (Grok-Review #1). Bei einem reinen Mitgliedschaftsverlust bleiben sie
+ * serverseitig sichtbar und kehren mit dem naechsten Account-Pull zurueck.
  */
 export async function purgeGamificationHouseholdScopes(
   db: SqlDatabase,
@@ -90,6 +126,21 @@ export async function purgeGamificationHouseholdScopes(
 
   await db.withExclusiveTransactionAsync(
     async (txn) => {
+      // Erst die verlinkten Grants, dann die Contributions (gleiche
+      // Retention wie die Server-Loeschung in 43).
+      await txn.runAsync(
+        `delete from gamification_xp_grants
+          where contribution_id in (
+            select id from gamification_personal_contributions
+            where household_id in (${placeholders})
+          )`,
+        [...removedHouseholdIds],
+      );
+      await txn.runAsync(
+        `delete from gamification_personal_contributions
+          where household_id in (${placeholders})`,
+        [...removedHouseholdIds],
+      );
       for (const entity of GAMIFICATION_HOUSEHOLD_SCOPED_ENTITIES) {
         const meta = metaOf(entity);
         await txn.runAsync(`delete from ${meta.table} where household_id in (${placeholders})`, [

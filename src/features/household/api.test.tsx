@@ -340,8 +340,9 @@ describe('household api', () => {
     await waitFor(() => expect(leaveMutation.result.current.isSuccess).toBe(true));
     expect(leaveBuilder.eq).toHaveBeenCalledWith('household_id', 'hh-leave');
 
-    const deleteBuilder = createSupabaseBuilder({ data: null, error: null });
-    mockFrom.mockReturnValueOnce(deleteBuilder);
+    // Household-Loeschung laeuft ueber die kontrollierte RPC-Grenze
+    // (Grok-Review #4), nicht ueber einen direkten PostgREST-Delete.
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
 
     const deleteMutation = await renderHook(() => useDeleteHouseholdMutation(), {
       wrapper: HouseholdApiProviders,
@@ -350,7 +351,9 @@ describe('household api', () => {
       await deleteMutation.result.current.mutateAsync('hh-delete');
     });
     await waitFor(() => expect(deleteMutation.result.current.isSuccess).toBe(true));
-    expect(deleteBuilder.eq).toHaveBeenCalledWith('id', 'hh-delete');
+    expect(mockRpc).toHaveBeenCalledWith('delete_household_with_gamification', {
+      p_household_id: 'hh-delete',
+    });
 
     mockRpc.mockResolvedValueOnce({ data: 'hh-joined', error: null });
     const redeemMutation = await renderHook(() => useRedeemInviteMutation(), {

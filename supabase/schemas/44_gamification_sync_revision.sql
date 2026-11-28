@@ -19,9 +19,12 @@ begin
   -- Nur echte fachliche Aenderungen ruecken den Cursor vor: die Fold-Upserts
   -- feuern auch bei unveraendertem Stand, und ein No-Op-Update darf weder
   -- einen Re-Pull ausloesen noch die Idempotenz des Reconcilers brechen.
+  -- `updated_at` zaehlt dabei nicht als Aenderung — die Folds schreiben ihn
+  -- bei jedem Lauf neu, ohne die fachliche Revision zu erhoehen (dieselbe
+  -- No-Op-Definition wie gamificationMismatchColumn im Client, Grok-Review #9).
   if tg_op = 'UPDATE'
-     and (pg_catalog.to_jsonb(new) - 'sync_revision')
-         is not distinct from (pg_catalog.to_jsonb(old) - 'sync_revision') then
+     and (pg_catalog.to_jsonb(new) - 'sync_revision' - 'updated_at')
+         is not distinct from (pg_catalog.to_jsonb(old) - 'sync_revision' - 'updated_at') then
     new.sync_revision := old.sync_revision;
     return new;
   end if;
@@ -64,7 +67,7 @@ create trigger gamification_household_challenge_definitions_sync_revision
 drop trigger if exists gamification_command_results_sync_revision
   on public.gamification_command_results;
 create trigger gamification_command_results_sync_revision
-  before insert on public.gamification_command_results
+  before insert or update on public.gamification_command_results
   for each row execute function private.assign_gamification_sync_revision();
 drop trigger if exists gamification_source_operations_sync_revision
   on public.gamification_source_operations;
@@ -79,12 +82,12 @@ create trigger gamification_private_evidence_sync_revision
 drop trigger if exists gamification_personal_intervals_sync_revision
   on public.gamification_personal_intervals;
 create trigger gamification_personal_intervals_sync_revision
-  before insert on public.gamification_personal_intervals
+  before insert or update on public.gamification_personal_intervals
   for each row execute function private.assign_gamification_sync_revision();
 drop trigger if exists gamification_household_intervals_sync_revision
   on public.gamification_household_intervals;
 create trigger gamification_household_intervals_sync_revision
-  before insert on public.gamification_household_intervals
+  before insert or update on public.gamification_household_intervals
   for each row execute function private.assign_gamification_sync_revision();
 drop trigger if exists gamification_account_timezone_versions_sync_revision
   on public.gamification_account_timezone_versions;
@@ -99,7 +102,17 @@ create trigger gamification_household_timezone_versions_sync_revision
 drop trigger if exists gamification_legacy_migrations_sync_revision
   on public.gamification_legacy_migrations;
 create trigger gamification_legacy_migrations_sync_revision
-  before insert on public.gamification_legacy_migrations
+  before insert or update on public.gamification_legacy_migrations
+  for each row execute function private.assign_gamification_sync_revision();
+drop trigger if exists gamification_personal_participation_sync_revision
+  on public.gamification_personal_participation;
+create trigger gamification_personal_participation_sync_revision
+  before insert or update on public.gamification_personal_participation
+  for each row execute function private.assign_gamification_sync_revision();
+drop trigger if exists gamification_household_participation_sync_revision
+  on public.gamification_household_participation;
+create trigger gamification_household_participation_sync_revision
+  before insert or update on public.gamification_household_participation
   for each row execute function private.assign_gamification_sync_revision();
 
 -- Veraenderbare Zeilen: jede fachliche Aenderung erhoeht die Revision,

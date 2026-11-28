@@ -706,7 +706,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     table: 'gamification_personal_participation',
     hasServerTombstone: false,
     scope: 'account',
-    syncCursorColumn: 'participation_revision',
+    syncCursorColumn: 'sync_revision',
     revisionColumn: 'participation_revision',
     columns: [
       'id',
@@ -726,7 +726,10 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     table: 'gamification_household_participation',
     hasServerTombstone: false,
     scope: 'account-household',
-    syncCursorColumn: 'participation_revision',
+    // Der Cursor laeuft ueber die monotone Sequenz (44): participation_revision
+    // ist ein Zeilenzaehler und kann mehrere Households eines Accounts nicht
+    // ordnen (Grok-Review #3). revisionColumn bleibt die Apply-Ordnung.
+    syncCursorColumn: 'sync_revision',
     revisionColumn: 'participation_revision',
     columns: [
       'id',

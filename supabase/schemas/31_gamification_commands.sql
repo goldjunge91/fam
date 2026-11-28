@@ -218,13 +218,14 @@ begin
       message = 'Gamification Command Result ist append-only';
   end if;
 
+  -- sync_revision darf bei der Promotion steigen (44_gamification_sync_revision);
+  -- alle Identitaets- und Digest-Felder bleiben unveraenderlich.
   if new.actor_account_id is distinct from old.actor_account_id
      or new.operation_id is distinct from old.operation_id
      or new.command_kind is distinct from old.command_kind
      or new.payload_digest is distinct from old.payload_digest
      or new.normalized_command is distinct from old.normalized_command
      or new.accepted_at is distinct from old.accepted_at
-     or new.sync_revision is distinct from old.sync_revision
      or old.result_code <> 'projection_pending'
      or new.result_code <> 'accepted' then
     raise exception using

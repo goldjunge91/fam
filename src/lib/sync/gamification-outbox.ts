@@ -1,3 +1,4 @@
+import { markLegacyMigrationDecidedLocally } from '@/features/gamification/domain/legacy';
 import type { EnqueueMutationInput } from '@/lib/db/outbox';
 import { enqueueMutationsInExclusiveTransaction } from '@/lib/db/outbox';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
@@ -240,6 +241,9 @@ export async function enqueueLegacyMigrationDecision(
     entityId: input.operationId,
     confirm: { type: 'legacy_migration' },
   });
+  // Grok-Review #6: die Versiegelung greift ab der Entscheidung — Lese- und
+  // Schreibpfad des Legacy-Werts stoppen lokal (Task 16.1).
+  markLegacyMigrationDecidedLocally();
 }
 
 /**

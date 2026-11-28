@@ -420,9 +420,11 @@ begin
      and pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true) = '1' then
     return old;
   end if;
+  -- sync_revision darf beim Schliessen steigen (44_gamification_sync_revision);
+  -- alles andere bleibt append-only und einmal schliessbar.
   if TG_OP = 'DELETE'
-     or pg_catalog.to_jsonb(new) - array['ended_at']
-        is distinct from pg_catalog.to_jsonb(old) - array['ended_at']
+     or pg_catalog.to_jsonb(new) - array['ended_at', 'sync_revision']
+        is distinct from pg_catalog.to_jsonb(old) - array['ended_at', 'sync_revision']
      or old.ended_at is not null
      or new.ended_at is null then
     raise exception using
@@ -676,6 +678,7 @@ declare
   v_effective_at timestamptz := clock_timestamp();
   v_timezone_revision bigint;
   v_previous_effective_at timestamptz;
+  v_previous_timezone_name text;
   v_lock_key text;
 begin
   if v_actor_account_id is null then
@@ -694,11 +697,26 @@ begin
     end if;
     v_lock_key := 'gamification:timezone:account:' || p_scope_id::text;
     perform pg_advisory_xact_lock(pg_catalog.hashtextextended(v_lock_key, 701));
-    select coalesce(max(timezone_version.timezone_revision), 0) + 1,
-           max(timezone_version.effective_at)
-      into v_timezone_revision, v_previous_effective_at
+    select timezone_version.timezone_revision,
+           timezone_version.effective_at,
+           timezone_version.timezone_name
+      into v_timezone_revision, v_previous_effective_at, v_previous_timezone_name
     from public.gamification_account_timezone_versions as timezone_version
-    where timezone_version.owner_account_id = p_scope_id;
+    where timezone_version.owner_account_id = p_scope_id
+    order by timezone_version.effective_at desc, timezone_version.timezone_revision desc
+    limit 1;
+    -- Idempotent (Grok-Review #5): dieselbe Zone erneut zu setzen ist ein
+    -- No-Op — sonst erzeugt jedes zweite Geraet eine neue Version.
+    if v_previous_timezone_name = p_timezone_name then
+      return jsonb_build_object(
+        'scopeType', p_scope_type,
+        'scopeId', p_scope_id::text,
+        'timezoneName', p_timezone_name,
+        'effectiveAt', v_previous_effective_at,
+        'revision', v_timezone_revision
+      );
+    end if;
+    v_timezone_revision := coalesce(v_timezone_revision, 0) + 1;
     if v_previous_effective_at is not null and v_effective_at <= v_previous_effective_at then
       raise exception using errcode = '22023', message = 'gamification_timezone_effective_at_not_increasing';
     end if;
@@ -714,11 +732,24 @@ begin
     end if;
     v_lock_key := 'gamification:timezone:household:' || p_scope_id::text;
     perform pg_advisory_xact_lock(pg_catalog.hashtextextended(v_lock_key, 701));
-    select coalesce(max(timezone_version.timezone_revision), 0) + 1,
-           max(timezone_version.effective_at)
-      into v_timezone_revision, v_previous_effective_at
+    select timezone_version.timezone_revision,
+           timezone_version.effective_at,
+           timezone_version.timezone_name
+      into v_timezone_revision, v_previous_effective_at, v_previous_timezone_name
     from public.gamification_household_timezone_versions as timezone_version
-    where timezone_version.household_id = p_scope_id;
+    where timezone_version.household_id = p_scope_id
+    order by timezone_version.effective_at desc, timezone_version.timezone_revision desc
+    limit 1;
+    if v_previous_timezone_name = p_timezone_name then
+      return jsonb_build_object(
+        'scopeType', p_scope_type,
+        'scopeId', p_scope_id::text,
+        'timezoneName', p_timezone_name,
+        'effectiveAt', v_previous_effective_at,
+        'revision', v_timezone_revision
+      );
+    end if;
+    v_timezone_revision := coalesce(v_timezone_revision, 0) + 1;
     if v_previous_effective_at is not null and v_effective_at <= v_previous_effective_at then
       raise exception using errcode = '22023', message = 'gamification_timezone_effective_at_not_increasing';
     end if;
