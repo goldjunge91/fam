@@ -103,8 +103,29 @@ export function completionFeedbackKeyForCommand(
       };
     }
     default:
-      // Inventory Consume reist ueber den bestehenden Mengen-Push-Pfad; sein
-      // Feedback folgt demselben Adapter, sobald die Bestaetigung anliegt.
+      // Inventory Consume reist ueber den Mengen-Push-Pfad (inventory-push):
+      // sein Feedback baut completionFeedbackKeyForInventoryConsume nach der
+      // Server-Bestaetigung.
       return null;
   }
+}
+
+/**
+ * Feedback-Schluessel einer bestaetigten Inventory-Consume-Completion (N-3).
+ * Der Mengen-Push ruft diesen Builder erst nach der Server-Bestaetigung.
+ * Consume (complete) und Redo (restore) sind aktivierende Aktionen; ein Undo
+ * erzeugt nie Feedback und erreicht diesen Builder nicht.
+ */
+export function completionFeedbackKeyForInventoryConsume(input: {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly consumeOperationId: string;
+}): CompletionFeedbackKey {
+  return {
+    accountId: input.accountId,
+    scopeType: 'household',
+    scopeId: input.householdId,
+    sourceType: 'inventory_consumed',
+    sourceCompletionId: input.consumeOperationId,
+  };
 }

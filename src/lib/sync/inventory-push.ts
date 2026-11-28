@@ -4,9 +4,12 @@
 // ueber completeInventoryPush(). Fachliche Parser und konkrete RPC-Aufrufe
 // bleiben je Operation explizit.
 
+import { completionFeedbackKeyForInventoryConsume } from '@/features/gamification/api/completion-feedback';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
+import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
+import { activeAccountId } from '@/lib/sync/active-account';
 import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
@@ -724,7 +727,7 @@ export async function applyInventoryQuantityPush(
     );
   }
 
-  return completeInventoryPush({
+  const result = await completeInventoryPush({
     db,
     entry,
     nowMs,
@@ -745,6 +748,31 @@ export async function applyInventoryQuantityPush(
       await txn.runAsync('update transactions set _dirty = 0 where id = ?', [transactionId]);
     },
   });
+
+  // Feedback-Kandidat (N-3, Design 14 Schritt 6): Consume (complete) und Redo
+  // (restoration) sind aktivierende Aktionen — ein Undo erzeugt nie Feedback.
+  // Feedback-Fehler veraendern den Push-Erfolg nicht (Design 18.2).
+  if (
+    result.outcome.kind === 'pushed' &&
+    (operation.kind === 'consume' || operation.kind === 'restoration') &&
+    typeof operation.payload.consume_operation_id === 'string'
+  ) {
+    try {
+      const accountId = activeAccountId();
+      if (accountId !== null) {
+        await rememberCompletionFeedbackCandidate(
+          completionFeedbackKeyForInventoryConsume({
+            accountId,
+            householdId: operation.payload.household_id,
+            consumeOperationId: operation.payload.consume_operation_id,
+          }),
+        );
+      }
+    } catch {
+      /* Feedback ist niemals ein Push-Fehler (Design 18.2). */
+    }
+  }
+  return result;
 }
 
 export async function applyInventoryMovePush(
