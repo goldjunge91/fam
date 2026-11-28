@@ -230,7 +230,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 5.7–5.17, 21.1–21.5, 21.9–21.12.
     - **Abhängigkeit:** 5.1.
 
-- [ ] 6. Atomare Recipe Publications implementieren
+- [x] 6. Atomare Recipe Publications implementieren
   - Der Recipe-Adapter erzeugt Evidence erst nach einem vollständigen finalen Save.
   - **Voraussetzung:** `fam-fgbx` sowie die vorgelagerte Backend- und Command-Grenze.
   - **Parallelisierbarkeit:** Kann nach `fam-fgbx` und der vorgelagerten Backend-/Command-Grenze in einer Source-Welle laufen.
@@ -249,20 +249,20 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 6.1–6.19, 21.8, 21.10–21.12.
     - **Abhängigkeit:** 1.1.
 
-  - [ ] 6.2 Recipe-Publication-Beispiele und Teil-Save-Ausschlüsse testen
+  - [x] 6.2 Recipe-Publication-Beispiele und Teil-Save-Ausschlüsse testen
     - Prüfe vollständigen Save, Root-only, Draft, Preview, Child-Failure, Edit, Copy, Withdraw, Restore und Retry.
     - Prüfe gleiche Publication ID bei mehreren Geräten und neue IDs für neue Rezepte.
     - **Verifikation:** `bun run test not-executed/open`.
     - **Requirements:** 6.7–6.18, 21.8, 22.1–22.4.
     - **Abhängigkeit:** 6.1.
 
-- [ ] 7. Private Meal Logs als Aggregate mit stabiler Identität implementieren
+- [x] 7. Private Meal Logs als Aggregate mit stabiler Identität implementieren
   - Das Meal Log wird zur privaten Aggregate-Grenze für vollständige Whole-Log-Saves.
   - **Voraussetzung:** `fam-fgbx` sowie die vorgelagerte Backend- und Command-Grenze.
   - **Parallelisierbarkeit:** Kann nach `fam-fgbx` und der vorgelagerten Backend-/Command-Grenze in einer Source-Welle laufen.
   - **Risiko:** Direkte Food-Entry-Writes würden den Offline-Vertrag weiterhin brechen.
 
-  - [ ] 7.1 Meal-Log-Aggregat, Child-Ausschluss und Whole-Log-Command einführen
+  - [x] 7.1 Meal-Log-Aggregat, Child-Ausschluss und Whole-Log-Command einführen
     - Erzeuge die Meal-Log-ID vor dem ersten lokalen Save.
     - Gruppiere alle Food Entries eines Logs unter derselben Meal-Log-ID.
     - Fordere mindestens eine aktive Position und einen erfolgreichen Whole-Log-Save.
@@ -277,14 +277,14 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 7.1–7.23, 21.4–21.5, 21.9, 21.13–21.14.
     - **Abhängigkeit:** 1.1.
 
-  - [ ] 7.2 Private-Meal-Log-Beispiele und Child-Ausschlüsse testen
+  - [x] 7.2 Private-Meal-Log-Beispiele und Child-Ausschlüsse testen
     - Prüfe vollständigen Whole-Log-Save, leere Logs, Drafts, Einzel-Entry-Edits, Retry, Delete, Restore und mehrere Geräte.
     - Prüfe `child_profile_id`-Datensätze, `household_id`-Abwesenheit und fehlende Household-Projektionen.
     - **Verifikation:** `bun run test:db not-executed/open` und `bun run test not-executed/open`.
     - **Requirements:** 7.7–7.23, 21.4–21.5, 21.9.
     - **Abhängigkeit:** 7.1.
 
-- [ ] 8. Deklaratives Gamification-Schema, RLS und Privileges implementieren
+- [x] 8. Deklaratives Gamification-Schema, RLS und Privileges implementieren
   - Dieser Schritt bildet allgemeine Datenbesitz-, Safe-Pull-, RLS- und Rechteflächen im Backend ab.
   - **Ownership-Korrektur:** `fam-huka` besitzt nur allgemeine Tabellen, Seeds, Safe-Pulls und Client-Rechte. Participation, Intervalle, Timezones, Revisionen und Command-Tabellen gehören `fam-2j83`; Source-Schemas gehören den Sources; Registry/Sync gehört `fam-fzdc`.
   - **Voraussetzung:** Task 1.1 sowie die fachlichen Scope-Entscheidungen aus Tasks 2 bis 7.
@@ -316,7 +316,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 5.1–5.7, 4.1–4.8, 17.1–17.13, 19.1–19.3, 22.8.
     - **Abhängigkeit:** 8.1.
 
-  - [ ] 8.3 **Property 16: RLS folgt Datenbesitz und Schreibgrenzen** mit pgTAP prüfen
+  - [x] 8.3 **Property 16: RLS folgt Datenbesitz und Schreibgrenzen** mit pgTAP prüfen
     - Prüfe Account-RLS für private Outcomes, Contributions, XP, Achievements, Challenges, Streaks, Protection und Legacy.
     - Prüfe Household-RLS für Evidence, Outcome Events, Progress und Challenges.
     - Prüfe Member, Admin, Opt-out, Membership loss und fremde Accounts.
@@ -328,14 +328,14 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test:db not-executed/open`.
     - **Abhängigkeit:** 8.2.
 
-- [ ] 9. Lokalen Drizzle-Spiegel und Entity-Metadaten implementieren
+- [x] 9. Lokalen Drizzle-Spiegel und Entity-Metadaten implementieren
   - Der lokale Store bildet alle synchronisierten Gamification-Entities mit Account- und Household-Scope ab.
   - **Ownership-Korrektur:** Dieser Task beschreibt den späteren `fam-fzdc`-Integrator. Er registriert die sechs Handoffs erst nach deren Lieferung und verwendet `shopping.ts`, `meal-planner.ts`, `inventory.ts`, `recipes.ts` und die Tracking-Grenze ohne Duplikate.
   - **Voraussetzung:** Tasks 1.1 und 8.1.
   - **Parallelisierbarkeit:** 9.1 folgt dem Backend-Schema. 9.2 und 9.3 folgen seriell.
   - **Risiko:** Fehlende Entity-Metadaten lassen Pull, Cursor oder Account-Isolation ausfallen.
 
-  - [ ] 9.1 Drizzle-Schemas und lokale Migration für Gamification anlegen
+  - [x] 9.1 Drizzle-Schemas und lokale Migration für Gamification anlegen
     - Ergänze einen Drizzle-Spiegel für Source Evidence, Outcomes, Operations und Participation.
     - Ergänze Spiegel für Contributions, XP, Achievements, Challenges, Active Days, Protection, Streaks und Timezones.
     - Ergänze private Meal Logs und die erforderlichen Source-Referenzen.
@@ -348,7 +348,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 19.1–19.3, 19.10–19.12, 19.24–19.27.
     - **Abhängigkeit:** 8.1.
 
-  - [ ] 9.2 Entity-Union, Scope-Metadaten und Query-Invalidation registrieren
+  - [x] 9.2 Entity-Union, Scope-Metadaten und Query-Invalidation registrieren
     - Ergänze `Entity` und `ENTITIES` für jede private und Household-scoped Gamification-Entity.
     - Definiere Pull-Reihenfolge, Cursor-Schlüssel und Membership-Filter nach bestehenden Sync-Konventionen.
     - Trenne private Account-Entitys von Household-Realtime-Channels.
@@ -359,14 +359,14 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 19.3, 19.6, 19.8, 19.23–19.27.
     - **Abhängigkeit:** 9.1.
 
-  - [ ] 9.3 Lokalen Spiegel und Schema-Registry testen
+  - [x] 9.3 Lokalen Spiegel und Schema-Registry testen
     - Prüfe Migration, Tabellen-Registry, Scope-Metadaten, Unique Keys und lokale Read-Isolation.
     - Prüfe, dass private Entitys nicht in Household-Listen oder Realtime-Payloads erscheinen.
     - **Verifikation:** `bun run test not-executed/open`.
     - **Requirements:** 19.1–19.3, 19.12, 19.24–19.25.
     - **Abhängigkeit:** 9.2.
 
-- [ ] 10. Checkpoint: Source-, Backend- und Local-first-Grundlagen prüfen
+- [x] 10. Checkpoint: Source-, Backend- und Local-first-Grundlagen prüfen
   - **Akzeptanz:** Der Checkpoint bleibt offen, bis die sechs Source-Handoffs, alle fünf Evidence-Klassen, die Registry/Sync-Integration, RLS und aktuelle fokussierte Läufe im Manifest belegt sind. Lokale Verträge oder alte Reports schließen ihn nicht.
   - **Verifikation:** Führe nur fokussierte Source-, pgTAP- und Drizzle-Tests aus. Führe zusätzlich `bun run typecheck` und `bun run check` aus.
   - **Risikoentscheidung:** Bei fehlender Source Evidence oder RLS darf kein Projection- oder UI-Schritt beginnen.
@@ -379,7 +379,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 11.1 und 11.2 schreiben unterschiedliche Vertragsbereiche. Die Tests folgen beiden Implementierungen.
   - **Risiko:** Lokale Zeit oder Client-Ankunft darf keine autoritative Reihenfolge ersetzen.
 
-  - [ ] 11.1 Server Command Boundary und Source-Revisionen implementieren
+  - [x] 11.1 Server Command Boundary und Source-Revisionen implementieren
     - Implementiere einen kontrollierten authentifizierten Command-Pfad für Complete, Reverse und Restore.
     - Prüfe Auth, Membership, Participation Interval, Evidence, Scope, Source Type und Payload-Digest.
     - Sperre einen Logical Source Key während der Annahme.
@@ -407,7 +407,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 1.18–1.21, 8.1–8.30, 20.1–20.9, 20.19–20.21.
     - **Abhängigkeit:** 11.1.
 
-  - [ ] 11.3 **Property 2: Serverrevision bestimmt den Outcome-Zustand** testen
+  - [x] 11.3 **Property 2: Serverrevision bestimmt den Outcome-Zustand** testen
     - Erzeuge mindestens 100 Operationsfolgen für einen Logical Source Key.
     - Liefere sie in unterschiedlicher Geräte- und Ankunftsreihenfolge an den Fold.
     - Prüfe, dass alle Geräte den Zustand mit der höchsten serverbestätigten Source Revision anzeigen.
@@ -416,7 +416,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 11.2.
 
-  - [ ] 11.4 **Property 3: Participation bleibt pro Schlüssel getrennt** testen
+  - [x] 11.4 **Property 3: Participation bleibt pro Schlüssel getrennt** testen
     - Erzeuge mindestens 100 gemischte Personal- und Household-Participation-Operationen.
     - Prüfe getrennte Revisionen, Intervallgrenzen und Effective At-Werte.
     - Prüfe, dass ein Household-Opt-out keinen Personal-Intervallzustand verändert.
@@ -425,7 +425,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 11.2.
 
-  - [ ] 11.5 **Property 4: Evidence und Participation begrenzen Projektionen** testen
+  - [x] 11.5 **Property 4: Evidence und Participation begrenzen Projektionen** testen
     - Erzeuge gültige, ungültige und zeitlich außerhalb liegende Evidence.
     - Prüfe, dass nur Evidence innerhalb bestätigter Participation-Intervalle einen bestätigten Outcome erzeugt.
     - Prüfe Scope-Konflikte, falsche Membership, fehlende Evidence und Gamification-Fehler ohne Source-Rollback.
@@ -434,7 +434,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Fold und gezielten Command-Beispielen.
     - **Abhängigkeit:** 11.2.
 
-  - [ ] 11.6 **Property 5: Source-Gegenwege behalten die logische Quelle** testen
+  - [x] 11.6 **Property 5: Source-Gegenwege behalten die logische Quelle** testen
     - Führe für alle sechs Source Types Completion, Reversal, Restoration, Edit und Retry in variabler Reihenfolge aus.
     - Prüfe genau eine logische Reward-Quelle und keine zweite aktive Wirkung.
     - Prüfe, dass ein neuer fachlicher Vorgang eine neue Completion ID erhält.
@@ -443,7 +443,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für reine Sequenzfolds.
     - **Abhängigkeit:** 11.1 und Tasks 2.2 bis 7.2.
 
-  - [ ] 11.7 **Property 19: Zeitversionen halten historische Tage stabil** testen
+  - [x] 11.7 **Property 19: Zeitversionen halten historische Tage stabil** testen
     - Erzeuge Outcomes vor, während und nach Timezone-Revisionen.
     - Prüfe Domain Days anhand der zum `occurred_at` wirksamen IANA-Version.
     - Prüfe, dass spätere Timezone-Änderungen alte Domain Days nicht verschieben.
@@ -459,7 +459,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 12.1 und 12.2 sind getrennte Module. Die Konvergenztests folgen beiden.
   - **Risiko:** Realtime darf nie als alleinige Wahrheit dienen.
 
-  - [ ] 12.1 Atomare Outbox-Mutationen, Push, Pull-Cursor und Realtime-Invalidation verdrahten
+  - [x] 12.1 Atomare Outbox-Mutationen, Push, Pull-Cursor und Realtime-Invalidation verdrahten
     - Schreibe Mirror-Zeilen und Outbox-Eintrag in einer lokalen exklusiven Transaktion.
     - Speichere Operation ID, Source Completion ID, Scope, Source Type und Aktion im Outbox-Payload.
     - Push Due-Outbox-Einträge idempotent über den Server Command Boundary.
@@ -474,7 +474,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 19.4–19.9, 19.18, 19.23–19.27, 19.29, 22.1–22.4.
     - **Abhängigkeit:** 9.2 und 11.1.
 
-  - [ ] 12.2 Provisional-, Rejected- und Reconciliation-Fold implementieren
+  - [x] 12.2 Provisional-, Rejected- und Reconciliation-Fold implementieren
     - Erzeuge vorläufige Projektionen nur aus lokal verfügbaren Membership-, Participation- und Timezone-Daten.
     - Markiere unbestätigte Werte als `provisional`.
     - Lasse Reconciliation nur serverbestätigte Participation Revisionen und Intervalle zu.
@@ -488,7 +488,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 19.7–19.18, 20.10–20.18, 20.21–20.23, 22.1–22.6.
     - **Abhängigkeit:** 12.1 und 11.2.
 
-  - [ ] 12.3 **Property 18: Local-first-Operationen konvergieren** als Integrationsproperty testen
+  - [x] 12.3 **Property 18: Local-first-Operationen konvergieren** als Integrationsproperty testen
     - Erzeuge lokale gültige Mutationen mit atomarem Mirror- und Outbox-Write.
     - Simuliere Push, Seiten-Pull, Duplicate Operations, Realtime-Hinweis und Reconnect.
     - Prüfe einen identischen autoritativen Projection-Stand auf mehreren Geräten.
@@ -498,7 +498,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Fold und gezielten Sync-Szenarien.
     - **Abhängigkeit:** 12.2.
 
-  - [ ] 12.4 **Property 21: Reconciliation ist wiederholbar und fehlertolerant** testen
+  - [x] 12.4 **Property 21: Reconciliation ist wiederholbar und fehlertolerant** testen
     - Führe Reconciliation mehrfach mit derselben autoritativen Evidence und Projection aus.
     - Prüfe keine zusätzlichen Grants, Unlocks, Active Days oder Challenge-Beiträge.
     - Prüfe rejected operations, Reversal-vor-Completion, stale Reversal und Frozen Challenges.
@@ -514,7 +514,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** Kann nach Task 12 parallel zu Task 14 beginnen. Task 15 benötigt die Projection-Verträge.
   - **Risiko:** Abgeleitete Zeilen dürfen nie direkt vom Client geschrieben werden.
 
-  - [ ] 13.1 Contribution-, XP- und Achievement-Folds mit unveränderlichen Regeln implementieren
+  - [x] 13.1 Contribution-, XP- und Achievement-Folds mit unveränderlichen Regeln implementieren
     - Erzeuge eine Personal Contribution nur bei aktivem Outcome, gültiger Household Participation, gültiger Personal Participation und eigenem Akteur.
     - Halte Contributions accountwide, auch bei mehreren Haushalten.
     - Führe `source-outcome-xp` Version 1 mit genau 10 XP für alle sechs Source Types ein.
@@ -529,7 +529,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 8.6–8.10, 9.1–9.18, 10.1–10.20, 17.4–17.8.
     - **Abhängigkeit:** 12.2.
 
-  - [ ] 13.2 **Property 6: Personal Contributions bleiben accountweit privat** testen
+  - [x] 13.2 **Property 6: Personal Contributions bleiben accountweit privat** testen
     - Erzeuge Household Outcomes mit getrennten Personal- und Household-Participation-Intervallen.
     - Prüfe Contributions nur für den eigenen erfolgreichen Akteur mit beiden gültigen Participation-Zuständen.
     - Prüfe Household-Wechsel, Opt-out, Membership loss und fremde Accounts.
@@ -538,7 +538,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 13.1.
 
-  - [ ] 13.3 **Property 7: XP-Ledger bleibt versioniert und summierbar** testen
+  - [x] 13.3 **Property 7: XP-Ledger bleibt versioniert und summierbar** testen
     - Erzeuge aktive und reversed Sources mit mehreren Rule-Versionen.
     - Prüfe genau einen Grant je Account, Source-Referenz, Rule ID und Rule Version.
     - Prüfe Reversal, Restoration, historische Werte, 10-XP-Regel und Null-XP für Achievements und Challenges.
@@ -547,7 +547,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 13.1.
 
-  - [ ] 13.4 **Property 8: Achievement-State folgt aktiven Schwellen** testen
+  - [x] 13.4 **Property 8: Achievement-State folgt aktiven Schwellen** testen
     - Erzeuge aktive logische Outcomes, Reversal und Restoration für jede Definition-Version.
     - Prüfe Unlock ab Schwelle, Lock unter Schwelle und Re-aktivierung desselben States.
     - Prüfe keine Wiederholung von Unlock-Feedback und keine Mutation geschlossener Definition-Versionen.
@@ -562,7 +562,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 14.1 kann nach Task 12 parallel zu 13.1 laufen. Tests folgen dem Fold.
   - **Risiko:** Protection darf Aktivität oder XP nicht künstlich erhöhen.
 
-  - [ ] 14.1 Active-Day-, Streak- und Protection-Fold implementieren
+  - [x] 14.1 Active-Day-, Streak- und Protection-Fold implementieren
     - Erzeuge Personal Active Days aus aktiven eigenen Contributions und privaten Meal Logs.
     - Dedupliziere mehrere Quellen auf demselben Account Day.
     - Berechne Current Streak, Best Streak und Missed Days anhand der Account Timezone-Version.
@@ -577,7 +577,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 14.1–14.27, 20.1–20.9.
     - **Abhängigkeit:** 12.2 und 13.1.
 
-  - [ ] 14.2 **Property 12: Personal Active Days deduplizieren Outcomes** testen
+  - [x] 14.2 **Property 12: Personal Active Days deduplizieren Outcomes** testen
     - Erzeuge mindestens 100 Mengen aktiver privater Sources und Contributions.
     - Prüfe genau einen Day-Key je Account Day und keine zusätzliche Aktivität durch neue Source Types am selben Tag.
     - Prüfe Reversal bei verbleibender aktiver Quelle und Restoration ohne zweiten Day-Key.
@@ -586,7 +586,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 14.1.
 
-  - [ ] 14.3 **Property 13: Protection bewahrt Folgen ohne Aktivität zu erzeugen** testen
+  - [x] 14.3 **Property 13: Protection bewahrt Folgen ohne Aktivität zu erzeugen** testen
     - Erzeuge mindestens 100 chronologische Account-Day-Sequenzen mit Monatsgrenzen und Missed Days.
     - Prüfe monatliche Limits, maximal zwei aufeinanderfolgende Protected Days und Ablauf ohne Übertrag.
     - Prüfe unveränderte Current- und Best-Werte durch Protection sowie null XP, Achievements, Challenges und Household Progress.
@@ -601,7 +601,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 15.1 und 15.2 sind getrennte Projektionen. Die Tests folgen beiden Implementierungen.
   - **Risiko:** Frozen Snapshots dürfen durch spätere Reconciliation nicht verändert werden.
 
-  - [ ] 15.1 Immutable Definition Snapshots und beide Challenge-State-Machines implementieren
+  - [x] 15.1 Immutable Definition Snapshots und beide Challenge-State-Machines implementieren
     - Kopiere Definition, Version, Allowlist, Target, Unit, Zeitfenster und Timezone in jede Instance.
     - Implementiere `available`, `active`, `completed`, `left`, `cancelled` und `expired` nach Owner-Regeln.
     - Zähle Private Challenges nur aus eigenen privaten Outcomes und Personal Contributions.
@@ -616,7 +616,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 11.1–11.27, 12.1–12.28.
     - **Abhängigkeit:** 13.1 und 14.1.
 
-  - [ ] 15.2 Privacy-minimierte Household-Progress-Wochenprojektion implementieren
+  - [x] 15.2 Privacy-minimierte Household-Progress-Wochenprojektion implementieren
     - Berechne Montag-bis-Montag-Counts für die fünf Household Source Types.
     - Berechne distinct aktive Household Days.
     - Ignoriere reversed Outcomes und zähle restored Outcomes genau einmal.
@@ -629,7 +629,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 12.5–12.7, 13.1–13.14, 17.7, 18.1–18.3.
     - **Abhängigkeit:** 13.1 und 14.1.
 
-  - [ ] 15.3 **Property 9: Private Challenge zählt nur das eigene Zeitfenster** testen
+  - [x] 15.3 **Property 9: Private Challenge zählt nur das eigene Zeitfenster** testen
     - Erzeuge mindestens 100 private Challenge Instances mit immutablem Snapshot und variablen eigenen Quellen.
     - Prüfe nur erlaubte aktive Quellen im halb-offenen Intervall `[start, end)`.
     - Prüfe, dass fremde Accounts, Household Aggregate und Quellen vor dem Start nicht zählen.
@@ -639,7 +639,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 15.1.
 
-  - [ ] 15.4 **Property 10: Household Challenge bleibt aggregiert und eingefroren** testen
+  - [x] 15.4 **Property 10: Household Challenge bleibt aggregiert und eingefroren** testen
     - Erzeuge mindestens 100 Household Challenge Instances mit erlaubten und unerlaubten Quellen.
     - Prüfe nur Household Outcomes, keine privaten Meal Logs, XP oder Achievements.
     - Prüfe fehlende Contributor-Daten und terminale Freeze-Zustände unter späteren Source-Änderungen.
@@ -648,7 +648,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 15.1.
 
-  - [ ] 15.5 **Property 11: Household Progress zeigt nur Wochenaggregate** testen
+  - [x] 15.5 **Property 11: Household Progress zeigt nur Wochenaggregate** testen
     - Erzeuge mindestens 100 Household-Outcome-Mengen mit mehreren Accounts und Source Types.
     - Prüfe fünf Source-Type-Counts und genau einen distinct aktiven Tag je Household Day.
     - Prüfe fehlende Account IDs, Namen, per-member Counts, Ränge, private Daten und Raw Completion IDs.
@@ -663,11 +663,46 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 16.1 und 16.2 können getrennt parallel bearbeitet werden. Tests folgen jeweils.
   - **Risiko:** Legacy-Werte dürfen nach der Entscheidung nicht erneut als laufender Streak gelesen werden.
 
-  - [ ] 16.1 Legacy-Parser, Migration Decision, Snapshot und Cleanup implementieren
-    - Validiere `count`, `best`, `lastDate`, Zukunftswerte und `count not-executed/open` mit mindestens 100 Iterationen.
+  - [x] 16.1 Legacy-Parser, Migration Decision, Snapshot und Cleanup implementieren
+    - Validiere `count`, `best`, `lastDate`, Zukunftswerte und `count <= best`.
+    - Verlange beim ersten Personal Setup genau eine Entscheidung `import` oder `restart`.
+    - Fordere beim Import eine ausdrückliche Account-Bestätigung.
+    - Speichere höchstens einen privaten Snapshot pro Account.
+    - Erzeuge aus dem Snapshot keinen Source Outcome, Active Day, Grant, Unlock, Challenge-Progress oder Household Progress.
+    - Implementiere Continuity Anchor für den aktuellen oder vorherigen Account Day.
+    - Stoppe Runtime-Lese- und Schreibzugriffe nach lokaler Entscheidung.
+    - Lösche `srf:cook-streak` erst nach bestätigter Synchronisation.
+    - Bewahre den lokalen Wert bei unbekanntem Sync-Ergebnis und die Migration Decision bei Reset.
+    - **Akzeptanz:** Import und Restart sind einmalig, privat, idempotent und erzeugen keine historische Source Evidence.
+    - **Verifikation:** Parser-, Migration-, Reset-, Cleanup- und Multi-Device-Tests prüfen alle Legacy-Grenzen.
+    - **Dateien:** Legacy-Domain, account-scoped Storage und Personal-Setup-Command.
+    - **Requirements:** 14.28–14.33, 15.1–15.25.
+    - **Abhängigkeit:** 11.2 und 14.1.
+
+  - [ ] 16.2 Lokalen Feedback-Marker und einmaliges Completion Feedback verdrahten
+    - Speichere den Marker vor sichtbarem oder haptischem Feedback.
+    - Verwende den Schlüssel `(account_id, installation_id, logical_source_key)`.
+    - Prüfe den Marker bei Restore, Pull, Retry, Realtime und Outbox Replay.
+    - Erlaube je Installation höchstens ein Feedback für einen Logical Source Key.
+    - Erlaube unabhängiges Feedback auf einer anderen Installation.
+    - Lasse Feedback-Fehler Source Domain und Gamification-Projektion nicht blockieren.
+    - Erzeuge keine neue Notification-Kampagne und verlange keine Animation.
+    - **Akzeptanz:** Feedback erscheint höchstens einmal je Account, Installation und Logical Source Key.
+    - **Verifikation:** Marker-Store-, Replay-, Restore- und Feedback-Fehlerpfade werden gezielt geprüft.
+    - **Dateien:** Lokaler Feedback-Store, Completion-Feedback-Adapter und lokale Drizzle- oder MMKV-Grenze.
+    - **Requirements:** 16.1–16.9, 19.30–19.32.
+    - **Abhängigkeit:** 9.1 und 12.2.
+
+  - [x] 16.3 **Property 14: Legacy Migration bleibt einmalig und privat** testen
+    - Erzeuge mindestens 100 gültige, ungültige und fehlende Legacy-Snapshots.
+    - Prüfe idempotente Entscheidungen, Account-Bestätigung, Continuity Anchor und fehlende historische Outcomes.
+    - Prüfe Reset, spätere Geräte, Cleanup-Bestätigung und Sync-Fehler.
+    - **Property:** „For all validated Legacy snapshots, the chosen migration decision is idempotent and creates no historical Source Outcome."
+    - **Validiert:** Design Property 14; Requirements 14.28–14.33, 15.1–15.25.
+    - **Verifikation:** `bun run test <Legacy-Migration-Testdatei>` mit mindestens 100 Iterationen.
     - **Abhängigkeit:** 16.1.
 
-  - [ ] 16.4 **Property 15: Lokales Feedback bleibt installationsbezogen idempotent** testen
+  - [x] 16.4 **Property 15: Lokales Feedback bleibt installationsbezogen idempotent** testen
     - Erzeuge mindestens 100 Account-, Installation- und Logical-Source-Key-Tupel.
     - Prüfe genau einen Marker je Installation und unabhängige Marker für andere Installationen.
     - Prüfe Restore, Pull, Retry, Realtime, Outbox Replay und Achievement Re-unlock ohne Wiederholung.
@@ -682,7 +717,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 17.1 und 17.2 können getrennt bearbeitet werden. Tests folgen nach beiden Implementierungen.
   - **Risiko:** Accountwechsel darf keine lokal lesbaren Daten des vorherigen Accounts offenlassen.
 
-  - [ ] 17.1 Membership-, Delete-, Reset- und Account-Lifecycle-Commands implementieren
+  - [x] 17.1 Membership-, Delete-, Reset- und Account-Lifecycle-Commands implementieren
     - Blockiere neue Household Outcomes nach Membership loss und entferne Household-Views nach autoritativem Refresh.
     - Bewahre akzeptierte Household Outcomes ohne sichtbare Contributor-Beziehung.
     - Bewahre private Contributions und private Fortschritte des ehemaligen Accounts.
@@ -700,7 +735,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 8.13–8.30, 18.1–18.17, 19.20–19.22.
     - **Abhängigkeit:** 12.2, 15.1, 16.1.
 
-  - [ ] 17.2 Persönlichen Export um Gamification-Daten erweitern
+  - [x] 17.2 Persönlichen Export um Gamification-Daten erweitern
     - Exportiere Participation, Intervals, Timezone-Versionen und Opt-out-/Reset-Zustand.
     - Exportiere private Source Outcomes, eigene Contributions, XP, Achievement States und Private Challenge Instances.
     - Exportiere Frozen Snapshots, Current, Best, Protection, Protected Days, Legacy Snapshot und Migration Decision.
@@ -712,7 +747,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 18.18–18.22.
     - **Abhängigkeit:** 13.1, 15.1, 16.1.
 
-  - [ ] 17.3 **Property 17: Lifecycle-Aktionen respektieren Eigentümer** testen
+  - [x] 17.3 **Property 17: Lifecycle-Aktionen respektieren Eigentümer** testen
     - Erzeuge mindestens 100 Kombinationen aus Reset, Deletion, Membership loss und Export.
     - Prüfe Retention von Household Outcomes, Löschung privater Daten und unveränderte Frozen Snapshots.
     - Prüfe, dass Exporte nur autorisierte private Daten enthalten.
@@ -721,7 +756,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Retention-Fold und gezielten DB-Beispielen.
     - **Abhängigkeit:** 17.1 und 17.2.
 
-  - [ ] 17.4 Lifecycle- und Export-Integrationstests ergänzen
+  - [~] 17.4 Lifecycle- und Export-Integrationstests ergänzen
     - Prüfe Account deletion, Household deletion, Progress Reset, Membership Refresh, Sign-out und Accountwechsel mit lokalen Spiegeln.
     - Prüfe, dass fremde Account-Daten und Household Evidence nicht im Personal Export erscheinen.
     - **Verifikation:** `bun run test:db not-executed/open` und `bun run test not-executed/open`.
@@ -734,7 +769,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
   - **Parallelisierbarkeit:** 18.1 und 18.2 benötigen beide die fertigen Projektionen. 18.3 folgt danach.
   - **Risiko:** UI-Aktionen dürfen keine Derived Rows direkt schreiben oder Source Domain-Ergebnisse blockieren.
 
-  - [ ] 18.1 Opt-in-Setup, Personal Views und Household Views mit Zuständen implementieren
+  - [x] 18.1 Opt-in-Setup, Personal Views und Household Views mit Zuständen implementieren
     - Erkläre vor dem Opt-in Quellen, Eigentümer, Sichtbarkeit, Aufbewahrung, Reset, Streak, Protection und Legacy.
     - Zeige Personal Views nur bei enabled Personal Participation.
     - Zeige Household Progress und Challenges nur bei Membership und enabled Household Participation.
@@ -749,7 +784,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 8.5–8.22, 12.19–12.24, 13.8–13.14, 17.6–17.13.
     - **Abhängigkeit:** 13.1, 15.2, 16.1 und 17.1.
 
-  - [ ] 18.2 Sichtbare Aktionen, Gegenaktionen und Source Commands verdrahten
+  - [x] 18.2 Sichtbare Aktionen, Gegenaktionen und Source Commands verdrahten
     - Verdrahte Enable, Disable, Re-enable, Challenge Start, Leave, Reset, Activate und Cancel.
     - Erzeuge zu jeder sichtbaren Aktion den spezifizierten fachlichen Gegenweg.
     - Ersetze alle direkten `recordActivity()`-Aufrufer durch Source Commands.
@@ -762,7 +797,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Requirements:** 1.2–1.7, 8.11–8.30, 11.7–11.27, 12.8–12.28, 16.1–16.9, 22.1–22.5.
     - **Abhängigkeit:** 18.1 und Tasks 2.1 bis 7.1.
 
-  - [ ] 18.3 **Property 20: Ausgeschlossene Quellen bleiben wirkungslos** als Adapter- und UI-Property testen
+  - [x] 18.3 **Property 20: Ausgeschlossene Quellen bleiben wirkungslos** als Adapter- und UI-Property testen
     - Erzeuge mindestens 100 ausgeschlossene Ereignisse aus Gewicht, Workouts, Fasten, Child Profiles, App-Öffnungen, Navigation, Screen Views, Taps und lokalen UI-Zuständen.
     - Prüfe keine Source Outcomes, XP, Achievements, Challenge-Progress, Streaks oder Household Progress.
     - Prüfe zusätzlich, dass Recipe Edits, Food Entry Rows, generisches `out`, Undo, Restore, Reopen und Plan-Inhalte nicht doppelt zählen.
@@ -772,7 +807,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Adapter-Fold.
     - **Abhängigkeit:** 18.2.
 
-- [ ] 19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen
+- [~] 19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen
   - **Akzeptanz:** Alle sechs Source Types besitzen stabile IDs, Evidence, Gegenwege und serverbestätigte Projektionen.
   - **Akzeptanz:** Alle synchronisierten Entitys besitzen Backend-Schema, RLS, SQLite-Spiegel, Migration, Entity-Metadaten, Outbox, Pull und Reconciliation.
   - **Akzeptanz:** Participation, Timezone-Versionen, XP, Achievements, Challenges, Progress, Streaks und Protection nutzen nur bestätigte Intervalle.

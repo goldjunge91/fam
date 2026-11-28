@@ -70,4 +70,16 @@ describe('streak', () => {
 
     expect(getStreak()).toEqual({ count: 0, best: 4, activeToday: false });
   });
+
+  it('versiegelt Lese- und Schreibpfad nach der Migration Decision', () => {
+    mockStorage.getString.mockImplementation((key: string) =>
+      key === 'srf:cook-streak-decided'
+        ? '1'
+        : JSON.stringify({ count: 5, lastDate: '2026-09-04', best: 5 }),
+    );
+
+    expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
+    expect(recordActivity()).toEqual({ count: 0, increased: false, milestone: false });
+    expect(mockStorage.set).not.toHaveBeenCalled();
+  });
 });

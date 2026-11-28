@@ -3,7 +3,7 @@
 \ir helpers.sql
 
 begin;
-select no_plan();
+select plan(23);
 select tests.as_postgres();
 
 select tests.create_user(
@@ -30,11 +30,31 @@ values (
 select tests.authenticate_as('c1000000-0000-4000-8000-000000000001');
 
 select public.set_gamification_timezone('household', :'household_id'::uuid, 'UTC');
-select (public.apply_gamification_command(
+select public.apply_gamification_command(
   'c3000000-0000-4000-8000-000000000001'::uuid,
   jsonb_build_object('kind', 'household_participation.enable', 'householdId', :'household_id')
-)->>'resultCode') as participation_result \gset
-select is(:'participation_result', 'accepted', 'Cooking-Actor aktiviert Household Participation');
+) as participation_enable_response \gset
+select (:'participation_enable_response'::jsonb ->> 'resultCode') as participation_result \gset
+select is(:'participation_result'::text, 'accepted'::text, 'Cooking-Actor aktiviert Household Participation');
+
+-- Session-Zeiten muessen im bestaetigten Participation-Intervall liegen (Property 4).
+-- Alle occurred_at-Werte folgen dem effectiveAt der Enable-Response.
+select (
+  date_trunc('milliseconds', (:'participation_enable_response'::jsonb -> 'response' ->> 'effectiveAt')::timestamptz)
+  - interval '30 minutes'
+)::text as session1_started_at \gset
+select (
+  date_trunc('milliseconds', (:'participation_enable_response'::jsonb -> 'response' ->> 'effectiveAt')::timestamptz)
+  + interval '1 millisecond'
+)::text as session1_completed_at \gset
+select ((:'session1_completed_at'::timestamptz at time zone 'UTC')::date)::text as session1_domain_day \gset
+select (:'session1_started_at'::timestamptz + interval '1 day')::text as session2_started_at \gset
+select (:'session1_completed_at'::timestamptz + interval '1 day')::text as session2_completed_at \gset
+select ((:'session2_completed_at'::timestamptz at time zone 'UTC')::date)::text as session2_domain_day \gset
+select to_char(:'session1_started_at'::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as session1_started_z \gset
+select to_char(:'session1_completed_at'::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as session1_completed_z \gset
+select to_char(:'session2_started_at'::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as session2_started_z \gset
+select to_char(:'session2_completed_at'::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as session2_completed_z \gset
 
 select has_table('public', 'cooking_sessions', 'Cooking Session Evidence besitzt eine Remote-Tabelle');
 select has_function(
@@ -56,8 +76,11 @@ select ok(
   'Clients duerfen Cooking Evidence nicht direkt einfuegen'
 );
 select ok(
-  position('projection_pending' in pg_get_functiondef(
+  position('apply_gamification_command' in pg_get_functiondef(
     'public.complete_cooking_session(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,date,bigint,jsonb)'::regprocedure
+  )) > 0
+  and position('projection_pending' in pg_get_functiondef(
+    'public.apply_gamification_command(uuid,jsonb)'::regprocedure
   )) > 0,
   'Der Source RPC bewahrt projection_pending als Ergebnis'
 );
@@ -92,18 +115,18 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'complete',
     'c6000000-0000-4000-8000-000000000001'::uuid,
-    '2026-11-24T10:00:00.000Z'::timestamptz,
-    '2026-11-24T10:30:00.000Z'::timestamptz,
-    '2026-11-24'::date,
+    :'session1_started_at'::timestamptz,
+    :'session1_completed_at'::timestamptz,
+    :'session1_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000001',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000001',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-24T10:00:00.000Z',
-      'completedAt', '2026-11-24T10:30:00.000Z',
-      'domainDay', '2026-11-24',
+      'startedAt', :'session1_started_z',
+      'completedAt', :'session1_completed_z',
+      'domainDay', :'session1_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
@@ -119,6 +142,8 @@ select is(
   'completed',
   'Der Source-Datensatz steht nach Completion auf completed'
 );
+-- Server-interne Zaehlungen laufen als postgres; Clients haben keinen Lesezugriff.
+select tests.as_postgres();
 select is(
   (select count(*)::text from public.gamification_household_evidence
    where household_id = :'household_id'::uuid
@@ -126,6 +151,7 @@ select is(
   '1',
   'Completion schreibt eine Evidence-Zeile'
 );
+select tests.authenticate_as('c1000000-0000-4000-8000-000000000001');
 
 select (
   public.complete_cooking_session(
@@ -135,24 +161,25 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'complete',
     'c6000000-0000-4000-8000-000000000001'::uuid,
-    '2026-11-24T10:00:00.000Z'::timestamptz,
-    '2026-11-24T10:30:00.000Z'::timestamptz,
-    '2026-11-24'::date,
+    :'session1_started_at'::timestamptz,
+    :'session1_completed_at'::timestamptz,
+    :'session1_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000001',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000001',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-24T10:00:00.000Z',
-      'completedAt', '2026-11-24T10:30:00.000Z',
-      'domainDay', '2026-11-24',
+      'startedAt', :'session1_started_z',
+      'completedAt', :'session1_completed_z',
+      'domainDay', :'session1_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
   )->>'resultCode'
 ) as retry_result_code \gset
-select is(:'retry_result_code', :'first_result_code', 'Ein Retry liefert das gespeicherte Ergebnis');
+select is(:'retry_result_code'::text, :'first_result_code'::text, 'Ein Retry liefert das gespeicherte Ergebnis');
+select tests.as_postgres();
 select is(
   (select count(*)::text from public.gamification_command_results
    where actor_account_id = 'c1000000-0000-4000-8000-000000000001'::uuid
@@ -168,7 +195,7 @@ select (
     jsonb_build_object('kind', 'household_participation.enable', 'householdId', :'household_id')
   )->>'resultCode'
 ) as second_participation_result \gset
-select is(:'second_participation_result', 'accepted', 'Zweites Geraet aktiviert dieselbe Household Participation');
+select is(:'second_participation_result'::text, 'accepted'::text, 'Zweites Geraet aktiviert dieselbe Household Participation');
 select (
   public.complete_cooking_session(
     'c4000000-0000-4000-8000-000000000002'::uuid,
@@ -177,24 +204,25 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'complete',
     'c6000000-0000-4000-8000-000000000002'::uuid,
-    '2026-11-24T10:00:00.000Z'::timestamptz,
-    '2026-11-24T10:30:00.000Z'::timestamptz,
-    '2026-11-24'::date,
+    :'session1_started_at'::timestamptz,
+    :'session1_completed_at'::timestamptz,
+    :'session1_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000002',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000001',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-24T10:00:00.000Z',
-      'completedAt', '2026-11-24T10:30:00.000Z',
-      'domainDay', '2026-11-24',
+      'startedAt', :'session1_started_z',
+      'completedAt', :'session1_completed_z',
+      'domainDay', :'session1_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
   )->>'resultCode'
 ) as second_device_result_code \gset
-select is(:'second_device_result_code', 'noop', 'Zwei Geraete behalten ein logisches Cooking Outcome');
+select is(:'second_device_result_code'::text, 'noop'::text, 'Zwei Geraete behalten ein logisches Cooking Outcome');
+select tests.as_postgres();
 select is(
   (select count(*)::text from public.gamification_source_outcomes
    where scope_type = 'household'
@@ -213,18 +241,18 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'reopen',
     'c6000000-0000-4000-8000-000000000003'::uuid,
-    '2026-11-24T10:00:00.000Z'::timestamptz,
-    '2026-11-24T10:30:00.000Z'::timestamptz,
-    '2026-11-24'::date,
+    :'session1_started_at'::timestamptz,
+    :'session1_completed_at'::timestamptz,
+    :'session1_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000003',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000001',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-24T10:00:00.000Z',
-      'completedAt', '2026-11-24T10:30:00.000Z',
-      'domainDay', '2026-11-24',
+      'startedAt', :'session1_started_z',
+      'completedAt', :'session1_completed_z',
+      'domainDay', :'session1_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
@@ -249,18 +277,18 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'recomplete',
     'c6000000-0000-4000-8000-000000000004'::uuid,
-    '2026-11-24T10:00:00.000Z'::timestamptz,
-    '2026-11-24T10:30:00.000Z'::timestamptz,
-    '2026-11-24'::date,
+    :'session1_started_at'::timestamptz,
+    :'session1_completed_at'::timestamptz,
+    :'session1_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000004',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000001',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-24T10:00:00.000Z',
-      'completedAt', '2026-11-24T10:30:00.000Z',
-      'domainDay', '2026-11-24',
+      'startedAt', :'session1_started_z',
+      'completedAt', :'session1_completed_z',
+      'domainDay', :'session1_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
@@ -276,6 +304,7 @@ select is(
   'completed',
   'Re-complete stellt denselben Cooking-Datensatz wieder her'
 );
+select tests.as_postgres();
 select is(
   (select count(*)::text from public.gamification_household_evidence
    where household_id = :'household_id'::uuid
@@ -284,7 +313,8 @@ select is(
   'Completion, zweites Geraet, Reopen und Re-complete besitzen eigene Operation-Evidence'
 );
 
-select tests.as_postgres();
+-- Authentifiziert als Mitglied, damit der Aufruf die Payload-Pruefung erreicht.
+select tests.authenticate_as('c1000000-0000-4000-8000-000000000001');
 select throws_ok(
   format(
     $$ select public.complete_cooking_session(
@@ -316,18 +346,18 @@ select (
     'c2000000-0000-4000-8000-000000000001'::uuid,
     'complete',
     'c6000000-0000-4000-8000-000000000005'::uuid,
-    '2026-11-25T10:00:00.000Z'::timestamptz,
-    '2026-11-25T10:30:00.000Z'::timestamptz,
-    '2026-11-25'::date,
+    :'session2_started_at'::timestamptz,
+    :'session2_completed_at'::timestamptz,
+    :'session2_domain_day'::date,
     1,
     jsonb_build_object(
       'evidenceId', 'c6000000-0000-4000-8000-000000000005',
       'cookingSessionId', 'c5000000-0000-4000-8000-000000000005',
       'householdId', :'household_id',
       'recipeId', 'c2000000-0000-4000-8000-000000000001',
-      'startedAt', '2026-11-25T10:00:00.000Z',
-      'completedAt', '2026-11-25T10:30:00.000Z',
-      'domainDay', '2026-11-25',
+      'startedAt', :'session2_started_z',
+      'completedAt', :'session2_completed_z',
+      'domainDay', :'session2_domain_day',
       'timezoneRevision', 1,
       'sourceType', 'cooking_session_completed'
     )
@@ -344,4 +374,5 @@ select is(
   'Die spätere Zubereitung bleibt eine getrennte logische Quelle'
 );
 
+select * from finish();
 rollback;

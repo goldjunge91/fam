@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
+import { isLegacyMigrationDecidedLocally } from '@/features/gamification/domain/legacy';
 import { getDeviceStorage } from '../../lib/storage/local-device-storage';
 
 const KEY = 'srf:cook-streak';
@@ -61,6 +62,12 @@ function write(s: StreakState): void {
 
 export type StreakView = { count: number; best: number; activeToday: boolean };
 
+/**
+ * Versiegelte Sicht nach der Migration Decision (Task 16.1): der Legacy-Wert
+ * wird nicht mehr gelesen; die synchronisierte Projektion zeigt den Streak.
+ */
+const SEALED_VIEW: StreakView = { count: 0, best: 0, activeToday: false };
+
 function toView(s: StreakState, today: string): StreakView {
   const daysSinceActivity = s.lastDate ? dayDiff(s.lastDate, today) : null;
   const active = daysSinceActivity === 0 || daysSinceActivity === 1;
@@ -69,6 +76,7 @@ function toView(s: StreakState, today: string): StreakView {
 
 /** Current streak, treating it as broken unless the last activity was today or yesterday. */
 export function getStreak(): StreakView {
+  if (isLegacyMigrationDecidedLocally()) return SEALED_VIEW;
   const s = read();
   return toView(s, todayStr());
 }
@@ -79,6 +87,12 @@ export function getStreak(): StreakView {
  * hit a milestone (for a bigger celebration).
  */
 export function recordActivity(): { count: number; increased: boolean; milestone: boolean } {
+  // Nach der Migration Decision ist der Legacy-Wert versiegelt (Task 16.1):
+  // die Runtime schreibt ihn nicht mehr, die synchronisierte Projektion
+  // uebernimmt. Bei unbekanntem Sync-Ergebnis bleibt der Wert erhalten.
+  if (isLegacyMigrationDecidedLocally()) {
+    return { count: 0, increased: false, milestone: false };
+  }
   const s = read();
   const today = todayStr();
   if (s.lastDate === today) return { count: s.count, increased: false, milestone: false };
@@ -103,6 +117,7 @@ export function useStreak(): StreakView {
     readRaw,
     readRaw,
   );
+  if (isLegacyMigrationDecidedLocally()) return SEALED_VIEW;
   const s = parse(raw);
   return toView(s, todayStr());
 }

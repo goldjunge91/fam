@@ -1,165 +1,339 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
-import { radius, space } from '@/components/theme';
-import { useTheme } from '@/components/theme/ThemeProvider';
-import { Button, Card, Txt } from '@/constants/ui';
+import { space } from '@/components/theme';
+import { Press, Txt } from '@/constants/ui';
+import { useSession } from '@/features/auth/session-provider';
+import { HubRow, HubSectionTitle } from '@/features/gamification/components/hub';
+import {
+  useGamificationParticipationCommands,
+  useGamificationPersonalReset,
+} from '@/features/gamification/hooks/use-gamification-commands';
+import { useGamificationHousehold } from '@/features/gamification/hooks/use-gamification-household';
+import {
+  useGamificationParticipation,
+  useHouseholdParticipation,
+} from '@/features/gamification/hooks/use-gamification-participation';
+import { useGamificationPersonal } from '@/features/gamification/hooks/use-gamification-personal';
+import { GamificationHouseholdScreen } from '@/features/gamification/screens/gamification-household-screen';
+import { GamificationPersonalScreen } from '@/features/gamification/screens/gamification-personal-screen';
+import { GamificationSetupScreen } from '@/features/gamification/screens/gamification-setup-screen';
+import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
+import { useHouseholdMembers } from '@/features/household/api';
+import {
+  claimCompletionFeedbackByDigest,
+  listCompletionFeedbackCandidates,
+} from '@/lib/storage/installation-feedback-store';
 import { celebrate } from './celebration';
-import { useStreak } from './streak';
 
-const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 365] as const;
-
-const styles = StyleSheet.create({
-  hero: {
-    gap: space.md,
-    borderRadius: radius.xl,
-  },
-  heroHeader: {
+const styles = StyleSheet.create((theme) => ({
+  segmented: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: space.md,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginHorizontal: space.sm,
+    marginTop: space.sm,
   },
-  heroMetric: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space.sm,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: space.md,
-  },
-  statCard: {
+  segmentButton: {
     flex: 1,
-    gap: space.xs,
+    alignItems: 'center',
+    paddingVertical: space.sm,
   },
-  sectionCard: {
+  segmentButtonActive: {
+    backgroundColor: theme.accent,
+  },
+  stateNote: {
+    paddingHorizontal: space.sm,
+    marginTop: space.lg,
     gap: space.sm,
   },
-  devCard: {
-    gap: space.md,
-  },
-  buttonStack: {
-    gap: space.sm,
-  },
-});
+}));
 
-function getNextMilestone(count: number): number {
-  return STREAK_MILESTONES.find((milestone) => milestone > count) ?? count + 1;
-}
+type HubTab = 'personal' | 'household';
 
+/**
+ * Ein Einstieg (Variante C): Opt-in-Setup, persoenlicher Hub und
+ * Household-Hub hinter einer Segmentwahl. Jede Flaeche folgt Membership,
+ * Participation, Ownership und Status (confirmed/provisional/unavailable).
+ */
 export function GamificationScreen() {
-  const { colors } = useTheme();
-  const streak = useStreak();
-  const hasStreak = streak.count > 0;
-  const status = hasStreak
-    ? streak.activeToday
-      ? 'Heute aktiv'
-      : 'Gestern aktiv'
-    : streak.best > 0
-      ? 'Neue Serie starten'
-      : 'Starte deine erste Serie';
-  const nextMilestone = getNextMilestone(streak.count);
+  const { session } = useSession();
+  const accountId = session?.user.id;
+  const householdContext = useOptionalActiveHousehold();
+  const householdId = householdContext?.activeHousehold?.id;
+
+  const participation = useGamificationParticipation(accountId);
+  const householdParticipation = useHouseholdParticipation(accountId, householdId);
+
+  const [setupDone, setSetupDone] = useState(false);
+  const [tab, setTab] = useState<HubTab>('personal');
+
+  // Completion Feedback nur ueber den Marker-Store (Task 16.2/18.2):
+  // Kandidaten des Accounts einmalig pro Installation verbrauchen.
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    void (async () => {
+      const candidates = await listCompletionFeedbackCandidates(accountId);
+      for (const digest of candidates) {
+        if (cancelled) return;
+        const claimed = await claimCompletionFeedbackByDigest(digest);
+        if (claimed) celebrate('✓ Verbucht · +10 XP');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId]);
+
+  if (!accountId) {
+    return (
+      <Screen
+        title="Fortschritt"
+        back={{ label: 'Einstellungen', href: '/settings' }}
+        backStyle="icon">
+        <View style={styles.stateNote}>
+          <Txt variant="body" tone="secondary">
+            Kein aktiver Account.
+          </Txt>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (participation.isError) {
+    return (
+      <Screen
+        title="Fortschritt"
+        back={{ label: 'Einstellungen', href: '/settings' }}
+        backStyle="icon">
+        <View style={styles.stateNote}>
+          <Txt variant="body" tone="secondary">
+            Der lokale Fortschritts-Speicher ist nicht lesbar. Deine Vorgänge bleiben unverändert.
+          </Txt>
+        </View>
+      </Screen>
+    );
+  }
+
+  const personalEnabled =
+    participation.data?.personal.state === 'enabled' ||
+    (participation.data?.personal.provisional ?? false);
+
+  if (!personalEnabled && !setupDone) {
+    return (
+      <GamificationSetupScreen
+        accountId={accountId}
+        householdId={householdId}
+        timezoneName={participation.data?.timezoneName ?? null}
+        onActivated={() => setSetupDone(true)}
+      />
+    );
+  }
 
   return (
     <Screen
-      title="Gamification"
-      subtitle="Kleine Schritte, die sich summieren"
+      title="Fortschritt"
       back={{ label: 'Einstellungen', href: '/settings' }}
       backStyle="icon">
-      <Card style={[styles.hero, { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-        <View style={styles.heroHeader}>
-          <View style={{ flex: 1, gap: space.sm }}>
-            <Txt variant="caption" tone="onAccent" weight="700">
-              DEIN STREAK
-            </Txt>
-            <View style={styles.heroMetric}>
-              <Txt variant="display" tone="onAccent" selectable>
-                {streak.count}
-              </Txt>
-              <Txt variant="body" tone="onAccent">
-                {streak.count === 1 ? 'Tag am Stück' : 'Tage am Stück'}
-              </Txt>
-            </View>
-          </View>
-          <Txt variant="display" selectable>
-            🔥
-          </Txt>
-        </View>
-        <Txt variant="body" tone="onAccent" weight="700">
-          {status}
-        </Txt>
-      </Card>
-
-      <View style={styles.statsRow}>
-        <Card style={styles.statCard}>
-          <Txt variant="caption" tone="secondary" weight="700">
-            BESTER WERT
-          </Txt>
-          <Txt variant="title" selectable>
-            {streak.best} Tage
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            dein persönlicher Rekord
-          </Txt>
-        </Card>
-        <Card style={styles.statCard}>
-          <Txt variant="caption" tone="secondary" weight="700">
-            NÄCHSTES ZIEL
-          </Txt>
-          <Txt variant="title" selectable>
-            {nextMilestone} Tage
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            einfach weiter dranbleiben
-          </Txt>
-        </Card>
-      </View>
-
-      <Card style={styles.sectionCard}>
-        <Txt variant="heading">So funktioniert dein Streak</Txt>
-        <Txt variant="body" tone="secondary">
-          Koche ein Rezept oder schließe einen Einkaufsrun ab, um den heutigen Tag zu zählen. Bleib
-          bis morgen dran, damit deine Serie weiter wächst.
-        </Txt>
-      </Card>
-
-      {__DEV__ ? (
-        <Card style={styles.devCard}>
-          <View style={{ gap: space.xs }}>
-            <Txt variant="caption" tone="accent" weight="700">
-              __DEV__
-            </Txt>
-            <Txt variant="heading">Celebrations testen</Txt>
-            <Txt variant="body" tone="secondary">
-              Löst die globale Celebration direkt aus. Der Bereich ist in Production Builds nicht
-              sichtbar.
-            </Txt>
-          </View>
-          <View style={styles.buttonStack}>
-            <Button
-              title="Celebration ohne Nachricht"
-              variant="secondary"
-              full
-              onPress={() => celebrate()}
-            />
-            <Button
-              title="Celebration mit Nachricht"
-              variant="primary"
-              full
-              onPress={() => celebrate('🎉 Celebration getestet')}
-            />
-            <Button
-              title="Streak-Badge testen"
-              variant="accent"
-              accentKey="nourish"
-              full
-              onPress={() => celebrate('🔥 7 Tage Streak!')}
-            />
-          </View>
-        </Card>
-      ) : null}
+      <SegmentedTab tab={tab} onChange={setTab} householdId={householdId} />
+      {tab === 'personal' ? (
+        <PersonalHub
+          accountId={accountId}
+          provisional={participation.data?.personal.provisional ?? false}
+        />
+      ) : (
+        <HouseholdHub
+          accountId={accountId}
+          householdId={householdId}
+          membershipKnown={householdParticipation.data?.membershipKnown ?? false}
+          enabled={householdParticipation.data?.state === 'enabled'}
+          provisional={householdParticipation.data?.provisional ?? false}
+        />
+      )}
+      <SettingsSection accountId={accountId} householdId={householdId} />
     </Screen>
+  );
+}
+
+function SegmentedTab({
+  tab,
+  onChange,
+  householdId,
+}: {
+  tab: HubTab;
+  onChange: (next: HubTab) => void;
+  householdId?: string;
+}) {
+  if (householdId === undefined) return null;
+  return (
+    <View style={styles.segmented}>
+      <SegmentButton
+        label="Persönlich"
+        active={tab === 'personal'}
+        onPress={() => onChange('personal')}
+      />
+      <SegmentButton
+        label="Haushalt"
+        active={tab === 'household'}
+        onPress={() => onChange('household')}
+      />
+    </View>
+  );
+}
+
+function SegmentButton({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      scaleTo={1}
+      containerStyle={active ? styles.segmentButtonActive : undefined}
+      style={styles.segmentButton}>
+      <Txt variant="caption" weight="700" tone={active ? 'onAccent' : undefined}>
+        {label}
+      </Txt>
+    </Press>
+  );
+}
+
+function PersonalHub({ accountId, provisional }: { accountId: string; provisional: boolean }) {
+  const personal = useGamificationPersonal(accountId);
+  if (personal.isPending) return null;
+  if (personal.isError || personal.data === undefined) {
+    return (
+      <View style={styles.stateNote}>
+        <Txt variant="body" tone="secondary">
+          Der lokale Fortschritts-Speicher ist nicht lesbar. Deine Vorgänge bleiben unverändert.
+        </Txt>
+      </View>
+    );
+  }
+  return (
+    <GamificationPersonalScreen
+      accountId={accountId}
+      view={personal.data}
+      provisional={provisional}
+    />
+  );
+}
+
+function HouseholdHub({
+  accountId,
+  householdId,
+  membershipKnown,
+  enabled,
+  provisional,
+}: {
+  accountId: string;
+  householdId?: string;
+  membershipKnown: boolean;
+  enabled: boolean;
+  provisional: boolean;
+}) {
+  const household = useGamificationHousehold(
+    enabled ? accountId : undefined,
+    enabled ? householdId : undefined,
+  );
+  const members = useHouseholdMembers(enabled ? (householdId ?? '') : '');
+  const isAdmin =
+    members.data?.some((member) => member.user_id === accountId && member.role === 'admin') ??
+    false;
+
+  if (householdId === undefined) return null;
+  if (!membershipKnown || !enabled) {
+    return (
+      <View style={styles.stateNote}>
+        <Txt variant="body" tone="secondary">
+          Haushalts-Fortschritt ist ausgeblendet. Die Teilnahme lässt sich in den Einstellungen
+          aktivieren.
+        </Txt>
+      </View>
+    );
+  }
+  if (household.isPending) return null;
+  if (household.isError || household.data === undefined) {
+    return (
+      <View style={styles.stateNote}>
+        <Txt variant="body" tone="secondary">
+          Der lokale Fortschritts-Speicher ist nicht lesbar.
+        </Txt>
+      </View>
+    );
+  }
+  return (
+    <GamificationHouseholdScreen
+      accountId={accountId}
+      householdId={householdId}
+      view={household.data}
+      isAdmin={isAdmin}
+      provisional={provisional}
+    />
+  );
+}
+
+function SettingsSection({ accountId, householdId }: { accountId: string; householdId?: string }) {
+  const commands = useGamificationParticipationCommands(accountId);
+  const reset = useGamificationPersonalReset(accountId);
+
+  return (
+    <View style={{ marginTop: space.xl }}>
+      <HubSectionTitle title="Einstellungen" />
+      <HubRow
+        label="Teilnahme beenden"
+        right={
+          <Press
+            accessibilityRole="button"
+            scaleTo={1}
+            onPress={() => commands.mutate({ action: 'disable', target: { scope: 'personal' } })}>
+            <Txt variant="caption" tone="secondary">
+              Opt-out
+            </Txt>
+          </Press>
+        }
+      />
+      <HubRow
+        label="Fortschritt löschen (Reset)"
+        last
+        right={
+          <Press accessibilityRole="button" scaleTo={1} onPress={() => reset.mutate()}>
+            <Txt variant="caption" tone="secondary">
+              Reset
+            </Txt>
+          </Press>
+        }
+      />
+      {householdId !== undefined ? (
+        <HubRow
+          label="Haushalt-Teilnahme beenden"
+          last
+          right={
+            <Press
+              accessibilityRole="button"
+              scaleTo={1}
+              onPress={() =>
+                commands.mutate({ action: 'disable', target: { scope: 'household', householdId } })
+              }>
+              <Txt variant="caption" tone="secondary">
+                Opt-out
+              </Txt>
+            </Press>
+          }
+        />
+      ) : null}
+    </View>
   );
 }

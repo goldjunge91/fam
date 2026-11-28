@@ -18,6 +18,10 @@ import {
   enqueueMutationStepsInExclusiveTransaction,
 } from '@/lib/db/outbox';
 import { isPositiveIntegerThousandths, toInventoryQuantityUnits } from '@/lib/inventory-quantity';
+import {
+  gamificationCommandMutation,
+  loadLatestHouseholdTimezoneRevision,
+} from '@/lib/sync/gamification-outbox';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import { normalizeUnit } from '@/lib/units';
 import type { TransferItem } from '../sheets/complete-run-sheet';
@@ -416,6 +420,32 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           evidence,
           operation,
         });
+
+        // Gamification-Transport (Requirement 19.2/19.4): der Source Command
+        // liegt mit Evidence und Inventory-Mutationen in derselben atomaren
+        // Transaktion; der Push-Dispatcher ruft die registrierte RPC-Grenze.
+        const timezoneRevision = await loadLatestHouseholdTimezoneRevision(txn, input.householdId);
+        await append(
+          gamificationCommandMutation({
+            operationId: sourceCommand.operationId,
+            rpc: 'apply_shopping_run',
+            args: {
+              p_operation_id: sourceCommand.operationId,
+              p_household_id: input.householdId,
+              p_shopping_run_id: identity.shoppingRunId,
+              p_action: 'complete',
+              p_occurred_at: now,
+              p_domain_day: sourceCommand.domainDay,
+              p_timezone_revision: timezoneRevision,
+              p_transfer_leg_ids: evidenceInputs.map(({ transferLegId }) => transferLegId),
+              p_inventory_item_ids: evidenceInputs.map(({ inventoryItemId }) => inventoryItemId),
+              p_payload: sourceCommand.payload,
+            },
+            entity: 'gamification_source_operations',
+            entityId: sourceCommand.operationId,
+            now: nowMs,
+          }),
+        );
 
         for (const { id, item, transfer, shoppingRunId } of historyRows) {
           await txn.runAsync(

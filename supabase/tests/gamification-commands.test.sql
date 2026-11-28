@@ -3,9 +3,9 @@
 
 create extension if not exists dblink with schema extensions;
 
-create or replace function tests.wait_for_session_query(
+create or replace function tests.wait_for_session_wait_event(
   p_application_name text,
-  p_query_marker text
+  p_wait_event text
 )
 returns boolean
 language plpgsql
@@ -18,9 +18,7 @@ begin
       select 1
       from pg_catalog.pg_stat_activity as activity
       where activity.application_name = p_application_name
-        and activity.pid <> pg_catalog.pg_backend_pid()
-        and activity.state = 'active'
-        and activity.query like '%' || p_query_marker || '%'
+        and activity.wait_event = p_wait_event
     ) then
       return true;
     end if;
@@ -32,6 +30,124 @@ begin
   return false;
 end;
 $$;
+
+-- dblink_get_result kann die Schlussmeldung der Fernsession ungelesen
+-- zuruecklassen; ein direkter Folgebefehl scheitert dann mit "another command
+-- is already in progress". Der Retry wartet mit einem Socket-Drain, bis die
+-- Fernsession wirklich bereit ist (Muster aus 12_meal_plan_completion.test.sql).
+create or replace function tests.dblink_exec_with_drain(
+  p_connection text,
+  p_sql text
+)
+returns text
+language plpgsql
+as $$
+declare
+  attempt integer;
+begin
+  for attempt in 1..40 loop
+    begin
+      return extensions.dblink_exec(p_connection, p_sql);
+    exception
+      when others then
+        if sqlerrm not like '%another command is already in progress%' then
+          raise;
+        end if;
+        perform extensions.dblink_is_busy(p_connection);
+        perform pg_catalog.pg_sleep(0.05);
+    end;
+  end loop;
+
+  raise exception 'dblink_exec auf Verbindung % blieb blockiert', p_connection;
+end;
+$$;
+
+-- Race-Restdaten: Die Fernsessions committen ihre Daten ausserhalb der
+-- Testtransaktion. Der Append-only-Guard der Intervalle sperrt jedes Delete.
+-- Der Aufruf laeuft ueber supabase_admin mit pausierten Triggern; diese
+-- Funktion enthaelt nur die feste Loeschreihenfolge der Testreste.
+create or replace function tests.cleanup_gamification_race_data(
+  p_user_id uuid,
+  p_household_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.gamification_projection_jobs
+  where household_evidence_id in (
+    select id from public.gamification_household_evidence
+    where household_id = p_household_id
+  );
+  delete from public.gamification_source_outcomes
+  where scope_type = 'household' and scope_id = p_household_id;
+  delete from public.gamification_source_operations
+  where actor_account_id = p_user_id;
+  delete from public.gamification_command_results
+  where actor_account_id = p_user_id;
+  delete from public.gamification_household_evidence
+  where household_id = p_household_id;
+  delete from public.gamification_household_intervals
+  where household_id = p_household_id;
+  delete from public.gamification_household_participation
+  where household_id = p_household_id;
+  delete from public.gamification_household_timezone_versions
+  where household_id = p_household_id;
+  delete from public.household_members
+  where household_id = p_household_id;
+  delete from public.households
+  where id = p_household_id;
+  delete from public.profiles
+  where id = p_user_id;
+  delete from auth.users
+  where id = p_user_id;
+end;
+$$;
+
+-- Erzwungener Projection-Fehler: Das Test-DDL laeuft committet ueber eine
+-- Admin-Fernsession. CREATE TRIGGER in der Haupttransaktion wuerde die
+-- Job-Tabelle bis zum Rollback sperren und dblink-Fernsessions blockieren.
+-- Der Trigger laesst nur den ersten Completed-Insert zur Test-Evidence
+-- scheitern. Der gleiche Block entfernt Restdaten beim naechsten Lauf.
+-- Die Verbindung nutzt supabase_admin, weil nur diese Rolle Trigger pausieren
+-- und Append-only-Restdaten entfernen darf.
+select extensions.dblink_connect(
+  'gamification_admin',
+  pg_catalog.format(
+    'host=supabase_db_fam port=5432 dbname=%s user=supabase_admin password=postgres connect_timeout=3 application_name=gamification_admin',
+    pg_catalog.current_database()
+  )
+);
+select extensions.dblink_exec(
+  'gamification_admin',
+  $ddl$
+    drop trigger if exists tests_fail_first_projection_job on public.gamification_projection_jobs;
+    drop function if exists tests.fail_first_projection_job();
+    drop sequence if exists tests.gamification_projection_failure_once;
+    create sequence tests.gamification_projection_failure_once;
+    create function tests.fail_first_projection_job()
+    returns trigger
+    language plpgsql
+    security definer
+    set search_path = ''
+    as $body$
+    begin
+      if new.household_evidence_id = 'b4000000-0000-4000-8000-000000000003'::uuid
+         and new.status = 'completed' then
+        if pg_catalog.nextval('tests.gamification_projection_failure_once'::regclass) = 1 then
+          raise exception 'forced projection failure';
+        end if;
+      end if;
+      return new;
+    end;
+    $body$;
+    create trigger tests_fail_first_projection_job
+      before insert on public.gamification_projection_jobs
+      for each row execute function tests.fail_first_projection_job();
+  $ddl$
+);
 
 begin;
 select no_plan();
@@ -451,23 +567,6 @@ select is(
   'Complete, Reverse und Restore behalten denselben Logical Source Key'
 );
 select tests.as_postgres();
-create sequence tests.gamification_projection_failure_once;
-create or replace function tests.fail_first_projection_job()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if pg_catalog.nextval('tests.gamification_projection_failure_once'::regclass) = 1 then
-    raise exception 'forced projection failure';
-  end if;
-  return new;
-end;
-$$;
-create trigger tests_fail_first_projection_job
-  before insert on public.gamification_projection_jobs
-  for each row execute function tests.fail_first_projection_job();
 insert into public.gamification_household_evidence (
   id, household_id, actor_account_id, source_type, source_definition_version,
   source_completion_id, operation_id, action, occurred_at, domain_day,
@@ -530,9 +629,6 @@ select is(
   '1',
   'Source Operation bleibt trotz Projection-Fehler genau einmal erhalten'
 );
-drop trigger tests_fail_first_projection_job on public.gamification_projection_jobs;
-drop function tests.fail_first_projection_job();
-drop sequence tests.gamification_projection_failure_once;
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 select (public.reconcile_gamification_projection(
@@ -704,10 +800,6 @@ select throws_ok(
 -- Source occurred_at is one millisecond before the Disable Effective At, so
 -- the confirmed half-open interval must accept it even when arrival overlaps.
 select tests.as_postgres();
-delete from public.households
-where id = 'd2000000-0000-4000-8000-000000000001'::uuid;
-delete from auth.users
-where id = 'd1000000-0000-4000-8000-000000000001'::uuid;
 select extensions.dblink_connect(
   'gamification_race_disable',
   pg_catalog.format(
@@ -721,6 +813,20 @@ select extensions.dblink_connect(
     'host=supabase_db_fam port=5432 dbname=%s user=postgres password=postgres connect_timeout=3 application_name=gamification_race_source',
     pg_catalog.current_database()
   )
+);
+-- Restdaten abgebrochener Laeufe entfernt die Admin-Fernsession mit
+-- pausierten Triggern. Ein Delete in der Haupttransaktion wuerde
+-- zurueckgerollt und scheitert am Append-only-Guard der Intervalle.
+select extensions.dblink_exec(
+  'gamification_admin',
+  $cleanup$
+    set session_replication_role = 'replica';
+    select tests.cleanup_gamification_race_data(
+      'd1000000-0000-4000-8000-000000000001'::uuid,
+      'd2000000-0000-4000-8000-000000000001'::uuid
+    );
+    set session_replication_role = 'origin';
+  $cleanup$
 );
 select extensions.dblink_exec('gamification_race_disable', 'begin');
 select extensions.dblink_exec(
@@ -891,13 +997,10 @@ select extensions.dblink_send_query(
   )
 ) as race_source_query_started \gset
 select ok(
-  tests.wait_for_session_query(
-    'gamification_race_source',
-    'gamification_f01_source_start'
-  ),
+  tests.wait_for_session_wait_event('gamification_race_source', 'advisory'),
   'Source-Query erreicht die explizite Startbarriere vor dem Disable-Commit'
 );
-select extensions.dblink_exec('gamification_race_disable', 'commit');
+select tests.dblink_exec_with_drain('gamification_race_disable', 'commit');
 select ok(
   pg_catalog.pg_advisory_unlock(
     pg_catalog.hashtextextended('gamification:f01:source-start', 701)
@@ -907,7 +1010,7 @@ select ok(
 select *
 from extensions.dblink_get_result('gamification_race_source') as result(result_code text)
 \gset race_source_
-select extensions.dblink_exec('gamification_race_source', 'commit');
+select tests.dblink_exec_with_drain('gamification_race_source', 'commit');
 select is(:'race_source_result_code'::text, 'accepted', 'Late Source kurz vor der bestaetigten Disable-Grenze bleibt gueltig');
 select ok(
   :'race_source_occurred_at'::timestamptz < :'race_disable_effective_at'::timestamptz,
@@ -923,7 +1026,7 @@ select is(
       and owner_account_id = 'd1000000-0000-4000-8000-000000000001'::uuid
       and start_revision = 1
   ),
-  't',
+  'true',
   'Der Disable setzt die bestaetigte Intervallgrenze auf Effective At'
 );
 select is(
@@ -932,7 +1035,7 @@ select is(
     from public.gamification_household_evidence as evidence
     where evidence.id = 'd4000000-0000-4000-8000-000000000011'::uuid
   ),
-  't',
+  'true',
   'Die Evidence bewahrt den Late-Source-Zeitpunkt'
 );
 select is(
@@ -960,13 +1063,23 @@ select is(
 
 select extensions.dblink_exec('gamification_race_disable', 'reset role');
 select extensions.dblink_exec('gamification_race_source', 'reset role');
+-- Die Fernsessions haben die Race-Daten ausserhalb der Testtransaktion
+-- committet. Die Bereinigung laeuft deshalb ebenfalls auto-committet.
+select extensions.dblink_exec(
+  'gamification_admin',
+  $cleanup$
+    set session_replication_role = 'replica';
+    select tests.cleanup_gamification_race_data(
+      'd1000000-0000-4000-8000-000000000001'::uuid,
+      'd2000000-0000-4000-8000-000000000001'::uuid
+    );
+    set session_replication_role = 'origin';
+  $cleanup$
+);
+select extensions.dblink_disconnect('gamification_admin');
 select extensions.dblink_disconnect('gamification_race_source');
 select extensions.dblink_disconnect('gamification_race_disable');
 select tests.as_postgres();
-delete from public.households
-where id = 'd2000000-0000-4000-8000-000000000001'::uuid;
-delete from auth.users
-where id = 'd1000000-0000-4000-8000-000000000001'::uuid;
 
 select tests.authenticate_as('b1000000-0000-4000-8000-000000000001');
 select throws_ok(

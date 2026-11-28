@@ -72,3 +72,49 @@ e0fd0d4bf9a488b171ffde71beef651c60113f9a311309b5999ff6a05ee1d48e  supabase/schem
 - Zurückgestellte Tabellen (XP, Achievements, Challenge Progress, Streaks, Protection, Household Progress): Evidence in 13.2, 15.2-15.5 und finaler Re-Run dieser Property am Release-Gate.
 - Der Checkbox-Flip von 8.3 folgt dem Independent Review.
 - Dieser Bericht wurde per Shell-Heredoc geschrieben (File-Write-Tool verliert weiterhin den content-Parameter).
+
+
+---
+
+## Nachtrag 2026-11-26: Source-Tabellen nachbelegt (Korrektur)
+
+Der obige Zwanzig-Tabellen-Anspruch nannte die Sources, belegte sie aber nur
+über RPC-Verträge (gamification-cooking.test.sql). Eine Rollenmatrix fehlte.
+`recipe_publications` und `shopping_runs` hatten keinen einzigen Test. Diese
+Abweichung wird hiermit geklärt und geschlossen.
+
+### Neue Datei
+
+`supabase/tests/gamification-source-rls.test.sql` (55 Assertions, plan(55)).
+
+Belegt für `cooking_sessions`, `recipe_publications` und `shopping_runs`:
+
+- RLS aktiv, `authenticated` nur SELECT, `anon` ohne Rechte, `service_role` SELECT.
+- RPC-Execute-Recht je Source (`complete_cooking_session`, `publish_recipe`, `apply_shopping_run`).
+- Member und Admin mit aktiver Participation lesen nur die eigene Household-Zeile (fremde Household-Zeile verborgen).
+- Mitglied ohne Participation und Opt-out-Mitglied lesen die rohe Source-Zeile weiter. Die Tabellen sind die mitgliedsbasierte Sync-Lesefläche; das Participation-Gate gehört den späteren minimierten Household-Projektions-Pulls (not-applicable, Tasks 13 bis 17).
+- Membership-Verlust entzieht die Lesefläche sofort (Vorher/Nachher-Paar).
+- Fremder Account sieht nur das eigene Household.
+- `anon` wird mit 42501 abgelehnt.
+- Direkte Client-INSERT/UPDATE/DELETE auf allen drei Tabellen werden mit 42501 verweigert.
+
+### Verifikation (frische Läufe, 2026-11-26)
+
+| Lauf | Ergebnis |
+|---|---|
+| bash scripts/check-clean-db.sh | DB sauber |
+| supabase test db --local supabase/tests/gamification-source-rls.test.sql | 55/55 PASS, Exit 0 |
+| supabase test db --local supabase/tests/gamification-rls.test.sql supabase/tests/gamification-participation-rls.test.sql | 164/164 PASS, Exit 0 |
+| git diff --check | Exit 0 |
+
+Vier-Stufen-Hinweis: Test-only-Erweiterung ohne Schema-Befund. Der rote
+Zustand entstünde nur durch Entfernen der Policies und wird wie im
+11.2-Präzedenzfall nicht per Schema-Rückbau demonstriert. Nicht-Vakuität:
+Fixtures liegen in zwei Households; die Zähl-Assertions unterscheiden 1 vs. 0,
+throws_ok schlägt fehl, sobald das Statement gelingt.
+
+### Hash-Nachtrag (SHA-256)
+
+```
+5bb198107d3879765be09d14e8acd702f90d62cd1a3abf537eab48159892a730  supabase/tests/gamification-source-rls.test.sql
+```

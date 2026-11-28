@@ -202,4 +202,38 @@ describe('Private Meal Log Domain', () => {
   it('classifies direct entry actions without a Meal-Log outcome', () => {
     expect(classifyMealLogSave({ entries: [entry()], entryAction: true })).toBe('entry');
   });
+
+  it('rejects invalid state transitions and entry payloads on delete and restore', () => {
+    const base = {
+      accountId: 'account-1',
+      occurredAt: '2026-09-08T12:00:00.000Z',
+      domainDay: '2026-09-08',
+      mealLogId: 'meal-log-1',
+      operationId: 'operation-1',
+    };
+
+    expect(() =>
+      createPrivateMealLogCommand({ ...base, action: 'delete', currentState: 'absent' }),
+    ).toThrow('Nur ein aktives Meal Log kann gelöscht werden');
+    expect(() =>
+      createPrivateMealLogCommand({ ...base, action: 'restore', currentState: 'active' }),
+    ).toThrow('Nur ein gelöschtes Meal Log kann restauriert werden');
+    expect(() =>
+      createPrivateMealLogCommand({
+        ...base,
+        action: 'save',
+        currentState: 'reversed',
+        loggedOn: '2026-09-08',
+        entries: [entry()],
+      }),
+    ).toThrow('muss zuerst restauriert werden');
+    expect(() =>
+      createPrivateMealLogCommand({
+        ...base,
+        action: 'delete',
+        currentState: 'active',
+        entries: [entry()],
+      }),
+    ).toThrow('Delete und Restore benötigen keine Einzel-Entry-Aktion');
+  });
 });

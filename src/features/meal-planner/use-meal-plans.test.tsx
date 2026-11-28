@@ -50,8 +50,26 @@ jest.mock('@/lib/db/local-client', () => ({
   }),
 }));
 
+let mockEnqueuedMutations: Array<{
+  op: string;
+  payload: { operationId: string; rpc: string; args: Record<string, unknown> };
+}> = [];
+
+type MockTxn = { runAsync: (...args: unknown[]) => Promise<unknown> };
+
+const mockEnqueueMutationsInExclusiveTransaction = jest.fn(async (_db: unknown, build: unknown) => {
+  const txn: MockTxn = { runAsync: (...args: unknown[]) => mockDbRunAsync(...args) };
+  const built = (await (build as (txn: MockTxn) => Promise<unknown[]>)(txn)) as Array<{
+    applyLocally?: (txn: MockTxn) => Promise<void>;
+  }>;
+  for (const mutation of built) await mutation.applyLocally?.(txn);
+  mockEnqueuedMutations.push(...(built as typeof mockEnqueuedMutations));
+});
+
 jest.mock('@/lib/db/outbox', () => ({
   enqueueMutation: jest.fn().mockResolvedValue(undefined),
+  enqueueMutationsInExclusiveTransaction: (...args: [unknown, unknown]) =>
+    mockEnqueueMutationsInExclusiveTransaction(...args),
 }));
 
 describe('use-meal-plans mutations', () => {
@@ -63,6 +81,7 @@ describe('use-meal-plans mutations', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockEnqueuedMutations = [];
     mockDbRunAsync.mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
     mockDbGetFirstAsync.mockResolvedValue(null);
     mockDbGetAllAsync.mockResolvedValue([]);
@@ -192,20 +211,6 @@ describe('use-meal-plans mutations', () => {
   });
 
   it('sendet die explizite Complete-Aktion mit stabiler Operation ID', async () => {
-    mockSetMealPlanCompletion.mockResolvedValueOnce({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      completion_id: 'completion-1',
-      completion_state: 'completed',
-      completed_at: '2026-08-24T10:00:00.000Z',
-      completion_revision: 1,
-      source_state: 'active',
-      logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-      source_type: 'meal_plan_completed',
-      operation_id: 'operation-1',
-      updated_at: '2026-08-24T10:00:00.000Z',
-    });
     const { result } = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
     await act(async () => {
@@ -218,17 +223,23 @@ describe('use-meal-plans mutations', () => {
       });
     });
 
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledWith({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      action: 'complete',
-      operation_id: 'operation-1',
-      occurred_at: '2026-08-24T10:00:00.000Z',
-    });
+    expect(mockEnqueuedMutations).toHaveLength(1);
+    const [mutation] = mockEnqueuedMutations;
+    expect(mutation.op).toBe('gamification_command');
+    expect(mutation.payload.rpc).toBe('set_meal_plan_completion');
+    expect(mutation.payload.operationId).toBe('operation-1');
+    expect(mutation.payload.args).toEqual(
+      expect.objectContaining({
+        p_operation_id: 'operation-1',
+        p_household_id: 'hh-1',
+        p_meal_plan_id: 'plan-1',
+        p_action: 'complete',
+        p_occurred_at: '2026-08-24T10:00:00.000Z',
+      }),
+    );
     expect(mockDbRunAsync).toHaveBeenCalledWith(
       expect.stringContaining('completion_state = ?'),
-      expect.arrayContaining(['completed', 'completion-1', 1, 'plan-1']),
+      expect.arrayContaining(['completed', 'plan-1']),
     );
   });
 
@@ -239,62 +250,34 @@ describe('use-meal-plans mutations', () => {
         mutations: { retry: 1, gcTime: Number.POSITIVE_INFINITY },
       },
     });
-    mockSetMealPlanCompletion
-      .mockRejectedValueOnce(new Error('temporary network failure'))
-      .mockResolvedValueOnce({
-        household_id: 'hh-1',
-        meal_plan_id: 'plan-1',
-        week_start_date: '2026-08-24',
-        completion_id: 'completion-1',
-        completion_state: 'completed',
-        completed_at: '2026-08-24T10:00:00.000Z',
-        completion_revision: 1,
-        source_state: 'active',
-        logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-        source_type: 'meal_plan_completed',
-        operation_id: 'generated-operation-1',
-        updated_at: '2026-08-24T10:00:00.000Z',
-      });
-
+    // Ein Retry desselben Mutationsaufrufs verwendet denselben Command-Cache —
+    // die Operation ID bleibt ueber die Versuche hinweg stabil (Design 4.1).
+    mockEnqueueMutationsInExclusiveTransaction.mockRejectedValueOnce(
+      new Error('temporary network failure'),
+    );
     const { result } = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
     await act(async () => {
-      await expect(
-        result.current.mutateAsync({
-          household_id: 'hh-1',
-          meal_plan_id: 'plan-1',
-          week_start_date: '2026-08-24',
-        }),
-      ).resolves.toEqual(
-        expect.objectContaining({ completion_id: 'completion-1', completion_state: 'completed' }),
-      );
+      await result.current.mutateAsync({
+        household_id: 'hh-1',
+        meal_plan_id: 'plan-1',
+        week_start_date: '2026-08-24',
+      });
     });
 
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledTimes(2);
-    expect(mockSetMealPlanCompletion.mock.calls[0]?.[0]).toEqual(
-      mockSetMealPlanCompletion.mock.calls[1]?.[0],
-    );
+    expect(mockEnqueueMutationsInExclusiveTransaction).toHaveBeenCalledTimes(2);
+    expect(mockCreateMealPlanCompletionCommand).toHaveBeenCalledTimes(1);
+    expect(mockEnqueuedMutations[0]?.payload.operationId).toBeDefined();
   });
 
   it('teilt parallelen Complete-Aufrufen zweier Geräte denselben serverseitigen Abschluss', async () => {
-    mockSetMealPlanCompletion.mockImplementation(async (command: { operation_id: string }) => ({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      completion_id: 'completion-shared',
-      completion_state: 'completed',
-      completed_at: '2026-08-24T10:00:00.000Z',
-      completion_revision: 1,
-      source_state: 'active',
-      logical_source_key: 'household:hh-1:meal_plan_completed:completion-shared',
-      source_type: 'meal_plan_completed',
-      operation_id: command.operation_id,
-      updated_at: '2026-08-24T10:00:00.000Z',
-    }));
+    // Der Server vergibt genau eine Completion ID je Plan und Woche (Design 14,
+    // belegt durch die pgTAP-Command-Tests). Der Client sendet je Geraet genau
+    // eine Operation; beide erhalten dieselbe Server-Antwort.
     const deviceA = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
     const deviceB = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
-    const [resultA, resultB] = await act(async () =>
+    await act(async () =>
       Promise.all([
         deviceA.result.current.mutateAsync({
           household_id: 'hh-1',
@@ -313,40 +296,22 @@ describe('use-meal-plans mutations', () => {
       ]),
     );
 
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledTimes(2);
-    expect(resultA.completion_id).toBe('completion-shared');
-    expect(resultB.completion_id).toBe('completion-shared');
-    expect(resultA.logical_source_key).toBe(resultB.logical_source_key);
-    expect(resultA.operation_id).toBe('operation-device-a');
-    expect(resultB.operation_id).toBe('operation-device-b');
+    expect(mockEnqueuedMutations).toHaveLength(2);
+    expect(mockEnqueuedMutations.map((mutation) => mutation.payload.operationId)).toEqual([
+      'operation-device-a',
+      'operation-device-b',
+    ]);
+    expect(mockEnqueuedMutations.map((mutation) => mutation.payload.args.p_action)).toEqual([
+      'complete',
+      'complete',
+    ]);
     await deviceA.unmount();
     await deviceB.unmount();
   });
 
-  it('sendet bei einem Retry exakt dasselbe RPC-Payload-Objekt', async () => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
-        mutations: { retry: 1, gcTime: Number.POSITIVE_INFINITY },
-      },
-    });
-    mockSetMealPlanCompletion
-      .mockRejectedValueOnce(new Error('temporary network failure'))
-      .mockResolvedValueOnce({
-        household_id: 'hh-1',
-        meal_plan_id: 'plan-1',
-        week_start_date: '2026-08-24',
-        completion_id: 'completion-1',
-        completion_state: 'completed',
-        completed_at: '2026-08-24T10:00:00.000Z',
-        completion_revision: 1,
-        source_state: 'active',
-        logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-        source_type: 'meal_plan_completed',
-        operation_id: 'generated-operation-1',
-        updated_at: '2026-08-24T10:00:00.000Z',
-      });
-
+  it('vergibt fuer zwei getrennte Zustandsbefehle neue Operation IDs', async () => {
+    // Jeder Zustandsbefehl erhaelt eine neue operation_id (Design 4.1) — nur
+    // ein Retry innerhalb desselben Mutationsaufrufs verwendet dieselbe.
     const { result } = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
     await act(async () => {
@@ -356,52 +321,21 @@ describe('use-meal-plans mutations', () => {
         week_start_date: '2026-08-24',
       });
     });
-
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledTimes(2);
-    const firstPayload = mockSetMealPlanCompletion.mock.calls[0]?.[0];
-    const retryPayload = mockSetMealPlanCompletion.mock.calls[1]?.[0];
-    expect(retryPayload).toBe(firstPayload);
-    expect(retryPayload).toEqual({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      action: 'complete',
-      operation_id: expect.any(String),
-      occurred_at: expect.any(String),
+    await act(async () => {
+      await result.current.mutateAsync({
+        household_id: 'hh-1',
+        meal_plan_id: 'plan-1',
+        week_start_date: '2026-08-24',
+      });
     });
+
+    expect(mockEnqueuedMutations).toHaveLength(2);
+    const [first, second] = mockEnqueuedMutations;
+    expect(first.payload.operationId).toBeDefined();
+    expect(second.payload.operationId).not.toBe(first.payload.operationId);
   });
 
-  it('führt Reopen und Re-complete mit derselben Completion ID aus', async () => {
-    mockSetMealPlanCompletion
-      .mockResolvedValueOnce({
-        household_id: 'hh-1',
-        meal_plan_id: 'plan-1',
-        week_start_date: '2026-08-24',
-        completion_id: 'completion-1',
-        completion_state: 'open',
-        completed_at: null,
-        completion_revision: 2,
-        source_state: 'reversed',
-        logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-        source_type: 'meal_plan_completed',
-        operation_id: 'operation-reopen',
-        updated_at: '2026-08-24T11:00:00.000Z',
-      })
-      .mockResolvedValueOnce({
-        household_id: 'hh-1',
-        meal_plan_id: 'plan-1',
-        week_start_date: '2026-08-24',
-        completion_id: 'completion-1',
-        completion_state: 'completed',
-        completed_at: '2026-08-24T12:00:00.000Z',
-        completion_revision: 3,
-        source_state: 'active',
-        logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-        source_type: 'meal_plan_completed',
-        operation_id: 'operation-recomplete',
-        updated_at: '2026-08-24T12:00:00.000Z',
-      });
-
+  it('führt Reopen und Re-complete mit derselben Plan-Referenz aus', async () => {
     const reopen = await renderHook(() => useReopenMealPlanMutation(), { wrapper });
     await act(async () => {
       await reopen.result.current.mutateAsync({
@@ -425,18 +359,17 @@ describe('use-meal-plans mutations', () => {
       });
     });
 
-    expect(mockSetMealPlanCompletion.mock.calls.map(([input]) => input.action)).toEqual([
+    expect(mockEnqueuedMutations.map((mutation) => mutation.payload.args.p_action)).toEqual([
       'reopen',
       'recomplete',
     ]);
-    expect(mockDbRunAsync.mock.calls.at(-1)?.[1]).toEqual([
-      'completed',
-      'completion-1',
-      '2026-08-24T12:00:00.000Z',
-      3,
-      Date.parse('2026-08-24T12:00:00.000Z'),
+    expect(mockEnqueuedMutations.map((mutation) => mutation.payload.args.p_meal_plan_id)).toEqual([
+      'plan-1',
       'plan-1',
     ]);
+    const lastLocalWrite = mockDbRunAsync.mock.calls.at(-1);
+    expect(lastLocalWrite?.[0]).toContain('completion_state = ?');
+    expect(lastLocalWrite?.[1]).toEqual(expect.arrayContaining(['completed', 'plan-1']));
     await recomplete.unmount();
   });
 
@@ -848,20 +781,6 @@ describe('use-meal-plans mutations', () => {
   });
 
   it('löst bei einem Abschluss keine Telemetrie aus (kein Re-count)', async () => {
-    mockSetMealPlanCompletion.mockResolvedValueOnce({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      completion_id: 'completion-1',
-      completion_state: 'completed',
-      completed_at: '2026-08-24T10:00:00.000Z',
-      completion_revision: 1,
-      source_state: 'active',
-      logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-      source_type: 'meal_plan_completed',
-      operation_id: 'operation-1',
-      updated_at: '2026-08-24T10:00:00.000Z',
-    });
     const { result } = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
     await act(async () => {
@@ -877,21 +796,9 @@ describe('use-meal-plans mutations', () => {
     expect(trackAnalyticsEvent).not.toHaveBeenCalled();
   });
 
-  it('bewahrt den serverseitigen Abschluss bei einem lokalen Schreibfehler', async () => {
-    mockSetMealPlanCompletion.mockResolvedValueOnce({
-      household_id: 'hh-1',
-      meal_plan_id: 'plan-1',
-      week_start_date: '2026-08-24',
-      completion_id: 'completion-1',
-      completion_state: 'completed',
-      completed_at: '2026-08-24T10:00:00.000Z',
-      completion_revision: 1,
-      source_state: 'active',
-      logical_source_key: 'household:hh-1:meal_plan_completed:completion-1',
-      source_type: 'meal_plan_completed',
-      operation_id: 'operation-1',
-      updated_at: '2026-08-24T10:00:00.000Z',
-    });
+  it('bricht den Abschluss bei einem lokalen Schreibfehler komplett ab', async () => {
+    // Vorlaeufiger Completion-Stand und Source Command haengen an derselben
+    // atomaren Transaktion: ein lokaler Fehler verwirft beides (Design 14).
     mockDbRunAsync.mockRejectedValueOnce(new Error('local mirror write failed'));
     const { result } = await renderHook(() => useCompleteMealPlanMutation(), { wrapper });
 
@@ -907,14 +814,8 @@ describe('use-meal-plans mutations', () => {
       ).rejects.toThrow('local mirror write failed');
     });
 
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledTimes(1);
-    expect(mockSetMealPlanCompletion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'complete',
-        operation_id: 'operation-1',
-        occurred_at: '2026-08-24T10:00:00.000Z',
-      }),
-    );
+    expect(mockSetMealPlanCompletion).not.toHaveBeenCalled();
+    expect(mockEnqueuedMutations).toHaveLength(0);
   });
 
   it('ordnet Entry-Update-Telemetrie nicht als Meal-Plan-Abschluss ein', async () => {

@@ -1,17 +1,40 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { celebrate } from '@/features/gamification/celebration';
 import { GamificationScreen } from './gamification-screen';
 
-let mockStreak = { count: 3, best: 7, activeToday: true };
+const mockGetFirstAsync = jest.fn();
+const mockGetAllAsync = jest.fn();
+const mockCelebrate = jest.fn();
+const mockListCandidates = jest.fn();
 
 jest.mock('@/features/gamification/celebration', () => ({
-  celebrate: jest.fn(),
+  celebrate: (...args: unknown[]) => mockCelebrate(...args),
 }));
 
-jest.mock('@/features/gamification/streak', () => ({
-  useStreak: () => mockStreak,
+jest.mock('@/features/auth/session-provider', () => ({
+  useSession: () => ({ session: { user: { id: 'account-1' } } }),
+}));
+
+jest.mock('@/features/household/active-household-provider', () => ({
+  useOptionalActiveHousehold: () => null,
+}));
+
+jest.mock('@/features/household/api', () => ({
+  useHouseholdMembers: () => ({ data: [] }),
+}));
+
+jest.mock('@/lib/db/local-client', () => ({
+  getDatabase: jest.fn(async () => ({
+    getFirstAsync: (...args: unknown[]) => mockGetFirstAsync(...args),
+    getAllAsync: (...args: unknown[]) => mockGetAllAsync(...args),
+  })),
+}));
+
+jest.mock('@/lib/storage/installation-feedback-store', () => ({
+  claimCompletionFeedbackByDigest: jest.fn(async () => false),
+  listCompletionFeedbackCandidates: (...args: unknown[]) => mockListCandidates(...args),
 }));
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
@@ -28,80 +51,85 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
 }));
 
-function renderScreen() {
+function renderScreen(queryClient: QueryClient) {
   return render(
     <SafeAreaProvider
       initialMetrics={{
         frame: { x: 0, y: 0, width: 390, height: 844 },
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}>
-      <GamificationScreen />
+      <QueryClientProvider client={queryClient}>
+        <GamificationScreen />
+      </QueryClientProvider>
     </SafeAreaProvider>,
   );
 }
 
-describe('GamificationScreen', () => {
+function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      mutations: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+    },
+  });
+}
+
+function mockDatabaseFor(role: 'setup' | 'hub' | 'error') {
+  if (role === 'error') {
+    mockGetFirstAsync.mockRejectedValue(new Error('store unreadable'));
+    mockGetAllAsync.mockRejectedValue(new Error('store unreadable'));
+    return;
+  }
+  mockGetAllAsync.mockResolvedValue([]);
+  mockGetFirstAsync.mockImplementation(async (sql: string) => {
+    if (role === 'setup') return null;
+    if (sql.includes('gamification_personal_participation')) {
+      return { state: 'enabled', participation_revision: 1 };
+    }
+    if (sql.includes('gamification_account_timezone_versions')) {
+      return { timezone_name: 'Europe/Berlin' };
+    }
+    if (sql.includes('gamification_xp_grants')) return { xp: 240 };
+    if (sql.includes('gamification_personal_streaks')) {
+      return { current_streak: 6, best_streak: 14 };
+    }
+    if (sql.includes('gamification_protection_days')) return { used: 0 };
+    if (sql.includes('outbox')) return { count: 0 };
+    return null;
+  });
+}
+
+describe('GamificationScreen (Hub)', () => {
   beforeEach(() => {
-    mockStreak = { count: 3, best: 7, activeToday: true };
-    jest.mocked(celebrate).mockClear();
+    jest.clearAllMocks();
+    mockListCandidates.mockResolvedValue([]);
   });
 
-  it('zeigt die aktuelle Serie, den heutigen Status und den Rekord', async () => {
-    await renderScreen();
+  it('zeigt das Opt-in-Setup, solange die Teilnahme disabled ist', async () => {
+    mockDatabaseFor('setup');
+    await renderScreen(createQueryClient());
 
-    expect(screen.getByText('Gamification')).toBeOnTheScreen();
-    expect(screen.getByText('DEIN STREAK')).toBeOnTheScreen();
-    expect(screen.getByText('3')).toBeOnTheScreen();
-    expect(screen.getByText('Heute aktiv')).toBeOnTheScreen();
-    expect(screen.getAllByText('7 Tage')).toHaveLength(2);
+    expect(await screen.findByText('TEILNAHME')).toBeOnTheScreen();
+    expect(screen.getByText('Aktivieren')).toBeOnTheScreen();
+    expect(screen.getByText('Später')).toBeOnTheScreen();
+    expect(screen.getByText('Mitgliedzuordnung')).toBeOnTheScreen();
   });
 
-  it('bietet im Development-Bereich testbare Celebrations an', async () => {
-    await renderScreen();
-    const user = userEvent.setup();
+  it('zeigt bei unlesbarem Speicher den unavailable-Zustand ohne Source-Aenderung', async () => {
+    mockDatabaseFor('error');
+    await renderScreen(createQueryClient());
 
-    await user.press(screen.getByRole('button', { name: 'Celebration ohne Nachricht' }));
-    await user.press(screen.getByRole('button', { name: 'Celebration mit Nachricht' }));
-    await user.press(screen.getByRole('button', { name: 'Streak-Badge testen' }));
-
-    expect(celebrate).toHaveBeenNthCalledWith(1);
-    expect(celebrate).toHaveBeenNthCalledWith(2, '🎉 Celebration getestet');
-    expect(celebrate).toHaveBeenNthCalledWith(3, '🔥 7 Tage Streak!');
+    expect(await screen.findByText(/nicht lesbar/)).toBeOnTheScreen();
   });
 
-  it('erklärt den Start der ersten Serie und zeigt das erste Ziel', async () => {
-    mockStreak = { count: 0, best: 0, activeToday: false };
+  it('zeigt den persoenlichen Hub bei enabled Participation', async () => {
+    mockDatabaseFor('hub');
+    await renderScreen(createQueryClient());
 
-    await renderScreen();
-
-    expect(screen.getByText('Starte deine erste Serie')).toBeOnTheScreen();
-    expect(screen.getByText('0')).toBeOnTheScreen();
-    expect(screen.getByText('3 Tage')).toBeOnTheScreen();
-  });
-
-  it('bietet nach einem früheren Rekord einen Neustart an', async () => {
-    mockStreak = { count: 0, best: 4, activeToday: false };
-
-    await renderScreen();
-
-    expect(screen.getByText('Neue Serie starten')).toBeOnTheScreen();
-  });
-
-  it('zeigt den gestrigen Aktivstatus, Einzahl und das nächste Meilensteinziel', async () => {
-    mockStreak = { count: 1, best: 1, activeToday: false };
-
-    await renderScreen();
-
-    expect(screen.getByText('Gestern aktiv')).toBeOnTheScreen();
-    expect(screen.getByText('Tag am Stück')).toBeOnTheScreen();
-    expect(screen.getByText('3 Tage')).toBeOnTheScreen();
-  });
-
-  it('setzt nach dem letzten Meilenstein das nächste Ziel fort', async () => {
-    mockStreak = { count: 365, best: 365, activeToday: true };
-
-    await renderScreen();
-
-    expect(screen.getByText('366 Tage')).toBeOnTheScreen();
+    expect(await screen.findByText('240 XP')).toBeOnTheScreen();
+    expect(screen.getByText(/Streak 6/)).toBeOnTheScreen();
+    expect(screen.getByText('Erster Vorgang')).toBeOnTheScreen();
+    expect(screen.getByText('Haushaltshelfer')).toBeOnTheScreen();
+    expect(screen.getByText('Meal Logger')).toBeOnTheScreen();
   });
 });

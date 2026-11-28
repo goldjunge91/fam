@@ -29,6 +29,13 @@ create table if not exists public.gamification_command_results (
 
 alter table public.gamification_command_results enable row level security;
 revoke all on table public.gamification_command_results from anon, authenticated;
+-- Owner liest sein append-only Command-Ledger fuer den Account-Pull
+-- (Design 12.2); Schreiben bleibt serverseitig ueber die Boundary.
+create policy gamification_command_results_own_read
+  on public.gamification_command_results
+  for select to authenticated
+  using (actor_account_id = (select auth.uid()));
+grant select on table public.gamification_command_results to authenticated;
 
 alter table public.gamification_command_results
   add column if not exists normalized_command jsonb not null default '{}'::jsonb;
@@ -87,6 +94,13 @@ create table if not exists public.gamification_source_operations (
 
 alter table public.gamification_source_operations enable row level security;
 revoke all on table public.gamification_source_operations from anon, authenticated;
+-- Owner liest seine Source-Operations-Historie fuer den Account-Pull;
+-- Schreiben bleibt serverseitig ueber die Boundary.
+create policy gamification_source_operations_own_read
+  on public.gamification_source_operations
+  for select to authenticated
+  using (actor_account_id = (select auth.uid()));
+grant select on table public.gamification_source_operations to authenticated;
 
 alter table public.gamification_source_operations
   add column if not exists logical_source_key text generated always as (
@@ -139,7 +153,10 @@ grant delete, insert, maintain, references, select, trigger, truncate, update
   on table public.gamification_projection_jobs to service_role;
 
 -- Evidence is append-only except for the server-owned projection marker and
--- the revision assigned after a projection fold succeeds.
+-- the revision assigned after a projection fold succeeds. Einzig die
+-- Lifecycle-Folds (43: Reset, Account- und Household-Loeschung) duerfen
+-- Evidence loeschen; sie oeffnen die Sperre transaktionslokal ueber
+-- `fam.gamification_allow_evidence_delete`.
 create or replace function private.guard_gamification_evidence_revision()
 returns trigger
 language plpgsql
@@ -147,6 +164,15 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'DELETE' then
+    if pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true) = '1' then
+      return old;
+    end if;
+    raise exception using
+      errcode = '55000',
+      message = 'Gamification Evidence ist append-only';
+  end if;
+
   if (pg_catalog.to_jsonb(new) - array['projection_state', 'source_revision'])
      is distinct from (pg_catalog.to_jsonb(old) - array['projection_state', 'source_revision']) then
     raise exception using
@@ -173,7 +199,9 @@ end;
 $$;
 
 -- A pending command result may be promoted once by reconciliation. All
--- identity and digest fields remain immutable.
+-- identity and digest fields remain immutable. Einzig die Account-Loeschung
+-- (43) darf Ergebnisse loeschen; sie oeffnet die Sperre transaktionslokal
+-- ueber `fam.gamification_allow_evidence_delete`.
 create or replace function private.guard_gamification_command_result_revision()
 returns trigger
 language plpgsql
@@ -181,6 +209,15 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'DELETE' then
+    if pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true) = '1' then
+      return old;
+    end if;
+    raise exception using
+      errcode = '55000',
+      message = 'Gamification Command Result ist append-only';
+  end if;
+
   if new.actor_account_id is distinct from old.actor_account_id
      or new.operation_id is distinct from old.operation_id
      or new.command_kind is distinct from old.command_kind
@@ -466,6 +503,25 @@ begin
   -- This nested block is the projection savepoint. Source state and source
   -- operations are written by the caller before this block is entered.
   begin
+    -- Personal projections (Task 13.1): Contributions, XP and Achievements
+    -- fold inside the same savepoint; a fold failure only marks the Evidence
+    -- projection_pending via the exception path below.
+    perform private.fold_gamification_personal_projection(
+      p_scope_type,
+      p_scope_id,
+      p_source_type,
+      p_source_completion_id,
+      p_evidence_id,
+      p_result_state
+    );
+
+    -- Household projections (Tasks 15.1/15.2): opaker Event-Spiegel,
+    -- Wochenaggregate und Household Challenges im selben Savepoint.
+    if p_scope_type = 'household' then
+      perform private.fold_gamification_household_progress(p_scope_id);
+      perform private.fold_gamification_household_challenges(p_scope_id);
+    end if;
+
     if p_scope_type = 'household' then
       update public.gamification_household_evidence as evidence
       set projection_state = 'projection_confirmed',
@@ -922,6 +978,29 @@ begin
       p_operation_id,
       v_normalized_command,
       v_payload_digest
+    );
+  elsif v_kind like 'private_challenge.%' then
+    v_result := private.apply_gamification_private_challenge_command(
+      v_actor_account_id,
+      p_operation_id,
+      v_normalized_command
+    );
+  elsif v_kind like 'household_challenge.%' then
+    v_result := private.apply_gamification_household_challenge_command(
+      v_actor_account_id,
+      p_operation_id,
+      v_normalized_command
+    );
+  elsif v_kind like 'legacy.%' then
+    v_result := private.apply_gamification_legacy_command(
+      v_actor_account_id,
+      p_operation_id,
+      v_normalized_command
+    );
+  elsif v_kind = 'personal_progress.reset' then
+    v_result := private.apply_gamification_personal_reset_command(
+      v_actor_account_id,
+      p_operation_id
     );
   else
     raise exception using errcode = '0A000', message = 'gamification_command_handler_not_registered';

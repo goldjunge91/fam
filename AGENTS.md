@@ -14,11 +14,12 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 - **Goal:** Schnelle, zuverlässige mobile Workflows für iOS und Android mit robuster Offline-Fähigkeit und synchronisiertem Haushaltszustand.
 
 ---
+
 ## Erklärungs- & Schreibstil (80 % ASD-STE100 Issue 9)
 
-Wende bei allen Erklärungen, Dokumentationen und technischen Beschreibungen folgende Regeln an:
+Das ist absolut wichtig, Wende bei allen Erklärungen, Dokumentationen und technischen Beschreibungen folgende Regeln an:
 
-### 1. Sprachstil (Vereinfachtes Technisches Deutsch nach ASD-STE100)
+### Sprachstil (Vereinfachtes Technisches Deutsch nach ASD-STE100)
 - **Kurze Sätze:** Schreibe maximal 20 Wörter pro Satz.
 - **Ein Gedanke pro Satz:** Vermeide Schachtelsätze und verschachtelte Nebensätze.
 - **Aktiv statt Passiv:** Nutze direkte, aktive Verben. Vermeide Passiv-Konstruktionen („wird gemacht“) und Nominalstil (keine Wortketten auf „-ung“).

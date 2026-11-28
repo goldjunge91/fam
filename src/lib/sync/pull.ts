@@ -1,17 +1,28 @@
 import * as Network from 'expo-network';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
-import { ALL_ENTITIES, metaOf } from '@/lib/db/entities';
+import {
+  ALL_ENTITIES,
+  GAMIFICATION_ENTITIES,
+  type GamificationEntity,
+  metaOf,
+} from '@/lib/db/entities';
 import {
   readSyncState,
   recordSyncError,
   type SyncCursor,
   writeSyncCursor,
 } from '@/lib/db/sync-state';
-import type { Entity, SqlDatabase } from '@/lib/db/types';
+import type { Entity, SqlDatabase, SyncCursorColumn } from '@/lib/db/types';
+import { activeAccountId } from '@/lib/sync/active-account';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import { EPOCH_START } from '@/lib/sync/cursor';
-import { applyRemoteRow } from '@/lib/sync/mirror-write';
-import { addDiagnosticStep, reportWarning } from '@/lib/telemetry';
+import { purgeGamificationHouseholdScopes } from '@/lib/sync/gamification-reconcile';
+import {
+  GAMIFICATION_DEPLOYED_PULL_ENTITIES,
+  gamificationCursorScope,
+} from '@/lib/sync/gamification-sync-metadata';
+import { applyRemoteRow, GamificationIntegrityError } from '@/lib/sync/mirror-write';
+import { addDiagnosticStep, reportError, reportWarning } from '@/lib/telemetry';
 
 /** Unter `config.toml`s `max_rows = 1000`. */
 const PAGE_SIZE = 500;
@@ -61,19 +72,22 @@ async function getNetworkState(): Promise<'online' | 'offline' | 'unknown'> {
   return 'unknown';
 }
 
-function initialCursor(
-  cursorColumn: 'updated_at' | 'created_at' | 'sync_sequence' = 'updated_at',
-): SyncCursor {
+/** Numerische Server-Ordnungen starten bei 0, Zeitstempel-Cursor vor jeder echten Zeit. */
+const NUMERIC_CURSOR_COLUMNS: ReadonlySet<SyncCursorColumn> = new Set([
+  'sync_sequence',
+  'sync_revision',
+  'participation_revision',
+  'projection_revision',
+]);
+
+function initialCursor(cursorColumn: SyncCursorColumn = 'updated_at'): SyncCursor {
   return {
-    lastSyncedAt: cursorColumn === 'sync_sequence' ? '0' : EPOCH_START,
+    lastSyncedAt: NUMERIC_CURSOR_COLUMNS.has(cursorColumn) ? '0' : EPOCH_START,
     lastSyncedId: MIN_UUID,
   };
 }
 
-export function buildOrFilter(
-  cursor: SyncCursor,
-  cursorColumn: 'updated_at' | 'created_at' | 'sync_sequence',
-): string {
+export function buildOrFilter(cursor: SyncCursor, cursorColumn: SyncCursorColumn): string {
   return `${cursorColumn}.gt.${cursor.lastSyncedAt},and(${cursorColumn}.eq.${cursor.lastSyncedAt},id.gt.${cursor.lastSyncedId})`;
 }
 
@@ -85,7 +99,7 @@ type RemoteRow = Record<string, unknown> & {
   deleted_at?: string | null;
 };
 
-function cursorValue(row: RemoteRow, cursorColumn: 'updated_at' | 'created_at' | 'sync_sequence') {
+function cursorValue(row: RemoteRow, cursorColumn: SyncCursorColumn) {
   const value = row[cursorColumn];
   if (typeof value !== 'string' && typeof value !== 'number') {
     throw new Error(`Remote-Zeile hat keinen gültigen ${cursorColumn}-Cursorwert.`);
@@ -93,11 +107,28 @@ function cursorValue(row: RemoteRow, cursorColumn: 'updated_at' | 'created_at' |
   return String(value);
 }
 
+const GAMIFICATION_PULL_ENTITIES: ReadonlySet<Entity> = new Set(GAMIFICATION_ENTITIES);
+
+/** Cursor-Scope (Design 11.2): Gamification trennt Account- und Household-Cursor. */
+function cursorScopeOf(entity: Entity, accountId: string | null, householdId: string | null) {
+  if (!GAMIFICATION_PULL_ENTITIES.has(entity)) {
+    return householdId === null ? 'default' : `household:${householdId}`;
+  }
+  if (accountId === null) {
+    throw new Error(`${entity} benoetigt einen aktiven Account fuer den Cursor-Scope.`);
+  }
+  return gamificationCursorScope(
+    entity as GamificationEntity,
+    householdId === null ? { accountId } : { accountId, householdId },
+  );
+}
+
 async function pullEntity(
   db: SqlDatabase,
   supabase: TypedSupabaseClient,
   entity: Entity,
   householdIds: readonly string[],
+  accountId: string | null,
   clockCeilingMs: number,
   diagnostics: {
     retryCount: number;
@@ -118,9 +149,9 @@ async function pullEntity(
   // Push-only-Entities haben keinen Pull-Cursor und keine Remote-Spiegelzeile.
   if (meta.pushOnly) return outcome;
 
-  for (const householdId of meta.householdScoped ? householdIds : [null]) {
+  for (const householdId of meta.scope === 'household' ? householdIds : [null]) {
     throwIfSyncAborted(signal);
-    const syncStateScope = householdId === null ? 'default' : `household:${householdId}`;
+    const syncStateScope = cursorScopeOf(entity, accountId, householdId);
     const scopeHouseholdIds = householdId === null ? householdIds : [householdId];
     throwIfSyncAborted(signal);
     const state = await readSyncState(db, entity, syncStateScope);
@@ -137,10 +168,12 @@ async function pullEntity(
 
     for (;;) {
       throwIfSyncAborted(signal);
+      // Minimierte Safe-Pull-Views (Design 12.2.1) ersetzen die Basistabelle.
+      const remoteTable = meta.remoteTable ?? meta.table;
       let query = (
-        supabase.from(meta.table as never) as unknown as GenericQuery<PullResponse>
+        supabase.from(remoteTable as never) as unknown as GenericQuery<PullResponse>
       ).select('*');
-      if (meta.householdScoped) query = query.in('household_id', scopeHouseholdIds);
+      if (meta.scope === 'household') query = query.in('household_id', scopeHouseholdIds);
       query = query
         .or(buildOrFilter(cursor, cursorColumn))
         .order(cursorColumn, { ascending: true })
@@ -190,27 +223,47 @@ async function pullEntity(
       const last = page[page.length - 1];
 
       throwIfSyncAborted(signal);
-      await db.withExclusiveTransactionAsync(
-        async (txn) => {
-          throwIfSyncAborted(signal);
-          for (const row of page) {
+      try {
+        await db.withExclusiveTransactionAsync(
+          async (txn) => {
             throwIfSyncAborted(signal);
-            const result = await applyRemoteRow(txn, entity, row, clockCeilingMs);
-            if (result === 'written') outcome.rowsWritten += 1;
-            else outcome.rowsSkippedAsLocalWins += 1;
-          }
+            for (const row of page) {
+              throwIfSyncAborted(signal);
+              const result = await applyRemoteRow(txn, entity, row, clockCeilingMs);
+              if (result === 'written') outcome.rowsWritten += 1;
+              else outcome.rowsSkippedAsLocalWins += 1;
+            }
 
-          // Cursor erst nach dem vollständigen Seiten-Commit vorrücken; Wiederholung bleibt idempotent.
-          throwIfSyncAborted(signal);
-          const nextCursor = {
-            lastSyncedAt: cursorValue(last, cursorColumn),
-            lastSyncedId: last.id,
-          };
-          await writeSyncCursor(txn, entity, nextCursor, Date.now(), syncStateScope);
-          cursorWritten = true;
-        },
-        { signal },
-      );
+            // Cursor erst nach dem vollständigen Seiten-Commit vorrücken; Wiederholung bleibt idempotent.
+            throwIfSyncAborted(signal);
+            const nextCursor = {
+              lastSyncedAt: cursorValue(last, cursorColumn),
+              lastSyncedId: last.id,
+            };
+            await writeSyncCursor(txn, entity, nextCursor, Date.now(), syncStateScope);
+            cursorWritten = true;
+          },
+          { signal },
+        );
+      } catch (error) {
+        // Gleiche Revision mit abweichenden Feldern (Design 13): der Scope wird
+        // auf den Anfangscursor zurückgesetzt, der nächste Lauf refetcht
+        // vollständig. Der Fehler bleibt im Sync-State und in Sentry sichtbar.
+        if (error instanceof GamificationIntegrityError) {
+          const resetCursor = initialCursor(cursorColumn);
+          await writeSyncCursor(db, entity, resetCursor, Date.now(), syncStateScope);
+          await recordSyncError(db, entity, error.message, syncStateScope);
+          outcome.error = error.message;
+          outcome.errorCode = 'gamification_integrity';
+          reportError(error, {
+            operation: 'sync.pull',
+            entity,
+            error_code: 'gamification_integrity',
+          });
+          break;
+        }
+        throw error;
+      }
 
       cursor = {
         lastSyncedAt: cursorValue(last, cursorColumn),
@@ -233,6 +286,16 @@ async function pullEntity(
   }
 
   return outcome;
+}
+
+/** Account-ID der aktiven Supabase-Session als Fallback ohne registrierten Resolver. */
+async function sessionAccountId(supabase: TypedSupabaseClient): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function reconcileHouseholdOrphans(
@@ -260,6 +323,9 @@ async function reconcileHouseholdOrphans(
       `delete from households where id in (${orphanIds.map(() => '?').join(',')})`,
       orphanIds,
     );
+    // Design 16 / Requirement 19.22: die Gamification-Spiegel der entfernten
+    // Scopes folgen derselben autoritativen Membership-Entscheidung.
+    await purgeGamificationHouseholdScopes(db, orphanIds, signal);
   }
 }
 
@@ -274,8 +340,14 @@ async function reconcileOrphans(
   if (entity === 'households') return reconcileHouseholdOrphans(db, supabase, signal);
 
   const meta = metaOf(entity);
-  if (meta.pushOnly || meta.appendOnly || !meta.householdScoped || householdIds.length === 0)
+  if (meta.pushOnly || meta.appendOnly || meta.scope !== 'household' || householdIds.length === 0)
     return;
+
+  // Gamification-Household-Projektionen duerfen nicht per Orphan-Delete entfernt
+  // werden: ihre Safe-Pull-Views blenden Zeilen bei Opt-out oder Membership-Verlust
+  // serverseitig aus (RLS) — ein leeres View-Ergebnis ist kein Loeschbeweis.
+  // Ihr Entfernen folgt dem Scope-Purge (Design 16), nicht dem Orphan-Pfad.
+  if (GAMIFICATION_PULL_ENTITIES.has(entity)) return;
 
   // 1. Remote-IDs von Supabase fuer den Haushalt laden
   let query = (supabase.from(meta.table as never) as unknown as GenericQuery<PullResponse>)
@@ -327,10 +399,20 @@ export async function pullHousehold(deps: {
   clockCeilingMs: number;
   serverNowMs?: () => number | null;
   entities?: readonly Entity[];
+  /** Account des geoeffneten lokalen Stores; Default: aktiver DB-Account. */
+  accountId?: string;
   signal?: AbortSignal;
 }): Promise<PullOutcome[]> {
   const householdIds = [...new Set(deps.householdIds)].sort();
-  const entities = (deps.entities ?? ALL_ENTITIES).filter((entity) => !metaOf(entity).pushOnly);
+  // Pull-Reihenfolge (Design 11.1): bestehender Bestand, dann die deployte
+  // Gamification-Flaeche — globale Definitionen, Account-Scope, Household-Scope.
+  const entities = (
+    deps.entities ?? [...ALL_ENTITIES, ...GAMIFICATION_DEPLOYED_PULL_ENTITIES]
+  ).filter((entity) => !metaOf(entity).pushOnly);
+  const accountId = deps.accountId ?? activeAccountId() ?? (await sessionAccountId(deps.supabase));
+  if (accountId === null && entities.some((entity) => GAMIFICATION_PULL_ENTITIES.has(entity))) {
+    throw new Error('Gamification-Pull benoetigt einen aktiven Account.');
+  }
   throwIfSyncAborted(deps.signal);
 
   const run = async (
@@ -347,6 +429,7 @@ export async function pullHousehold(deps: {
         deps.supabase,
         entity,
         householdIds,
+        accountId,
         serverNowMs ?? deps.clockCeilingMs,
         { retryCount, suppressJwtWarning, serverNowMs: deps.serverNowMs },
         deps.signal,

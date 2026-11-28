@@ -1,6 +1,9 @@
 -- fam-2j83 owns Personal/Household Participation and versioned IANA time.
 -- fam-2j83 owns the Participation and Timezone boundary, including the
 -- server-only helpers required by its append-only and IANA contracts.
+-- Einzig die Lifecycle-Folds (43: Account- und Household-Loeschung) duerfen
+-- Zeitversionen und Intervalle loeschen; sie oeffnen die Sperre
+-- transaktionslokal ueber `fam.gamification_allow_evidence_delete`.
 create or replace function private.guard_gamification_append_only()
 returns trigger
 language plpgsql
@@ -8,6 +11,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'DELETE'
+     and pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true) = '1' then
+    return old;
+  end if;
   raise exception using
     errcode = '55000',
     message = 'Diese Gamification-Historie ist append-only';
@@ -410,6 +417,10 @@ set search_path = ''
 as $$
 begin
   if TG_OP = 'DELETE'
+     and pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true) = '1' then
+    return old;
+  end if;
+  if TG_OP = 'DELETE'
      or pg_catalog.to_jsonb(new) - array['ended_at']
         is distinct from pg_catalog.to_jsonb(old) - array['ended_at']
      or old.ended_at is not null
@@ -534,6 +545,8 @@ begin
         v_effective_at,
         v_timezone_revision
       );
+      -- Available Household-Challenge-Instances je Household (Task 15.1).
+      perform private.ensure_gamification_household_challenge_instances(v_household_id);
     else
       update public.gamification_household_intervals as interval_row
       set ended_at = v_effective_at
@@ -614,12 +627,28 @@ begin
       v_effective_at,
       v_timezone_revision
     );
+    -- Available Private-Challenge-Instances je Account (Task 15.1).
+    perform private.ensure_gamification_private_challenge_instances(p_actor_account_id);
   else
     update public.gamification_personal_intervals as interval_row
     set ended_at = v_effective_at
     where interval_row.owner_account_id = p_actor_account_id
       and interval_row.ended_at is null;
+    -- Personal Opt-out: aktive Private Challenges werden left und
+    -- eingefroren (Requirement 11.19); completed bleiben abgeschlossen.
+    update public.gamification_private_challenge_instances as instance
+    set state = 'left',
+        frozen_at = v_effective_at,
+        projection_revision = instance.projection_revision + 1,
+        updated_at = now()
+    where instance.owner_account_id = p_actor_account_id
+      and instance.state = 'active';
   end if;
+
+  -- Opt-out beendet den Current Streak ohne Protection-Verbrauch, Re-enable
+  -- startet ihn bei null (Requirements 14.25 und 14.26): derselbe
+  -- chronologische Tages-Fold rechnet den bestaetigten Intervallstand nach.
+  perform private.fold_gamification_personal_streak(p_actor_account_id);
 
   v_response := jsonb_build_object(
     'kind', v_kind,

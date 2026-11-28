@@ -442,7 +442,7 @@ it('liest Ernährungseinträge eines Tages und eines Datumsbereichs', async () =
   await expect(range.queryFn()).rejects.toThrow('range unavailable');
 });
 
-it('invalidiert den Food-Entry-Tag und -Bereich aus dem RPC-Ergebnis bei Delete und Restore', async () => {
+it('invalidiert Food-Entry-Tag und -Bereich ueber die Account-Praefixe bei Delete und Restore', async () => {
   const deleteCommand = createPrivateMealLogCommand({
     accountId: 'user-1',
     action: 'delete',
@@ -455,10 +455,10 @@ it('invalidiert den Food-Entry-Tag und -Bereich aus dem RPC-Ergebnis bei Delete 
 
   await renderHook(() => useDeletePrivateMealLogMutation());
   const deleteMutation = currentMutationOptions<typeof deleteCommand>();
-  deleteMutation.onSuccess?.({ logged_on: '2026-08-18' }, deleteCommand);
+  deleteMutation.onSuccess?.(undefined, deleteCommand);
 
   expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
-    queryKey: foodEntriesQueryKey('user-1', '2026-08-18'),
+    queryKey: ['calorie-tracking', 'food-entries', 'user-1'],
   });
   expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
     queryKey: ['calorie-tracking', 'food-entries-range', 'user-1', null],
@@ -477,10 +477,10 @@ it('invalidiert den Food-Entry-Tag und -Bereich aus dem RPC-Ergebnis bei Delete 
 
   await renderHook(() => useRestorePrivateMealLogMutation());
   const restoreMutation = currentMutationOptions<typeof restoreCommand>();
-  restoreMutation.onSuccess?.({ logged_on: '2026-08-18' }, restoreCommand);
+  restoreMutation.onSuccess?.(undefined, restoreCommand);
 
   expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
-    queryKey: foodEntriesQueryKey('user-1', '2026-08-18'),
+    queryKey: ['calorie-tracking', 'food-entries', 'user-1'],
   });
   expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
     queryKey: ['calorie-tracking', 'food-entries-range', 'user-1', null],

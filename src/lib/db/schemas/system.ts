@@ -25,7 +25,7 @@ export const outbox = sqliteTable(
   (table) => [
     check(
       'outbox_op_check',
-      sql`${table.op} in ('insert', 'update', 'delete', 'restore', 'move', 'adjust_quantity', 'delete_quantity', 'correct_quantity', 'reverse_quantity', 'restore_quantity', 'split_open', 'merge_undo_open')`,
+      sql`${table.op} in ('insert', 'update', 'delete', 'restore', 'move', 'adjust_quantity', 'delete_quantity', 'correct_quantity', 'reverse_quantity', 'restore_quantity', 'split_open', 'merge_undo_open', 'gamification_command', 'gamification_participation')`,
     ),
     check(
       'outbox_last_error_kind_check',

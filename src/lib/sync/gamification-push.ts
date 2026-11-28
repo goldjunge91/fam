@@ -1,0 +1,415 @@
+import { completionFeedbackKeyForCommand } from '@/features/gamification/api/completion-feedback';
+import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
+import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
+import { metaOf } from '@/lib/db/entities';
+import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
+import type { Entity, SqlDatabase } from '@/lib/db/types';
+import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
+import { activeAccountId } from '@/lib/sync/active-account';
+import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff';
+import { throwIfSyncAborted } from '@/lib/sync/cancellation';
+import type { CoalescedEntry } from '@/lib/sync/coalesce';
+import type { PushOutcome } from '@/lib/sync/push';
+
+/**
+ * Push-Dispatcher der Gamification-Commands (Design 5 und 12.3).
+ * Alle Gamification-Writes laufen ueber die kontrollierten RPC-Grenzen —
+ * niemals ueber direkte Tabellen-Writes (Requirement 19.4 und 22.6).
+ */
+
+/** Registrierte RPC-Grenzen der Sources und der Command-Boundary. Inventory
+ * laeuft ueber den Bestands-Push (inventory-push) zu seinen eigenen RPCs. */
+export type GamificationRpcName =
+  | 'apply_gamification_command'
+  | 'complete_cooking_session'
+  | 'apply_shopping_run'
+  | 'set_meal_plan_completion'
+  | 'publish_recipe'
+  | 'save_private_meal_log';
+
+export type GamificationCommandPayload = {
+  readonly operationId: string;
+  readonly rpc: GamificationRpcName;
+  readonly args: Record<string, unknown>;
+  /**
+   * Lokale Bestaetigungsaktion nach serverbestaetigter Antwort (Design 14 und
+   * 12.2.4): dieselbe SQLite-Transaktion, die den Outbox-Eintrag schliesst,
+   * schreibt den bestaetigten Stand in die lokale Zeile.
+   */
+  readonly confirm?:
+    | { readonly type: 'meal_plan_completion'; readonly mealPlanId: string }
+    | { readonly type: 'private_meal_log_evidence'; readonly evidenceId: string }
+    | { readonly type: 'legacy_migration' };
+};
+
+type RpcResponse = {
+  data: unknown;
+  error: { code?: string; message: string } | null;
+  status: number;
+};
+
+type GamificationRpc = (
+  functionName: GamificationRpcName,
+  args: Record<string, unknown>,
+) => PromiseLike<RpcResponse>;
+
+export type GamificationPushResult = {
+  outcome: PushOutcome;
+  stop: boolean;
+};
+
+/**
+ * Ergebniscode der Command-Boundary. `accepted`, `noop` und
+ * `projection_pending` gelten als serverbestaetigt (Design 4.3 und 5.4):
+ * der Source-Fachvorgang bleibt bei einem Projection-Fehler bestehen.
+ */
+const CONFIRMED_RESULT_CODES = new Set(['accepted', 'noop', 'projection_pending']);
+
+function resultCodeOf(data: unknown): string | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row === null || typeof row !== 'object') return null;
+  const record = row as Record<string, unknown>;
+  const code = record.resultCode ?? record.result_code;
+  return typeof code === 'string' ? code : null;
+}
+
+function assertConfirmedResult(data: unknown): void {
+  const code = resultCodeOf(data);
+  // Source-RPCs liefern fachliche Ergebniszeilen ohne resultCode-Feld.
+  if (code === null) return;
+  if (!CONFIRMED_RESULT_CODES.has(code)) {
+    throw new GamificationRejectedError(`Der Server lehnte den Command ab: ${code}.`);
+  }
+}
+
+/** Fachlich abgelehnter Command — Provisional entfernen, Source-Ergebnis bleibt. */
+export class GamificationRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GamificationRejectedError';
+  }
+}
+
+/**
+ * Ruft die registrierte RPC-Grenze auf und validiert das Ergebnis.
+ * Fehlerklassen (Design 4.3): retrybar bei Netzwerk/5xx, permanent bei
+ * Auth/Membership/Payload-Verletzungen, Konflikt bei abweichendem Digest.
+ */
+export async function executeGamificationRpc(
+  supabase: TypedSupabaseClient,
+  payload: GamificationCommandPayload,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  throwIfSyncAborted(signal);
+  const rpc = supabase.rpc.bind(supabase) as unknown as GamificationRpc;
+  const response = await rpc(payload.rpc, payload.args);
+  throwIfSyncAborted(signal);
+
+  if (response.error) {
+    const rawStatus = response.status;
+    // postgrest-js liefert bei einem echten Netzwerkfehler status: 0.
+    const status = rawStatus === 0 ? null : rawStatus;
+    const kind = classifyError(status);
+    const code = response.error.code;
+    const message = `${code ?? 'gamification_command_failed'}: ${response.error.message}`;
+    if (kind === 'transient') {
+      throw new GamificationTransientError(message);
+    }
+    throw new GamificationRejectedError(message);
+  }
+
+  assertConfirmedResult(response.data);
+  return response.data;
+}
+
+/** Retrybarer Fehler — dieselbe Operation wird spaeter erneut gesendet. */
+export class GamificationTransientError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GamificationTransientError';
+  }
+}
+
+/**
+ * Dreht den optimistischen Meal-Plan-Completion-Stand bei einer Ablehnung um
+ * (Rejected-Fold, Requirement 19.16). Der naechste Pull korrigiert die
+ * Fachfelder autoritativ.
+ */
+async function revertMealPlanCompletionProvisional(
+  txn: SqlDatabase,
+  payload: GamificationCommandPayload,
+  nowMs: number,
+): Promise<void> {
+  if (payload.confirm?.type !== 'meal_plan_completion') return;
+  const revertState = payload.args.p_action === 'reopen' ? 'completed' : 'open';
+  await txn.runAsync(
+    `update meal_plans set completion_state = ?, completed_at = ?, updated_at = ? where id = ?`,
+    [
+      revertState,
+      revertState === 'open'
+        ? null
+        : typeof payload.args.p_occurred_at === 'string'
+          ? payload.args.p_occurred_at
+          : null,
+      nowMs,
+      payload.confirm.mealPlanId,
+    ],
+  );
+}
+
+type MealPlanCompletionRpcResult = {
+  readonly completion_state?: string;
+  readonly completion_id?: string;
+  readonly completed_at?: string | null;
+  readonly completion_revision?: number;
+  readonly updated_at?: string;
+};
+
+function rpcResultRow(data: unknown): Record<string, unknown> | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  return row !== null && typeof row === 'object' && !Array.isArray(row)
+    ? (row as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Schreibt die lokale Bestaetigung einer serverbestaetigten Antwort (Design 14):
+ * Meal-Plan-Pending-Referenzen wechseln auf die Server-ID, private Evidence
+ * markiert ihre bestaetigte Projektion. Fehlende Felder sind kein Fehler —
+ * der Pull konvergiert denselben Stand (Report statt Retry-Schleife).
+ */
+async function applyGamificationPushConfirm(
+  txn: SqlDatabase,
+  confirm: GamificationCommandPayload['confirm'],
+  data: unknown,
+  nowMs: number,
+  report: (message: string) => void,
+): Promise<void> {
+  if (!confirm) return;
+
+  if (confirm.type === 'meal_plan_completion') {
+    const result = rpcResultRow(data) as MealPlanCompletionRpcResult | null;
+    if (
+      result === null ||
+      typeof result.completion_state !== 'string' ||
+      typeof result.completion_revision !== 'number'
+    ) {
+      report('meal_plan_completion confirm ohne vollstaendiges Ergebnis');
+      return;
+    }
+    const updatedAtMs =
+      typeof result.updated_at === 'string' ? Date.parse(result.updated_at) : Number.NaN;
+    await txn.runAsync(
+      `update meal_plans
+          set completion_state = ?, completion_id = ?, completed_at = ?,
+              completion_revision = ?, updated_at = ?
+        where id = ?`,
+      [
+        result.completion_state,
+        typeof result.completion_id === 'string' ? result.completion_id : null,
+        typeof result.completed_at === 'string' ? result.completed_at : null,
+        result.completion_revision,
+        Number.isFinite(updatedAtMs) ? updatedAtMs : nowMs,
+        confirm.mealPlanId,
+      ],
+    );
+    return;
+  }
+
+  if (confirm.type === 'private_meal_log_evidence') {
+    // private_meal_log_evidence: die lokale Evidence markiert die Bestaetigung.
+    await txn.runAsync(
+      `update gamification_private_evidence
+          set projection_state = 'projection_confirmed'
+        where id = ? and projection_state = 'projection_pending'`,
+      [confirm.evidenceId],
+    );
+    return;
+  }
+
+  // legacy_migration: der lokale Legacy-Wert wird erst jetzt geloescht
+  // (bestaetigte Synchronisation, Task 16.1).
+  clearLegacyStreakMarker();
+}
+
+/** Entfernt die vorlaeufige Participation-Zeile nach einer Server-Ablehnung. */
+async function removeProvisionalParticipationRow(
+  txn: SqlDatabase,
+  entity: Entity,
+  rowId: string,
+): Promise<void> {
+  if (
+    entity !== 'gamification_personal_participation' &&
+    entity !== 'gamification_household_participation'
+  ) {
+    return;
+  }
+  const meta = metaOf(entity);
+  // Nur echte Provisional-Zeilen (Revision 0) loeschen — eine zwischenzeitlich
+  // per Pull bestaetigte Zeile bleibt unangetastet.
+  await txn.runAsync(`delete from ${meta.table} where id = ? and participation_revision = 0`, [
+    rowId,
+  ]);
+}
+
+/**
+ * Wendet einen Gamification-Outbox-Eintrag an (Ops `gamification_command` und
+ * `gamification_participation`). Bei Bestaetigung wird die Outbox-Zeile als
+ * 'pushed' geschlossen; die bestaetigte Serverzeile uebernimmt der Pull
+ * (Revision-Apply, Design 13) — bei Participation ersetzt er die Provisional-
+ * Zeile. Bei permanenter Ablehnung wird die Provisional-Zeile entfernt;
+ * Source-Domain-Ergebnisse bleiben immer erhalten (Design 4.3).
+ */
+export async function applyGamificationPush(
+  db: SqlDatabase,
+  supabase: TypedSupabaseClient,
+  entry: CoalescedEntry,
+  nowMs: number,
+  currentAttempts: number,
+  signal?: AbortSignal,
+): Promise<GamificationPushResult> {
+  throwIfSyncAborted(signal);
+  const payload = entry.payload as unknown as GamificationCommandPayload;
+  if (
+    typeof payload.operationId !== 'string' ||
+    typeof payload.rpc !== 'string' ||
+    payload.args === null ||
+    typeof payload.args !== 'object'
+  ) {
+    const message = 'Der Gamification-Outbox-Eintrag ist ungueltig.';
+    await recordOutboxOutcome(
+      db,
+      entry.sourceIds,
+      {
+        attempts: MAX_ATTEMPTS,
+        lastError: message,
+        kind: 'permanent',
+        nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+      },
+      { signal },
+    );
+    return {
+      outcome: {
+        kind: 'failed-permanent',
+        entity: entry.entity,
+        entityId: entry.entityId,
+        sourceIds: entry.sourceIds,
+        error: message,
+      },
+      stop: false,
+    };
+  }
+
+  let data: unknown;
+  try {
+    data = await executeGamificationRpc(supabase, payload, signal);
+  } catch (error) {
+    if (error instanceof GamificationTransientError) {
+      const nextAttempts = currentAttempts + 1;
+      const terminal = nextAttempts >= MAX_ATTEMPTS;
+      throwIfSyncAborted(signal);
+      await recordOutboxOutcome(
+        db,
+        entry.sourceIds,
+        {
+          attempts: nextAttempts,
+          lastError: error.message,
+          kind: 'transient',
+          nextAttemptAtMs: terminal
+            ? Number.MAX_SAFE_INTEGER
+            : nowMs + backoffDelayMs(currentAttempts),
+        },
+        { signal },
+      );
+      throwIfSyncAborted(signal);
+      return {
+        outcome: {
+          kind: 'failed-transient',
+          entity: entry.entity,
+          entityId: entry.entityId,
+          sourceIds: entry.sourceIds,
+          error: error.message,
+        },
+        // Netz ist verdaechtig — der naechste Eintrag wuerde vermutlich
+        // ebenso scheitern. Abbrechen erhaelt die Erstellungsreihenfolge.
+        stop: true,
+      };
+    }
+    if (error instanceof GamificationRejectedError) {
+      throwIfSyncAborted(signal);
+      // Erst die Provisional-Zeile entfernen, dann das Outbox-Ergebnis
+      // aufzeichnen (recordOutboxOutcome oeffnet seine eigene Transaktion).
+      // Beide Schritte sind einzeln idempotent.
+      await db.withExclusiveTransactionAsync(
+        async (txn) => {
+          throwIfSyncAborted(signal);
+          await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
+          await revertMealPlanCompletionProvisional(txn, payload, nowMs);
+        },
+        { signal },
+      );
+      throwIfSyncAborted(signal);
+      await recordOutboxOutcome(
+        db,
+        entry.sourceIds,
+        {
+          attempts: MAX_ATTEMPTS,
+          lastError: error.message,
+          kind: 'permanent',
+          nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+        },
+        { signal },
+      );
+      throwIfSyncAborted(signal);
+      return {
+        outcome: {
+          kind: 'failed-permanent',
+          entity: entry.entity,
+          entityId: entry.entityId,
+          sourceIds: entry.sourceIds,
+          error: error.message,
+        },
+        stop: false,
+      };
+    }
+    throw error;
+  }
+
+  // Bestaetigt: lokale Confirm-Aktion und Outbox-Abschluss in einer Transaktion.
+  throwIfSyncAborted(signal);
+  await db.withExclusiveTransactionAsync(
+    async (txn) => {
+      throwIfSyncAborted(signal);
+      await applyGamificationPushConfirm(txn, payload.confirm, data, nowMs, () => undefined);
+      throwIfSyncAborted(signal);
+      await deleteOutboxEntries(txn, entry.sourceIds, 'pushed');
+    },
+    { signal },
+  );
+
+  // Feedback-Kandidat vormerken (Design 14 Schritt 6, Task 16.2): nur neue
+  // lokale Completions — Pull, Retry, Realtime und Outbox Replay erzeugen
+  // keinen. Feedback-Fehler veraendern den Push-Erfolg nicht.
+  if (entry.op === 'gamification_command') {
+    try {
+      const accountId = activeAccountId();
+      if (accountId !== null) {
+        const feedbackKey = completionFeedbackKeyForCommand(payload, data, accountId);
+        if (feedbackKey !== null) {
+          await rememberCompletionFeedbackCandidate(feedbackKey);
+        }
+      }
+    } catch {
+      /* Feedback ist niemals ein Push-Fehler (Design 18.2). */
+    }
+  }
+  return {
+    outcome: {
+      kind: 'pushed',
+      entity: entry.entity,
+      entityId: entry.entityId,
+      sourceIds: entry.sourceIds,
+    },
+    stop: false,
+  };
+}

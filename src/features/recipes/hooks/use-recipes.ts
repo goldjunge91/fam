@@ -31,6 +31,10 @@ import {
   enqueueMutationStepsInExclusiveTransaction,
 } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
+import {
+  gamificationCommandMutation,
+  loadLatestHouseholdTimezoneRevision,
+} from '@/lib/sync/gamification-outbox';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import type { DietaryTag, Difficulty, DishType } from '../wizard/recipe-metadata-options';
 
@@ -352,6 +356,30 @@ export async function saveRecipePublicationAggregate(
       createdAt: iso,
       updatedAt: iso,
     });
+    // Gamification-Transport (Requirement 19.2/19.4): Publication, Evidence
+    // und der Source Command liegen in derselben atomaren Transaktion.
+    const publication = input.publication;
+    const timezoneRevision = await loadLatestHouseholdTimezoneRevision(txn, input.householdId);
+    await append(
+      gamificationCommandMutation({
+        operationId: command.operationId,
+        rpc: 'publish_recipe',
+        args: {
+          p_operation_id: command.operationId,
+          p_household_id: input.householdId,
+          p_publication_id: publication.identity.publicationId,
+          p_recipe_id: input.recipeId,
+          p_action: 'complete',
+          p_occurred_at: occurredAt,
+          p_domain_day: command.domainDay,
+          p_timezone_revision: timezoneRevision,
+          p_payload: command.payload,
+        },
+        entity: 'gamification_source_operations',
+        entityId: command.operationId,
+        now: ms,
+      }),
+    );
     result = { ...result, contributed: true };
   });
 
@@ -844,7 +872,7 @@ export function useDeleteRecipeMutation() {
           : null;
 
         if (publication && (publication.state === 'active' || existingOperation)) {
-          await applyRecipePublicationCounteractionInTransaction(txn, {
+          const counterCommand = await applyRecipePublicationCounteractionInTransaction(txn, {
             publicationId: publication.id,
             householdId: input.household_id,
             action: 'reverse',
@@ -852,6 +880,30 @@ export function useDeleteRecipeMutation() {
             createdAt: iso,
           });
           if (existingOperation) return;
+          const timezoneRevision = await loadLatestHouseholdTimezoneRevision(
+            txn,
+            input.household_id,
+          );
+          await append(
+            gamificationCommandMutation({
+              operationId,
+              rpc: 'publish_recipe',
+              args: {
+                p_operation_id: operationId,
+                p_household_id: input.household_id,
+                p_publication_id: publication.id,
+                p_recipe_id: input.id,
+                p_action: 'reverse',
+                p_occurred_at: counterCommand.occurredAt,
+                p_domain_day: counterCommand.domainDay,
+                p_timezone_revision: timezoneRevision,
+                p_payload: counterCommand.payload,
+              },
+              entity: 'gamification_source_operations',
+              entityId: operationId,
+              now: ms,
+            }),
+          );
         }
         await appendRecipeCounteractionMutations(append, input, ids, 'delete', iso, ms);
       });
@@ -895,7 +947,7 @@ export function useRestoreRecipeMutation() {
           : null;
 
         if (publication && (publication.state === 'reversed' || existingOperation)) {
-          await applyRecipePublicationCounteractionInTransaction(txn, {
+          const counterCommand = await applyRecipePublicationCounteractionInTransaction(txn, {
             publicationId: publication.id,
             householdId: input.household_id,
             action: 'restore',
@@ -903,6 +955,30 @@ export function useRestoreRecipeMutation() {
             createdAt: iso,
           });
           if (existingOperation) return;
+          const timezoneRevision = await loadLatestHouseholdTimezoneRevision(
+            txn,
+            input.household_id,
+          );
+          await append(
+            gamificationCommandMutation({
+              operationId,
+              rpc: 'publish_recipe',
+              args: {
+                p_operation_id: operationId,
+                p_household_id: input.household_id,
+                p_publication_id: publication.id,
+                p_recipe_id: input.id,
+                p_action: 'restore',
+                p_occurred_at: counterCommand.occurredAt,
+                p_domain_day: counterCommand.domainDay,
+                p_timezone_revision: timezoneRevision,
+                p_payload: counterCommand.payload,
+              },
+              entity: 'gamification_source_operations',
+              entityId: operationId,
+              now: ms,
+            }),
+          );
         }
         await appendRecipeCounteractionMutations(append, input, ids, 'restore', iso, ms);
       });

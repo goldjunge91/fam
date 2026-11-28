@@ -37,6 +37,9 @@ import m0033 from './20261124085401_purple_sebastian_shaw/migration.sql';
 import m0034 from './20261124085532_supreme_bedlam/migration.sql';
 import m0035 from './20261124091544_big_omega_red/migration.sql';
 import m0036 from './20261124092724_ambiguous_redwing/migration.sql';
+import m0037 from './20261126194704_careful_the_hood/migration.sql';
+import m0038 from './20261127024256_charming_ultimatum/migration.sql';
+import m0039 from './20261127174551_tough_aaron_stack/migration.sql';
 
   export default {
     migrations: {
@@ -76,6 +79,9 @@ import m0036 from './20261124092724_ambiguous_redwing/migration.sql';
 "20261124085401_purple_sebastian_shaw": m0033,
 "20261124085532_supreme_bedlam": m0034,
 "20261124091544_big_omega_red": m0035,
-"20261124092724_ambiguous_redwing": m0036
+"20261124092724_ambiguous_redwing": m0036,
+"20261126194704_careful_the_hood": m0037,
+"20261127024256_charming_ultimatum": m0038,
+"20261127174551_tough_aaron_stack": m0039
 }
   }

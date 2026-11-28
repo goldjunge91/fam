@@ -76,12 +76,15 @@ grant select (
   source_type,
   source_definition_version,
   source_completion_id,
+  logical_source_key,
   occurred_at,
   domain_day,
   timezone_revision,
   state,
   source_revision,
-  sync_revision
+  sync_revision,
+  created_at,
+  updated_at
 ) on public.gamification_source_outcomes to authenticated;
 grant delete, insert, select, update
   on public.gamification_source_outcomes to service_role;

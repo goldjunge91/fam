@@ -888,6 +888,10 @@ begin
     raise exception 'not authenticated';
   end if;
 
+  -- Gamification-Vorstufe (Design 17.2): private Contributor-Verknuepfungen
+  -- und alle Account-owned Gamification-Daten vor dem Rest entfernen.
+  perform private.gamification_prepare_account_deletion(uid);
+
   -- AI/Plus vorher deaktivieren: sonst verletzt die FK-Aktion auf
   -- ai_subscriber_id gleich den Active-Subscriber-Constraint.
   update public.households

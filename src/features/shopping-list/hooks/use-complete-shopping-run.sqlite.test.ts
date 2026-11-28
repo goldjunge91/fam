@@ -344,10 +344,11 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
       ),
     ).toEqual([
       { entity: 'fridge_items', op: 'insert', count: 2 },
+      { entity: 'gamification_source_operations', op: 'gamification_command', count: 1 },
       { entity: 'shopping_list_items', op: 'delete', count: 2 },
       { entity: 'transactions', op: 'insert', count: 2 },
     ]);
-    expect(await db.getAllAsync('select id from outbox_history order by id')).toHaveLength(6);
+    expect(await db.getAllAsync('select id from outbox_history order by id')).toHaveLength(7);
   });
 
   it('behält bei einem Retry nach verlorener Antwort denselben Run und Outcome', async () => {
@@ -548,8 +549,8 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
         'select id from shopping_list_items where deleted_at is not null order by id',
       ),
     ).toEqual([{ id: 'item-1' }, { id: 'item-2' }]);
-    expect(await db.getAllAsync('select id from outbox')).toHaveLength(6);
-    expect(await db.getAllAsync('select id from outbox_history')).toHaveLength(6);
+    expect(await db.getAllAsync('select id from outbox')).toHaveLength(7);
+    expect(await db.getAllAsync('select id from outbox_history')).toHaveLength(7);
     // Parallele Geräte behalten genau einen Logical Source Key für denselben Run.
     expect(
       await db.getAllAsync('select distinct logical_source_key from shopping_run_evidence'),

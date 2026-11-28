@@ -10,7 +10,7 @@
 begin;
 \ir helpers.sql
 
-select plan(87);
+select plan(89);
 select tests.as_postgres();
 
 -- Fixture users
@@ -147,18 +147,40 @@ select ok(
   'gamification_household_timezone_versions verwendet RLS'
 );
 
--- 2. Client role has no direct table privileges on server-internal relations
+-- 2. Client role reads only the own ledger rows; writes stay server-side
 select ok(
-  not has_table_privilege('authenticated', 'public.gamification_command_results', 'select'),
-  'authenticated hat kein SELECT auf gamification_command_results'
+  has_table_privilege('authenticated', 'public.gamification_command_results', 'select'),
+  'authenticated liest sein eigenes Command-Ledger (Owner-Pull)'
+);
+select ok(
+  exists (
+    select 1
+    from pg_catalog.pg_policies
+    where schemaname = 'public'
+      and tablename = 'gamification_command_results'
+      and policyname = 'gamification_command_results_own_read'
+      and qual like '%actor_account_id%'
+  ),
+  'gamification_command_results begrenzt den Lesezugriff auf den Owner'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.gamification_command_results', 'insert,update,delete'),
   'authenticated hat kein INSERT/UPDATE/DELETE auf gamification_command_results'
 );
 select ok(
-  not has_table_privilege('authenticated', 'public.gamification_source_operations', 'select'),
-  'authenticated hat kein SELECT auf gamification_source_operations'
+  has_table_privilege('authenticated', 'public.gamification_source_operations', 'select'),
+  'authenticated liest seine eigenen Source Operations (Owner-Pull)'
+);
+select ok(
+  exists (
+    select 1
+    from pg_catalog.pg_policies
+    where schemaname = 'public'
+      and tablename = 'gamification_source_operations'
+      and policyname = 'gamification_source_operations_own_read'
+      and qual like '%actor_account_id%'
+  ),
+  'gamification_source_operations begrenzt den Lesezugriff auf den Owner'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.gamification_source_operations', 'insert,update,delete'),

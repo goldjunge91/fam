@@ -5,7 +5,7 @@ import {
   metaOf,
   PUSH_ONLY_ENTITIES,
 } from '@/lib/db/entities';
-import type { Entity } from '@/lib/db/types';
+import type { Entity, EntityScope } from '@/lib/db/types';
 
 describe('entities', () => {
   it('kennt alle synchronisierten Spiegeltabellen inklusive Kategoriepraeferenzen', () => {
@@ -37,11 +37,12 @@ describe('entities', () => {
 
   // `households` ist bewusst nicht in ALL_ENTITIES (siehe Kommentar dort) und
   // taucht deshalb in der Schleife unten nie auf — steht in `expected` trotzdem
-  // mit drin, damit der Typ `Record<Entity, boolean>` vollstaendig bleibt und
-  // die Aussage "products UND households sind global" an einer Stelle sichtbar
-  // ist (die eigentliche Zusicherung dafuer steckt im Test weiter unten).
+  // mit drin, damit die Aussage "products UND households sind global" an einer
+  // Stelle sichtbar ist (die eigentliche Zusicherung dafuer steckt im Test
+  // weiter unten). Gamification-Erwartungen liegen compile-zeitvollstaendig in
+  // `gamification-entities.test.ts`; hier bleiben nur die Legacy-Pull-Entities.
   it('hasServerTombstone ist nur bei products und households false', () => {
-    const expected: Record<Entity, boolean> = {
+    const expected: Partial<Record<Entity, boolean>> = {
       storage_locations: true,
       stores: true,
       purchase_receipts: true,
@@ -71,34 +72,34 @@ describe('entities', () => {
     }
   });
 
-  it('householdScoped ist nur bei products und households false', () => {
-    const expected: Record<Entity, boolean> = {
-      storage_locations: true,
-      stores: true,
-      purchase_receipts: true,
-      purchase_receipt_items: true,
-      fridge_items: true,
-      transactions: true,
-      shopping_list_items: true,
-      shopping_category_preferences: true,
-      shopping_category_feedback_events: false,
-      products: false,
-      households: false,
-      recipes: true,
-      recipe_components: true,
-      recipe_component_items: true,
-      recipe_steps: true,
-      recipe_step_ingredients: true,
-      recipe_step_images: true,
-      meal_plans: true,
-      meal_plan_entries: true,
-      favorite_brochure_stores: false,
-      medication_logs: false,
-      symptom_logs: false,
+  it('scope ist nur bei products und households global', () => {
+    const expected: Partial<Record<Entity, EntityScope>> = {
+      storage_locations: 'household',
+      stores: 'household',
+      purchase_receipts: 'household',
+      purchase_receipt_items: 'household',
+      fridge_items: 'household',
+      transactions: 'household',
+      shopping_list_items: 'household',
+      shopping_category_preferences: 'household',
+      shopping_category_feedback_events: 'household',
+      products: 'global',
+      households: 'global',
+      recipes: 'household',
+      recipe_components: 'household',
+      recipe_component_items: 'household',
+      recipe_steps: 'household',
+      recipe_step_ingredients: 'household',
+      recipe_step_images: 'household',
+      meal_plans: 'household',
+      meal_plan_entries: 'household',
+      favorite_brochure_stores: 'account',
+      medication_logs: 'account',
+      symptom_logs: 'account',
     };
 
     for (const entity of ALL_ENTITIES) {
-      expect(ENTITIES[entity].householdScoped).toBe(expected[entity]);
+      expect(ENTITIES[entity].scope).toBe(expected[entity]);
     }
   });
 
@@ -121,7 +122,7 @@ describe('entities', () => {
   it('household-skalierte Entitaeten fuehren household_id in den Spalten', () => {
     for (const entity of ALL_ENTITIES) {
       const meta = metaOf(entity);
-      if (meta.householdScoped) {
+      if (meta.scope === 'household') {
         expect(meta.columns).toContain('household_id');
       } else {
         expect(meta.columns).not.toContain('household_id');
@@ -142,7 +143,7 @@ describe('entities', () => {
         'ingredient_source_license',
       ]),
     );
-    expect(ENTITIES.recipe_component_items.householdScoped).toBe(true);
+    expect(ENTITIES.recipe_component_items.scope).toBe('household');
   });
 
   it('synchronisiert rohe importierte Rezeptwerte ohne Einheitennormalisierung', () => {
@@ -156,7 +157,7 @@ describe('entities', () => {
   // deshalb hier ein eigener, expliziter Test statt eines it.each-Eintrags.
   it('households ist wie products global (kein household_id, kein Tombstone)', () => {
     expect(hasServerTombstone('households')).toBe(false);
-    expect(ENTITIES.households.householdScoped).toBe(false);
+    expect(ENTITIES.households.scope).toBe('global');
     expect(ENTITIES.households.columns[0]).toBe('id');
     expect(ENTITIES.households.columns).not.toContain('household_id');
     expect(ENTITIES.households.columns).not.toContain('updated_at');
@@ -178,11 +179,17 @@ describe('entities', () => {
     );
   });
 
-  it('Feedback ist push-only und bleibt aus dem Pull-Entity-Set heraus', () => {
-    expect(PUSH_ONLY_ENTITIES).toEqual(['shopping_category_feedback_events']);
+  it('Feedback und private Evidence sind push-only und bleiben aus dem Pull-Entity-Set heraus', () => {
+    expect(PUSH_ONLY_ENTITIES).toEqual([
+      'shopping_category_feedback_events',
+      'gamification_private_evidence',
+    ]);
     expect(ALL_ENTITIES).not.toContain('shopping_category_feedback_events');
     expect(ENTITIES.shopping_category_feedback_events.pushOnly).toBe(true);
     expect(ENTITIES.shopping_category_feedback_events.columns[0]).toBe('event_id');
+    expect(ALL_ENTITIES).not.toContain('gamification_private_evidence');
+    expect(ENTITIES.gamification_private_evidence.pushOnly).toBe(true);
+    expect(ENTITIES.gamification_private_evidence.columns[0]).toBe('id');
   });
 
   it('registriert Receipts und Positionen mit Household-Scope, Tombstones und Schema-Spalten', () => {
@@ -223,7 +230,7 @@ describe('entities', () => {
 
       expect(meta).toBeDefined();
       expect(meta?.hasServerTombstone).toBe(true);
-      expect(meta?.householdScoped).toBe(true);
+      expect(meta?.scope).toBe('household');
       expect(meta?.columns).toEqual(columns);
       expect(ALL_ENTITIES).toContain(entity);
     }

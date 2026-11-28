@@ -8,6 +8,9 @@ import type { GoalType } from '@/features/calorie-tracking/tdee';
 import { invalidateCorrelationSeries } from '@/features/glp1/hooks/invalidate-correlation';
 import { getSupabase, type TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import type { Database } from '@/lib/database.types';
+import { getDatabase } from '@/lib/db/local-client';
+import { enqueueMutationsInExclusiveTransaction } from '@/lib/db/outbox';
+import { gamificationCommandMutation } from '@/lib/sync/gamification-outbox';
 import {
   type CreatePrivateMealLogCommandInput,
   createPrivateMealLogCommand as createPrivateMealLogDomainCommand,
@@ -546,27 +549,85 @@ export const savePrivateMealLog = executePrivateMealLogCommand;
 function invalidatePrivateMealLogQueries(
   queryClient: ReturnType<typeof useQueryClient>,
   command: PrivateMealLogCommand,
-  result: PrivateMealLogCommandResult,
 ) {
   queryClient.invalidateQueries({ queryKey: privateMealLogsQueryKey(command.accountId) });
-  const loggedOn = result.logged_on ?? command.loggedOn;
-  if (loggedOn) {
-    queryClient.invalidateQueries({
-      queryKey: foodEntriesQueryKey(command.accountId, loggedOn),
-    });
-    queryClient.invalidateQueries({
-      queryKey: foodEntriesRangeScopeQueryKey(command.accountId),
-    });
-  }
+  // Die Serverantwort ist asynchron (Outbox): Tag und Bereich werden ueber
+  // die Account-Praefixe invalidiert — React Query trifft alle Tages- und
+  // Bereichsschluessel des Accounts mit einem Aufruf.
+  queryClient.invalidateQueries({
+    queryKey: ['calorie-tracking', 'food-entries', command.accountId],
+  });
+  queryClient.invalidateQueries({
+    queryKey: foodEntriesRangeScopeQueryKey(command.accountId),
+  });
   invalidateCorrelationSeries(queryClient, command.accountId, null);
+}
+
+/**
+ * Schreibt den Whole-Log-Command atomar mit seiner lokalen Evidence in die
+ * Outbox (Requirement 19.2). Der Push-Dispatcher fuehrt das RPC aus; die
+ * Bestaetigung markiert die Evidence (Design 5.4) und der Pull konvergiert
+ * den bestaetigten Log- und Projektionsstand.
+ */
+export async function enqueuePrivateMealLogCommand(command: PrivateMealLogCommand): Promise<void> {
+  const db = await getDatabase();
+  // Deterministische Evidence-ID: ein Retry desselben Commands bleibt ein Datensatz.
+  const evidenceId = `${command.operationId}-evidence`;
+  const action = command.commandKind === 'edit' ? 'complete' : command.commandKind;
+
+  await enqueueMutationsInExclusiveTransaction(db, async () => [
+    {
+      ...gamificationCommandMutation({
+        operationId: command.operationId,
+        rpc: 'save_private_meal_log',
+        args: {
+          p_operation_id: command.operationId,
+          p_meal_log_id: command.mealLogId,
+          p_action: command.action,
+          p_occurred_at: command.occurredAt,
+          p_domain_day: command.domainDay,
+          p_timezone_revision: command.timezoneRevision,
+          p_logged_on: command.loggedOn,
+          p_entries: command.entries.map(mealLogEntryPayload),
+        },
+        entity: 'gamification_private_evidence',
+        entityId: evidenceId,
+        confirm: { type: 'private_meal_log_evidence', evidenceId },
+      }),
+      applyLocally: async (txn) => {
+        await txn.runAsync(
+          `insert into gamification_private_evidence
+            (id, owner_account_id, source_type, source_definition_version,
+             source_completion_id, operation_id, action, occurred_at, domain_day,
+             payload, projection_state, source_revision, timezone_revision,
+             created_at, sync_revision)
+           values (?, ?, 'private_meal_log_saved', 1, ?, ?, ?, ?, ?, ?,
+                   'projection_pending', null, ?, ?, 1)
+           on conflict(id) do nothing`,
+          [
+            evidenceId,
+            command.accountId,
+            command.mealLogId,
+            command.operationId,
+            action,
+            command.occurredAt,
+            command.domainDay,
+            JSON.stringify(command.sourceOperation?.payload ?? {}),
+            command.timezoneRevision,
+            command.occurredAt,
+          ],
+        );
+      },
+    },
+  ]);
 }
 
 export function usePrivateMealLogCommandMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (command: PrivateMealLogCommand) => executePrivateMealLogCommand(command),
-    onSuccess: (result, command) => invalidatePrivateMealLogQueries(queryClient, command, result),
+    mutationFn: (command: PrivateMealLogCommand) => enqueuePrivateMealLogCommand(command),
+    onSuccess: (_, command) => invalidatePrivateMealLogQueries(queryClient, command),
   });
 }
 

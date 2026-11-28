@@ -48,6 +48,11 @@ export function coalesce(entries: readonly OutboxEntry[]): CoalesceResult {
       .filter((id): id is string => typeof id === 'string'),
   );
 
+  // Gamification-Participation-Overlays: nur das letzte ungesendete Overlay je
+  // Schluessel wird gesendet (Design 12.3). Aeltere ungesendete Overlays werden
+  // lokal ersetzt und landen als 'discarded' in der Historie.
+  const participationOverlays = new Map<string, Group>();
+
   const finish = (group: Group): void => {
     // Angelegt und wieder geloescht, ohne dass der Server je davon wusste:
     // Ein erfolgreicher Push loescht seine Outbox-Zeilen, also kann eine noch
@@ -63,6 +68,36 @@ export function coalesce(entries: readonly OutboxEntry[]): CoalesceResult {
   for (const entry of sortedEntries) {
     const key = `${entry.entity}:${entry.entity_id}`;
     const payload = parseOutboxEntry(entry);
+
+    // Source- und Challenge-Operationen werden niemals ueber Zustandszeilen
+    // coalesced (Design 12.3): ihre Operation ID bleibt als eigene Historie
+    // erhalten und jeder Eintrag wird einzeln gepusht.
+    if (entry.op === 'gamification_command') {
+      passthrough.push({
+        entity: entry.entity,
+        entityId: entry.entity_id,
+        op: entry.op,
+        payload,
+        sourceIds: [entry.id],
+        sequence: entry.id,
+      });
+      continue;
+    }
+
+    if (entry.op === 'gamification_participation') {
+      const previous = participationOverlays.get(key);
+      if (previous) discardable.push(...previous.sourceIds);
+      participationOverlays.set(key, {
+        entity: entry.entity,
+        entityId: entry.entity_id,
+        op: entry.op,
+        payload,
+        sourceIds: [entry.id],
+        sequence: entry.id,
+        startedWithInsert: false,
+      });
+      continue;
+    }
 
     // Push-only Ereignisse sind append-only. Auch zwei Eintraege mit
     // identischer event_id duerfen hier nie in update/delete-Semantik
@@ -184,6 +219,9 @@ export function coalesce(entries: readonly OutboxEntry[]): CoalesceResult {
   const pushes = [
     ...closed.map(({ startedWithInsert: _startedWithInsert, ...rest }) => rest),
     ...passthrough,
+    ...[...participationOverlays.values()].map(
+      ({ startedWithInsert: _startedWithInsert, ...rest }) => rest,
+    ),
   ].sort((a, b) => a.sequence - b.sequence);
 
   return { pushes, discardable: discardable.sort((a, b) => a - b) };

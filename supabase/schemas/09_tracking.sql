@@ -374,10 +374,12 @@ begin
     'entries', normalized_entries
   );
 
+  -- OUT-Parameter heissen wie Ledger-Spalten: Alle Ledger-Referenzen bleiben
+  -- aliasqualifiziert, sonst wirkt `operation_id` mehrdeutig (#variable_conflict).
   select * into existing_operation
-    from public.private_meal_log_operations
-   where actor_account_id = uid
-     and operation_id = p_operation_id;
+    from public.private_meal_log_operations as operations
+   where operations.actor_account_id = uid
+     and operations.operation_id = p_operation_id;
 
   if found then
     if existing_operation.request_payload is distinct from request_payload then
@@ -413,9 +415,9 @@ begin
 
   -- Ein konkurrierender Retry kann das Ledger erst nach dem Lock sehen.
   select * into existing_operation
-    from public.private_meal_log_operations
-   where actor_account_id = uid
-     and operation_id = p_operation_id
+    from public.private_meal_log_operations as operations
+   where operations.actor_account_id = uid
+     and operations.operation_id = p_operation_id
    for update;
 
   if found then
@@ -479,14 +481,14 @@ begin
         p_timezone_revision, 1
       );
     else
-      update public.food_entries
+      update public.food_entries as food
          set deleted_at = p_occurred_at
-       where meal_log_id = p_meal_log_id
-         and deleted_at is null
+       where food.meal_log_id = p_meal_log_id
+         and food.deleted_at is null
          and not exists (
            select 1
              from jsonb_array_elements(normalized_entries) as entries(item)
-            where (entries.item->>'id')::uuid = public.food_entries.id
+            where (entries.item->>'id')::uuid = food.id
          );
     end if;
 
@@ -559,10 +561,10 @@ begin
       raise exception using errcode = '55000', message = 'Nur ein aktives Meal Log kann gelöscht werden';
     end if;
 
-    update public.food_entries
+    update public.food_entries as food
        set deleted_at = p_occurred_at
-     where meal_log_id = p_meal_log_id
-       and deleted_at is null;
+     where food.meal_log_id = p_meal_log_id
+       and food.deleted_at is null;
 
     update public.private_meal_logs
        set state = 'deleted',
@@ -577,9 +579,9 @@ begin
     previous_deleted_at := meal_log.deleted_at;
     if not exists (
       select 1
-        from public.food_entries
-       where meal_log_id = p_meal_log_id
-         and deleted_at = previous_deleted_at
+        from public.food_entries as food
+       where food.meal_log_id = p_meal_log_id
+         and food.deleted_at = previous_deleted_at
     ) then
       raise exception using
         errcode = '55000',
@@ -592,10 +594,10 @@ begin
            source_revision = meal_log.source_revision + 1
      where id = p_meal_log_id;
 
-    update public.food_entries
+    update public.food_entries as food
        set deleted_at = null
-     where meal_log_id = p_meal_log_id
-       and deleted_at = previous_deleted_at;
+     where food.meal_log_id = p_meal_log_id
+       and food.deleted_at = previous_deleted_at;
   end if;
 
   if p_action = 'save' and existing_meal_log then
@@ -605,11 +607,11 @@ begin
   end if;
 
   select count(*)::integer,
-         count(*) filter (where deleted_at is null)::integer,
-         coalesce(min(logged_on), meal_log.domain_day)
+         count(*) filter (where food.deleted_at is null)::integer,
+         coalesce(min(food.logged_on), meal_log.domain_day)
     into total_position_count, total_active_position_count, result_logged_on
-    from public.food_entries
-   where meal_log_id = p_meal_log_id;
+    from public.food_entries as food
+   where food.meal_log_id = p_meal_log_id;
 
   update public.private_meal_logs
      set position_count = total_position_count,

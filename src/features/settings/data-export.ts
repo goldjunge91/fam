@@ -19,6 +19,27 @@ export type UserDataExport = {
   weightEntries: WeightEntryRow[];
   childProfiles: ChildProfileRow[];
   householdMemberships: HouseholdMemberRow[];
+  gamification: GamificationDataExport;
+};
+
+/** Persoenlicher Gamification-Export (Design 17.4): alle privaten Klassen. */
+export type GamificationDataExport = {
+  personalParticipation: Record<string, unknown>[];
+  personalIntervals: Record<string, unknown>[];
+  householdParticipation: Record<string, unknown>[];
+  householdIntervals: Record<string, unknown>[];
+  privateSourceOutcomes: Record<string, unknown>[];
+  personalContributions: Record<string, unknown>[];
+  xpGrants: Record<string, unknown>[];
+  achievementStates: Record<string, unknown>[];
+  privateChallengeInstances: Record<string, unknown>[];
+  privateChallengeInputs: Record<string, unknown>[];
+  activeDays: Record<string, unknown>[];
+  protectionDays: Record<string, unknown>[];
+  personalStreaks: Record<string, unknown>[];
+  accountTimezoneVersions: Record<string, unknown>[];
+  legacyMigrations: Record<string, unknown>[];
+  privateMealLogs: Record<string, unknown>[];
 };
 
 /** Liest alle Zeilen einer Tabelle fuer `userId`, seitenweise gegen `PAGE_SIZE`. */
@@ -48,6 +69,101 @@ async function fetchAllPages<T>(
   return rows;
 }
 
+type GamificationOwnerTable =
+  | 'gamification_personal_participation'
+  | 'gamification_personal_intervals'
+  | 'gamification_household_participation'
+  | 'gamification_household_intervals'
+  | 'gamification_personal_contributions'
+  | 'gamification_xp_grants'
+  | 'gamification_achievement_states'
+  | 'gamification_private_challenge_instances'
+  | 'gamification_private_challenge_inputs'
+  | 'gamification_personal_active_days'
+  | 'gamification_protection_days'
+  | 'gamification_personal_streaks'
+  | 'gamification_account_timezone_versions'
+  | 'gamification_legacy_migrations'
+  | 'private_meal_logs';
+
+/** Liest alle Zeilen einer Owner-Tabelle des Accounts, seitenweise. */
+async function fetchOwnerPages<T>(table: GamificationOwnerTable, userId: string): Promise<T[]> {
+  const rows: T[] = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await getSupabase()
+      .from(table)
+      .select('*')
+      .eq('owner_account_id', userId)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    rows.push(...(data as T[]));
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return rows;
+}
+
+async function fetchGamificationData(userId: string): Promise<GamificationDataExport> {
+  const supabase = getSupabase();
+  const [
+    personalParticipation,
+    personalIntervals,
+    householdParticipation,
+    householdIntervals,
+    privateSourceOutcomesResult,
+    personalContributions,
+    xpGrants,
+    achievementStates,
+    privateChallengeInstances,
+    privateChallengeInputs,
+    activeDays,
+    protectionDays,
+    personalStreaks,
+    accountTimezoneVersions,
+    legacyMigrations,
+    privateMealLogs,
+  ] = await Promise.all([
+    fetchOwnerPages<Record<string, unknown>>('gamification_personal_participation', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_personal_intervals', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_household_participation', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_household_intervals', userId),
+    supabase.from('gamification_private_source_outcomes_v').select('*'),
+    fetchOwnerPages<Record<string, unknown>>('gamification_personal_contributions', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_xp_grants', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_achievement_states', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_private_challenge_instances', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_private_challenge_inputs', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_personal_active_days', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_protection_days', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_personal_streaks', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_account_timezone_versions', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_legacy_migrations', userId),
+    fetchOwnerPages<Record<string, unknown>>('private_meal_logs', userId),
+  ]);
+  if (privateSourceOutcomesResult.error) throw privateSourceOutcomesResult.error;
+  return {
+    personalParticipation,
+    personalIntervals,
+    householdParticipation,
+    householdIntervals,
+    privateSourceOutcomes: privateSourceOutcomesResult.data ?? [],
+    personalContributions,
+    xpGrants,
+    achievementStates,
+    privateChallengeInstances,
+    privateChallengeInputs,
+    activeDays,
+    protectionDays,
+    personalStreaks,
+    accountTimezoneVersions,
+    legacyMigrations,
+    privateMealLogs,
+  };
+}
+
 export async function buildUserDataExport(userId: string): Promise<UserDataExport> {
   const supabase = getSupabase();
 
@@ -66,6 +182,7 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
   if (childProfilesResult.error) throw childProfilesResult.error;
   if (membershipsResult.error) throw membershipsResult.error;
 
+  const gamification = await fetchGamificationData(userId);
   return {
     exportedAt: new Date().toISOString(),
     format: 'fam-user-export-v1',
@@ -75,5 +192,6 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     weightEntries,
     childProfiles: childProfilesResult.data ?? [],
     householdMemberships: membershipsResult.data ?? [],
+    gamification,
   };
 }

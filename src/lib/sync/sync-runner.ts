@@ -8,12 +8,15 @@ import {
   symptomLogsRootQueryKey,
 } from '@/features/glp1/domain/query-keys';
 import { getSupabase, serverClock } from '@/lib/backend/supabase/remote-client';
+import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import { getDatabase } from '@/lib/db/local-client';
 import { onOutboxChanged } from '@/lib/db/outbox';
 import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
 import type { Entity } from '@/lib/db/types';
 import { startPerformanceSpan } from '@/lib/observability/performance';
+import { activeAccountId } from '@/lib/sync/active-account';
 import { isSyncAbortError } from '@/lib/sync/cancellation';
+import { gamificationInvalidationQueryKeys } from '@/lib/sync/gamification-query-invalidation';
 import { startNetworkReconnectTrigger } from '@/lib/sync/network-trigger';
 import { type RealtimeSubscribeState, subscribeHouseholdRealtime } from '@/lib/sync/realtime';
 import { type SyncRunResult, syncHousehold } from '@/lib/sync/remote-sync-engine';
@@ -113,7 +116,35 @@ function recordRealtimeLatency(
   realtimeLatencySampleVersion += 1;
 }
 
+const GAMIFICATION_ENTITY_SET: ReadonlySet<Entity> = new Set(GAMIFICATION_ENTITIES);
+
+function isGamificationEntity(entity: Entity): entity is GamificationEntity {
+  return GAMIFICATION_ENTITY_SET.has(entity);
+}
+
+/**
+ * Gamification-Invalidierung (Design 11.3): Push-Antwort, Pull-Seitencommit
+ * und Realtime-Hinweis nutzen dieselbe Mapping-Funktion. Account-Entities
+ * invalidieren nur Account-Praefixe, Household-Entities nur Household-Praefixe.
+ */
+function invalidateGamificationQueries(
+  queryClient: QueryClient,
+  entity: GamificationEntity,
+  householdId: string,
+) {
+  const accountId = activeAccountId();
+  if (accountId === null) return;
+  const scope = metaOf(entity).scope === 'household' ? { accountId, householdId } : { accountId };
+  for (const queryKey of gamificationInvalidationQueryKeys(entity, scope)) {
+    queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 function invalidateEntityQueries(queryClient: QueryClient, entity: Entity, householdId: string) {
+  if (isGamificationEntity(entity)) {
+    invalidateGamificationQueries(queryClient, entity, householdId);
+    return;
+  }
   if (entity === 'medication_logs') {
     queryClient.invalidateQueries({ queryKey: medicationLogsRootQueryKey });
     queryClient.invalidateQueries({ queryKey: correlationSeriesRootQueryKey });
@@ -525,11 +556,36 @@ export function useRealtimeSync(householdId: string | undefined) {
               const db = await getDatabase();
               if (disposed || isBackgrounded) return;
 
+              // Gamification-Realtime-Hinweise nur bei aktiver lokaler
+              // Participation abonnieren (Req. 13.10/19.27): die Server-RLS
+              // sperrt die Tabellen sonst — und ein unlesbarer Abo-Tisch
+              // wuerde den ganzen Channel blockieren.
+              const gamificationHouseholdIds: string[] = [];
+              const accountId = activeAccountId();
+              if (accountId !== null) {
+                const participation = await db.getFirstAsync<{
+                  state: string;
+                  participation_revision: number;
+                }>(
+                  `select state, participation_revision
+                     from gamification_household_participation
+                    where owner_account_id = ? and household_id = ?`,
+                  [accountId, householdId],
+                );
+                if (
+                  participation?.state === 'enabled' &&
+                  participation.participation_revision >= 1
+                ) {
+                  gamificationHouseholdIds.push(householdId);
+                }
+              }
+
               const supabase = getSupabase();
               const unsubscribe = subscribeHouseholdRealtime({
                 db,
                 supabase,
                 householdIds: [householdId],
+                gamificationHouseholdIds,
                 serverClock,
                 onReconnectResyncNeeded: onReconnect,
                 onRowApplied: (event) => {

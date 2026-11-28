@@ -3,8 +3,9 @@ import * as Crypto from 'expo-crypto';
 
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { getDatabase } from '@/lib/db/local-client';
-import { enqueueMutation } from '@/lib/db/outbox';
+import { enqueueMutation, enqueueMutationsInExclusiveTransaction } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
+import { gamificationCommandMutation } from '@/lib/sync/gamification-outbox';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import {
   type CustomIngredient,
@@ -17,7 +18,6 @@ import {
   type MealPlanCompletionAction,
   type MealPlanCompletionCommand,
   type MealPlanCompletionCommandInput,
-  setMealPlanCompletion,
 } from './meal-plan-command';
 import { addDays, defaultWeekPlanName, previousWeekStart } from './week';
 
@@ -83,36 +83,6 @@ async function assertMealPlanEditable(
   if (plan?.completion_state === 'completed') {
     throw new Error(MEAL_PLAN_REOPEN_REQUIRED_ERROR);
   }
-}
-
-async function applyMealPlanCompletionLocally(
-  db: SqlDatabase,
-  result: {
-    meal_plan_id: string;
-    completion_id: string;
-    completion_state: 'open' | 'completed';
-    completed_at: string | null;
-    completion_revision: number;
-    updated_at: string;
-  },
-): Promise<void> {
-  const updatedAt = Date.parse(result.updated_at);
-  if (!Number.isFinite(updatedAt)) return;
-
-  await db.runAsync(
-    `update meal_plans
-     set completion_state = ?, completion_id = ?, completed_at = ?,
-         completion_revision = ?, updated_at = ?
-     where id = ?`,
-    [
-      result.completion_state,
-      result.completion_id,
-      result.completed_at,
-      result.completion_revision,
-      updatedAt,
-      result.meal_plan_id,
-    ],
-  );
 }
 
 // ------------------------------------------------------------------- Queries
@@ -326,12 +296,52 @@ function useMealPlanCompletionActionMutation(action?: MealPlanCompletionAction) 
         throw new Error('Eine Meal-Plan-Completion-Aktion fehlt.');
       }
 
-      const result = await setMealPlanCompletion(
-        getMealPlanCompletionCommand(input, selectedAction),
-      );
+      const command = getMealPlanCompletionCommand(input, selectedAction);
       const db = await getDatabase();
-      await applyMealPlanCompletionLocally(db, result);
-      return result;
+      const nowMs = Date.now();
+
+      // Atomare Outbox-Mutation (Requirement 19.2, Design 14): der vorlaeufige
+      // Completion-Stand und der Source Command entstehen gemeinsam. Der Push
+      // bestaetigt spaeter mit der serververgebenen Completion ID.
+      await enqueueMutationsInExclusiveTransaction(db, async () => [
+        {
+          ...gamificationCommandMutation({
+            operationId: command.operation_id,
+            rpc: 'set_meal_plan_completion',
+            args: {
+              p_operation_id: command.operation_id,
+              p_household_id: command.household_id,
+              p_meal_plan_id: command.meal_plan_id,
+              p_week_start_date: command.week_start_date,
+              p_action: command.action,
+              p_occurred_at: command.occurred_at,
+            },
+            entity: 'gamification_source_operations',
+            entityId: command.operation_id,
+            confirm: { type: 'meal_plan_completion', mealPlanId: command.meal_plan_id },
+            now: nowMs,
+          }),
+          applyLocally: async (txn) => {
+            await txn.runAsync(
+              `update meal_plans
+                 set completion_state = ?, completed_at = ?, updated_at = ?
+               where id = ?`,
+              [
+                selectedAction === 'reopen' ? 'open' : 'completed',
+                selectedAction === 'reopen' ? null : command.occurred_at,
+                nowMs,
+                command.meal_plan_id,
+              ],
+            );
+          },
+        },
+      ]);
+
+      return {
+        household_id: command.household_id,
+        meal_plan_id: command.meal_plan_id,
+        week_start_date: command.week_start_date,
+      };
     },
     onSuccess: (result) => invalidateMealPlanCompletionQueries(queryClient, result),
     onSettled: (_result, _error, input) => clearMealPlanCompletionCommand(input),

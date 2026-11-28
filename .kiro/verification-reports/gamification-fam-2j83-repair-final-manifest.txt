@@ -1,0 +1,31 @@
+fam-2j83 repair final manifest
+timestamp=2026-11-24T17:09:55Z
+head=935540dd24387a0ab5abcdbd293ddddd428f0f76
+origin_main=935540dd24387a0ab5abcdbd293ddddd428f0f76
+baseline_status_entries=152
+current_status_entries=160
+baseline_entries_removed=0
+new_status_entries=8
+--- removed baseline entries (must be empty) ---
+--- new status entries ---
+?? .kiro/verification-reports/.fam-2j83-baseline-status.txt
+?? .kiro/verification-reports/.fam-2j83-current-status.txt
+?? .kiro/verification-reports/.fam-2j83-final-manifest.sh
+?? .kiro/verification-reports/.fam-2j83-status-added.txt
+?? .kiro/verification-reports/.fam-2j83-status-removed.txt
+?? .kiro/verification-reports/gamification-fam-2j83-repair-completion.md
+?? .kiro/verification-reports/gamification-fam-2j83-repair-final-manifest.txt
+?? supabase/migrations/20261124165636_declarative_sync.sql
+--- final relevant hashes ---
+supabase/schemas/31_gamification_commands.sql	8216c227c0a9c9224c753c9f9fe4a4f3cdb8106163024e71332ced64416658db  supabase/schemas/31_gamification_commands.sql
+supabase/schemas/32_gamification_participation.sql	4c56e12247ce6ecfe973c7d368655cf408cedf1c46c39c86dacad354c0393666  supabase/schemas/32_gamification_participation.sql
+src/features/gamification/domain/commands.ts	e5f8ae9ec2e0b61b73a3c86c3b3be796e514fe034b48364b5e5bd3212e2c3a2c  src/features/gamification/domain/commands.ts
+src/features/gamification/domain/participation.ts	9095f294aa9fb0e25e4a941b5c869d9cdf8071e0d79d890d70db386e298573da  src/features/gamification/domain/participation.ts
+src/features/gamification/domain/commands.test.ts	5980ba49ba86752f11f1b4fd653dee3e26fa9f535dc4ebffbb3bce67db3bc55a  src/features/gamification/domain/commands.test.ts
+src/features/gamification/domain/participation.test.ts	f46ddc7a199c73963c2ff1d388433df64b5f03dad1e10ed3a102e571faca4f3b  src/features/gamification/domain/participation.test.ts
+supabase/tests/gamification-commands.test.sql	ced5631b5cc348588896dda922272229339cea654e7fd943124f2b4606579424  supabase/tests/gamification-commands.test.sql
+supabase/tests/gamification-participation.test.sql	e36f8c999173966fc7f60d6ab9ef96565bcb55d0020cb597eeaa4fd585a89ab6  supabase/tests/gamification-participation.test.sql
+.kiro/verification-reports/gamification-fam-2j83-independent-review.md	34f01be3b668d77ebf5e59537a5b9015f67214be71cc8abc471a5e33f4034d2d  .kiro/verification-reports/gamification-fam-2j83-independent-review.md
+.kiro/verification-reports/gamification-fam-2j83-completion.md	bbbb7bdabbcc38b8eac03db7c385b58e81e3fc089a50cf3e450bd08ea9b5891d  .kiro/verification-reports/gamification-fam-2j83-completion.md
+src/lib/database.types.ts	f8f9e9ff9013b8651d84912754d8499c883f6200e2ce478eb6a90639d82fe964  src/lib/database.types.ts
+supabase/migrations/20261124165636_declarative_sync.sql	bbf5df9a13b0d325b9d5df2cc3e54614819d2953ee37949643c2d98a2e4d4850  supabase/migrations/20261124165636_declarative_sync.sql

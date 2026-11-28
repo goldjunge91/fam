@@ -22,6 +22,24 @@ const exportData: UserDataExport = {
   weightEntries: [],
   childProfiles: [],
   householdMemberships: [],
+  gamification: {
+    personalParticipation: [],
+    personalIntervals: [],
+    householdParticipation: [],
+    householdIntervals: [],
+    privateSourceOutcomes: [],
+    personalContributions: [],
+    xpGrants: [],
+    achievementStates: [],
+    privateChallengeInstances: [],
+    privateChallengeInputs: [],
+    activeDays: [],
+    protectionDays: [],
+    personalStreaks: [],
+    accountTimezoneVersions: [],
+    legacyMigrations: [],
+    privateMealLogs: [],
+  },
 };
 
 jest.mock('expo-file-system', () => {

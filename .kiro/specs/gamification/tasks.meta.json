@@ -338,6 +338,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588008
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795711871148
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795717181025
       }
     ],
     "7.1 Meal-Log-Aggregat, Child-Ausschluss und Whole-Log-Command einführen": [
@@ -360,6 +370,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588051
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795717207619
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795720536216
       }
     ],
     "7.2 Private-Meal-Log-Beispiele und Child-Ausschlüsse testen": [
@@ -382,6 +402,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588095
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795720543069
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795721133771
       }
     ],
     "8.1 Alle logischen Tabellenfamilien mit Constraints und Seeds deklarieren": [
@@ -423,6 +453,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588144
+      },
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721162216
+      },
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721872890
       }
     ],
     "9.1 Drizzle-Schemas und lokale Migration für Gamification anlegen": [
@@ -435,6 +475,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588229
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795721901393
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795722705143
       }
     ],
     "9.2 Entity-Union, Scope-Metadaten und Query-Invalidation registrieren": [
@@ -447,6 +497,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588284
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795722708426
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795725276440
       }
     ],
     "9.3 Lokalen Spiegel und Schema-Registry testen": [
@@ -459,6 +519,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588329
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795725279664
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795726147152
       }
     ],
     "10. Checkpoint: Source-, Backend- und Local-first-Grundlagen prüfen": [
@@ -471,6 +541,21 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588377
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079087
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727092657
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795730089032
       }
     ],
     "11.1 Server Command Boundary und Source-Revisionen implementieren": [
@@ -483,6 +568,21 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588418
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079371
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795730101625
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795736629702
       }
     ],
     "11.2 Participation States, Intervals und Timezone-Versionen implementieren": [
@@ -502,6 +602,16 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588462
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079483
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795736638715
       }
     ],
     "11.4 **Property 3: Participation bleibt pro Schlüssel getrennt** testen": [
@@ -514,6 +624,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588509
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079570
       }
     ],
     "11.5 **Property 4: Evidence und Participation begrenzen Projektionen** testen": [
@@ -526,6 +641,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588561
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079639
       }
     ],
     "11.6 **Property 5: Source-Gegenwege behalten die logische Quelle** testen": [
@@ -538,6 +658,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588624
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079731
       }
     ],
     "11.7 **Property 19: Zeitversionen halten historische Tage stabil** testen": [
@@ -550,6 +675,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588667
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079851
       }
     ],
     "12.1 Atomare Outbox-Mutationen, Push, Pull-Cursor und Realtime-Invalidation verdrahten": [
@@ -562,6 +692,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588712
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079973
       }
     ],
     "12.2 Provisional-, Rejected- und Reconciliation-Fold implementieren": [
@@ -574,6 +709,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588794
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080093
       }
     ],
     "12.3 **Property 18: Local-first-Operationen konvergieren** als Integrationsproperty testen": [
@@ -586,6 +726,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588837
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080172
       }
     ],
     "12.4 **Property 21: Reconciliation ist wiederholbar und fehlertolerant** testen": [
@@ -598,6 +743,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588883
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080248
       }
     ],
     "13.1 Contribution-, XP- und Achievement-Folds mit unveränderlichen Regeln implementieren": [
@@ -610,6 +760,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588928
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080316
       }
     ],
     "13.2 **Property 6: Personal Contributions bleiben accountweit privat** testen": [
@@ -622,6 +777,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685588974
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080548
       }
     ],
     "13.3 **Property 7: XP-Ledger bleibt versioniert und summierbar** testen": [
@@ -634,6 +794,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589017
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080632
       }
     ],
     "13.4 **Property 8: Achievement-State folgt aktiven Schwellen** testen": [
@@ -646,6 +811,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589075
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080722
       }
     ],
     "14.1 Active-Day-, Streak- und Protection-Fold implementieren": [
@@ -658,6 +828,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589118
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080853
       }
     ],
     "14.2 **Property 12: Personal Active Days deduplizieren Outcomes** testen": [
@@ -670,6 +845,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589161
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080970
       }
     ],
     "14.3 **Property 13: Protection bewahrt Folgen ohne Aktivität zu erzeugen** testen": [
@@ -682,6 +862,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589210
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081109
       }
     ],
     "15.1 Immutable Definition Snapshots und beide Challenge-State-Machines implementieren": [
@@ -694,6 +879,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589258
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081251
       }
     ],
     "15.2 Privacy-minimierte Household-Progress-Wochenprojektion implementieren": [
@@ -706,6 +896,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589300
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081319
       }
     ],
     "15.3 **Property 9: Private Challenge zählt nur das eigene Zeitfenster** testen": [
@@ -718,6 +913,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589344
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081387
       }
     ],
     "15.4 **Property 10: Household Challenge bleibt aggregiert und eingefroren** testen": [
@@ -730,6 +930,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589390
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081469
       }
     ],
     "15.5 **Property 11: Household Progress zeigt nur Wochenaggregate** testen": [
@@ -742,6 +947,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589437
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081545
       }
     ],
     "16.1 Legacy-Parser, Migration Decision, Snapshot und Cleanup implementieren": [
@@ -754,6 +964,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589484
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081609
       }
     ],
     "16.2 Lokalen Feedback-Marker und einmaliges Completion Feedback verdrahten": [
@@ -780,6 +995,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589528
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081686
       }
     ],
     "17.1 Membership-, Delete-, Reset- und Account-Lifecycle-Commands implementieren": [
@@ -792,6 +1012,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589574
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081755
       }
     ],
     "17.2 Persönlichen Export um Gamification-Daten erweitern": [
@@ -804,6 +1029,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589617
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081846
       }
     ],
     "17.3 **Property 17: Lifecycle-Aktionen respektieren Eigentümer** testen": [
@@ -816,6 +1046,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589661
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081906
       }
     ],
     "17.4 Lifecycle- und Export-Integrationstests ergänzen": [
@@ -828,6 +1063,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589710
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081969
       }
     ],
     "18.1 Opt-in-Setup, Personal Views und Household Views mit Zuständen implementieren": [
@@ -840,6 +1080,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589757
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082053
       }
     ],
     "18.2 Sichtbare Aktionen, Gegenaktionen und Source Commands verdrahten": [
@@ -852,6 +1097,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589798
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082118
       }
     ],
     "18.3 **Property 20: Ausgeschlossene Quellen bleiben wirkungslos** als Adapter- und UI-Property testen": [
@@ -864,6 +1114,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589844
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082186
       }
     ],
     "19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen": [
@@ -876,6 +1131,11 @@
         "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
         "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
         "timestamp": 1795685589891
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082264
       }
     ],
     "1. Gemeinsame Source- und Operation-Verträge implementieren": [
@@ -931,6 +1191,11 @@
         "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
         "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
         "timestamp": 1795516876570
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795717181085
       }
     ],
     "4. Autoritative Meal-Plan-Abschlüsse implementieren": [
@@ -950,6 +1215,25 @@
         "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
         "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
         "timestamp": 1795517590456
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795721133821
+      }
+    ],
+    "8. Deklaratives Gamification-Schema, RLS und Privileges implementieren": [
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721873010
+      }
+    ],
+    "9. Lokalen Drizzle-Spiegel und Entity-Metadaten implementieren": [
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795726147226
       }
     ]
   }

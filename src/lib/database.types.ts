@@ -1544,6 +1544,68 @@ export type Database = {
         };
         Relationships: [];
       };
+      gamification_achievement_states: {
+        Row: {
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          unlocked_at: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          id?: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          state: string;
+          sync_revision?: number;
+          unlocked_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          unlocked_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_achievement_states_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_achievement_definitions";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_achievement_states_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_achievement_definitions_v";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_achievement_states_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_command_results: {
         Row: {
           accepted_at: string;
@@ -1640,6 +1702,150 @@ export type Database = {
           unit?: string;
         };
         Relationships: [];
+      };
+      gamification_household_challenge_inputs: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          household_id: string;
+          id: string;
+          instance_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          household_id: string;
+          id?: string;
+          instance_id: string;
+          projection_revision?: number;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          household_id?: string;
+          id?: string;
+          instance_id?: string;
+          projection_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_challenge_inputs_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_challenge_inputs_instance_id_fkey";
+            columns: ["instance_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_household_challenge_instances";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_household_challenge_instances: {
+        Row: {
+          allowed_source_types: string[];
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          end_at: string;
+          frozen_at: string | null;
+          household_id: string;
+          id: string;
+          last_operation_id: string | null;
+          progress: number;
+          projection_revision: number;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          state: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          timezone_name: string;
+          unit: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          end_at: string;
+          frozen_at?: string | null;
+          household_id: string;
+          id?: string;
+          last_operation_id?: string | null;
+          progress?: number;
+          projection_revision?: number;
+          rule_payload?: NonNullable<Json>;
+          start_at: string;
+          state: string;
+          sync_revision?: number;
+          target: number;
+          timezone_basis?: string;
+          timezone_name: string;
+          unit: string;
+          updated_at?: string;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          end_at?: string;
+          frozen_at?: string | null;
+          household_id?: string;
+          id?: string;
+          last_operation_id?: string | null;
+          progress?: number;
+          projection_revision?: number;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          state?: string;
+          sync_revision?: number;
+          target?: number;
+          timezone_basis?: string;
+          timezone_name?: string;
+          unit?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_challenge_instances_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_household_challenge_definitions";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_household_challenge_instances_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_household_challenge_definitions_v";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_household_challenge_instances_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       gamification_household_evidence: {
         Row: {
@@ -1777,6 +1983,48 @@ export type Database = {
           },
         ];
       };
+      gamification_household_outcome_events: {
+        Row: {
+          domain_day: string;
+          event_id: string;
+          household_id: string;
+          id: string;
+          occurred_at: string;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          domain_day: string;
+          event_id: string;
+          household_id: string;
+          id?: string;
+          occurred_at: string;
+          source_type: string;
+          state: string;
+          sync_revision?: number;
+        };
+        Update: {
+          domain_day?: string;
+          event_id?: string;
+          household_id?: string;
+          id?: string;
+          occurred_at?: string;
+          source_type?: string;
+          state?: string;
+          sync_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_outcome_events_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_household_participation: {
         Row: {
           created_at: string;
@@ -1832,6 +2080,63 @@ export type Database = {
           },
         ];
       };
+      gamification_household_progress_weeks: {
+        Row: {
+          active_days: number;
+          cooking_session_count: number;
+          created_at: string;
+          household_id: string;
+          id: string;
+          inventory_consume_count: number;
+          meal_plan_count: number;
+          projection_revision: number;
+          recipe_contribution_count: number;
+          shopping_run_count: number;
+          sync_revision: number;
+          updated_at: string;
+          week_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_days?: number;
+          cooking_session_count?: number;
+          created_at?: string;
+          household_id: string;
+          id?: string;
+          inventory_consume_count?: number;
+          meal_plan_count?: number;
+          projection_revision?: number;
+          recipe_contribution_count?: number;
+          shopping_run_count?: number;
+          sync_revision?: number;
+          updated_at?: string;
+          week_start: string;
+        };
+        Update: {
+          active_days?: number;
+          cooking_session_count?: number;
+          created_at?: string;
+          household_id?: string;
+          id?: string;
+          inventory_consume_count?: number;
+          meal_plan_count?: number;
+          projection_revision?: number;
+          recipe_contribution_count?: number;
+          shopping_run_count?: number;
+          sync_revision?: number;
+          updated_at?: string;
+          week_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_progress_weeks_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_household_timezone_versions: {
         Row: {
           created_at: string;
@@ -1867,6 +2172,156 @@ export type Database = {
             columns: ["household_id"];
             isOneToOne: false;
             referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_legacy_migrations: {
+        Row: {
+          decided_at: string;
+          decision: string;
+          id: string;
+          legacy_best: number | null;
+          legacy_count: number | null;
+          legacy_last_date: string | null;
+          owner_account_id: string;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          decided_at?: string;
+          decision: string;
+          id?: string;
+          legacy_best?: number | null;
+          legacy_count?: number | null;
+          legacy_last_date?: string | null;
+          owner_account_id: string;
+          sync_revision?: number;
+        };
+        Update: {
+          decided_at?: string;
+          decision?: string;
+          id?: string;
+          legacy_best?: number | null;
+          legacy_count?: number | null;
+          legacy_last_date?: string | null;
+          owner_account_id?: string;
+          sync_revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_legacy_migrations_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_personal_active_days: {
+        Row: {
+          created_at: string;
+          domain_day: string;
+          id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          domain_day: string;
+          id?: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          domain_day?: string;
+          id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_personal_active_days_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_personal_contributions: {
+        Row: {
+          created_at: string;
+          household_id: string;
+          id: string;
+          outcome_id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          household_id: string;
+          id?: string;
+          outcome_id: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          household_id?: string;
+          id?: string;
+          outcome_id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_personal_contributions_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_personal_contributions_outcome_id_fkey";
+            columns: ["outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_source_outcomes_v";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_personal_contributions_outcome_id_fkey";
+            columns: ["outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_outcomes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_personal_contributions_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -1958,6 +2413,51 @@ export type Database = {
           },
         ];
       };
+      gamification_personal_streaks: {
+        Row: {
+          best_streak: number;
+          created_at: string;
+          current_streak: number;
+          fold_revision: number;
+          id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          best_streak?: number;
+          created_at?: string;
+          current_streak?: number;
+          fold_revision?: number;
+          id?: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          best_streak?: number;
+          created_at?: string;
+          current_streak?: number;
+          fold_revision?: number;
+          id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_personal_streaks_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_private_challenge_definitions: {
         Row: {
           allowed_source_types: string[];
@@ -2006,6 +2506,164 @@ export type Database = {
           unit?: string;
         };
         Relationships: [];
+      };
+      gamification_private_challenge_inputs: {
+        Row: {
+          created_at: string;
+          id: string;
+          instance_id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          source_outcome_id: string;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          instance_id: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          source_outcome_id: string;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          instance_id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          source_outcome_id?: string;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_private_challenge_inputs_instance_id_fkey";
+            columns: ["instance_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_challenge_instances";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_private_challenge_inputs_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_private_challenge_inputs_source_outcome_id_fkey";
+            columns: ["source_outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_source_outcomes_v";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_private_challenge_inputs_source_outcome_id_fkey";
+            columns: ["source_outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_outcomes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_private_challenge_instances: {
+        Row: {
+          allowed_source_types: string[];
+          created_at: string;
+          definition_id: string;
+          definition_version: number;
+          end_at: string;
+          frozen_at: string | null;
+          id: string;
+          last_operation_id: string | null;
+          owner_account_id: string;
+          progress: number;
+          projection_revision: number;
+          rule_payload: NonNullable<Json>;
+          start_at: string;
+          state: string;
+          sync_revision: number;
+          target: number;
+          timezone_basis: string;
+          timezone_name: string;
+          unit: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id: string;
+          definition_version: number;
+          end_at: string;
+          frozen_at?: string | null;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id: string;
+          progress?: number;
+          projection_revision?: number;
+          rule_payload?: NonNullable<Json>;
+          start_at: string;
+          state: string;
+          sync_revision?: number;
+          target: number;
+          timezone_basis?: string;
+          timezone_name: string;
+          unit: string;
+          updated_at?: string;
+        };
+        Update: {
+          allowed_source_types?: string[];
+          created_at?: string;
+          definition_id?: string;
+          definition_version?: number;
+          end_at?: string;
+          frozen_at?: string | null;
+          id?: string;
+          last_operation_id?: string | null;
+          owner_account_id?: string;
+          progress?: number;
+          projection_revision?: number;
+          rule_payload?: NonNullable<Json>;
+          start_at?: string;
+          state?: string;
+          sync_revision?: number;
+          target?: number;
+          timezone_basis?: string;
+          timezone_name?: string;
+          unit?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_private_challenge_instances_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_challenge_definitions";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_private_challenge_instances_definition_fk";
+            columns: ["definition_id", "definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_challenge_definitions_v";
+            referencedColumns: ["definition_id", "definition_version"];
+          },
+          {
+            foreignKeyName: "gamification_private_challenge_instances_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       gamification_private_evidence: {
         Row: {
@@ -2135,6 +2793,48 @@ export type Database = {
             columns: ["private_evidence_id"];
             isOneToOne: true;
             referencedRelation: "gamification_private_evidence";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_protection_days: {
+        Row: {
+          created_at: string;
+          domain_day: string;
+          id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          domain_day: string;
+          id?: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          domain_day?: string;
+          id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_protection_days_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -2339,6 +3039,95 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "gamification_source_definitions_v";
             referencedColumns: ["source_type", "version"];
+          },
+        ];
+      };
+      gamification_xp_grants: {
+        Row: {
+          awarded_xp: number;
+          contribution_id: string | null;
+          created_at: string;
+          id: string;
+          owner_account_id: string;
+          projection_revision: number;
+          rule_id: string;
+          rule_version: number;
+          source_outcome_id: string | null;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          awarded_xp: number;
+          contribution_id?: string | null;
+          created_at?: string;
+          id?: string;
+          owner_account_id: string;
+          projection_revision?: number;
+          rule_id: string;
+          rule_version: number;
+          source_outcome_id?: string | null;
+          state: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          awarded_xp?: number;
+          contribution_id?: string | null;
+          created_at?: string;
+          id?: string;
+          owner_account_id?: string;
+          projection_revision?: number;
+          rule_id?: string;
+          rule_version?: number;
+          source_outcome_id?: string | null;
+          state?: string;
+          sync_revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_xp_grants_contribution_id_fkey";
+            columns: ["contribution_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_personal_contributions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_xp_grants_owner_account_id_fkey";
+            columns: ["owner_account_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_xp_grants_rule_fk";
+            columns: ["rule_id", "rule_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_xp_rules";
+            referencedColumns: ["rule_id", "rule_version"];
+          },
+          {
+            foreignKeyName: "gamification_xp_grants_rule_fk";
+            columns: ["rule_id", "rule_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_xp_rules_v";
+            referencedColumns: ["rule_id", "rule_version"];
+          },
+          {
+            foreignKeyName: "gamification_xp_grants_source_outcome_id_fkey";
+            columns: ["source_outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_private_source_outcomes_v";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_xp_grants_source_outcome_id_fkey";
+            columns: ["source_outcome_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_outcomes";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -5477,6 +6266,100 @@ export type Database = {
         };
         Relationships: [];
       };
+      gamification_household_challenge_inputs_v: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          household_id: string;
+          id: string;
+          instance_id: string;
+          projection_revision: number;
+          state: string;
+          sync_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string | null;
+          event_id?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          instance_id?: string | null;
+          projection_revision?: number | null;
+          state?: string | null;
+          sync_revision?: number | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          event_id?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          instance_id?: string | null;
+          projection_revision?: number | null;
+          state?: string | null;
+          sync_revision?: number | null;
+          updated_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_challenge_inputs_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "gamification_household_challenge_inputs_instance_id_fkey";
+            columns: ["instance_id"];
+            isOneToOne: false;
+            referencedRelation: "gamification_household_challenge_instances";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      gamification_household_outcome_events_v: {
+        Row: {
+          domain_day: string;
+          event_id: string;
+          household_id: string;
+          id: string;
+          occurred_at: string;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          domain_day?: string | null;
+          event_id?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          occurred_at?: string | null;
+          source_type?: string | null;
+          state?: string | null;
+          sync_revision?: number | null;
+        };
+        Update: {
+          domain_day?: string | null;
+          event_id?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          occurred_at?: string | null;
+          source_type?: string | null;
+          state?: string | null;
+          sync_revision?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_outcome_events_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_private_challenge_definitions_v: {
         Row: {
           allowed_source_types: string[];
@@ -5522,6 +6405,76 @@ export type Database = {
           unit?: string | null;
         };
         Relationships: [];
+      };
+      gamification_private_source_outcomes_v: {
+        Row: {
+          created_at: string;
+          domain_day: string;
+          id: string;
+          logical_source_key: string | null;
+          occurred_at: string;
+          scope_id: string;
+          scope_type: string;
+          source_completion_id: string;
+          source_definition_version: number;
+          source_revision: number;
+          source_type: string;
+          state: string;
+          sync_revision: number;
+          timezone_revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string | null;
+          domain_day?: string | null;
+          id?: string | null;
+          logical_source_key?: string | null;
+          occurred_at?: string | null;
+          scope_id?: string | null;
+          scope_type?: string | null;
+          source_completion_id?: string | null;
+          source_definition_version?: number | null;
+          source_revision?: number | null;
+          source_type?: string | null;
+          state?: string | null;
+          sync_revision?: number | null;
+          timezone_revision?: number | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          domain_day?: string | null;
+          id?: string | null;
+          logical_source_key?: string | null;
+          occurred_at?: string | null;
+          scope_id?: string | null;
+          scope_type?: string | null;
+          source_completion_id?: string | null;
+          source_definition_version?: number | null;
+          source_revision?: number | null;
+          source_type?: string | null;
+          state?: string | null;
+          sync_revision?: number | null;
+          timezone_revision?: number | null;
+          updated_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_source_outcomes_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions";
+            referencedColumns: ["source_type", "version"];
+          },
+          {
+            foreignKeyName: "gamification_source_outcomes_source_definition_fk";
+            columns: ["source_type", "source_definition_version"];
+            isOneToOne: false;
+            referencedRelation: "gamification_source_definitions_v";
+            referencedColumns: ["source_type", "version"];
+          },
+        ];
       };
       gamification_source_definitions_v: {
         Row: {
@@ -5709,6 +6662,7 @@ export type Database = {
         };
         Returns: string;
       };
+      delete_household_with_gamification: { Args: { p_household_id: string }; Returns: undefined };
       get_ai_credit_status: {
         Args: { p_household_id: string; p_monthly_limit?: number };
         Returns: {

@@ -48,6 +48,44 @@ begin
     alter publication supabase_realtime add table public.fridge_items;
   end if;
 
+  -- Gamification-Household-Projektionen: Realtime dient nur als Hinweis fuer
+  -- einen scoped Pull (Design 2 und 11.3), nie als direkte Wahrheit.
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'gamification_household_outcome_events'
+  ) then
+    alter publication supabase_realtime add table public.gamification_household_outcome_events;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'gamification_household_progress_weeks'
+  ) then
+    alter publication supabase_realtime add table public.gamification_household_progress_weeks;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'gamification_household_challenge_instances'
+  ) then
+    alter publication supabase_realtime add table public.gamification_household_challenge_instances;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'gamification_household_challenge_inputs'
+  ) then
+    alter publication supabase_realtime add table public.gamification_household_challenge_inputs;
+  end if;
+
   if not exists (
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'

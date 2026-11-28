@@ -37,7 +37,7 @@ function createSupabaseMock() {
                     async range(from: number, to: number) {
                       mockRanges.push({ table, from, to });
                       const pageIndex = from === 0 ? 0 : 1;
-                      return mockPages[table][pageIndex] ?? { data: [], error: null };
+                      return mockPages[table]?.[pageIndex] ?? { data: [], error: null };
                     },
                   };
                 },
