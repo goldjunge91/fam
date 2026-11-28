@@ -756,7 +756,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Retention-Fold und gezielten DB-Beispielen.
     - **Abhängigkeit:** 17.1 und 17.2.
 
-  - [~] 17.4 Lifecycle- und Export-Integrationstests ergänzen
+  - [x] 17.4 Lifecycle- und Export-Integrationstests ergänzen
     - Prüfe Account deletion, Household deletion, Progress Reset, Membership Refresh, Sign-out und Accountwechsel mit lokalen Spiegeln.
     - Prüfe, dass fremde Account-Daten und Household Evidence nicht im Personal Export erscheinen.
     - **Verifikation:** `bun run test:db not-executed/open` und `bun run test not-executed/open`.
@@ -807,7 +807,7 @@ The Cooking local identity is an intended owner-bound contract only. The reposit
     - **Verifikation:** `bun run test not-executed/open` mit mindestens 100 Iterationen für den reinen Adapter-Fold.
     - **Abhängigkeit:** 18.2.
 
-- [~] 19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen
+- [x] 19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen
   - **Akzeptanz:** Alle sechs Source Types besitzen stabile IDs, Evidence, Gegenwege und serverbestätigte Projektionen.
   - **Akzeptanz:** Alle synchronisierten Entitys besitzen Backend-Schema, RLS, SQLite-Spiegel, Migration, Entity-Metadaten, Outbox, Pull und Reconciliation.
   - **Akzeptanz:** Participation, Timezone-Versionen, XP, Achievements, Challenges, Progress, Streaks und Protection nutzen nur bestätigte Intervalle.
