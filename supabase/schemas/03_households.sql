@@ -834,12 +834,23 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_previous_flag text := pg_catalog.current_setting('fam.gamification_allow_evidence_delete', true);
 begin
   if not exists (
     select 1 from public.household_members
     where household_id = old.household_id
   ) then
+    -- Der Orphan-Pfad hat denselben Loeschvertrag wie die RPC (43): erst die
+    -- Gamification-Daten (43 teilt private.delete_household_gamification_data
+    -- mit der RPC), dann der Household. Das Delete-Flag oeffnet die Guards
+    -- (31/32) und stellt den Aufrufer-Stand danach wieder her.
+    perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '1', true);
+    perform private.delete_household_gamification_data(old.household_id);
     delete from public.households where id = old.household_id;
+    perform pg_catalog.set_config(
+      'fam.gamification_allow_evidence_delete', coalesce(v_previous_flag, '0'), true
+    );
   end if;
 
   return old;

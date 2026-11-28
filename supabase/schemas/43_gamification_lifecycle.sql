@@ -197,7 +197,12 @@ revoke all on function private.gamification_prepare_account_deletion(uuid)
 -- Contributions reversieren und verknuepfte Grants neutralisieren, pro
 -- betroffenem Account nachfalten, dann Household-Gamification- und
 -- Source-Domain-Daten vor Memberships und Household loeschen.
-create or replace function public.delete_household_with_gamification(
+-- Gemeinsame Gamification-Loeschung einer Haushaltsauflösung (43 und 03
+-- delete_orphaned_household): Contributions werden reversiert und verknuepfte
+-- Grants neutralisiert, betroffene Accounts neu gefaltet, alle Household-
+-- Projektionen, Historie und Source-Domain-Daten entfernt. Der Aufrufer
+-- oeffnet und schliesst das Delete-Flag selbst (31/32 Guards).
+create or replace function private.delete_household_gamification_data(
   p_household_id uuid
 )
 returns void
@@ -206,27 +211,9 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_actor uuid := (select auth.uid());
   v_affected_accounts uuid[] := '{}';
   v_account uuid;
 begin
-  if v_actor is null then
-    raise exception using errcode = '42501', message = 'gamification_auth_required';
-  end if;
-  if not private.is_household_admin(p_household_id) then
-    raise exception using errcode = '42501', message = 'gamification_household_admin_required';
-  end if;
-
-  perform pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('gamification:household:delete:' || p_household_id::text, 701)
-  );
-  -- Delete-Bypass haerten (Grok-Review #12): ein fremd gesetztes Flag gilt
-  -- nicht; nur die eigenen Loeschungen oeffnen die Guards.
-  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
-  -- Append-only-Sperren der Historie-Tabellen transaktionslokal oeffnen
-  -- (31/32 Guards erlauben nur den Lifecycle-Folds das Loeschen).
-  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '1', true);
-
   select array_agg(distinct contribution.owner_account_id)
     into v_affected_accounts
   from public.gamification_personal_contributions as contribution
@@ -284,6 +271,38 @@ begin
   delete from public.cooking_sessions where household_id = p_household_id;
   delete from public.recipe_publications where household_id = p_household_id;
   delete from public.shopping_runs where household_id = p_household_id;
+end;
+$$;
+
+create or replace function public.delete_household_with_gamification(
+  p_household_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+begin
+  if v_actor is null then
+    raise exception using errcode = '42501', message = 'gamification_auth_required';
+  end if;
+  if not private.is_household_admin(p_household_id) then
+    raise exception using errcode = '42501', message = 'gamification_household_admin_required';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('gamification:household:delete:' || p_household_id::text, 701)
+  );
+  -- Delete-Bypass haerten (Grok-Review #12): ein fremd gesetztes Flag gilt
+  -- nicht; nur die eigenen Loeschungen oeffnen die Guards.
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '0', true);
+  -- Append-only-Sperren der Historie-Tabellen transaktionslokal oeffnen
+  -- (31/32 Guards erlauben nur den Lifecycle-Folds das Loeschen).
+  perform pg_catalog.set_config('fam.gamification_allow_evidence_delete', '1', true);
+
+  perform private.delete_household_gamification_data(p_household_id);
 
   -- Guard-konforme Reihenfolge (03 household_members_guard_last_admin):
   -- zuerst Nicht-Admins, danach die Admins als letzte verbleibende Mitglieder.
