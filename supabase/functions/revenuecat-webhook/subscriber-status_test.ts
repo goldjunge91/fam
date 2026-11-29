@@ -162,7 +162,7 @@ Deno.test('Property 2: evaluates expiry and grace period at RevenueCat request t
 });
 
 // **Validates: Requirements 3.5, 3.6**
-Deno.test('Property 2: excludes sandbox-only purchases and accepts production purchases in mixed data', async () => {
+Deno.test('Property 2: treats sandbox purchases as active without any flag (parity)', async () => {
   const responses = [
     customerResponse({
       entitlements: {
@@ -214,8 +214,8 @@ Deno.test('Property 2: excludes sandbox-only purchases and accepts production pu
 
   assertEquals(await reader('sandbox-only'), {
     entitlements: {
-      Plus: { active: false, expiresAt: null },
-      AI: { active: false, expiresAt: null },
+      Plus: { active: true, expiresAt: FUTURE_EXPIRY },
+      AI: { active: true, expiresAt: FUTURE_EXPIRY },
     },
     subscriberAttributes: null,
     requestDateMs: REQUEST_DATE_MS,
@@ -229,6 +229,47 @@ Deno.test('Property 2: excludes sandbox-only purchases and accepts production pu
     requestDateMs: REQUEST_DATE_MS,
   });
   assertEquals(responseIndex, 2);
+});
+
+// **Validates: Requirements 3.5, 3.6**
+Deno.test('Property 2: keeps entitlements without a linked purchase inactive (fail-closed)', async () => {
+  const reader = createRevenueCatSubscriberStatusReader(
+    SECRET_API_KEY,
+    () =>
+      Promise.resolve(
+        jsonResponse(
+          customerResponse({
+            entitlements: {
+              Plus: {
+                product_identifier: 'plus_monthly',
+                expires_date: FUTURE_EXPIRY,
+                grace_period_expires_date: null,
+              },
+              AI: {
+                product_identifier: 'ai_monthly',
+                expires_date: FUTURE_EXPIRY,
+                grace_period_expires_date: null,
+              },
+            },
+            subscriptions: {
+              unrelated_product: { is_sandbox: false },
+            },
+            non_subscriptions: {
+              ai_monthly: [],
+            },
+          }),
+        ),
+      ),
+  );
+
+  assertEquals(await reader('entitlement-without-purchase'), {
+    entitlements: {
+      Plus: { active: false, expiresAt: null },
+      AI: { active: false, expiresAt: null },
+    },
+    subscriberAttributes: null,
+    requestDateMs: REQUEST_DATE_MS,
+  });
 });
 
 // **Validates: Requirements 3.7**

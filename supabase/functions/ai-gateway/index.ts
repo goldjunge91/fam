@@ -40,10 +40,7 @@ import { fingerprintRecipeIngredientMappings } from './food-rule-coverage.ts';
 import { projectHouseholdFoodRuleSnapshot } from './household-food-rule-snapshot.ts';
 import { SlidingWindowRateLimiter } from '../enrich-off-product/rate-limiter.ts';
 import { createRevenueCatSubscriberStatusReader } from '../revenuecat-webhook/subscriber-status.ts';
-import {
-  isLocalSupabaseUrl,
-  isRevenueCatSandboxAllowed,
-} from '../_shared/revenuecat-environment.ts';
+import { isLocalSupabaseUrl } from '../_shared/revenuecat-environment.ts';
 import { requireSupabaseSecretKey } from '../_shared/env.ts';
 import { isPublicHttpsUrl, loadRecipePage } from './recipe-source.ts';
 import { CONTEXT_LIMITS, limitContextArray, limitContextString } from './context-limits.ts';
@@ -107,7 +104,6 @@ const rateLimiter = new SlidingWindowRateLimiter(
 const readRevenueCatStatus = createRevenueCatSubscriberStatusReader(
   Deno.env.get('REVENUECAT_SECRET_API_KEY'),
   fetch,
-  { allowSandbox: isRevenueCatSandboxAllowed(supabaseUrl) },
 );
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1155,7 +1151,8 @@ const handler = createAiGatewayHandler({
   providerModels,
   providerDefaultModels,
   modelOverridesEnabled: isLocalSupabaseUrl(supabaseUrl),
-  modelTestingEnabled: isRevenueCatSandboxAllowed(supabaseUrl),
+  // Dev-Werkzeug fam-ai-model-test: eigener Schalter, Standard aus.
+  modelTestingEnabled: Deno.env.get('AI_GATEWAY_MODEL_TESTING')?.trim().toLowerCase() === 'true',
   modelTestModels: providerModels,
   mediaFallback: {
     ...DEFAULT_MEDIA_FALLBACK,

@@ -147,13 +147,12 @@ Deno.test('rejects an expired HMAC signature', async () => {
 
 for (
   const { label, value } of [
-    { label: 'SANDBOX', value: 'SANDBOX' },
     { label: 'missing environment', value: null },
     { label: 'unknown environment', value: 'STAGING' },
   ]
 ) {
   for (const type of ['INITIAL_PURCHASE', 'EXPIRATION']) {
-    Deno.test(`ignores ${type} with ${label} on the production webhook`, async () => {
+    Deno.test(`ignores ${type} with ${label}`, async () => {
       const { handler, updates } = setup();
       const response = await handler(
         await request(event(type, ['Plus'], null, value)),
@@ -164,6 +163,20 @@ for (
       assertEquals(updates, []);
     });
   }
+}
+
+for (const type of ['INITIAL_PURCHASE', 'EXPIRATION']) {
+  Deno.test(`processes ${type} with SANDBOX environment like PRODUCTION (parity)`, async () => {
+    const { handler, updates } = setup();
+    const response = await handler(
+      await request(event(type, ['Plus'], null, 'SANDBOX')),
+    );
+
+    assertEquals(response.status, 200);
+    assertEquals(await response.json(), { updated: 1 });
+    assertEquals(updates.length, 1);
+    assertEquals(updates[0]?.change.active, type !== 'EXPIRATION');
+  });
 }
 
 for (const entitlementId of ['Plus', 'AI'] as const) {
@@ -807,7 +820,7 @@ Deno.test('Property 2: invalid transfer fields fail before reads or mutations', 
 });
 
 // **Validates: Requirements 3.4**
-Deno.test('Property 2: explicit non-production transfers bypass all dependencies', async () => {
+Deno.test('Property 2: explicit unknown-environment transfers bypass all dependencies', async () => {
   let statusReadCount = 0;
   let profileLookupCount = 0;
   const updates: CapturedUpdate[] = [];
@@ -833,7 +846,7 @@ Deno.test('Property 2: explicit non-production transfers bypass all dependencies
   };
   const handler = createRevenueCatWebhookHandler(dependencies);
 
-  for (const environment of ['SANDBOX', 'STAGING']) {
+  for (const environment of ['STAGING']) {
     const response = await handler(
       await request(preservationTransferEvent({ environment })),
     );
@@ -846,7 +859,7 @@ Deno.test('Property 2: explicit non-production transfers bypass all dependencies
   assertEquals(updates, []);
 });
 
-for (const environment of ['PRODUCTION', undefined] as const) {
+for (const environment of ['PRODUCTION', 'SANDBOX', undefined] as const) {
   const label = environment ?? 'missing environment';
 
   // **Validates: Requirements 3.3, 3.5, 3.8**

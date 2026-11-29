@@ -15,9 +15,3 @@ export function isLocalSupabaseUrl(supabaseUrl: string): boolean {
     return false;
   }
 }
-
-/** Allows RevenueCat sandbox data only for local or explicitly enabled testing. */
-export function isRevenueCatSandboxAllowed(supabaseUrl: string): boolean {
-  if (isLocalSupabaseUrl(supabaseUrl)) return true;
-  return Deno.env.get('AI_ALLOW_SANDBOX_ENTITLEMENTS')?.trim().toLowerCase() === 'true';
-}

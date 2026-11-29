@@ -10,6 +10,8 @@ original_source: "docs/test-and-launch/sandbox/test-store.mdx"
 
 > **AI agents:** This is the Markdown version of a RevenueCat documentation page. For the complete documentation index, see [llms.txt](https://www.revenuecat.com/docs/llms.txt).
 
+> **Projekt-Hinweis (fam):** Test-Store-Käufe wirken auf dem gehosteten Supabase-Backend wie echte Käufe (Parität). Ein aktives Test-Store-Entitlement schaltet das KI-Abo produktiv frei. Das gilt auch für StoreKit-Sandbox-Käufe aus TestFlight. Die Zugangskontrolle liegt bei RevenueCat Sandbox Testing Access (Allowlist-Modus). Details stehen in `docs/revenuecat/revenuecat-webhook.md` im Abschnitt „Produktions- und Test-Store-Parität".
+
 Test Store is RevenueCat's built-in testing environment that works immediately without platform setup.
 
 Test Store works automatically with the RevenueCat SDK—no additional configuration is required beyond using your Test Store API key. Test purchases made through Test Store **behave like real purchases and subscriptions**: they update `CustomerInfo`, trigger entitlements, and appear in your RevenueCat dashboard.
