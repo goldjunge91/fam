@@ -1,0 +1,142 @@
+#!/usr/bin/env fish
+# deploy-remote-migrations.fish — Ausstehende Migrationen sicher auf ein
+# gehostetes Supabase-Projekt spielen (Default: Produktion).
+#
+# Schritte: Preflight → Link setzen → Migrationsstand → destruktiver Scan mit
+# Sicherheitsbremse → Bestätigung → db push → Nachverifikation.
+#
+# Aufruf:
+#   fish scripts/deploy-remote-migrations.fish                  # Checks + Push auf Produktion
+#   fish scripts/deploy-remote-migrations.fish --check          # nur Checks, kein Push
+#   fish scripts/deploy-remote-migrations.fish --yes            # ohne interaktive Abfrage
+#   fish scripts/deploy-remote-migrations.fish --project-ref pmudmfywcigzeeddnenv [--yes]
+#
+# Sicherheit:
+# - Ziel ist explizit und wird pro Lauf gesetzt (kein stiller Default-Wechsel).
+# - Abbruch bei destruktiven Statements ausserhalb der gamification_%-Iteration.
+# - Kein Push bei leerer Pending-Liste. Kein Push ohne Bestätigung (ausser --yes).
+
+set -g PRODUCTION_REF ivvebtqasotqpikuydov
+set -g project_ref $PRODUCTION_REF
+set -g do_check_only 0
+set -g assume_yes 0
+
+set -g i 1
+while test $i -le (count $argv)
+    switch $argv[$i]
+        case --check
+            set do_check_only 1
+        case --yes -y
+            set assume_yes 1
+        case --project-ref
+            set i (math $i + 1)
+            if test $i -gt (count $argv)
+                echo "FEHLER: --project-ref braucht einen Wert." >&2
+                exit 2
+            end
+            set project_ref $argv[$i]
+        case --help -h
+            sed -n '2,16p' (status filename)
+            exit 0
+        case '*'
+            echo "FEHLER: unbekanntes Argument '$argv[$i]' (siehe --help)." >&2
+            exit 2
+    end
+    set i (math $i + 1)
+end
+
+function fail
+    echo "ABBRUCH: $argv" >&2
+    exit 1
+end
+
+function info
+    echo "==> $argv"
+end
+
+# --- Preflight ---------------------------------------------------------------
+command -q supabase; or fail "supabase CLI fehlt im PATH."
+test -d supabase/migrations; or fail "Kein supabase/migrations im Arbeitsverzeichnis (Repo-Root?)."
+test -d supabase/schemas; or fail "Kein supabase/schemas im Arbeitsverzeichnis."
+
+if test "$project_ref" = "$PRODUCTION_REF"
+    info "Ziel: PRODUKTION ($project_ref)"
+else
+    info "Ziel: $project_ref (NICHT Produktion)"
+end
+
+# --- Link setzen (explizit pro Lauf) -----------------------------------------
+info "Setze Link auf $project_ref ..."
+supabase link --project-ref $project_ref
+or fail "Link auf $project_ref fehlgeschlagen (pausiert? Netz? Auth?)."
+
+# --- Migrationsstand ----------------------------------------------------------
+info "Migrationsstand gegen Remote ..."
+set -l list_out (supabase migration list --linked 2>&1)
+or fail "supabase migration list --linked fehlgeschlagen:\n$list_out"
+
+# Zeilen mit leerem Remote-Feld: `20261124153242` | `` | ...
+set -l pending_versions (printf '%s\n' $list_out | string match -r '^\s*`(\d{14})` \| ``' | string replace -r '^\s*`(\d{14})`.*' '$1')
+
+if test (count $pending_versions) -eq 0
+    info "Remote ist aktuell — nichts zu deployen."
+    exit 0
+end
+
+info (count $pending_versions)" ausstehende Migrationen: $pending_versions[1] .. $pending_versions[-1]"
+
+# --- Destruktiver Scan ---------------------------------------------------------
+# Erlaubt sind nur DROPs innerhalb der gamification_%-Iteration (create→drop→recreate
+# beim Design-Aufbau). Alles andere stoppt den Lauf zur manuellen Prüfung.
+set -l destructive_hits
+for v in $pending_versions
+    set -l file (ls supabase/migrations/$v*.sql 2>/dev/null | head -1)
+    test -n "$file"; or fail "Pending-Version $v hat keine Datei in supabase/migrations/."
+    set -l hits (grep -inE '^\s*(DROP TABLE|ALTER TABLE[[:space:]].*DROP COLUMN|^\s*TRUNCATE)' $file | grep -viE 'gamification_')
+    if test (count $hits) -gt 0
+        set -a destructive_hits $file
+        for h in $hits
+            set -a destructive_hits "    $h"
+        end
+    end
+end
+
+if test (count $destructive_hits) -gt 0
+    echo "DESTRUKTIVE STATEMENTS außerhalb gamification_% gefunden:" >&2
+    for h in $destructive_hits
+        echo "  $h" >&2
+    end
+    fail "Manuelle Prüfung nötig — kein Push."
+end
+info "Destruktiver Scan sauber (nur gamification-interne Iteration oder nichts)."
+
+if test $do_check_only -eq 1
+    info "--check: Push übersprungen. Alle Vorprüfungen bestanden."
+    exit 0
+end
+
+# --- Bestätigung ---------------------------------------------------------------
+if test $assume_yes -eq 0
+    read -l -P "Wirklich "(count $pending_versions)" Migrationen auf $project_ref anwenden? [yes/N] " answer
+    if test "$answer" != yes
+        fail "Abgebrochen durch Nutzer."
+    end
+end
+
+# --- Push ----------------------------------------------------------------------
+info "supabase db push --linked ..."
+supabase db push --linked
+or fail "db push fehlgeschlagen — Remote-Zustand prüfen, nicht erneut blind pushen."
+
+# --- Nachverifikation -----------------------------------------------------------
+info "Nachverifikation des Migrationsstands ..."
+set -l verify_out (supabase migration list --linked 2>&1)
+or fail "Nachverifikation nicht lesbar:\n$verify_out"
+set -l still_pending (printf '%s\n' $verify_out | string match -r '^\s*`(\d{14})` \| ``')
+if test (count $still_pending) -gt 0
+    fail "Es bleiben "(count $still_pending)" Migrationen offen — Push teilweise fehlgeschlagen."
+end
+
+info "FERTIG: alle Migrationen auf $project_ref angewendet."
+echo "Hinweis: PostgREST lädt den Schema-Cache nach einem Push in der Regel selbst."
+echo "Gegenprobe im Client: ein RPC, der vorher PGRST202 warf, muss jetzt fachlich antworten."
