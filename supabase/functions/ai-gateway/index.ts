@@ -1152,7 +1152,8 @@ const handler = createAiGatewayHandler({
   providerDefaultModels,
   modelOverridesEnabled: isLocalSupabaseUrl(supabaseUrl),
   // Dev-Werkzeug fam-ai-model-test: eigener Schalter, Standard aus.
-  modelTestingEnabled: Deno.env.get('AI_GATEWAY_MODEL_TESTING')?.trim().toLowerCase() === 'true',
+  modelTestingEnabled:
+    Deno.env.get('AI_ALLOW_SANDBOX_ENTITLEMENTS')?.trim().toLowerCase() === 'true',
   modelTestModels: providerModels,
   mediaFallback: {
     ...DEFAULT_MEDIA_FALLBACK,
