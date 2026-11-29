@@ -192,11 +192,26 @@ const ASSISTANT_TOOL_NAMES: AssistantToolName[] = [
   'propose_shopping_list_items',
 ];
 
+type ResponseLikeContext = {
+  json: () => Promise<unknown>;
+  clone?: () => ResponseLikeContext;
+};
+
+// expo/fetch liefert eine eigene FetchResponse-Klasse (plus Timeout-Proxy),
+// deshalb greift `instanceof Response` im echten Client nie. Nur FunctionsHttpError
+// trägt eine Response-artige context mit json(); Fetch-/Relay-Error-Contexts sind
+// schlichte Objekte ohne json().
+function isResponseLikeContext(value: unknown): value is ResponseLikeContext {
+  return isRecord(value) && typeof value.json === 'function';
+}
+
 async function getGatewayErrorCode(error: unknown, data: unknown): Promise<string | null> {
   if (isRecord(data) && typeof data.error === 'string') return data.error;
-  if (!isRecord(error) || !(error.context instanceof Response)) return null;
+  if (!isRecord(error) || !isResponseLikeContext(error.context)) return null;
   try {
-    const body: unknown = await error.context.clone().json();
+    const context = error.context;
+    const readable = typeof context.clone === 'function' ? context.clone() : context;
+    const body: unknown = await readable.json();
     return isRecord(body) && typeof body.error === 'string' ? body.error : null;
   } catch {
     return null;

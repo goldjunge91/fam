@@ -331,6 +331,37 @@ describe('assistant API', () => {
     );
   });
 
+  it('maps the gateway error from a Response-like context that is not the global Response class', async () => {
+    // expo/fetch liefert im echten Client eine eigene FetchResponse (plus Timeout-Proxy),
+    // die nicht die globale Response-Klasse ist. Der Code darf sich deshalb nur auf
+    // die json()-Methode verlassen.
+    const fetchResponseLike = {
+      status: 409,
+      statusText: 'Conflict',
+      json: async (): Promise<unknown> => ({ error: 'food_rule_snapshot_incomplete' }),
+    };
+    expect(fetchResponseLike instanceof Response).toBe(false);
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: {
+        name: 'FunctionsHttpError',
+        message: 'Edge Function returned a non-2xx status code',
+        context: fetchResponseLike,
+      },
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Plane unsere Woche.',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow(
+      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
+    );
+  });
+
   it.each([
     { skill: 'other' },
     { result: { ...reply().result, toolTrace: ['unknown_tool'] } },
