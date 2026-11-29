@@ -27,8 +27,8 @@ Gelesen wurden:
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/requirements.md`
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-tasks-line-matrix.md`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - alle 17 Live-Gamification-Beads mit `bd list --all --json`
 
 Ausgeführte Live-Prüfungen:
@@ -188,17 +188,17 @@ Die folgenden Widersprüche stehen in der aktuellen Akzeptanzmatrix und fehlen i
 
 | Matrix-Referenz | Problem | Live-Owner laut Bead |
 |---|---|---|
-| `X-09` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:401-405` | `supabase/schemas/30_gamification.sql` steht unter `fam-vuj5`. | `fam-huka` besitzt die allgemeine Definitions-/Regeldatei. `fam-vuj5` besitzt persönliche Projection-Folds. |
-| `X-10` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:428-432` | SQL 30 und `src/features/gamification/celebration.ts` stehen unter `fam-vuj5`. | SQL 30 gehört `fam-huka`. Feedback- und Lifecycle-Flächen gehören `fam-ghw2`; `celebration.ts` ist nicht als `fam-vuj5`-Ownerpfad beschrieben. |
-| `X-11` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:455-459` | Der Primärpfad nutzt `src/features/gamification/streak.ts`. | `fam-vuj5` besitzt `src/features/gamification/domain/streak.ts`; die vorhandene Top-Level-Datei ist laut Matrix selbst kein vollständiger Projection-Fold. |
-| `X-12` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:482-486` | SQL 30 steht unter `fam-vuj5`. | SQL 30 gehört `fam-huka`; Protection gehört fachlich zu `fam-vuj5`. |
-| `X-13` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:509-513` | `src/features/gamification/streak.ts` steht unter `fam-ghw2`. | Streak gehört `fam-vuj5`; Legacy, Lifecycle und Feedback gehören `fam-ghw2`. |
-| `X-14` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:536-540` | SQL 30 und `src/lib/db/schemas/gamification.ts` stehen unter `fam-7n4e`. | SQL 30 gehört `fam-huka`; die gemeinsame lokale Registry gehört `fam-fzdc`; Challenges gehören `fam-7n4e`. |
-| `X-15` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:563-567` | SQL 30 und die Gamification-Drizzle-Tabelle stehen unter `fam-7n4e`. | SQL 30 gehört `fam-huka`; `fam-fzdc` besitzt die gemeinsame Registry und den lokalen Spiegel. |
-| `X-16` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:603-607` | SQL 30 steht unter `fam-9dmn`. | `fam-9dmn` besitzt nur Vertrag und Akzeptanzmatrix. SQL 30 gehört `fam-huka`. |
-| `X-19` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:687-691` | Feedback-Test und `/Volumes/Programme/github/family_app/fam/src/lib/sync/realtime.ts` stehen unter `fam-jouk`. | Feedback gehört `fam-ghw2`; Realtime und gemeinsame Sync-Dateien gehören `fam-fzdc`. `fam-jouk` darf laut Live-Beschreibung keine Registry-/Sync-Datei ändern. |
-| `X-20` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:715-719` | `src/features/gamification/domain/contracts.ts` steht unter `fam-2j83`. | `fam-9dmn` besitzt Vertrag und Akzeptanzmatrix. `fam-2j83` besitzt `commands.ts`, Participation und die generische Boundary. |
-| Shared Owner `command-ledger` bei `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:829-836` | Die Matrix referenziert das fehlende `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/command.ts`. | Live `fam-2j83` und der vorhandene Ownerpfad verwenden `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/commands.ts`. |
+| `X-09` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:401-405` | `supabase/schemas/30_gamification.sql` steht unter `fam-vuj5`. | `fam-huka` besitzt die allgemeine Definitions-/Regeldatei. `fam-vuj5` besitzt persönliche Projection-Folds. |
+| `X-10` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:428-432` | SQL 30 und `src/features/gamification/celebration.ts` stehen unter `fam-vuj5`. | SQL 30 gehört `fam-huka`. Feedback- und Lifecycle-Flächen gehören `fam-ghw2`; `celebration.ts` ist nicht als `fam-vuj5`-Ownerpfad beschrieben. |
+| `X-11` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:455-459` | Der Primärpfad nutzt `src/features/gamification/streak.ts`. | `fam-vuj5` besitzt `src/features/gamification/domain/streak.ts`; die vorhandene Top-Level-Datei ist laut Matrix selbst kein vollständiger Projection-Fold. |
+| `X-12` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:482-486` | SQL 30 steht unter `fam-vuj5`. | SQL 30 gehört `fam-huka`; Protection gehört fachlich zu `fam-vuj5`. |
+| `X-13` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:509-513` | `src/features/gamification/streak.ts` steht unter `fam-ghw2`. | Streak gehört `fam-vuj5`; Legacy, Lifecycle und Feedback gehören `fam-ghw2`. |
+| `X-14` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:536-540` | SQL 30 und `src/lib/db/schemas/gamification.ts` stehen unter `fam-7n4e`. | SQL 30 gehört `fam-huka`; die gemeinsame lokale Registry gehört `fam-fzdc`; Challenges gehören `fam-7n4e`. |
+| `X-15` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:563-567` | SQL 30 und die Gamification-Drizzle-Tabelle stehen unter `fam-7n4e`. | SQL 30 gehört `fam-huka`; `fam-fzdc` besitzt die gemeinsame Registry und den lokalen Spiegel. |
+| `X-16` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:603-607` | SQL 30 steht unter `fam-9dmn`. | `fam-9dmn` besitzt nur Vertrag und Akzeptanzmatrix. SQL 30 gehört `fam-huka`. |
+| `X-19` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:687-691` | Feedback-Test und `/Volumes/Programme/github/family_app/fam/src/lib/sync/realtime.ts` stehen unter `fam-jouk`. | Feedback gehört `fam-ghw2`; Realtime und gemeinsame Sync-Dateien gehören `fam-fzdc`. `fam-jouk` darf laut Live-Beschreibung keine Registry-/Sync-Datei ändern. |
+| `X-20` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:715-719` | `src/features/gamification/domain/contracts.ts` steht unter `fam-2j83`. | `fam-9dmn` besitzt Vertrag und Akzeptanzmatrix. `fam-2j83` besitzt `commands.ts`, Participation und die generische Boundary. |
+| Shared Owner `command-ledger` bei `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:829-836` | Die Matrix referenziert das fehlende `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/command.ts`. | Live `fam-2j83` und der vorhandene Ownerpfad verwenden `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/commands.ts`. |
 
 Zusätzliche konkrete Pfadlücken:
 
@@ -245,8 +245,8 @@ Vor dem Schreiben dieses Reviews wurden folgende SHA-256-Werte aufgenommen:
 | `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.md` | `d6bc4327500275b5225af921086d10e01bef96e6ce86a6286b60902b367fb2ad` |
 | `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/requirements.md` | `99c7c0a69530dda0bdd67120a1a3ef1a02c15becc01c057f90c2802966da0769` |
 | `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md` | `494b6c6f19d74f9a35e326e446991beb8d79fa6c95f104c9c5b31b22997fb074` |
-| `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` | `59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e` |
-| `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts` | `8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55` |
+| `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` | `59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e` |
+| `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts` | `8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55` |
 | `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json` | `f6dae4c9f32b5028e3b84b821a3cc84b97cc2be5050e6624b351f3694024e5de` |
 | `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-tasks-line-matrix.md` | `b366504df554bf641b0242fa3ae2a5a91772661dec884f1651efa1e18a0a1439` |
 

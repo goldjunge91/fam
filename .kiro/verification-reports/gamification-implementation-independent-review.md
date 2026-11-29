@@ -26,7 +26,7 @@ Die drei Fix-Commit-Hauptdateien (Auswahl dieser Review): `supabase/schemas/03_h
 
 ```
 647d1168753626cbaa453e8f605c584fe0754cdf7222e3dc668b66356c51e60b  .kiro/specs/gamification/tasks.md
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  .kiro/specs/gamification/acceptance-matrix.ts
 acb07c69b2935e3b86f9cbeecfe3e7bcb2e288617a1a40d302428e942430119c  src/features/gamification/domain/contracts.ts
 01df322b345bee9295f66a8049104322e1aa79e40f812a1839e760322825f1ef  src/features/gamification/domain/source-contract.ts
 04ab934057fa22b0b4c8a2099c922b95084d695c94f4115b1ed318df6aceca53  supabase/schemas/03_households.sql

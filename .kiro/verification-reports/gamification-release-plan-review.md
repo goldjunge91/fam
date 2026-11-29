@@ -11,7 +11,7 @@
 - `bd list --all --json` findet 16 Gamification-Beads.
 - Alle 16 Beads haben live den Status `open`.
 - Das Ziel dieses Reports war vor Beginn nicht vorhanden.
-- Die Matrix in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` führt alle Handoffs aktuell mit `not-executed`.
+- Die Matrix in `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` führt alle Handoffs aktuell mit `not-executed`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json` enthält nur `executionHistory` und `pbtResults`, aber keine aktuellen Verdicts, Manifeste oder Stale-Marker.
 
 **Verdict: NO-GO für neue Implementierungs-Dispatches.** Zuerst muss die Plan- und Ownership-Reparatur abgeschlossen werden.
@@ -228,7 +228,7 @@ Jeder Source-Bead braucht als Done-when: durable Evidence, kontrollierten RPC, s
 
 | Owner | Verbindliche Grenze |
 |---|---|
-| `fam-9dmn` | Nur `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` und Matrix-Test. `fam-gqde` liest diese Datei nur. |
+| `fam-9dmn` | Nur `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` und Matrix-Test. `fam-gqde` liest diese Datei nur. |
 | `fam-huka` | Allgemeine Flächen in `/Volumes/Programme/github/family_app/fam/supabase/schemas/30_gamification.sql` und Rechte in `/Volumes/Programme/github/family_app/fam/supabase/schemas/99_privileges.sql`. Keine Participation- oder Timezone-Definitionen. |
 | `fam-2j83` | `/Volumes/Programme/github/family_app/fam/supabase/schemas/31_gamification_commands.sql`, `/Volumes/Programme/github/family_app/fam/supabase/schemas/32_gamification_participation.sql`, `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/commands.ts` und `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/participation.ts`, inklusive gemeinsamer Boundary-Tests. |
 | `fam-fzdc` | Gemeinsame Registry und Sync in `/Volumes/Programme/github/family_app/fam/src/lib/db/`, `/Volumes/Programme/github/family_app/fam/src/lib/sync/` und `/Volumes/Programme/github/family_app/fam/supabase/schemas/90_realtime.sql`. `/Volumes/Programme/github/family_app/fam/src/lib/sync/account-lifecycle.ts` bleibt ausgeschlossen. |

@@ -108,8 +108,8 @@
 ?? src/features/calorie-tracking/domain/meal-log.test.ts
 ?? src/features/calorie-tracking/domain/meal-log.ts
 ?? src/features/calorie-tracking/meal-log-api.test.ts
-?? src/features/gamification/domain/acceptance-matrix.test.ts
-?? src/features/gamification/domain/acceptance-matrix.ts
+?? .kiro/specs/gamification/acceptance-matrix.test.ts
+?? .kiro/specs/gamification/acceptance-matrix.ts
 ?? src/features/gamification/domain/commands.test.ts
 ?? src/features/gamification/domain/commands.ts
 ?? src/features/gamification/domain/contracts.test.ts

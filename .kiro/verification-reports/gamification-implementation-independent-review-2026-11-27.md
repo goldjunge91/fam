@@ -35,7 +35,7 @@ SHA-256-Anker (Auswahl, Review-Zeitpunkt):
 
 ```
 9b60def60233cb7229ff4542080479de88820f1f9fbb911ee60f45ee6ab597b8  .kiro/specs/gamification/tasks.md
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  .kiro/specs/gamification/acceptance-matrix.ts
 4ca8c62408e4541d071503913e476cbe5444b8d3b08c90fc24e2ef401a29e3fe  src/lib/sync/gamification-outbox.ts
 8c3f7e72b53a93813f5c8c6a8869c1b05243a8f115ef6e2f2274b324da94e430  src/lib/sync/gamification-push.ts
 eeb5a12e6a046e8d57f658052e4c9b86e6564cc4e6ef88a6f9a1d25b99d1dcf4  src/lib/sync/gamification-reconcile.ts

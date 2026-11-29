@@ -47,7 +47,7 @@ Die fünf Besitzlücken sind im Live-Graphen korrigiert. Der Graph behält seine
 
 ### 2. Vertragsmatrix und Release-Gate
 
-**Vorher:** `fam-9dmn` und `fam-gqde` nannten beide `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
+**Vorher:** `fam-9dmn` und `fam-gqde` nannten beide `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
 
 **Nachher:**
 

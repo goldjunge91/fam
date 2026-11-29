@@ -28,7 +28,7 @@ Dieser Plan zerlegt Release 1 in abhängige TypeScript-, SQL- und Testschritte. 
 
 Diese Korrekturrunde repariert nur Plan- und Bead-Verträge. Sie implementiert keinen Produktcode, kein Schema, keine Migration, keine generierten Typen, keine Tests und keine Laufzeitdaten.
 
-- Die Matrix `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` und ihr Test bleiben allein bei `fam-9dmn`. Diese Runde ändert sie nicht.
+- Die Matrix `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` und ihr Test bleiben allein bei `fam-9dmn`. Diese Runde ändert sie nicht.
 - `tasks.meta.json` enthält historische `executionHistory`, aber keine aktuelle Acceptance. Alte Reports und diese Historie dürfen keinen Marker schließen.
 - Alle bisherigen `[x]`, `[-]` und `[~]` Marker sind deshalb auf `[ ]` gesetzt. Ein neuer Marker darf erst nach aktueller, passender Evidence gesetzt werden.
 - Evidence-Status sind `implemented`, `local-contract`, `static-only`, `not-executed` und `not-applicable`. Jeder Status braucht eine Begründung.

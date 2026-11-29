@@ -277,7 +277,7 @@ Der vorhandene Review ist kein Ersatz für diesen Gate-Schritt.
 
 Die Matrix liegt unter:
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 
 Die Matrix besitzt 20 primäre Statuszeilen.
 Alle 20 stehen auf `not-executed`.
@@ -308,8 +308,8 @@ Die Existenzprüfung bestätigt die offenen Risiken des Korrekturberichts:
 
 Vorhanden:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/gamification-screen.tsx`
 - `/Volumes/Programme/github/family_app/fam/src/lib/db/schemas/shopping.ts`
 - `/Volumes/Programme/github/family_app/fam/src/lib/db/schemas/meal-planner.ts`

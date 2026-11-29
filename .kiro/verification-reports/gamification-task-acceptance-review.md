@@ -101,13 +101,13 @@ Aktuelle Pfade:
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`.
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/commands.test.ts`.
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/participation.test.ts`.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`.
 
 Aktueller Lauf:
 
 ```text
-bun run test src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/source-contract.test.ts src/features/gamification/domain/source-identity-property.test.ts src/features/gamification/domain/participation.test.ts src/features/gamification/domain/commands.test.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bun run test src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/source-contract.test.ts src/features/gamification/domain/source-identity-property.test.ts src/features/gamification/domain/participation.test.ts src/features/gamification/domain/commands.test.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit 0
 6 Suites, 41 Tests bestanden
 ```
@@ -300,7 +300,7 @@ Diese Dateien enthalten echte Teilimplementierungen. Die aktuelle Typecheck- und
 ### Nur Vertrag oder statische Evidence
 
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.md` beschreibt die 72 Marker und sechs Handoffs.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` beschreibt D-, A- und X-Zeilen sowie fünf Evidence-Klassen.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` beschreibt D-, A- und X-Zeilen sowie fünf Evidence-Klassen.
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/` enthält viele Reports. Diese Reports sind keine aktuelle Acceptance.
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/streak.ts` ist eine vorhandene Legacy-Streak-Fläche. Sie ist kein neuer bestätigter Projection-Fold.
 

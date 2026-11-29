@@ -15,7 +15,7 @@ Nicht geändert wurden:
 
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.md`
 - Beads und ihre Notes
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 - Produktcode
 - Tests
 - Schemas

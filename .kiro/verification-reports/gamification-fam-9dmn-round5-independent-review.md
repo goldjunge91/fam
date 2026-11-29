@@ -20,7 +20,7 @@ Diese Änderungen wurden nicht bereinigt, zurückgesetzt, gestasht oder übersch
 Befehl:
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
 ```
 
 - Ergebnis: Exit-Code `0`.
@@ -34,7 +34,7 @@ bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/
 Befehl:
 
 ```text
-bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 - Ergebnis: Exit-Code `0`.
@@ -47,9 +47,9 @@ Die aktuellen SHA-256-Werte der vier Reparaturdateien stimmen mit den Ankern im 
 
 ```text
 acb07c69b2935e3b86f9cbeecfe3e7bcb2e288617a1a40d302428e942430119c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 bbd86e16282ea67893855b2f93737b8c71ba10898fa7d240ae8cba49a6d3ee0c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Die Hash-Anker stehen im Reparaturbericht unter den Zeilen `296-304` und `508-514`.
@@ -61,12 +61,12 @@ Die fokussierten Test- und Biome-Läufe änderten keine Autor-Datei.
 
 **Urteil: PASS.**
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:207-230` enthält X-02.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:207-230` enthält X-02.
 - `X-02.primaryPaths` enthält nur den Shopping-Source-Pfad und das zuständige Schema.
 - `/Volumes/Programme/github/family_app/fam/src/lib/db/schemas/shopping.ts` steht genau einmal unter `X-02.evidence.sqlite`.
-- X-03 bis X-06 stehen unter `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:233-341`.
+- X-03 bis X-06 stehen unter `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:233-341`.
 - Diese vier Zeilen führen ihre lokale Identität ebenfalls nur als SQLite-Evidence.
-- Der Test unter `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:71-100` prüft die sechs lokalen Evidence-Pfade.
+- Der Test unter `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:71-100` prüft die sechs lokalen Evidence-Pfade.
 - Derselbe Test prüft für X-02 bis X-06, dass die SQLite-Datei nicht in `primaryPaths` steht.
 
 Die Reparatur entfernt damit die frühere asymmetrische X-02-Doppelung.
@@ -77,18 +77,18 @@ Die Reparatur entfernt damit die frühere asymmetrische X-02-Doppelung.
 
 Der Validator enthält die benötigten Regeln:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:982-1026` prüft D/A-IDs, Statuswerte, nicht leere Requirements, nicht leere Designabschnitte, Handoff-IDs und jede Handoff-Rückrichtung.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:982-1026` prüft D/A-IDs, Statuswerte, nicht leere Requirements, nicht leere Designabschnitte, Handoff-IDs und jede Handoff-Rückrichtung.
 - Die Statusprüfung steht unter Zeile `1008`.
 - Die Requirements- und Designprüfungen stehen unter den Zeilen `994-995`.
 - Die Prüfung unbekannter Handoffs steht unter den Zeilen `1018-1022`.
 - Die Prüfung nicht reziproker Links steht unter Zeilen `1023-1025`.
-- Die X-zu-D/A-Rückprüfungen bleiben unter `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:1060-1087` erhalten.
+- Die X-zu-D/A-Rückprüfungen bleiben unter `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:1060-1087` erhalten.
 
 Die fokussierten Tests decken jedoch nicht jede geforderte Mutation ab:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:104-113` prüft einen ungültigen Status.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:115-130` prüft leere Requirements und Designabschnitte.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:132-145` prüft einen bekannten, aber nicht reziproken Link `X-02` für D-01 und A-01.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:104-113` prüft einen ungültigen Status.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:115-130` prüft leere Requirements und Designabschnitte.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:132-145` prüft einen bekannten, aber nicht reziproken Link `X-02` für D-01 und A-01.
 - Es gibt in diesem Test keine Mutation mit einer unbekannten Handoff-ID, etwa `X-99`.
 - Damit wird der Validator-Zweig für `unknown handoff` unter Zeilen `1018-1022` nicht durch einen fokussierten Negativtest belegt.
 

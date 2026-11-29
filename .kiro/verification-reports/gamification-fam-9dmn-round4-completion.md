@@ -14,9 +14,9 @@ Die Gamification-Vertragsschnittstelle und die Abnahme-Matrix bleiben auf sechs 
 Eigene Produktpfade:
 
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-round4-completion.md`
 
 Nicht geändert:
@@ -68,7 +68,7 @@ Exit: 0
 git rev-parse HEAD origin/main
 Exit: 0
 
-shasum -a 256 src/features/gamification/domain/contracts.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.test.ts
+shasum -a 256 src/features/gamification/domain/contracts.ts .kiro/specs/gamification/acceptance-matrix.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 ```
 
@@ -89,9 +89,9 @@ Baseline SHA-256 der vier Owner-Dateien:
 
 ```text
 5b518e6a54fc2b29bbf03efb5de4974c5d1dd84cf4da851587a1cc747a5ddf91  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 need2668712e574e283037cc7b2a4b722fdbb6392db30f7a2267f24f607132eba  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-4a5f7c043af6a9b46039bffd596c3bb89a250ad600426d535ea62d644d520ba3  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+4a5f7c043af6a9b46039bffd596c3bb89a250ad600426d535ea62d644d520ba3  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Der Zielbericht mit dem Namen `gamification-fam-9dmn-round4-completion.md` war in der Baseline noch nicht vorhanden. Der ältere Bericht `gamification-fam-9dmn-completion.md` blieb unverändert.
@@ -122,14 +122,14 @@ Die Cooking-Grenze bleibt als geplanter Pfad `/Volumes/Programme/github/family_a
 
 ### 4.2 Validator und Tests
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` enthält jetzt:
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` enthält jetzt:
 
 - `CANONICAL_LOCAL_EVIDENCE_PATHS` für X-01 bis X-06.
 - Eine Validator-Prüfung gegen nicht maßgebliche SQLite-Evidence-Pfade.
 - Eine präzise Statusregel für `implemented`, `local-contract`, `static-only`, `not-executed` und `not-applicable`.
 - Die bestehende D/A/X-Gegenseitigkeit und fünf Evidence-Klassen.
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts` prüft zusätzlich:
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts` prüft zusätzlich:
 
 - X-01 bis X-06 gegen die sechs maßgeblichen lokalen Identitäten.
 - Ablehnung eines nicht maßgeblichen lokalen Pfades.
@@ -165,7 +165,7 @@ Der Source-Vertrag deckt weiterhin sechs Source Types, Scope-Prüfung, Owner-Pr�
 ```text
 Timestamp: 2026-11-24T19:59:42+01:00
 Command:
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Ergebnis: 2 Test Suites, 13 Tests, 0 Snapshots.
 Log: test_2251_24-11-26.log
@@ -176,7 +176,7 @@ Log: test_2251_24-11-26.log
 ```text
 Timestamp: 2026-11-24T19:59:42+01:00
 Command:
-bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Ergebnis: 4 Owner-Dateien geprüft, keine Fehler.
 ```
@@ -245,8 +245,8 @@ Tracked diff: 45 files changed, 7522 insertions(+), 574 deletions(-)
 Statuspfade dieses Workers vor dem Bericht:
 
 ```text
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
 ```
@@ -257,9 +257,9 @@ SHA-256 nach dem Edit und vor der Berichtserstellung:
 
 ```text
 5b518e6a54fc2b29bbf03efb5de4974c5d1dd84cf4da851587a1cc747a5ddf91  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-5eaf791f68c4a3e3bf655e1bbc06c1c71dfefb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+5eaf791f68c4a3e3bf655e1bbc06c1c71dfefb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 need2668712e574e283037cc7b2a4b722fdbb6392db30f7a2267f24f607132eba  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 ## 8. Evidence status und offene Risiken
@@ -310,17 +310,17 @@ Tracked diff: 45 files changed, 7522 insertions(+), 574 deletions(-)
 
 Owner SHA-256:
 5b518e6a54fc2b29bbf03efb5de4974c5d1dd84cf4da851587a1cc747a5ddf91  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-5eaf791f68c4a3e3bf655e1bbc06c1c71dfefb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+5eaf791f68c4a3e3bf655e1bbc06c1c71dfefb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 need2668712e574e283037cc7b2a4b722fdbb6392db30f7a2267f24f607132eba  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Statuspfade dieses Workers nach dem Bericht:
 
 ```text
 ?? /Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-round4-completion.md
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
 ```

@@ -91,7 +91,7 @@ f0e734523d4d39f06cb39c55f11fa126d231fe6d4f5463bdca5c9a952ef14e85  supabase/tests
 9095f294aa9fb0e25e4a941b5c869d9cdf8071e0d79d890d70db386e298573da  src/features/gamification/domain/participation.ts
 f46ddc7a199c73963c2ff1d388433df64b5f03dad1e10ed3a102e571faca4f3b  src/features/gamification/domain/participation.test.ts
 e5f8ae9ec2e0b61b73a3c86c3b3be796e514fe034b48364b5e5bd3212e2c3a2c  src/features/gamification/domain/commands.ts
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  .kiro/specs/gamification/acceptance-matrix.ts
 ```
 
 Die Schema-Hashes 31 und 32 sind bytegleich zum fam-2j83-8.3-Review-Manifest vom selben Morgen. Kein Owner-fremder Pfad wurde geändert.

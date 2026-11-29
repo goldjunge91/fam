@@ -149,7 +149,7 @@ Schema der Definitionen: `supabase/schemas/30_gamification.sql`, SHA-256 `059e3c
 | Setup-Screen | `src/features/gamification/gamification-screen.tsx` | UI | `261a923109af5a5325947500ceef00a00344e0213f8c5c6272b39fb3a939b71f` | not-executed an HEAD |
 | Verträge | `src/features/gamification/domain/contracts.ts` | Domain | `acb07c69b2935e3b86f9cbeecfe3e7bcb2e288617a1a40d302428e942430119c` | static-only |
 | Source-Vertrag | `src/features/gamification/domain/source-contract.ts` | Domain | `01df322b345bee9295f66a8049104322e1aa79e40f812a1839e760322825f1ef` | static-only |
-| Matrix | `src/features/gamification/domain/acceptance-matrix.ts` | Matrix | `59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e` | gelesen, nicht editiert, alle X `not-executed` |
+| Matrix | `.kiro/specs/gamification/acceptance-matrix.ts` | Matrix | `59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e` | gelesen, nicht editiert, alle X `not-executed` |
 
 ## Berichte
 

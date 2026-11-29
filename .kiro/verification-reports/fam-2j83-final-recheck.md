@@ -185,12 +185,12 @@ Diese Evidenz gilt nur für den lokalen Testbestand. Eine verknüpfte oder gehos
 
 ### 6.3 Traceability-Abweichung
 
-Die Shared-Owner-Matrix in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:825-835` nennt den nicht vorhandenen Pfad `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/command.ts`.
+Die Shared-Owner-Matrix in `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:825-835` nennt den nicht vorhandenen Pfad `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/command.ts`.
 
 Die tatsächliche Implementierung liegt in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/commands.ts`.
 Der Live-Bead nennt ebenfalls `commands.ts`.
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts` prüft nur absolute Pfadzeichenketten. Der Test prüft nicht, ob diese Pfade existieren.
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts` prüft nur absolute Pfadzeichenketten. Der Test prüft nicht, ob diese Pfade existieren.
 
 Das ist eine Traceability-Abweichung. Sie ändert nicht die direkt getestete RPC-Implementierung.
 

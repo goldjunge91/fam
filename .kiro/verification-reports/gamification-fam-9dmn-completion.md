@@ -101,8 +101,8 @@ Nur diese Produktpfade wurden neu erstellt:
 
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 
 Dieses Nachweisartefakt wurde zusätzlich erstellt:
 
@@ -141,7 +141,7 @@ Dieser Worker erzeugt keine zweite Registry.
 
 ## 6. Implementierte Matrix
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` enthält:
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` enthält:
 
 - `DOMAIN_MATRIX` mit D-01 bis D-19;
 - `ARCHITECTURE_MATRIX` mit A-01 bis A-20;
@@ -173,7 +173,7 @@ Der Validator prüft:
 ### 7.1 Erwarteter roter TDD-Lauf
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 1
 Grund: Die vier neuen Module fehlten vor der Implementierung.
 Provenienz: neuer untracked Test.
@@ -182,7 +182,7 @@ Provenienz: neuer untracked Test.
 ### 7.2 Grüner Acceptance-Lauf
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Ergebnis: 1 Suite, 5 Tests.
 Provenienz: neuer untracked Matrixtest.
@@ -200,7 +200,7 @@ Provenienz: neuer untracked Vertragstest.
 ### 7.4 Gemeinsamer fokussierter Gamification-Lauf
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
 Exit: 0
 Ergebnis: 4 Suites, 20 Tests.
 Provenienz: zwei neue untracked Tests plus zwei bestehende untracked Nachbar-Suites.
@@ -220,11 +220,11 @@ Ergebnis: tsc --noEmit ohne Fehler.
 ### 7.6 Biome
 
 ```text
-bunx biome check --write src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check --write src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Ergebnis: vier neue Dateien formatiert.
 
-bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Ergebnis: vier Dateien ohne Fehler.
 ```
@@ -310,8 +310,8 @@ Neue SHA-256-Anker vor Berichtserstellung:
 ```text
 5b518e6a54fc2b29bbf03efb5de4974c5d1dd84cf4da851587a1cc747a5ddf91  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
 eed2668712e574e283037cc7b2a4b722fdbb6392db30f7a2267f24f607132eba  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
-4a5f7c043af6a9b46039bffd596c3bb89a250ad600426d535ea62d644d520ba3  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
+4a5f7c043af6a9b46039bffd596c3bb89a250ad600426d535ea62d644d520ba3  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 13c4923d49af2284dcfb0bcff3b651be9eb38bf5f97b339b0df5a8076ba16059  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/index.ts
 70dac3965f5c890a4ae934101c1277366eab4f49da7b2ab471fd5a0b87e7f4a7  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/payload-digest.ts
 01df322b345bee9295f66a8049104322e1aa79e40f812a1839e760322825f1ef  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.ts
@@ -344,8 +344,8 @@ Der abschließende `git status --short --untracked-files=all` enthält zusätzli
 ?? /Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-completion.md
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
 ?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
-?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
+?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Alle übrigen Statuszeilen entsprechen der geschützten Baseline.

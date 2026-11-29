@@ -6,7 +6,7 @@ Dieser Bericht dokumentiert ausschließlich den fehlenden F-03-Negativtest.
 
 Geändert wurden nur diese beiden Pfade:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-f03-test-repair.md`
 
 Nicht geändert wurden Produktionscode, `acceptance-matrix.ts`, andere Tests, Beads, `tasks.md`, Requirements, Design, Schemas, Migrationen, generierte Dateien und Berichte anderer Arbeiten.
@@ -29,13 +29,13 @@ Die Baseline vor der Teständerung hatte diese Revisionsanker:
 
 Fokussierter Baseline-Status:
 
-- `?? /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `?? /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - Der neue Reparaturbericht existierte noch nicht.
 
 SHA-256 vor der Änderung:
 
 ```text
-b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Der Baseline-Status enthielt umfangreiche Änderungen anderer Arbeiten.
@@ -57,7 +57,7 @@ expect.arrayContaining(['D-01: unknown handoff X-99'])
 
 Die bestehenden Tests bleiben erhalten.
 Die vorhandene Vollständigkeitsprüfung für genau 19 D-, 20 A- und 20 X-Zeilen bleibt unverändert.
-Die 19 D-, 20 A- und 20 X-Zeilen in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` blieben unverändert.
+Die 19 D-, 20 A- und 20 X-Zeilen in `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` blieben unverändert.
 
 ## Validierung
 
@@ -66,7 +66,7 @@ Die 19 D-, 20 A- und 20 X-Zeilen in `/Volumes/Programme/github/family_app/fam/sr
 Befehl:
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
 ```
 
 - Exit-Code: `0`
@@ -80,7 +80,7 @@ bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/
 Befehl:
 
 ```text
-bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 - Exit-Code: `0`
@@ -109,7 +109,7 @@ Endstatus und SHA-256 wurden am `2026-11-24T19:28:51Z` vor dem Schreiben dieses 
 SHA-256 der Testdatei nach der Änderung:
 
 ```text
-8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Der vorherige Reparaturbericht blieb unverändert.

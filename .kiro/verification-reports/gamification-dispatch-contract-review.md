@@ -20,7 +20,7 @@ Nicht geändert werden:
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json`.
 - Produktcode, Schemas, Migrationen, Tests und generierte Dateien.
-- Die Matrix unter `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
+- Die Matrix unter `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
 
 Gelesene maßgebliche Quellen:
 
@@ -83,7 +83,7 @@ d6bc4327500275b5225af921086d10e01bef96e6ce86a6286b60902b367fb2ad
 /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json
 f6dae4c9f32b5028e3b84b821a3cc84b97cc2be5050e6624b351f3694024e5de
 
-/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff
 ```
 
@@ -221,7 +221,7 @@ Das ist in den jeweiligen `description`- und `DISPATCH-CONTRACT-REPAIR v3`-Absch
 ### 5.1 Blocking Finding B2: Matrix führt stale SQLite-Pfade als Evidence-Pfade
 
 **Betroffener Bead:** `fam-9dmn`.
-**Betroffene Datei:** `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
+**Betroffene Datei:** `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
 
 Die Matrix verwendet bereits die maßgeblichen Pfade in `primaryPaths`.
 Ihre `evidence.sqlite`-Felder nennen jedoch weiterhin diese stale Pfade:
@@ -334,7 +334,7 @@ Die folgenden Schutzprüfungen sind bestanden:
 
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/requirements.md` zeigt keinen Git-Diff.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md` zeigt keinen Git-Diff.
-- Die Matrix unter `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts` wurde nicht geändert.
+- Die Matrix unter `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts` wurde nicht geändert.
 - Alle 20 Matrix-Zeilen bleiben `not-executed`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json` enthält nur `executionHistory` und `pbtResults`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.meta.json` enthält keine aktuelle Acceptance, kein aktuelles Verdict und kein aktuelles Manifest.

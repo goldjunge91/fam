@@ -13,14 +13,14 @@ Gelesen wurden:
 - `/Volumes/Programme/github/family_app/fam/AGENTS.md`
 - `/Volumes/Programme/github/family_app/fam/CONTEXT.md`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-f03-test-repair.md`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 
 ## Befunde
 
 ### 1. D-01 mutiert auf X-99
 
-Bestätigt in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`:
+Bestätigt in `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`:
 
 - Zeile 149: Test `rejects an unknown handoff ID in a D row`.
 - Zeile 153: D-01 erhält zusätzlich `X-99`.
@@ -28,7 +28,7 @@ Bestätigt in `/Volumes/Programme/github/family_app/fam/src/features/gamificatio
 
 ### 2. Validator-Zweig existiert und läuft
 
-Bestätigt in `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`:
+Bestätigt in `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`:
 
 - Zeile 1017 iteriert über die Handoff-IDs.
 - Zeile 1019 erkennt eine fehlende Handoff-Zeile.
@@ -51,7 +51,7 @@ Die Vollständigkeitsprüfung im Test erwartet weiterhin D-01 bis D-19, A-01 bis
 Befehl:
 
 ```text
-bun run test src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.test.ts src/features/gamification/domain/source-contract.test.ts src/features/gamification/domain/source-identity-property.test.ts
+bun run test src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.test.ts src/features/gamification/domain/source-contract.test.ts src/features/gamification/domain/source-identity-property.test.ts
 ```
 
 Ergebnis:
@@ -66,7 +66,7 @@ Ergebnis:
 Fokussierter Befehl über `bun run`:
 
 ```text
-bun run biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bun run biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 Ergebnis:
@@ -82,8 +82,8 @@ Der standardisierte Repository-Befehl `bun run check` konnte nicht bis zur Datei
 Die Hashes blieben für die während des Reviews geprüften Autor- und Quellpfade unverändert:
 
 ```text
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
-8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
+8016bf92f37c1368faecf413efa0b68aa27e701cec958772cb9e221c36e5ad55  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 00c7dff7d9c596d18b6b809fce425c5fb06f228e7a37c89ff8f7c6d0274ebb3a  /Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-f03-test-repair.md
 ```
 

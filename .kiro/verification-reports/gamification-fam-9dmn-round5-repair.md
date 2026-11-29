@@ -7,9 +7,9 @@ Dieser Bericht dokumentiert ausschließlich die Reparatur der vier Befunde F-01,
 Geänderte Eigentümerdateien:
 
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 
 Dieses Nachweisartefakt:
 
@@ -206,8 +206,8 @@ Der vollständige Baseline-Output von `git status --short --untracked-files=all`
 ?? src/features/calorie-tracking/domain/meal-log.test.ts
 ?? src/features/calorie-tracking/domain/meal-log.ts
 ?? src/features/calorie-tracking/meal-log-api.test.ts
-?? src/features/gamification/domain/acceptance-matrix.test.ts
-?? src/features/gamification/domain/acceptance-matrix.ts
+?? .kiro/specs/gamification/acceptance-matrix.test.ts
+?? .kiro/specs/gamification/acceptance-matrix.ts
 ?? src/features/gamification/domain/commands.test.ts
 ?? src/features/gamification/domain/commands.ts
 ?? src/features/gamification/domain/contracts.test.ts
@@ -260,7 +260,7 @@ The pre-report end manifest at `2026-11-24T19:14:53Z` had the same status lines 
 Command:
 
 ```text
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts
 ```
 
 - First red regression run after adding tests: exit `1` at `2026-11-24T19:09` because the old X-02 duplication and missing status validator were still present.
@@ -273,7 +273,7 @@ bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/
 Command:
 
 ```text
-bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 - Initial final-check run found four formatting/import findings and exited `1` at `2026-11-24T19:13:28Z`.
@@ -299,9 +299,9 @@ These are the post-repair hashes captured before this report was created:
 
 ```text
 acb07c69b2935e3b86f9cbeecfe3e7bcb2e288617a1a40d302428e942430119c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 bbd86e16282ea67893855b2f93737b8c71ba10898fa7d240ae8cba49a6d3ee0c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 The report itself is intentionally hashed externally after its final write. A self-hash inside its own content would be recursive.
@@ -460,8 +460,8 @@ Full post-report `git status --short --untracked-files=all` output:
 ?? src/features/calorie-tracking/domain/meal-log.test.ts
 ?? src/features/calorie-tracking/domain/meal-log.ts
 ?? src/features/calorie-tracking/meal-log-api.test.ts
-?? src/features/gamification/domain/acceptance-matrix.test.ts
-?? src/features/gamification/domain/acceptance-matrix.ts
+?? .kiro/specs/gamification/acceptance-matrix.test.ts
+?? .kiro/specs/gamification/acceptance-matrix.ts
 ?? src/features/gamification/domain/commands.test.ts
 ?? src/features/gamification/domain/commands.ts
 ?? src/features/gamification/domain/contracts.test.ts
@@ -509,9 +509,9 @@ Final owner-file SHA-256 values at the same capture:
 
 ```text
 acb07c69b2935e3b86f9cbeecfe3e7bcb2e288617a1a40d302428e942430119c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+59461280595e50acba2cdab3c7817513eb5bad18dfba4b3f2bdd02ed6719687e  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 bbd86e16282ea67893855b2f93737b8c71ba10898fa7d240ae8cba49a6d3ee0c  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+b621b697f94196d2ab94acc635df9a5d1c0e11b031d59f1febff924aa3bafc5b  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 ```
 
 The report content changed only to add this manifest. A final live status read at `2026-11-24T19:16:12Z` confirmed the same status fingerprint, owner hashes, `HEAD` and `origin/main`; `git diff --check` exited `0`. The report's own SHA-256 is intentionally reported externally because embedding it would make the digest recursive.

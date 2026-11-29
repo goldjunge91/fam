@@ -32,7 +32,7 @@ Nicht geändert wurden:
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.md`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/requirements.md`.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md`.
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
 
 Die vier Source-Notes mit erhaltenen `\\/`-Tokens enthalten diese nur in vorheriger Ownership-Prosa.
 Diese Tokens liegen außerhalb des entfernten Duplicate-Record-Spans.
@@ -69,7 +69,7 @@ Geschützte SHA-256-Anker:
 /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/design.md
  494b6c6f19d74f9a35e326e446991beb8d79fa6c95f104c9c5b31b22997fb074
 
-/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
  839a161a14caa6ee4beb9386fdd1bf417ab61fd207a65c9c3906ad55d2c56dff
 ```
 

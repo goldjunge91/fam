@@ -36,9 +36,9 @@ Dieses Urteil genehmigt weder Backend, Source, Sync, RLS noch Release.
 - `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/tasks.md`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-round4-completion.md`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-contract.test.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/source-identity-property.test.ts`
@@ -63,9 +63,9 @@ Zusätzlich wurde `/Volumes/Programme/github/family_app/fam/docs/features/VISION
 Die vier Fam-9dmn-Owner-Dateien und der Autorbericht sind live vorhanden:
 
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 - `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-round4-completion.md`
 
 Alle dreizehn Dateien unter
@@ -82,9 +82,9 @@ Die aktuellen SHA-256-Werte sind:
 
 ```text
 5b518e6a54fc2b29bbf03efb5de4974c5d1dd84cf4da851587a1cc747a5ddf91  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.ts
-5eaf791f68c4a3e3bf655e1bbc06c1c71efb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts
+5eaf791f68c4a3e3bf655e1bbc06c1c71efb5ca7e7f09d162e3c37ba8d9ad5  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts
 need2668712e574e283037cc7b2a4b722fdbb6392db30f7a2267f24f607132eba  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts
-c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+c1eb5020fdf9f4530e9a79630f7591910fbd314adfcd152fadf74d634d5d9bca  /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 895c164bf25091e8ae2ad90a42ca60f322fe1d3d766a415f1dddcdd9950524a7  /Volumes/Programme/github/family_app/fam/.kiro/verification-reports/gamification-fam-9dmn-round4-completion.md
 ```
 
@@ -115,7 +115,7 @@ Sie dürfen nicht als Runtime-, DB-, RLS-, Sync- oder Recovery-Nachweis gelten.
 ### 4.1 Kanonische lokale Pfade X-02 bis X-06
 
 Die kanonische Map steht in
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:81-88`.
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:81-88`.
 
 | Handoff | Kanonischer SQLite-Pfad | Live vorhanden |
 |---|---|---|
@@ -199,8 +199,8 @@ Die zulässigen Aktionen bleiben `complete`, `reverse` und `restore`:
 
 Die gemeinsame Gegenweg-Matrix gilt laut Matrix für alle sechs Source Types:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:154-163`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:823-828`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:154-163`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:823-828`
 
 ### 5.3 Ausschlüsse und Status
 
@@ -215,7 +215,7 @@ Die vier Outcome-Statuswerte stehen in:
 
 Die Matrixstatus stehen in:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts:3-10`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts:3-10`
 
 Aktuell sind alle Handoff-, Domain- und Architecture-Zeilen `not-executed`.
 Das ist für diese Planungs- und Vertragsschicht konservativ.
@@ -225,7 +225,7 @@ Das ist für diese Planungs- und Vertragsschicht konservativ.
 ### F-01, BLOCKING: X-02 dupliziert die lokale Owner-Identität
 
 **Pfad:**
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 
 **Zeilen:** `212-222`.
 
@@ -287,7 +287,7 @@ Bis dahin bleibt die Ownership-Abnahme offen.
 ### F-03, MAJOR: Der Matrix-Validator schützt D/A-Acceptance-Felder nicht vollständig
 
 **Pfad:**
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 
 **Zeilen:** `983-1008`, `1045-1075`.
 
@@ -314,8 +314,8 @@ Die Schutzfunktion bleibt dennoch unvollständig.
 
 Die Tests decken diese Mutationen ebenfalls nicht ab:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:59-67`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts:99-110`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:59-67`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts:99-110`
 
 **Auswirkung:**
 Eine spätere D/A-Zeile kann ihre Status-, Requirements-, Design- oder Linkregeln verletzen.
@@ -402,7 +402,7 @@ Offen bleiben insbesondere:
 
 ```text
 Command:
-bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts
+bun run test /Volumes/Programme/github/family_app/fam/src/features/gamification/domain/contracts.test.ts /Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Result: 2 suites passed, 13 tests passed, 0 snapshots.
 ```
@@ -411,7 +411,7 @@ Result: 2 suites passed, 13 tests passed, 0 snapshots.
 
 ```text
 Command:
-bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts src/features/gamification/domain/acceptance-matrix.ts src/features/gamification/domain/acceptance-matrix.test.ts
+bunx biome check src/features/gamification/domain/contracts.ts src/features/gamification/domain/contracts.test.ts .kiro/specs/gamification/acceptance-matrix.ts .kiro/specs/gamification/acceptance-matrix.test.ts
 Exit: 0
 Result: 4 files checked, no fixes.
 ```

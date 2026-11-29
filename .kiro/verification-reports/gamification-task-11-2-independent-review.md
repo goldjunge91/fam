@@ -22,7 +22,7 @@ Methode: Manifest aus dem Evidence-Report nach `/Volumes/Programme/github/family
 | `src/features/gamification/domain/participation.ts` | `9095f294…` | identisch | OK |
 | `src/features/gamification/domain/participation.test.ts` | `f46ddc7a…` | identisch | OK |
 | `src/features/gamification/domain/commands.ts` | `e5f8ae9e…` | identisch | OK |
-| `src/features/gamification/domain/acceptance-matrix.ts` | `59461280…` | identisch | OK |
+| `.kiro/specs/gamification/acceptance-matrix.ts` | `59461280…` | identisch | OK |
 
 Kein Mismatch. Die geprüften Dateien sind bytegleich zum Stand des Author-Laufs.
 

@@ -405,8 +405,8 @@ Der gemeinsame Worker-Brief bindet diese Regeln nicht in allen 16 Beads.
 Die geplanten Testdateien sind in mehreren Fällen noch nicht vorhanden.
 Beispiele:
 
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
-- `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.test.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
+- `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.test.ts`
 - `/Volumes/Programme/github/family_app/fam/supabase/schemas/34_gamification_cooking.sql`
 - `/Volumes/Programme/github/family_app/fam/supabase/schemas/35_gamification_recipe.sql`
 - `/Volumes/Programme/github/family_app/fam/supabase/schemas/36_gamification_shopping.sql`

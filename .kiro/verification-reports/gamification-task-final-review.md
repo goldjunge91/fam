@@ -84,7 +84,7 @@ fam-9dmn
 | 2 | Sechs Sources mit elf Fehlerpunkten und fünf Nachweisen | **PASS** | Alle sechs Live-Tasks nennen Evidence, stabile Completion-ID, Operation-ID vor dem Versuch, Retry, Gegenaktion, keine Doppelwirkung, Source-Erfolg trotz Subblockfehler, `projection_pending`, Reconciliation, Push/Pull auf zwei Geräten und rejected-Provisional-Bereinigung. Jeder Task verlangt eigene Schema-, RLS-, SQLite-, Sync- und Query-Nachweise. |
 | 3 | Command-Ledger, Savepoint, Digest, Locks, Jobs und RPC-Besitz | **BLOCKER** | `fam-huka` beansprucht die drei Command-Tabellen. `fam-2j83` beansprucht dieselben Tabellenlogiken und die gemeinsame Boundary. Außerdem verlangt `fam-2j83` Tests für alle Varianten, während spätere Tasks Varianten-Handler besitzen. |
 | 4 | Local-first-Task und alle Sync-Flächen | **PASS** | `fam-fzdc` nennt Remote-/Lokaltrennung, alle vier Scopes, technische IDs, Revisionsspalten, Cursor-Tiebreaker, Account-Runner mit `householdIds = []`, Push-vor-Pull, unabhängige Cursor, Realtime als Pull-Hinweis und den vollständigen Membership-Purge. Die betroffenen gemeinsamen Dateien sind live aufgeführt. |
-| 5 | Gemeinsame Dateien und Symbole | **BLOCKER** | `fam-gqde` nennt `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`, die bereits `fam-9dmn` besitzt. Cooking und Recipe nennen beide `/Volumes/Programme/github/family_app/fam/supabase/schemas/11_recipes.sql` als mögliche Besitzfläche. Die Registrierung der sechs Source-Entities in den von `fam-fzdc` besessenen gemeinsamen DB-/Sync-Dateien hat keinen expliziten Übergabepunkt. |
+| 5 | Gemeinsame Dateien und Symbole | **BLOCKER** | `fam-gqde` nennt `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`, die bereits `fam-9dmn` besitzt. Cooking und Recipe nennen beide `/Volumes/Programme/github/family_app/fam/supabase/schemas/11_recipes.sql` als mögliche Besitzfläche. Die Registrierung der sechs Source-Entities in den von `fam-fzdc` besessenen gemeinsamen DB-/Sync-Dateien hat keinen expliziten Übergabepunkt. |
 | 6 | Lifecycle-Matrix und private Meal Logs | **PASS** | `fam-ghw2` nennt Membership-Verlust, Household-Löschung, Account-Löschung, Personal Reset, Sign-out/Login, Account-Wechsel, Legacy-Sync-Fehler, Export und Feedback. `private_meal_logs` und `food_entries` bleiben beim Personal Reset erhalten und werden bei Account-Löschung entfernt. Die Marker-Lebenszyklen sind getrennt beschrieben. |
 | 7 | Statisches Mock-Gate | **PASS** | `fam-mgoc` liegt live zwischen Lifecycle und UI. Seine Notiz macht es zu einer harten Voraussetzung für UI und finales Source-Command-Wiring. `fam-jouk` hängt direkt von diesem Gate ab. |
 | 8 | Finales Gate mit fünf Nachweisen | **PASS** | `fam-gqde` verlangt sechs Source-Zeilen, neun Projection-Zeilen und Querzeilen. Jede Zeile verlangt Backend, RLS, SQLite, Sync/Reconciliation und Query-Invalidierung. Fehlende oder nicht ausgeführte Nachweise müssen offen bleiben. |
@@ -142,7 +142,7 @@ Dieser Befund ist ein **Blocker**, weil Command-Ledger, Savepoint und Reconcilia
 
 `fam-9dmn` besitzt laut Live-Description die Matrixdatei:
 
-`/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`
+`/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`
 
 `fam-gqde` nennt dieselbe Datei erneut als Primärdatei. Der finale Gate-Task darf die Matrix lesen und den Release-Bericht schreiben. Er darf nicht gleichzeitig dieselbe Matrixdatei ändern.
 
@@ -294,7 +294,7 @@ Die Umsetzung darf erst starten, wenn mindestens diese Änderungen in den Live-B
 
 1. `fam-huka` und `fam-2j83` teilen Tabellen, Savepoint, Jobs und Änderungsrechte ohne Überlappung auf.
 2. `fam-2j83` definiert den Besitz der Command-Handler oder beschränkt seine Done-Bedingung auf die generische Boundary. Spätere Handler-Tasks erhalten eigene Varianten- und Boundary-Nachweise.
-3. `fam-gqde` liest die Matrix von `fam-9dmn` nur. Es besitzt keine Änderung an `/Volumes/Programme/github/family_app/fam/src/features/gamification/domain/acceptance-matrix.ts`.
+3. `fam-gqde` liest die Matrix von `fam-9dmn` nur. Es besitzt keine Änderung an `/Volumes/Programme/github/family_app/fam/.kiro/specs/gamification/acceptance-matrix.ts`.
 4. Cooking und Recipe erhalten getrennte, konkret benannte SQL-Besitzflächen.
 5. `fam-fzdc` erhält einen expliziten Besitz- und Nachweisvertrag für die sechs Source-Registrierungen in der gemeinsamen Entity-, Outbox-, Push-, Pull-, Realtime- und Query-Infrastruktur.
 
