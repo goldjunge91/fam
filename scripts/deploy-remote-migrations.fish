@@ -3,23 +3,28 @@
 # gehostetes Supabase-Projekt spielen (Default: Produktion).
 #
 # Schritte: Preflight → Link setzen → Migrationsstand → destruktiver Scan mit
-# Sicherheitsbremse → Bestätigung → db push → Nachverifikation.
+# Sicherheitsbremse → Bestätigung → db push → Nachverifikation → Seed-Schritt
+# (deploy-remote-seeds.fish; endet sauber, wenn der Stand schon stimmt).
 #
 # Aufruf:
-#   fish scripts/deploy-remote-migrations.fish                  # Checks + Push auf Produktion
-#   fish scripts/deploy-remote-migrations.fish --check          # nur Checks, kein Push
+#   fish scripts/deploy-remote-migrations.fish                  # Checks + Push + Seeds auf Produktion
+#   fish scripts/deploy-remote-migrations.fish --check          # nur Checks, kein Push, keine Seeds
 #   fish scripts/deploy-remote-migrations.fish --yes            # ohne interaktive Abfrage
+#   fish scripts/deploy-remote-migrations.fish --no-seeds       # nur Migrationen, Seed-Schritt aus
 #   fish scripts/deploy-remote-migrations.fish --project-ref pmudmfywcigzeeddnenv [--yes]
 #
 # Sicherheit:
 # - Ziel ist explizit und wird pro Lauf gesetzt (kein stiller Default-Wechsel).
 # - Abbruch bei destruktiven Statements ausserhalb der gamification_%-Iteration.
 # - Kein Push bei leerer Pending-Liste. Kein Push ohne Bestätigung (ausser --yes).
+# - Der Seed-Schritt braucht .env.token (Management API). Fehlt die Datei, wird
+#   er mit Hinweis übersprungen — die Migrationen sind dann trotzdem komplett.
 
 set -g PRODUCTION_REF ivvebtqasotqpikuydov
 set -g project_ref $PRODUCTION_REF
 set -g do_check_only 0
 set -g assume_yes 0
+set -g no_seeds 0
 
 set -g i 1
 while test $i -le (count $argv)
@@ -28,6 +33,8 @@ while test $i -le (count $argv)
             set do_check_only 1
         case --yes -y
             set assume_yes 1
+        case --no-seeds
+            set no_seeds 1
         case --project-ref
             set i (math $i + 1)
             if test $i -gt (count $argv)
@@ -46,12 +53,38 @@ while test $i -le (count $argv)
 end
 
 function fail
-    echo "ABBRUCH: $argv" >&2
+    echo "ABBRUCH: $argv[1]" >&2
+    if test (count $argv) -gt 1
+        echo "$argv[2]" >&2
+    end
     exit 1
 end
 
 function info
     echo "==> $argv"
+end
+
+# --- Seed-Schritt (verkettet; idempotent) --------------------------------------
+function run_seeds
+    if test $no_seeds -eq 1
+        info "Seed-Schritt deaktiviert (--no-seeds)."
+        return 0
+    end
+    if test $do_check_only -eq 1
+        info "Seed-Schritt übersprungen (--check)."
+        return 0
+    end
+    if not test -f scripts/deploy-remote-seeds.fish
+        info "Seed-Schritt übersprungen: scripts/deploy-remote-seeds.fish fehlt."
+        return 0
+    end
+    if not test -f .env.token
+        info "Seed-Schritt übersprungen: .env.token fehlt (Migrationen sind komplett)."
+        return 0
+    end
+    info "Seed-Schritt: deploy-remote-seeds.fish auf $project_ref ..."
+    fish scripts/deploy-remote-seeds.fish --yes --project-ref $project_ref
+    or fail "Migrationen angewendet, aber Seed-Schritt fehlgeschlagen — danach: fish scripts/deploy-remote-seeds.fish --project-ref $project_ref"
 end
 
 # --- Preflight ---------------------------------------------------------------
@@ -72,14 +105,15 @@ or fail "Link auf $project_ref fehlgeschlagen (pausiert? Netz? Auth?)."
 
 # --- Migrationsstand ----------------------------------------------------------
 info "Migrationsstand gegen Remote ..."
-set -l list_out (supabase migration list --linked 2>&1)
-or fail "supabase migration list --linked fehlgeschlagen:\n$list_out"
+set -l list_out (supabase migration list --remote 2>&1)
+or fail "supabase migration list --linked fehlgeschlagen." "$list_out"
 
 # Zeilen mit leerem Remote-Feld: `20261124153242` | `` | ...
 set -l pending_versions (printf '%s\n' $list_out | string match -r '^\s*`(\d{14})` \| ``' | string replace -r '^\s*`(\d{14})`.*' '$1')
 
 if test (count $pending_versions) -eq 0
-    info "Remote ist aktuell — nichts zu deployen."
+    info "Remote ist aktuell — keine Migrationen ausstehend."
+    run_seeds
     exit 0
 end
 
@@ -124,19 +158,21 @@ if test $assume_yes -eq 0
 end
 
 # --- Push ----------------------------------------------------------------------
-info "supabase db push --linked ..."
-supabase db push --linked
+info "supabase db push --remote ..."
+supabase db push --remote
 or fail "db push fehlgeschlagen — Remote-Zustand prüfen, nicht erneut blind pushen."
 
 # --- Nachverifikation -----------------------------------------------------------
 info "Nachverifikation des Migrationsstands ..."
-set -l verify_out (supabase migration list --linked 2>&1)
-or fail "Nachverifikation nicht lesbar:\n$verify_out"
+set -l verify_out (supabase migration list --remote 2>&1)
+or fail "Nachverifikation nicht lesbar." "$verify_out"
 set -l still_pending (printf '%s\n' $verify_out | string match -r '^\s*`(\d{14})` \| ``')
 if test (count $still_pending) -gt 0
     fail "Es bleiben "(count $still_pending)" Migrationen offen — Push teilweise fehlgeschlagen."
 end
 
-info "FERTIG: alle Migrationen auf $project_ref angewendet."
+info "Alle Migrationen auf $project_ref angewendet."
+run_seeds
+info "FERTIG: Migrationen und Seeds auf $project_ref geprüft/angewendet."
 echo "Hinweis: PostgREST lädt den Schema-Cache nach einem Push in der Regel selbst."
 echo "Gegenprobe im Client: ein RPC, der vorher PGRST202 warf, muss jetzt fachlich antworten."
