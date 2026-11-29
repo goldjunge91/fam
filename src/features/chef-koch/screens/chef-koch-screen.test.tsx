@@ -1,19 +1,11 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { RecipeSuggestionGatewayError } from '@/features/recipes/data/recipe-suggestion-gateway';
 import { ChefKochScreen } from './chef-koch-screen';
 
-const mockMutate = jest.fn();
+const mockRouterPush = jest.fn();
 let mockHasAI = true;
 let mockHouseholdId: string | null = 'household-1';
-let mockSuggestion = {
-  data: null as unknown,
-  error: null as Error | null,
-  isError: false,
-  isPending: false,
-  mutate: mockMutate,
-};
 
 const inventory = [
   {
@@ -33,28 +25,6 @@ const inventory = [
     location_name: 'Kühlschrank',
   },
 ];
-
-const response = {
-  requestId: 'request-1',
-  provider: 'catalog',
-  model: 'catalog',
-  generatedAt: '2026-11-06T08:00:00.000Z',
-  result: {
-    schema_version: 1 as const,
-    meals: [
-      {
-        title: 'Tomatenpfanne',
-        source: 'catalog' as const,
-        recipe_id: 'recipe-1',
-        servings: 2,
-        used_items: [{ inventory_item_id: 'lot-tomato', quantity: 1, unit: 'piece' }],
-        additional_ingredients: [],
-        steps: ['Tomate garen.'],
-        notes: [],
-      },
-    ],
-  },
-};
 
 jest.mock('@shopify/flash-list', () => {
   const React = jest.requireActual<typeof import('react')>('react');
@@ -87,26 +57,26 @@ jest.mock('@shopify/flash-list', () => {
   };
 });
 
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...args: unknown[]) => mockRouterPush(...args),
+  },
+}));
+
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; items?: string }) => {
+    t: (key: string, options?: { count?: number }) => {
       const values: Record<string, string> = {
         'dashboard.chefKoch.title': 'Aus Vorrat kochen',
         'dashboard.chefKoch.entry': 'Aus Vorrat kochen',
         'dashboard.chefKoch.intro': 'Finde passende Mahlzeiten aus eurem Bestand.',
         'dashboard.chefKoch.select': 'Lebensmittel auswählen',
-        'dashboard.chefKoch.submit': 'Vorschläge anzeigen',
-        'dashboard.chefKoch.loading': 'Passende Mahlzeiten werden gesucht.',
+        'dashboard.chefKoch.submit': 'An Chef-Koch übergeben',
         'dashboard.chefKoch.empty': 'Keine passenden Lebensmittel im Vorrat.',
         'dashboard.chefKoch.noHousehold': 'Wähle zuerst einen Haushalt aus.',
         'dashboard.chefKoch.noAi': 'Für Chef-Koch ist ein aktives Fam KI-Abo erforderlich.',
-        'dashboard.chefKoch.error': 'Vorschläge konnten nicht geladen werden.',
-        'dashboard.chefKoch.retry': 'Erneut versuchen',
-        'dashboard.chefKoch.resultTitle': 'Vorschläge aus eurem Vorrat',
-        'dashboard.chefKoch.steps': 'Zubereitung',
       };
       if (key === 'dashboard.chefKoch.selected') return `${String(options?.count ?? 0)} ausgewählt`;
-      if (key === 'dashboard.chefKoch.used') return `Verwendet: ${options?.items ?? ''}`;
       return values[key] ?? key;
     },
   }),
@@ -131,20 +101,18 @@ jest.mock('@/constants/ui', () => {
       title,
       onPress,
       disabled,
-      loading,
     }: {
       title: string;
       onPress?: () => void;
       disabled?: boolean;
-      loading?: boolean;
     }) =>
       React.createElement(
         Pressable,
         {
           accessibilityRole: 'button',
           accessibilityLabel: title,
-          accessibilityState: { disabled: disabled || loading },
-          disabled: disabled || loading,
+          accessibilityState: { disabled },
+          disabled,
           onPress,
         },
         React.createElement(Text, null, title),
@@ -181,63 +149,37 @@ jest.mock('@/features/inventory/use-inventory-items', () => ({
 jest.mock('@/features/premium/premium-provider', () => ({
   usePremium: () => ({ hasAI: mockHasAI }),
 }));
-jest.mock('@/features/recipes/data/use-recipe-suggestions', () => ({
-  useRecipeSuggestions: () => mockSuggestion,
-}));
 
 describe('ChefKochScreen', () => {
   beforeEach(() => {
     mockHasAI = true;
     mockHouseholdId = 'household-1';
-    mockSuggestion = {
-      data: null,
-      error: null,
-      isError: false,
-      isPending: false,
-      mutate: mockMutate,
-    };
-    mockMutate.mockClear();
+    mockRouterPush.mockClear();
   });
 
-  it('requests read-only suggestions for selected inventory', async () => {
+  it('übergibt die ausgewählten Artikel als Nachricht an den Chef-Koch-Chat', async () => {
     const user = userEvent.setup();
     await render(<ChefKochScreen />);
 
     await user.press(screen.getByRole('checkbox', { name: /Tomate/ }));
-    await user.press(screen.getByRole('button', { name: 'Vorschläge anzeigen' }));
+    await user.press(screen.getByRole('button', { name: 'An Chef-Koch übergeben' }));
 
-    expect(mockMutate).toHaveBeenCalledWith({
-      householdId: 'household-1',
-      userText: 'Was soll ich heute kochen?',
-      servings: 2,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-      shoppingDecision: 'no',
-      selectedInventoryItemIds: ['lot-tomato'],
+    expect(mockRouterPush).toHaveBeenCalledWith({
+      pathname: '/assistant',
+      params: { initialMessage: 'Was kann ich aus Tomate kochen?' },
     });
   });
 
-  it('renders validated results without mutation or save actions', async () => {
-    mockSuggestion.data = response;
+  it('hält die Übergabe ohne Auswahl deaktiviert', async () => {
+    const user = userEvent.setup();
     await render(<ChefKochScreen />);
 
-    expect(screen.getByText('Tomatenpfanne')).toBeOnTheScreen();
-    expect(screen.getByText(/Tomate garen/)).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: /speichern|save/i })).not.toBeOnTheScreen();
-  });
+    const handover = screen.getByRole('button', { name: 'An Chef-Koch übergeben' });
+    expect(handover).toBeDisabled();
 
-  it('shows the specific message for safe-recipe failures', async () => {
-    mockSuggestion.isError = true;
-    mockSuggestion.error = new RecipeSuggestionGatewayError(
-      'gateway_request_failed',
-      400,
-      'no_safe_recipe',
-    );
+    await user.press(handover);
 
-    await render(<ChefKochScreen />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Keine passenden Lebensmittel im Vorrat.');
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   it('keeps the screen behind the current AI entitlement gate', async () => {
@@ -245,6 +187,6 @@ describe('ChefKochScreen', () => {
     await render(<ChefKochScreen />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(/aktives Fam KI-Abo/);
-    expect(screen.queryByRole('button', { name: 'Vorschläge anzeigen' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'An Chef-Koch übergeben' })).not.toBeOnTheScreen();
   });
 });

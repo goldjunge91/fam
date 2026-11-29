@@ -380,6 +380,7 @@ type AssistantRouteParams = {
   pageContextKind?: string | string[];
   pageContextRecipeId?: string | string[];
   pageContextWeekStart?: string | string[];
+  initialMessage?: string | string[];
 };
 
 function firstSearchParam(value: string | string[] | undefined): string | null {
@@ -519,11 +520,17 @@ function formatShoppingProposalItem(
 
 export function AssistantScreen() {
   const { colors } = useTheme();
-  const { pageContextKind, pageContextRecipeId, pageContextWeekStart } = useAssistantRouteParams();
+  const {
+    pageContextKind,
+    pageContextRecipeId,
+    pageContextWeekStart,
+    initialMessage: initialMessageParam,
+  } = useAssistantRouteParams();
   const initialPageContext = useMemo(
     () => parseAssistantPageContext({ pageContextKind, pageContextRecipeId, pageContextWeekStart }),
     [pageContextKind, pageContextRecipeId, pageContextWeekStart],
   );
+  const initialMessage = firstSearchParam(initialMessageParam);
   const { session } = useSession();
   const queryClient = useQueryClient();
   const userId = session?.user.id;
@@ -549,6 +556,7 @@ export function AssistantScreen() {
   const [failedMessage, setFailedMessage] = useState<FailedAssistantMessage | null>(null);
   const [applyingProposalId, setApplyingProposalId] = useState<string | null>(null);
   const applyingProposalRef = useRef<string | null>(null);
+  const sentInitialMessageRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const activeThread = useMemo(
@@ -627,6 +635,18 @@ export function AssistantScreen() {
       current = false;
     };
   }, [activeHouseholdId, hasAI]);
+
+  // Übergabe aus dem Chef-Koch: eine mitgegebene Nachricht geht genau einmal
+  // automatisch an das KI-Modell, sobald Verlauf, Session und KI-Freigabe
+  // bereit sind. Der Ref merkt die gesendete Übergabe, damit Rerenders und
+  // wartende Voraussetzungen kein zweites Senden auslösen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: handleSend darf nur einmal pro Übergabe senden, nicht bei jedem Render.
+  useEffect(() => {
+    if (!initialMessage || sentInitialMessageRef.current === initialMessage) return;
+    if (isLoading || isSending || !userId || !activeHouseholdId || !hasAI) return;
+    sentInitialMessageRef.current = initialMessage;
+    void handleSend(initialMessage);
+  }, [initialMessage, isLoading, isSending, userId, activeHouseholdId, hasAI]);
 
   const persistThreads = useCallback(
     async (nextThreads: AssistantThread[]) => {

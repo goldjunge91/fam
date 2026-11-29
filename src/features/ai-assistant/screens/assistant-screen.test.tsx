@@ -541,6 +541,23 @@ describe('AssistantScreen', () => {
     );
   });
 
+  it('sendet eine übergebene initialMessage genau einmal automatisch', async () => {
+    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?' };
+    await renderAssistant();
+
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          householdId: 'household-1',
+          message: 'Was kann ich aus Tomate kochen?',
+          includeHouseholdContext: true,
+        }),
+      ),
+    );
+    expect(mockSendMessage).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Was kann ich aus Tomate kochen?')).toBeOnTheScreen();
+  });
+
   it('adds image and PDF attachments, then can send an attachment without message text', async () => {
     await renderAssistant();
     const user = userEvent.setup();
