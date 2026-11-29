@@ -37,6 +37,8 @@ export function AiModelTestScreen() {
   const model = useDevSettingsStore((state) => state.aiModel);
   const setProvider = useDevSettingsStore((state) => state.setAiProvider);
   const setModel = useDevSettingsStore((state) => state.setAiModel);
+  const overrideEnabled = useDevSettingsStore((state) => state.aiModelOverrideEnabled);
+  const setOverrideEnabled = useDevSettingsStore((state) => state.setAiModelOverrideEnabled);
   const [prompt, setPrompt] = useState(
     'Schlage ein schnelles Abendessen mit Kartoffeln und Linsen vor.',
   );
@@ -110,6 +112,23 @@ export function AiModelTestScreen() {
             appearance="surface"
             size="compact"
           />
+          <SegmentedControl
+            label="Modellauswahl an Assistant und Import senden"
+            options={[
+              { value: 'disabled', label: 'Aus' },
+              { value: 'enabled', label: 'An' },
+            ]}
+            selected={overrideEnabled ? 'enabled' : 'disabled'}
+            onSelect={(value) => setOverrideEnabled(value === 'enabled')}
+            appearance="surface"
+            size="compact"
+          />
+          <View style={styles.modelInfo}>
+            <Txt variant="caption" tone="secondary">
+              Aus: Assistant und Import nutzen das Server-Standardmodell. An: Diese Auswahl geht als
+              Override an die AI-Gateway.
+            </Txt>
+          </View>
         </ContentCard>
 
         <SettingsGroup title={`Modelle · ${providerLabel}`}>
