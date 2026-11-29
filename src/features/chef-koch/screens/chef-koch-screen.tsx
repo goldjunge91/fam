@@ -9,7 +9,7 @@ import { HubScreen } from '@/components/layout/hub-screen';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
-import { getExpiryInfo } from '@/features/inventory/expiry';
+import { EXPIRY_BAR_TONE, type ExpiryInfo, getExpiryInfo } from '@/features/inventory/expiry';
 import {
   type LocalInventoryItem,
   useInventoryItems,
@@ -21,6 +21,8 @@ import {
 } from '@/features/recipes/data/recipe-suggestion-gateway';
 import { useRecipeSuggestions } from '@/features/recipes/data/use-recipe-suggestions';
 import type { RecipeSuggestionMeal } from '@/features/recipes/domain/recipe-suggestions';
+
+import { selectCookableItems } from '../cookable-items';
 
 const styles = StyleSheet.create((theme) => ({
   root: {
@@ -46,6 +48,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.space.sm,
     borderBottomWidth: theme.borderWidth.base,
     borderBottomColor: theme.border,
+  },
+  expiryBar: {
+    width: 5,
+    alignSelf: 'stretch',
+    borderRadius: theme.radius.xs,
   },
   rowCopy: {
     flex: 1,
@@ -91,14 +98,18 @@ const styles = StyleSheet.create((theme) => ({
   },
 }));
 
-function selectableInventoryItem(item: LocalInventoryItem): boolean {
-  return (
-    item.name.trim().length > 0 &&
-    Number.isFinite(item.quantity) &&
-    item.quantity > 0 &&
-    item.unit.trim().length > 0 &&
-    getExpiryInfo(item.expiry_date, new Date()).bucket !== 'expired'
-  );
+/** MHD-Text der Zeile, gespiegelt vom Vorrats-Screen (heute, morgen, in X Tagen). */
+function expiryCopy(
+  expiry: ExpiryInfo,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  if (expiry.daysLeft === null) return t('dashboard.chefKoch.expiry.none');
+  if (expiry.daysLeft < 0) {
+    return t('dashboard.chefKoch.expiry.expired', { count: Math.abs(expiry.daysLeft) });
+  }
+  if (expiry.daysLeft === 0) return t('dashboard.chefKoch.expiry.today');
+  if (expiry.daysLeft === 1) return t('dashboard.chefKoch.expiry.tomorrow');
+  return t('dashboard.chefKoch.expiry.inDays', { days: expiry.daysLeft });
 }
 
 function errorCopy(error: Error | null, t: (key: string) => string): string {
@@ -163,7 +174,8 @@ export function ChefKochScreen() {
   const suggestion = useRecipeSuggestions();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const selectableItems = useMemo(() => inventory.filter(selectableInventoryItem), [inventory]);
+  const today = new Date();
+  const selectableItems = useMemo(() => selectCookableItems(inventory, today), [inventory, today]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const request = useMemo<RecipeSuggestionGatewayRequest | null>(() => {
     if (activeHouseholdId === null) return null;
@@ -267,20 +279,26 @@ export function ChefKochScreen() {
           }
           renderItem={({ item }) => {
             const selected = selectedSet.has(item.id);
+            const expiry = getExpiryInfo(item.expiry_date, today);
+            const expiryText = expiryCopy(expiry, t);
+            const barTone = EXPIRY_BAR_TONE[expiry.bucket];
+            const barColor = barTone === 'transparent' ? 'transparent' : colors[barTone];
             return (
               <Press
                 accessibilityRole="checkbox"
-                accessibilityLabel={`${item.name}, ${item.quantity} ${item.unit}`}
+                accessibilityLabel={`${item.name}, ${item.quantity} ${item.unit}, ${expiryText}`}
                 accessibilityState={{ checked: selected }}
                 haptic="selection"
                 onPress={() => toggleItem(item.id)}
                 style={styles.row}>
+                {/* MHD-Ampel: gleiche Farben und Grenzen wie der Vorrats-Screen. */}
+                <View style={[styles.expiryBar, { backgroundColor: barColor }]} />
                 <View style={styles.rowCopy}>
                   <Txt variant="body" weight="700">
                     {item.name}
                   </Txt>
                   <Txt variant="caption" tone="secondary">
-                    {`${item.quantity} ${item.unit}`}
+                    {`${item.quantity} ${item.unit} · ${expiryText}`}
                   </Txt>
                 </View>
                 <View style={[styles.checkbox, selected && styles.checkboxSelected]}>

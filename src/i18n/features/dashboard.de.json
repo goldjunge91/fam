@@ -109,7 +109,15 @@
     "retry": "Erneut versuchen",
     "resultTitle": "Vorschläge aus eurem Vorrat",
     "used": "Verwendet: {{items}}",
-    "steps": "Zubereitung"
+    "steps": "Zubereitung",
+    "expiry": {
+      "none": "ohne MHD",
+      "today": "heute",
+      "tomorrow": "morgen",
+      "inDays": "in {{days}} Tagen",
+      "expired_one": "seit gestern abgelaufen",
+      "expired_other": "seit {{count}} Tagen abgelaufen"
+    }
   },
   "gallery": {
     "title": "Karten anpassen",

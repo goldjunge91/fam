@@ -109,7 +109,15 @@
     "retry": "Try again",
     "resultTitle": "Suggestions from your pantry",
     "used": "Uses: {{items}}",
-    "steps": "Preparation"
+    "steps": "Preparation",
+    "expiry": {
+      "none": "no expiry date",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays": "in {{days}} days",
+      "expired_one": "expired since yesterday",
+      "expired_other": "expired for {{count}} days"
+    }
   },
   "gallery": {
     "title": "Customize cards",
