@@ -32,9 +32,29 @@ function adminClient(): SupabaseClient<Database> {
   });
 }
 
-let teardown: (() => Promise<void>) | null = null;
+const HOUSEHOLD_PREFIXES = ['p-memberloss', 'p-export', 'p-acctdelete'] as const;
+
+async function expectNoPrefixedHouseholds(): Promise<void> {
+  const admin = adminClient();
+  for (const prefix of HOUSEHOLD_PREFIXES) {
+    const { count, error } = await admin
+      .from('households')
+      .select('id', { count: 'exact', head: true })
+      .like('name', `Test ${prefix}-%`);
+    if (error) throw error;
+    expect(count ?? 0).toBe(0);
+  }
+}
+
+let teardowns: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const t of teardowns) await t();
+  teardowns = [];
+  await expectNoPrefixedHouseholds();
+});
 afterAll(async () => {
-  await teardown?.();
+  for (const t of teardowns) await t();
+  teardowns = [];
 });
 
 async function sync(device: Device, householdIds: string[]) {
@@ -187,7 +207,7 @@ describe('Task 17.4: Lifecycle- und Export-Integration', () => {
   it('a) Membership Refresh: der Austritt des letzten Mitglieds purgt Household-Scopes lokal', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-memberloss');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');
@@ -240,16 +260,16 @@ describe('Task 17.4: Lifecycle- und Export-Integration', () => {
     expect(await countRows(deviceA.db, 'gamification_household_timezone_versions')).toBe(0);
     expect(await countRows(deviceA.db, 'gamification_personal_contributions')).toBe(0);
     expect(await countRows(deviceA.db, 'gamification_xp_grants')).toBe(0);
-    // Account-Scope bleibt lokal: die Participation-Zeile ist account-owned und
-    // faellt nicht in den Scope-Purge (ihre Server-Zeile folgt der Cascade).
-    expect(await countRows(deviceA.db, 'gamification_household_participation')).toBe(1);
+    // Server-Loeschung entfernt die Participation-Zeile mit deletedHouseholdIds.
+    // Persoenliche Streaks bleiben.
+    expect(await countRows(deviceA.db, 'gamification_household_participation')).toBe(0);
     expect(await countRows(deviceA.db, 'gamification_personal_streaks')).toBe(1);
   }, 600_000);
 
   it('b) Export enthaelt nur eigene private Daten und keine Household Evidence', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-export');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');
@@ -291,7 +311,7 @@ describe('Task 17.4: Lifecycle- und Export-Integration', () => {
   it('c) prepare_account_deletion raeumt Account-Daten mit Zeitversion und Evidence ab', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-acctdelete');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');

@@ -61,10 +61,21 @@ export async function reconcileGamificationProvisional(
 function gamificationPayloadHouseholdId(payloadJson: string): string | null {
   try {
     const payload = JSON.parse(payloadJson) as {
-      args?: { p_household_id?: unknown; p_command?: { householdId?: unknown } };
+      args?: {
+        p_household_id?: unknown;
+        p_scope_type?: unknown;
+        p_scope_id?: unknown;
+        p_command?: { householdId?: unknown };
+      };
     };
-    const householdId = payload.args?.p_household_id ?? payload.args?.p_command?.householdId;
-    return typeof householdId === 'string' ? householdId : null;
+    const args = payload.args;
+    const direct = args?.p_household_id ?? args?.p_command?.householdId;
+    if (typeof direct === 'string') return direct;
+    // set_gamification_timezone traegt die Household-Id nur als p_scope_id.
+    if (args?.p_scope_type === 'household' && typeof args.p_scope_id === 'string') {
+      return args.p_scope_id;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -116,12 +127,81 @@ export async function resetGamificationPersonalMirror(
  * deshalb holt der Pull geloeschte Zeilen nicht zurueck (Review R2).
  * `deletedHouseholdIds` nennt die Haushalte, deren Server-Loeschung die
  * Zeilen wirklich entfernt hat — nur dort folgt der Spiegel.
+ * Die Participation-Zeile folgt nur `deletedHouseholdIds`. Ein reiner
+ * Austritt behaelt sie. Intervalle werden hier nicht geloescht.
  *
- * Opt-out ruft diesen Purge nicht auf. Der Server behaelt die Projektionen
- * bei Disable. Ein lokaler Purge ohne Server-Delete waere dieselbe
- * Cursor-Falle. Tombstones waeren der saubere Weg und bleiben eine eigene
- * Aufgabe.
+ * Disable purgt die Household-Scopes und setzt deren Cursor zurueck
+ * (`purgeDisabledHouseholdMirrors`). Dieser Membership-Purge laeuft dabei
+ * nicht. Tombstones bleiben draussen.
  */
+async function deleteHouseholdScopeMirrors(
+  txn: SqlDatabase,
+  householdIds: readonly string[],
+): Promise<void> {
+  if (householdIds.length === 0) return;
+  const placeholders = householdIds.map(() => '?').join(', ');
+  for (const entity of GAMIFICATION_HOUSEHOLD_SCOPED_ENTITIES) {
+    const meta = metaOf(entity);
+    await txn.runAsync(`delete from ${meta.table} where household_id in (${placeholders})`, [
+      ...householdIds,
+    ]);
+    for (const householdId of householdIds) {
+      await txn.runAsync(`delete from sync_state where entity = ? and scope = ?`, [
+        entity,
+        `household:${householdId}`,
+      ]);
+    }
+  }
+}
+
+/**
+ * Disable-Purge ohne Tombstones. Ein Haushalt ist betroffen, wenn seine
+ * Participation `disabled` ist und das Intervall mit der hoechsten
+ * `start_revision` ein `ended_at` hat. Ein aelteres beendetes Intervall
+ * loest nichts aus, sobald ein hoeheres offenes Intervall steht.
+ *
+ * Geloescht werden nur Household-Scope-Spiegel und die Cursor
+ * `household:<id>`. Contributions, Grants, Participation, Intervalle und
+ * die Outbox bleiben.
+ */
+export async function purgeDisabledHouseholdMirrors(
+  db: SqlDatabase,
+  signal?: AbortSignal,
+): Promise<void> {
+  throwIfSyncAborted(signal);
+  const rows = await db.getAllAsync<{ household_id: string }>(
+    `select distinct p.household_id as household_id
+       from gamification_household_participation p
+      where p.state = 'disabled'
+        and exists (
+          select 1
+            from gamification_household_intervals any_interval
+           where any_interval.household_id = p.household_id
+        )
+        and not exists (
+          select 1
+            from gamification_household_intervals open_latest
+           where open_latest.household_id = p.household_id
+             and open_latest.ended_at is null
+             and open_latest.start_revision = (
+               select max(older.start_revision)
+                 from gamification_household_intervals older
+                where older.household_id = p.household_id
+             )
+        )`,
+  );
+  const householdIds = rows.map((row) => row.household_id);
+  if (householdIds.length === 0) return;
+
+  throwIfSyncAborted(signal);
+  await db.withExclusiveTransactionAsync(
+    async (txn) => {
+      await deleteHouseholdScopeMirrors(txn, householdIds);
+    },
+    { signal },
+  );
+}
+
 export async function purgeGamificationHouseholdScopes(
   db: SqlDatabase,
   removedHouseholdIds: readonly string[],
@@ -131,7 +211,6 @@ export async function purgeGamificationHouseholdScopes(
   if (removedHouseholdIds.length === 0) return;
   throwIfSyncAborted(signal);
 
-  const placeholders = removedHouseholdIds.map(() => '?').join(', ');
   const deletedPlaceholders = deletedHouseholdIds.map(() => '?').join(', ');
   const stoppedOutboxIds: number[] = [];
 
@@ -153,19 +232,13 @@ export async function purgeGamificationHouseholdScopes(
             where household_id in (${deletedPlaceholders})`,
           [...deletedHouseholdIds],
         );
+        await txn.runAsync(
+          `delete from gamification_household_participation
+            where household_id in (${deletedPlaceholders})`,
+          [...deletedHouseholdIds],
+        );
       }
-      for (const entity of GAMIFICATION_HOUSEHOLD_SCOPED_ENTITIES) {
-        const meta = metaOf(entity);
-        await txn.runAsync(`delete from ${meta.table} where household_id in (${placeholders})`, [
-          ...removedHouseholdIds,
-        ]);
-        for (const householdId of removedHouseholdIds) {
-          await txn.runAsync(`delete from sync_state where entity = ? and scope = ?`, [
-            entity,
-            `household:${householdId}`,
-          ]);
-        }
-      }
+      await deleteHouseholdScopeMirrors(txn, removedHouseholdIds);
 
       const pending = await txn.getAllAsync<{ id: number; entity: string; payload: string }>(
         `select id, entity, payload from outbox

@@ -13,9 +13,14 @@ import { syncHousehold } from '@/lib/sync/remote-sync-engine';
 import { createServerClock } from '@/lib/sync/server-clock';
 import { assertLocalSupabase, type Device, setupTwoDevices } from '../../../test/setup-two-devices';
 
-let teardown: (() => Promise<void>) | null = null;
+let teardowns: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const t of teardowns) await t();
+  teardowns = [];
+});
 afterAll(async () => {
-  await teardown?.();
+  for (const t of teardowns) await t();
+  teardowns = [];
 });
 
 async function sync(device: Device, householdId: string) {
@@ -37,7 +42,7 @@ describe('Grok-Review #1: Server-Deletes leeren den lokalen Spiegel', () => {
   it('Personal Reset und Household-Loeschung konvergieren lokal', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-lifecycle');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, deviceB, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');

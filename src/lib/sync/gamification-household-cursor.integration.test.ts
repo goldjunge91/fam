@@ -9,14 +9,43 @@
  * eines Haushalts muss per Sync auf Geraet B ankommen (state, Revision,
  * ended_at), ohne dass Geraet A synchronisiert.
  */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
 import { pullHousehold } from '@/lib/sync/pull';
 import { syncHousehold } from '@/lib/sync/remote-sync-engine';
 import { createServerClock } from '@/lib/sync/server-clock';
 import { assertLocalSupabase, type Device, setupTwoDevices } from '../../../test/setup-two-devices';
 
-let teardown: (() => Promise<void>) | null = null;
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY ?? '';
+function adminClient(): SupabaseClient<Database> {
+  return createClient<Database>(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '', SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+const HOUSEHOLD_PREFIXES = ['p-cursor', 'p-endedat'] as const;
+
+async function expectNoPrefixedHouseholds(): Promise<void> {
+  const admin = adminClient();
+  for (const prefix of HOUSEHOLD_PREFIXES) {
+    const { count, error } = await admin
+      .from('households')
+      .select('id', { count: 'exact', head: true })
+      .like('name', `Test ${prefix}-%`);
+    if (error) throw error;
+    expect(count ?? 0).toBe(0);
+  }
+}
+
+let teardowns: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const t of teardowns) await t();
+  teardowns = [];
+  await expectNoPrefixedHouseholds();
+});
 afterAll(async () => {
-  await teardown?.();
+  for (const t of teardowns) await t();
+  teardowns = [];
 });
 
 async function sync(device: Device, householdIds: string[]) {
@@ -94,7 +123,7 @@ describe('fam-6prn: Household-Cursor und ended_at auf dem zweiten Geraet', () =>
   it('B-scoped Pull nach hoeherer Revision von A laesst A unberuehrt und konvergiert B', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-cursor');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, householdId: householdA } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');
@@ -164,7 +193,7 @@ describe('fam-6prn: Household-Cursor und ended_at auf dem zweiten Geraet', () =>
   it('ended_at einer beendeten Household-Participation kommt auf Geraet B an', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p-endedat');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, deviceB, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');

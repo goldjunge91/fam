@@ -15,9 +15,14 @@ import { assertLocalSupabase, type Device, setupTwoDevices } from '../../../test
 
 const ITERATION_COUNT = 100;
 
-let teardown: (() => Promise<void>) | null = null;
+let teardowns: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const t of teardowns) await t();
+  teardowns = [];
+});
 afterAll(async () => {
-  await teardown?.();
+  for (const t of teardowns) await t();
+  teardowns = [];
 });
 
 async function sync(device: Device, householdId: string) {
@@ -40,7 +45,7 @@ describe('Property 18: Local-first-Operationen konvergieren', () => {
   it('konvergiert 100 Mutationen auf zwei Geraeten zum selben Projektionsstand', async () => {
     assertLocalSupabase();
     const setup = await setupTwoDevices('p18');
-    teardown = setup.teardown;
+    teardowns.push(setup.teardown);
     const { deviceA, deviceB, householdId } = setup;
     const user = (await deviceA.client.auth.getUser()).data.user;
     if (!user) throw new Error('Kein Test-Nutzer');

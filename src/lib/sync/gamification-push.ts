@@ -25,7 +25,8 @@ export type GamificationRpcName =
   | 'apply_shopping_run'
   | 'set_meal_plan_completion'
   | 'publish_recipe'
-  | 'save_private_meal_log';
+  | 'save_private_meal_log'
+  | 'set_gamification_timezone';
 
 export type GamificationCommandPayload = {
   readonly operationId: string;
@@ -404,7 +405,9 @@ export async function applyGamificationPush(
           sourceIds: entry.sourceIds,
           error: error.message,
         },
-        stop: false,
+        // Eine abgelehnte Zeitzone stoppt den Flush. Sonst laeuft der
+        // Enable im selben Lauf weiter und trifft timezone_required.
+        stop: payload.rpc === 'set_gamification_timezone',
       };
     }
     throw error;

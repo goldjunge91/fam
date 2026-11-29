@@ -9,11 +9,11 @@ import {
   gamificationHouseholdParticipationQueryKey,
   gamificationParticipationQueryKey,
 } from '@/features/gamification/domain/query-keys';
-import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { getDatabase } from '@/lib/db/local-client';
 import {
   enqueueGamificationCommand,
   enqueueGamificationParticipation,
+  enqueueGamificationTimezoneIfNeeded,
   enqueueLegacyMigrationDecision,
 } from '@/lib/sync/gamification-outbox';
 
@@ -26,46 +26,6 @@ import {
 type ParticipationTarget =
   | { readonly scope: 'personal' }
   | { readonly scope: 'household'; readonly householdId: string };
-
-async function ensureAccountTimezone(accountId: string): Promise<void> {
-  const db = await getDatabase();
-  const existing = await db.getFirstAsync<{ id: string }>(
-    `select id from gamification_account_timezone_versions where owner_account_id = ? limit 1`,
-    [accountId],
-  );
-  if (existing !== null) return;
-
-  const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!deviceTimezone) {
-    throw new Error('Keine Zeitzone verfügbar.');
-  }
-  const { error } = await getSupabase().rpc('set_gamification_timezone', {
-    p_scope_type: 'account',
-    p_scope_id: accountId,
-    p_timezone_name: deviceTimezone,
-  });
-  if (error) throw new Error(error.message);
-}
-
-async function ensureHouseholdTimezone(householdId: string): Promise<void> {
-  const db = await getDatabase();
-  const existing = await db.getFirstAsync<{ id: string }>(
-    `select id from gamification_household_timezone_versions where household_id = ? limit 1`,
-    [householdId],
-  );
-  if (existing !== null) return;
-
-  const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!deviceTimezone) {
-    throw new Error('Keine Zeitzone verfügbar.');
-  }
-  const { error } = await getSupabase().rpc('set_gamification_timezone', {
-    p_scope_type: 'household',
-    p_scope_id: householdId,
-    p_timezone_name: deviceTimezone,
-  });
-  if (error) throw new Error(error.message);
-}
 
 export function useGamificationParticipationCommands(accountId: string | undefined) {
   const queryClient = useQueryClient();
@@ -90,11 +50,12 @@ export function useGamificationParticipationCommands(accountId: string | undefin
       if (!accountId) throw new Error('Kein aktiver Account.');
       const db = await getDatabase();
       if (input.action === 'enable') {
-        if (input.target.scope === 'personal') {
-          await ensureAccountTimezone(accountId);
-        } else {
-          await ensureHouseholdTimezone(input.target.householdId);
-        }
+        await enqueueGamificationTimezoneIfNeeded(db, {
+          scopeType: input.target.scope === 'personal' ? 'account' : 'household',
+          scopeId: input.target.scope === 'personal' ? accountId : input.target.householdId,
+          timezoneName: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          operationId: Crypto.randomUUID(),
+        });
       }
       await enqueueGamificationParticipation(db, {
         accountId,

@@ -68,6 +68,82 @@ export async function enqueueGamificationCommand(
   await enqueueMutationsInExclusiveTransaction(db, async () => [mutation]);
 }
 
+export type EnqueueGamificationTimezoneInput = {
+  readonly scopeType: 'account' | 'household';
+  readonly scopeId: string;
+  readonly timezoneName: string;
+  readonly operationId: string;
+};
+
+function timezoneScopeIdOf(payload: string): string | null {
+  const parsed: unknown = JSON.parse(payload);
+  if (parsed === null || typeof parsed !== 'object') return null;
+  const record = parsed as Record<string, unknown>;
+  if (record.rpc !== 'set_gamification_timezone') return null;
+  const args = record.args;
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) return null;
+  const scopeId = (args as Record<string, unknown>).p_scope_id;
+  return typeof scopeId === 'string' ? scopeId : null;
+}
+
+/**
+ * Zeitzone vor dem Participation-Enable.
+ * Leerer Name wirft, bevor etwas in die Outbox geht.
+ * Eine lokale Versionszeile oder ein offener Command derselben Scope-Id:
+ * kein zweiter Eintrag. Die Tabelle ist append-only, deshalb keine
+ * provisorische Zeile.
+ */
+export async function enqueueGamificationTimezoneIfNeeded(
+  db: SqlDatabase,
+  input: EnqueueGamificationTimezoneInput,
+): Promise<void> {
+  if (input.timezoneName === '') {
+    throw new Error('Keine Zeitzone verfügbar.');
+  }
+
+  const entity: Entity =
+    input.scopeType === 'account'
+      ? 'gamification_account_timezone_versions'
+      : 'gamification_household_timezone_versions';
+
+  await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+    const existing =
+      input.scopeType === 'account'
+        ? await txn.getFirstAsync<{ id: string }>(
+            `select id from gamification_account_timezone_versions
+              where owner_account_id = ?
+              limit 1`,
+            [input.scopeId],
+          )
+        : await txn.getFirstAsync<{ id: string }>(
+            `select id from gamification_household_timezone_versions
+              where household_id = ?
+              limit 1`,
+            [input.scopeId],
+          );
+    if (existing !== null) return [];
+
+    const pending = await txn.getAllAsync<{ payload: string }>(
+      `select payload from outbox where op = 'gamification_command'`,
+    );
+    if (pending.some((row) => timezoneScopeIdOf(row.payload) === input.scopeId)) return [];
+
+    return [
+      gamificationCommandMutation({
+        operationId: input.operationId,
+        rpc: 'set_gamification_timezone',
+        args: {
+          p_scope_type: input.scopeType,
+          p_scope_id: input.scopeId,
+          p_timezone_name: input.timezoneName,
+        },
+        entity,
+        entityId: input.scopeId,
+      }),
+    ];
+  });
+}
+
 // ------------------------------------------------------------ Participation
 
 export type GamificationParticipationScope = 'personal' | { readonly householdId: string };

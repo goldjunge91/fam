@@ -16,7 +16,10 @@ import type { Entity, SqlDatabase, SyncCursorColumn } from '@/lib/db/types';
 import { activeAccountId } from '@/lib/sync/active-account';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import { EPOCH_START } from '@/lib/sync/cursor';
-import { purgeGamificationHouseholdScopes } from '@/lib/sync/gamification-reconcile';
+import {
+  purgeDisabledHouseholdMirrors,
+  purgeGamificationHouseholdScopes,
+} from '@/lib/sync/gamification-reconcile';
 import {
   GAMIFICATION_DEPLOYED_PULL_ENTITIES,
   gamificationCursorScope,
@@ -470,6 +473,11 @@ export async function pullHousehold(deps: {
       );
       outcomes.push(outcome);
       if (outcome.error) break;
+      // Participation und Intervalle stehen vor den Household-Scopes.
+      // Ein Teillauf ohne dieses Entity purgt nicht. Tombstones bleiben draussen.
+      if (entity === 'gamification_household_intervals') {
+        await purgeDisabledHouseholdMirrors(deps.db, deps.signal);
+      }
       await reconcileOrphans(deps.db, deps.supabase, entity, householdIds, deps.signal);
     }
     return outcomes;
