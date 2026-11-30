@@ -300,7 +300,7 @@ export async function sendAssistantMessage(
     if (code === 'ai_credit_limit_exceeded') {
       throw gatewayError('Das monatliche AI-Credit-Limit ist erreicht.');
     }
-    if (code === 'food_rule_snapshot_incomplete' || code === 'food_rule_snapshot_unavailable') {
+    if (code === 'food_rule_snapshot_unavailable') {
       throw gatewayError(
         'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
       );

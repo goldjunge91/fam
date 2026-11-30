@@ -135,7 +135,7 @@ function setup(options: {
 
 const UPDATED_AT = '2026-11-17T10:00:00.000Z';
 
-Deno.test('blocks every food-generating surface when household rule coverage is incomplete', async () => {
+Deno.test('blocks every food-generating surface when the household rule snapshot is unavailable', async () => {
   const requests = [
     {
       skill: 'fam-assistant',
@@ -163,11 +163,11 @@ Deno.test('blocks every food-generating surface when household rule coverage is 
 
   for (const body of requests) {
     const test = setup({
-      snapshots: [{ ok: false, status: 409, error: 'food_rule_snapshot_incomplete' }],
+      snapshots: [{ ok: false, status: 503, error: 'food_rule_snapshot_unavailable' }],
     });
     const response = await test.handler(request(body));
-    assertEquals(response.status, 409);
-    assertEquals(await response.json(), { error: 'food_rule_snapshot_incomplete' });
+    assertEquals(response.status, 503);
+    assertEquals(await response.json(), { error: 'food_rule_snapshot_unavailable' });
     assertEquals(test.providerMessages.length, 0);
     assertEquals(test.getBookings(), 0);
   }

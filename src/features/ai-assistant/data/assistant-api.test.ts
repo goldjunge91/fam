@@ -189,10 +189,6 @@ describe('assistant API', () => {
     ['ai_subscription_required', 'Für den Assistant brauchst du das AI-Abo dieses Haushalts.'],
     ['ai_credit_limit_exceeded', 'Das monatliche AI-Credit-Limit ist erreicht.'],
     [
-      'food_rule_snapshot_incomplete',
-      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
-    ],
-    [
       'food_rule_snapshot_unavailable',
       'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
     ],
@@ -336,9 +332,9 @@ describe('assistant API', () => {
     // die nicht die globale Response-Klasse ist. Der Code darf sich deshalb nur auf
     // die json()-Methode verlassen.
     const fetchResponseLike = {
-      status: 409,
-      statusText: 'Conflict',
-      json: async (): Promise<unknown> => ({ error: 'food_rule_snapshot_incomplete' }),
+      status: 503,
+      statusText: 'Service Unavailable',
+      json: async (): Promise<unknown> => ({ error: 'food_rule_snapshot_unavailable' }),
     };
     expect(fetchResponseLike instanceof Response).toBe(false);
     mockInvoke.mockResolvedValueOnce({

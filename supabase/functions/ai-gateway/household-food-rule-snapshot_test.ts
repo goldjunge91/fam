@@ -100,7 +100,7 @@ Deno.test('keeps the snapshot version stable when database row order changes', a
   assertEquals(first.snapshot.version, second.snapshot.version);
 });
 
-Deno.test('fails closed when any adult or child rule row is missing', async () => {
+Deno.test('treats missing adult and child rule rows as empty rule sets', async () => {
   const adultSource = rawSnapshot();
   const missingAdult = {
     ...adultSource,
@@ -108,33 +108,57 @@ Deno.test('fails closed when any adult or child rule row is missing', async () =
       index === 1 ? { ...subject, rules: null } : subject
     ),
   };
-  const childSource = rawSnapshot();
-  const missingChild = {
-    ...childSource,
-    children: childSource.children.map((subject) => ({ ...subject, rules: null })),
-  };
+  const missingAdultResult = await projectHouseholdFoodRuleSnapshot(
+    HOUSEHOLD_ID,
+    VERSION_KEY,
+    missingAdult,
+  );
 
-  assertEquals(await projectHouseholdFoodRuleSnapshot(HOUSEHOLD_ID, VERSION_KEY, missingAdult), {
-    ok: false,
-    status: 409,
-    error: 'food_rule_snapshot_incomplete',
-  });
-  assertEquals(await projectHouseholdFoodRuleSnapshot(HOUSEHOLD_ID, VERSION_KEY, missingChild), {
-    ok: false,
-    status: 409,
-    error: 'food_rule_snapshot_incomplete',
-  });
+  assertEquals(missingAdultResult.ok, true);
+  if (!missingAdultResult.ok) throw new Error('expected a complete snapshot');
+  // Bob hat keine Zeile: Seine Regeln (milk, lactose) fehlen, der Rest bleibt.
+  assertEquals(missingAdultResult.snapshot.allergyCodes, ['peanuts']);
+  assertEquals(missingAdultResult.snapshot.intoleranceCodes, []);
+  assertEquals(missingAdultResult.snapshot.customAllergies, ['Hafer', 'Johannisbrot']);
+
+  const noRows = rawSnapshot();
+  const withoutAnyRules = {
+    ...noRows,
+    adults: noRows.adults.map((subject) => ({ ...subject, rules: null })),
+    children: noRows.children.map((subject) => ({ ...subject, rules: null })),
+  };
+  const emptyResult = await projectHouseholdFoodRuleSnapshot(
+    HOUSEHOLD_ID,
+    VERSION_KEY,
+    withoutAnyRules,
+  );
+
+  assertEquals(emptyResult.ok, true);
+  if (!emptyResult.ok) throw new Error('expected a complete snapshot');
+  assertEquals(emptyResult.snapshot.allergyCodes, []);
+  assertEquals(emptyResult.snapshot.customAllergies, []);
+  assertEquals(emptyResult.snapshot.intoleranceCodes, []);
+  assertEquals(emptyResult.snapshot.customIntolerances, []);
+  assertEquals(emptyResult.snapshot.dislikedFoods, []);
+
+  // Sobald eine fehlende Zeile angelegt wird, aendert sich die Snapshot-Version.
+  const withRules = await projectHouseholdFoodRuleSnapshot(HOUSEHOLD_ID, VERSION_KEY, noRows);
+  assertEquals(withRules.ok, true);
+  if (!withRules.ok) throw new Error('expected a complete snapshot');
+  assertNotEquals(emptyResult.snapshot.version, withRules.snapshot.version);
 });
 
-Deno.test('fails closed when a child has no current household manager relationship', async () => {
+Deno.test('keeps applying child rules without a current household manager relationship', async () => {
   const raw = rawSnapshot();
   raw.children[0] = { ...raw.children[0], manager_authorized: false };
 
-  assertEquals(await projectHouseholdFoodRuleSnapshot(HOUSEHOLD_ID, VERSION_KEY, raw), {
-    ok: false,
-    status: 409,
-    error: 'food_rule_snapshot_incomplete',
-  });
+  const result = await projectHouseholdFoodRuleSnapshot(HOUSEHOLD_ID, VERSION_KEY, raw);
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected a complete snapshot');
+  assertEquals(result.snapshot.customAllergies, ['Hafer', 'Johannisbrot']);
+  assertEquals(result.snapshot.customIntolerances, ['Histamin']);
+  assertEquals(result.snapshot.dislikedFoods, ['Oliven', 'Pilze']);
 });
 
 Deno.test('rejects a snapshot when the requester is no longer a household member', async () => {
