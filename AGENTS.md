@@ -282,6 +282,14 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 <!-- END BEADS INTEGRATION -->
 
+## Beads-Namensregel (verbindlich, keine Ausnahme)
+
+Jeder Bead, den ein Agent anlegt oder bearbeitet, muss immer den Namen
+dieses Agents tragen, niemals Marcos Namen. Das gilt für alles und jeden:
+alle Agents, alle Workflows, alle Orchestrierungsaktionen, ohne Ausnahme.
+Beim Anlegen `--assignee <agent-name>` setzen, bei jeder Mutation `--actor
+<agent-name>` verwenden. Wer diese Regel vergisst, bekommt eine Strafe.
+
 ## Verbote commands
 
 - 'git reset' darf unter keinen umständen verwendet werden
