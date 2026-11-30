@@ -27,6 +27,7 @@ export const GAMIFICATION_SOURCE_TYPES = [
   'shopping_run_completed',
   'meal_plan_completed',
   'inventory_consumed',
+  'inventory_wasted',
   'recipe_contributed',
   'private_meal_log_saved',
 ] as const;
@@ -52,6 +53,7 @@ const SOURCE_SCOPE_MATRIX_LITERAL = {
   shopping_run_completed: { scopeType: 'household', ownerType: 'household' },
   meal_plan_completed: { scopeType: 'household', ownerType: 'household' },
   inventory_consumed: { scopeType: 'household', ownerType: 'household' },
+  inventory_wasted: { scopeType: 'household', ownerType: 'household' },
   recipe_contributed: { scopeType: 'household', ownerType: 'household' },
   private_meal_log_saved: { scopeType: 'account', ownerType: 'account' },
 } as const satisfies Readonly<Record<GamificationSourceType, GamificationSourceContract>>;

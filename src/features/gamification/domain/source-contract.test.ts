@@ -25,12 +25,13 @@ describe('Gamification source contract', () => {
   } as const;
   const occurredAt = '2026-09-04T10:00:00.000Z';
 
-  it('declares exactly the six allowed source types and their scopes', () => {
+  it('declares the allowed source types and their scopes', () => {
     expect(GAMIFICATION_SOURCE_TYPES).toEqual([
       'cooking_session_completed',
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed',
       'private_meal_log_saved',
     ]);
@@ -39,6 +40,7 @@ describe('Gamification source contract', () => {
       shopping_run_completed: { scopeType: 'household', ownerType: 'household' },
       meal_plan_completed: { scopeType: 'household', ownerType: 'household' },
       inventory_consumed: { scopeType: 'household', ownerType: 'household' },
+      inventory_wasted: { scopeType: 'household', ownerType: 'household' },
       recipe_contributed: { scopeType: 'household', ownerType: 'household' },
       private_meal_log_saved: { scopeType: 'account', ownerType: 'account' },
     });

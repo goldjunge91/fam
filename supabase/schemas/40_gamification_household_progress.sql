@@ -25,6 +25,7 @@ create table if not exists public.gamification_household_outcome_events (
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed'
     )),
   constraint gamification_household_outcome_events_state_check
@@ -217,7 +218,11 @@ begin
       count(*) filter (where event.source_type = 'meal_plan_completed' and event.state = 'active'),
       count(*) filter (where event.source_type = 'inventory_consumed' and event.state = 'active'),
       count(*) filter (where event.source_type = 'recipe_contributed' and event.state = 'active'),
-      count(distinct event.domain_day) filter (where event.state = 'active'),
+      -- Wegwerfen ist keine positive Haushaltsaktivitaet. inventory_wasted
+      -- bleibt im Event-Spiegel, zaehlt aber keinen aktiven Tag.
+      count(distinct event.domain_day) filter (
+        where event.state = 'active' and event.source_type <> 'inventory_wasted'
+      ),
       1
     from public.gamification_household_outcome_events as event
     where event.household_id = p_household_id

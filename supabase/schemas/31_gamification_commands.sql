@@ -410,6 +410,7 @@ begin
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed',
       'private_meal_log_saved'
     ) then

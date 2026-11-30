@@ -48,6 +48,7 @@ describe('Gamification command boundary contract', () => {
       shopping_run_completed: { scopeType: 'household', ownerType: 'household' },
       meal_plan_completed: { scopeType: 'household', ownerType: 'household' },
       inventory_consumed: { scopeType: 'household', ownerType: 'household' },
+      inventory_wasted: { scopeType: 'household', ownerType: 'household' },
       recipe_contributed: { scopeType: 'household', ownerType: 'household' },
       private_meal_log_saved: { scopeType: 'account', ownerType: 'account' },
     });
@@ -56,7 +57,7 @@ describe('Gamification command boundary contract', () => {
     );
   });
 
-  it('enforces the six-source scope matrix before the SQL boundary', () => {
+  it('enforces the source scope matrix before the SQL boundary', () => {
     for (const sourceType of GAMIFICATION_SOURCE_TYPES) {
       const expectedScope = GAMIFICATION_SOURCE_SCOPE_MATRIX[sourceType].scopeType;
       const validScopeId = expectedScope === 'account' ? accountId : householdId;

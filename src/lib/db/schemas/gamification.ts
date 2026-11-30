@@ -18,10 +18,10 @@ import {
 // Actor-Evidence bleibt in den Source-Tabellen (shopping.ts, recipes.ts, tracking.ts).
 
 const ALL_SOURCE_TYPES = sql.raw(
-  `'cooking_session_completed', 'shopping_run_completed', 'meal_plan_completed', 'inventory_consumed', 'recipe_contributed', 'private_meal_log_saved'`,
+  `'cooking_session_completed', 'shopping_run_completed', 'meal_plan_completed', 'inventory_consumed', 'inventory_wasted', 'recipe_contributed', 'private_meal_log_saved'`,
 );
 const HOUSEHOLD_SOURCE_TYPES = sql.raw(
-  `'cooking_session_completed', 'shopping_run_completed', 'meal_plan_completed', 'inventory_consumed', 'recipe_contributed'`,
+  `'cooking_session_completed', 'shopping_run_completed', 'meal_plan_completed', 'inventory_consumed', 'inventory_wasted', 'recipe_contributed'`,
 );
 const ACHIEVEMENT_UNITS = sql.raw(
   `'active_outcomes', 'active_personal_contributions', 'active_meal_logs'`,
