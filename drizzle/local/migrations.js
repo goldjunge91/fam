@@ -40,6 +40,7 @@ import m0036 from './20261124092724_ambiguous_redwing/migration.sql';
 import m0037 from './20261126194704_careful_the_hood/migration.sql';
 import m0038 from './20261127024256_charming_ultimatum/migration.sql';
 import m0039 from './20261127174551_tough_aaron_stack/migration.sql';
+import m0040 from './20261130063722_vengeful_sprite/migration.sql';
 
   export default {
     migrations: {
@@ -82,6 +83,7 @@ import m0039 from './20261127174551_tough_aaron_stack/migration.sql';
 "20261124092724_ambiguous_redwing": m0036,
 "20261126194704_careful_the_hood": m0037,
 "20261127024256_charming_ultimatum": m0038,
-"20261127174551_tough_aaron_stack": m0039
+"20261127174551_tough_aaron_stack": m0039,
+"20261130063722_vengeful_sprite": m0040
 }
   }

@@ -3,6 +3,33 @@
 -- oder other wird ein Household-Outcome. undone oder eine Gegenbuchung
 -- (reversal_of) setzt den Stand auf reversed. Ein zweiter Lauf ohne
 -- Aenderung schreibt nichts neu. occurred_at wird auf Millisekunden gekuerzt.
+-- domain_day folgt der Zeitzonenversion mit effective_at <= occurred_at.
+-- Ohne solche Version entsteht keine Outcome-Zeile.
+
+create table if not exists private.inventory_waste_projection_jobs (
+  household_id uuid primary key references public.households (id) on delete cascade,
+  status text not null default 'pending',
+  attempts integer not null default 0,
+  last_error text,
+  updated_at timestamptz not null default now(),
+  constraint inventory_waste_projection_jobs_status_check
+    check (status in ('pending', 'completed')),
+  constraint inventory_waste_projection_jobs_attempts_check
+    check (attempts >= 0)
+);
+
+alter table private.inventory_waste_projection_jobs enable row level security;
+
+drop policy if exists inventory_waste_projection_jobs_deny
+  on private.inventory_waste_projection_jobs;
+create policy inventory_waste_projection_jobs_deny
+  on private.inventory_waste_projection_jobs
+  for all
+  using (false)
+  with check (false);
+
+revoke all on table private.inventory_waste_projection_jobs
+  from public, anon, authenticated, service_role;
 
 create or replace function private.fold_inventory_waste_sources(p_household_id uuid)
 returns table (active_count integer, reversed_count integer)
@@ -10,9 +37,6 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_timezone text := 'UTC';
-  v_timezone_revision bigint := 1;
 begin
   if p_household_id is null then
     return query select 0, 0;
@@ -22,15 +46,6 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('gamification:inventory_wasted:' || p_household_id::text, 701)
   );
-
-  select timezone_version.timezone_name, timezone_version.timezone_revision
-    into v_timezone, v_timezone_revision
-  from public.gamification_household_timezone_versions as timezone_version
-  where timezone_version.household_id = p_household_id
-  order by timezone_version.effective_at desc, timezone_version.timezone_revision desc
-  limit 1;
-  v_timezone := coalesce(v_timezone, 'UTC');
-  v_timezone_revision := coalesce(v_timezone_revision, 1);
 
   insert into public.gamification_source_outcomes (
     scope_type,
@@ -53,9 +68,9 @@ begin
     'inventory_wasted',
     1,
     waste.id,
-    date_trunc('milliseconds', waste.created_at),
-    (date_trunc('milliseconds', waste.created_at) at time zone v_timezone)::date,
-    v_timezone_revision,
+    waste.occurred_at,
+    (waste.occurred_at at time zone timezone_version.timezone_name)::date,
+    timezone_version.timezone_revision,
     case when waste.undone or waste.reversal_id is not null then 'reversed' else 'active' end,
     1,
     coalesce(waste.reversal_id, waste.id)
@@ -64,7 +79,7 @@ begin
       transaction.id,
       transaction.household_id,
       transaction.actor,
-      transaction.created_at,
+      date_trunc('milliseconds', transaction.created_at) as occurred_at,
       transaction.undone,
       (
         select reversal.id
@@ -79,6 +94,16 @@ begin
       and transaction.type = 'waste'
       and transaction.reason in ('expired', 'spoiled', 'other')
   ) as waste
+  join lateral (
+    select
+      version.timezone_name,
+      version.timezone_revision
+    from public.gamification_household_timezone_versions as version
+    where version.household_id = waste.household_id
+      and version.effective_at <= waste.occurred_at
+    order by version.effective_at desc, version.timezone_revision desc
+    limit 1
+  ) as timezone_version on true
   on conflict (scope_type, scope_id, source_type, source_completion_id) do update
     set state = excluded.state,
         occurred_at = excluded.occurred_at,
@@ -87,11 +112,21 @@ begin
         actor_account_id = excluded.actor_account_id,
         last_operation_id = excluded.last_operation_id,
         source_revision = public.gamification_source_outcomes.source_revision + 1,
-        updated_at = now()
+        updated_at = pg_catalog.now()
     where public.gamification_source_outcomes.state is distinct from excluded.state
-       or public.gamification_source_outcomes.occurred_at is distinct from excluded.occurred_at;
+       or public.gamification_source_outcomes.occurred_at is distinct from excluded.occurred_at
+       or public.gamification_source_outcomes.domain_day is distinct from excluded.domain_day
+       or public.gamification_source_outcomes.timezone_revision is distinct from excluded.timezone_revision;
 
-  perform private.fold_gamification_household_progress(p_household_id);
+  if exists (
+    select 1
+    from public.gamification_source_outcomes as outcome
+    where outcome.scope_type = 'household'
+      and outcome.scope_id = p_household_id
+      and outcome.source_type = 'inventory_wasted'
+  ) then
+    perform private.fold_gamification_household_progress(p_household_id);
+  end if;
 
   return query
   select
@@ -107,15 +142,69 @@ $$;
 revoke all on function private.fold_inventory_waste_sources(uuid)
   from public, anon, authenticated, service_role;
 
+-- Projektionsgrenze: der Fold laeuft in einem Savepoint. Ein Fehler bleibt
+-- im Job stehen und rollt die ausloesende Buchung nicht zurueck.
+create or replace function private.project_inventory_waste_sources(p_household_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_error text;
+begin
+  if p_household_id is null then
+    return;
+  end if;
+
+  begin
+    perform private.fold_inventory_waste_sources(p_household_id);
+    update private.inventory_waste_projection_jobs as job
+    set status = 'completed',
+        last_error = null,
+        updated_at = pg_catalog.now()
+    where job.household_id = p_household_id
+      and job.status is distinct from 'completed';
+  exception when others then
+    v_error := sqlerrm;
+    insert into private.inventory_waste_projection_jobs (
+      household_id, status, attempts, last_error
+    ) values (p_household_id, 'pending', 1, v_error)
+    on conflict (household_id) do update
+      set status = 'pending',
+          attempts = private.inventory_waste_projection_jobs.attempts + 1,
+          last_error = excluded.last_error,
+          updated_at = pg_catalog.now();
+  end;
+end;
+$$;
+
+revoke all on function private.project_inventory_waste_sources(uuid)
+  from public, anon, authenticated, service_role;
+
 create or replace function private.fold_inventory_waste_from_transaction()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_fold boolean;
 begin
-  if new.type = 'waste' or new.reversal_of is not null or new.undone then
-    perform private.fold_inventory_waste_sources(new.household_id);
+  v_fold := new.type = 'waste';
+  if not v_fold and new.reversal_of is not null then
+    select exists (
+      select 1
+      from public.transactions as original
+      where original.id = new.reversal_of
+        and original.household_id = new.household_id
+        and original.type = 'waste'
+    )
+    into v_fold;
+  end if;
+
+  if v_fold then
+    perform private.project_inventory_waste_sources(new.household_id);
   end if;
   return null;
 end;
@@ -131,5 +220,28 @@ create trigger transactions_fold_inventory_waste
   for each row
   execute function private.fold_inventory_waste_from_transaction();
 
+create or replace function private.fold_inventory_waste_from_timezone()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.project_inventory_waste_sources(new.household_id);
+  return null;
+end;
+$$;
+
+revoke all on function private.fold_inventory_waste_from_timezone()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists gamification_household_timezone_fold_inventory_waste
+  on public.gamification_household_timezone_versions;
+create trigger gamification_household_timezone_fold_inventory_waste
+  after insert
+  on public.gamification_household_timezone_versions
+  for each row
+  execute function private.fold_inventory_waste_from_timezone();
+
 comment on function private.fold_inventory_waste_sources(uuid) is
-  'Faltet Waste-Transaktionen eines Haushalts zu inventory_wasted. Reversed zaehlt nicht als aktiv. Kein Client-Grant.';
+  'Faltet Waste-Transaktionen eines Haushalts zu inventory_wasted. Die Zeitzonenversion gilt nur, wenn effective_at <= occurred_at. Reversed zaehlt nicht als aktiv. Kein Client-Grant.';
