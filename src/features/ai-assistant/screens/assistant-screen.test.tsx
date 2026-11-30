@@ -23,6 +23,7 @@ const mockRequestImagePermission = jest.fn();
 const mockLaunchImageLibrary = jest.fn();
 const mockGetDocument = jest.fn();
 const mockEncodeAttachments = jest.fn();
+const mockSaveRecipeImportDraft = jest.fn();
 let mockUserId: string | null = 'user-1';
 let mockHouseholdId: string | null = 'household-1';
 let mockHasAI = true;
@@ -297,6 +298,9 @@ jest.mock('../data/assistant-storage', () => ({
   loadAssistantThreads: (...args: unknown[]) => mockLoadThreads(...args),
   saveAssistantThreads: (...args: unknown[]) => mockSaveThreads(...args),
 }));
+jest.mock('@/features/recipe-import/data/recipe-import-storage', () => ({
+  saveRecipeImportDraft: (...args: unknown[]) => mockSaveRecipeImportDraft(...args),
+}));
 
 const mealPlanProposal = {
   kind: 'meal_plan_proposal.v1' as const,
@@ -346,6 +350,19 @@ const shoppingItemProposal = {
   quantity: 2,
   unit: 'package' as const,
   foodRuleStatus: 'unknown' as const,
+};
+
+const recipeProposal = {
+  kind: 'recipe_proposal.v1' as const,
+  title: 'Tomatenpfanne mit Ei',
+  servings: 2,
+  ingredients: [
+    { name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' as const },
+    { name: 'Ei', quantity: null, unit: null, confidence: 'medium' as const },
+  ],
+  steps: ['Tomaten würfeln.', 'Eier stocken lassen.'],
+  notes: null,
+  warnings: ['Mengen sind geschätzt.'],
 };
 
 function assistantThread(messages: AssistantThread['messages'] = []): AssistantThread {
@@ -405,6 +422,7 @@ describe('AssistantScreen', () => {
     mockRouteParams = {};
     mockLoadThreads.mockImplementation(async () => mockThreads);
     mockSaveThreads.mockResolvedValue(undefined);
+    mockSaveRecipeImportDraft.mockResolvedValue(undefined);
     mockGetCreditStatus.mockResolvedValue({
       creditsUsed: 2,
       creditsRemaining: 8,
@@ -556,6 +574,131 @@ describe('AssistantScreen', () => {
     );
     expect(mockSendMessage).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Was kann ich aus Tomate kochen?')).toBeOnTheScreen();
+  });
+
+  it('öffnet eine Übergabe mit newThread in einem frischen Thread', async () => {
+    mockThreads = [
+      assistantThread([{ id: 'old-1', role: 'user', text: 'Altes Thema', createdAt: 'now' }]),
+    ];
+    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?', newThread: '1' };
+    await renderAssistant();
+
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Was kann ich aus Tomate kochen?',
+          history: [],
+        }),
+      ),
+    );
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[1] as AssistantThread[] | undefined;
+    expect(savedThreads).toHaveLength(2);
+    expect(savedThreads?.[0]?.id).not.toBe('thread-1');
+    expect(savedThreads?.[0]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant']);
+    expect(savedThreads?.[1]?.id).toBe('thread-1');
+    expect(savedThreads?.[1]?.messages).toHaveLength(1);
+  });
+
+  it('führt eine Übergabe ohne newThread im letzten Thread fort', async () => {
+    mockThreads = [
+      assistantThread([{ id: 'old-1', role: 'user', text: 'Altes Thema', createdAt: 'now' }]),
+    ];
+    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?' };
+    await renderAssistant();
+
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Was kann ich aus Tomate kochen?',
+          history: [{ role: 'user', text: 'Altes Thema' }],
+        }),
+      ),
+    );
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[1] as AssistantThread[] | undefined;
+    expect(savedThreads).toHaveLength(1);
+    expect(savedThreads?.[0]?.id).toBe('thread-1');
+    expect(savedThreads?.[0]?.messages.map(({ role }) => role)).toEqual([
+      'user',
+      'user',
+      'assistant',
+    ]);
+  });
+
+  it('übernimmt einen Rezeptentwurf in die Rezept-Import-Strecke', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Ich habe einen Rezeptentwurf vorbereitet.',
+          createdAt: 'now',
+          proposals: [recipeProposal],
+          toolTrace: ['propose_recipe'],
+        },
+      ]),
+    ];
+    await renderAssistant();
+
+    expect(screen.getByText('Tomatenpfanne mit Ei')).toBeOnTheScreen();
+    expect(screen.getByText('2 Portionen')).toBeOnTheScreen();
+    expect(screen.getByText('2 Stück Tomate')).toBeOnTheScreen();
+    expect(screen.getByText('Ei')).toBeOnTheScreen();
+    expect(screen.getByText('Mengen sind geschätzt.')).toBeOnTheScreen();
+    expect(screen.getByText('Rezeptentwurf erstellt')).toBeOnTheScreen();
+
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByRole('button', { name: 'Rezeptentwurf übernehmen: Tomatenpfanne mit Ei' }),
+    );
+
+    await waitFor(() =>
+      expect(mockSaveRecipeImportDraft).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          sourceType: 'text',
+          sourceLabel: 'Assistant-Entwurf',
+          sourceUrl: null,
+          originalText: null,
+          mediaUris: [],
+          method: 'ai',
+          draft: expect.objectContaining({
+            kind: 'recipe_import_draft.v1',
+            title: 'Tomatenpfanne mit Ei',
+            servings: 2,
+            ingredients: [
+              expect.objectContaining({ name: 'Tomate', quantity: 2, unit: 'Stück' }),
+              expect.objectContaining({ name: 'Ei', quantity: null, unit: null }),
+            ],
+            steps: ['Tomaten würfeln.', 'Eier stocken lassen.'],
+            notes: null,
+            warnings: ['Mengen sind geschätzt.'],
+          }),
+        }),
+      ),
+    );
+    const record = mockSaveRecipeImportDraft.mock.calls.at(-1)?.[1] as { id: string };
+    expect(mockRouterPush).toHaveBeenCalledWith({
+      pathname: '/recipe/create',
+      params: { importDraftId: record.id },
+    });
+  });
+
+  it('zeigt die Portionenzahl eines Rezeptentwurfs im Singular an', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Entwurf',
+          createdAt: 'now',
+          proposals: [{ ...recipeProposal, servings: 1 }],
+        },
+      ]),
+    ];
+    await renderAssistant();
+
+    expect(screen.getByText('1 Portion')).toBeOnTheScreen();
+    expect(screen.queryByText('1 Portionen')).toBeNull();
   });
 
   it('adds image and PDF attachments, then can send an attachment without message text', async () => {

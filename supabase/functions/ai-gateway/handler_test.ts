@@ -2038,6 +2038,163 @@ Deno.test('assistant rejects invalid shopping item proposals', async () => {
   }
 });
 
+Deno.test('assistant returns a recipe proposal draft without mutating household data', async () => {
+  const { handler, calls } = setup({
+    providerToolCalls: [{
+      id: 'recipe-call',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        title: 'Tomatenpfanne mit Ei',
+        servings: 2,
+        ingredients: [
+          { name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' },
+          { name: 'Ei', quantity: 2, unit: null, confidence: 'medium' },
+        ],
+        steps: ['Tomaten würfeln und anbraten.', 'Eier darüber verteilen und stocken lassen.'],
+        notes: null,
+        warnings: [],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Ich habe einen Rezeptentwurf für dich vorbereitet.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich aus Tomaten kochen?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.result.proposals, [{
+    kind: 'recipe_proposal.v1',
+    title: 'Tomatenpfanne mit Ei',
+    servings: 2,
+    ingredients: [
+      { name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' },
+      { name: 'Ei', quantity: 2, unit: null, confidence: 'medium' },
+    ],
+    steps: ['Tomaten würfeln und anbraten.', 'Eier darüber verteilen und stocken lassen.'],
+    notes: null,
+    warnings: [],
+  }]);
+  assertEquals(body.result.toolTrace, ['propose_recipe']);
+  assertStringIncludes(calls[0].system, 'propose_recipe');
+});
+
+Deno.test('assistant recipe proposal warns when food rules cannot be fully checked', async () => {
+  const { handler } = setup({
+    context: {
+      ...CONTEXT,
+      foodRules: {
+        allergies: ['Nüsse'],
+        allergyCodes: ['tree_nuts'],
+        intolerances: [],
+        avoidFoods: [],
+        updatedAt: 'rules-v1',
+      },
+    },
+    providerToolCalls: [{
+      id: 'recipe-call-rules',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        title: 'Tomatenpfanne',
+        servings: null,
+        ingredients: [{ name: 'Tomate', quantity: null, unit: null, confidence: 'low' }],
+        steps: ['Alles garen.'],
+        notes: 'Reste verwerten.',
+        warnings: ['Mengen sind geschätzt.'],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Ich habe einen Rezeptentwurf für dich vorbereitet.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich aus Tomaten kochen?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  const proposal = body.result.proposals[0];
+  assertEquals(proposal.kind, 'recipe_proposal.v1');
+  assertEquals(proposal.servings, null);
+  assertEquals(proposal.notes, 'Reste verwerten.');
+  assertEquals(proposal.warnings, [
+    'Mengen sind geschätzt.',
+    'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
+  ]);
+  assertStringIncludes(body.result.text, 'Rezeptentwurf');
+});
+
+Deno.test('assistant rejects invalid recipe proposals', async () => {
+  const validRecipe = {
+    title: 'Tomatenpfanne',
+    servings: 2,
+    ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' }],
+    steps: ['Tomaten garen.'],
+    notes: null,
+    warnings: [],
+  };
+  const invalidArguments = [
+    { ...validRecipe, title: '   ' },
+    { ...validRecipe, title: 'x'.repeat(161) },
+    { ...validRecipe, servings: 0 },
+    { ...validRecipe, servings: 1.5 },
+    { ...validRecipe, ingredients: [] },
+    { ...validRecipe, ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück' }] },
+    {
+      ...validRecipe,
+      ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'sure' }],
+    },
+    {
+      ...validRecipe,
+      ingredients: [{ name: 'Tomate', quantity: '2', unit: 'Stück', confidence: 'high' }],
+    },
+    { ...validRecipe, steps: [] },
+    { ...validRecipe, steps: [''] },
+    { ...validRecipe, notes: 'x'.repeat(2001) },
+    { ...validRecipe, warnings: [''] },
+    { ...validRecipe, extra: true },
+  ];
+  for (const [index, args] of invalidArguments.entries()) {
+    const configured = setup({
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Der Entwurf ist bereit.',
+        suggestions: [],
+      }),
+      providerToolCalls: [{
+        id: `invalid-recipe-${String(index)}`,
+        name: 'propose_recipe',
+        arguments: JSON.stringify(args),
+      }],
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Erstelle ein Rezept.',
+      history: [],
+      includeHouseholdContext: true,
+    }));
+    const body = await response.json();
+    assertEquals(response.status, 200);
+    assertEquals(body.result.proposals, []);
+    assertEquals(body.result.toolTrace, []);
+  }
+});
+
 Deno.test('assistant blocks meal proposals when current allergy coverage is unknown', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,

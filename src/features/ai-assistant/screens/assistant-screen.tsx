@@ -32,8 +32,11 @@ import {
 import { pollHouseholdUntilEntitlementActive } from '@/features/premium/household-entitlement-sync';
 import { usePremium } from '@/features/premium/premium-provider';
 import { syncRevenueCatAiEntitlement } from '@/features/premium/revenuecat-entitlement-sync';
+import { saveRecipeImportDraft } from '@/features/recipe-import/data/recipe-import-storage';
+import type { RecipeImportDraftRecord } from '@/features/recipe-import/types';
 import { RecipePreviewCard } from '@/features/recipes/components/recipe-preview-card';
 import { useRecipeCoverUrl } from '@/features/recipes/data/household-recipe-images';
+import { UNKNOWN_INGREDIENT_MAPPING } from '@/features/recipes/domain/ingredient-mapping';
 import { useAddShoppingItem } from '@/features/shopping-list/hooks/use-shopping-list-mutations';
 import { hasAIEntitlement, restorePurchases } from '@/lib/backend/revenuecat';
 import { getDatabase } from '@/lib/db/local-client';
@@ -85,7 +88,8 @@ type AssistantToolIcon =
   | 'shopping-cart'
   | 'calendar'
   | 'shuffle'
-  | 'plus-circle';
+  | 'plus-circle'
+  | 'book-open';
 
 const ASSISTANT_TOOL_TRACE = {
   search_recipes: { label: 'Rezepte durchsucht', icon: 'search' },
@@ -95,6 +99,7 @@ const ASSISTANT_TOOL_TRACE = {
   suggest_ingredient_swap: { label: 'Zutat geprüft', icon: 'shuffle' },
   propose_shopping_list_item: { label: 'Einkaufsartikel vorgeschlagen', icon: 'plus-circle' },
   propose_shopping_list_items: { label: 'Einkaufsartikel vorgeschlagen', icon: 'plus-circle' },
+  propose_recipe: { label: 'Rezeptentwurf erstellt', icon: 'book-open' },
 } satisfies Record<AssistantToolName, { label: string; icon: AssistantToolIcon }>;
 
 const styles = StyleSheet.create((theme) => ({
@@ -381,6 +386,7 @@ type AssistantRouteParams = {
   pageContextRecipeId?: string | string[];
   pageContextWeekStart?: string | string[];
   initialMessage?: string | string[];
+  newThread?: string | string[];
 };
 
 function firstSearchParam(value: string | string[] | undefined): string | null {
@@ -518,6 +524,14 @@ function formatShoppingProposalItem(
   return `${String(item.quantity)} ${item.quantity === 1 ? unit : unit === 'Packung' ? 'Packungen' : unit} · ${item.name}`;
 }
 
+function formatRecipeProposalIngredient(
+  ingredient: Extract<AssistantProposal, { kind: 'recipe_proposal.v1' }>['ingredients'][number],
+): string {
+  const quantity = ingredient.quantity === null ? '' : `${String(ingredient.quantity)} `;
+  const unit = ingredient.unit === null ? '' : `${ingredient.unit} `;
+  return `${quantity}${unit}${ingredient.name}`;
+}
+
 export function AssistantScreen() {
   const { colors } = useTheme();
   const {
@@ -525,12 +539,17 @@ export function AssistantScreen() {
     pageContextRecipeId,
     pageContextWeekStart,
     initialMessage: initialMessageParam,
+    newThread: newThreadParam,
   } = useAssistantRouteParams();
   const initialPageContext = useMemo(
     () => parseAssistantPageContext({ pageContextKind, pageContextRecipeId, pageContextWeekStart }),
     [pageContextKind, pageContextRecipeId, pageContextWeekStart],
   );
   const initialMessage = firstSearchParam(initialMessageParam);
+  // Übergaben (z. B. aus dem Chef-Koch) öffnen einen frischen Thread statt den
+  // zuletzt aktiven weiterzuschreiben. Normale Assistant-Nutzung ohne den
+  // Parameter führt den letzten Thread wie bisher fort.
+  const handoverStartsNewThread = firstSearchParam(newThreadParam) === '1';
   const { session } = useSession();
   const queryClient = useQueryClient();
   const userId = session?.user.id;
@@ -639,13 +658,14 @@ export function AssistantScreen() {
   // Übergabe aus dem Chef-Koch: eine mitgegebene Nachricht geht genau einmal
   // automatisch an das KI-Modell, sobald Verlauf, Session und KI-Freigabe
   // bereit sind. Der Ref merkt die gesendete Übergabe, damit Rerenders und
-  // wartende Voraussetzungen kein zweites Senden auslösen.
+  // wartende Voraussetzungen kein zweites Senden auslösen. Mit newThread=1
+  // startet die Übergabe in einem frischen Thread.
   // biome-ignore lint/correctness/useExhaustiveDependencies: handleSend darf nur einmal pro Übergabe senden, nicht bei jedem Render.
   useEffect(() => {
     if (!initialMessage || sentInitialMessageRef.current === initialMessage) return;
     if (isLoading || isSending || !userId || !activeHouseholdId || !hasAI) return;
     sentInitialMessageRef.current = initialMessage;
-    void handleSend(initialMessage);
+    void handleSend(initialMessage, { forceNewThread: handoverStartsNewThread });
   }, [initialMessage, isLoading, isSending, userId, activeHouseholdId, hasAI]);
 
   const persistThreads = useCallback(
@@ -804,7 +824,7 @@ export function AssistantScreen() {
     router.push({ pathname: '/recipe/[id]', params: { id: recipe.recipeId } });
   }
 
-  async function handleSend(textOverride?: string) {
+  async function handleSend(textOverride?: string, options?: { forceNewThread?: boolean }) {
     const text = (textOverride ?? message).trim();
     if (
       !userId ||
@@ -838,7 +858,8 @@ export function AssistantScreen() {
     try {
       encodedAttachments = await encodeAssistantAttachments(attachments);
       const timestamp = new Date().toISOString();
-      const currentThread: AssistantThread = activeThread ?? {
+      const baseThread = options?.forceNewThread === true ? null : activeThread;
+      const currentThread: AssistantThread = baseThread ?? {
         id: createLocalId('chat'),
         title: text ? text.slice(0, 54) : 'Anhang',
         model: DEFAULT_AI_MODEL,
@@ -1234,6 +1255,52 @@ export function AssistantScreen() {
     }
   }
 
+  // Übernimmt einen KI-Rezeptentwurf in die bestehende Import-Strecke: Der
+  // Entwurf wird als Import-Draft gespeichert und im Rezept-Formular geöffnet.
+  // Das Speichern ins Rezeptbuch läuft dort mit menschlicher Prüfung.
+  async function applyRecipeProposal(
+    proposal: Extract<AssistantProposal, { kind: 'recipe_proposal.v1' }>,
+    key: string,
+  ) {
+    if (!userId || applyingProposalRef.current) return;
+    applyingProposalRef.current = key;
+    setApplyingProposalId(key);
+    try {
+      const record: RecipeImportDraftRecord = {
+        id: createLocalId('recipe-import'),
+        sourceType: 'text',
+        sourceLabel: 'Assistant-Entwurf',
+        sourceUrl: null,
+        originalText: null,
+        mediaUris: [],
+        method: 'ai',
+        draft: {
+          kind: 'recipe_import_draft.v1',
+          title: proposal.title,
+          servings: proposal.servings,
+          ingredients: proposal.ingredients.map((ingredient) => ({
+            ...ingredient,
+            mapping: { ...UNKNOWN_INGREDIENT_MAPPING },
+          })),
+          steps: proposal.steps,
+          notes: proposal.notes,
+          warnings: proposal.warnings,
+        },
+        createdAt: new Date().toISOString(),
+      };
+      await saveRecipeImportDraft(userId, record);
+      router.push({ pathname: '/recipe/create', params: { importDraftId: record.id } });
+    } catch {
+      Alert.alert(
+        'Entwurf nicht übernommen',
+        'Der Rezeptentwurf konnte nicht gespeichert werden. Bitte versuche es erneut.',
+      );
+    } finally {
+      applyingProposalRef.current = null;
+      setApplyingProposalId(null);
+    }
+  }
+
   function renderProposal(
     proposal: AssistantProposal,
     message: AssistantMessage,
@@ -1382,6 +1449,43 @@ export function AssistantScreen() {
             size="sm"
             loading={applyingProposalId === key}
             title={isApplied ? 'Hinzugefügt' : 'Übernehmen'}
+            style={styles.proposalAction}
+          />
+        </Card>
+      );
+    }
+
+    if (proposal.kind === 'recipe_proposal.v1') {
+      return (
+        <Card key={key} style={styles.proposalCard}>
+          <Txt variant="body" weight="700">
+            {proposal.title}
+          </Txt>
+          {proposal.servings !== null ? (
+            <Txt variant="caption" tone="secondary">
+              {String(proposal.servings)} {proposal.servings === 1 ? 'Portion' : 'Portionen'}
+            </Txt>
+          ) : null}
+          {proposal.ingredients.map((ingredient, ingredientIndex) => (
+            <Txt
+              key={`${formatRecipeProposalIngredient(ingredient)}-${String(ingredientIndex)}`}
+              variant="body">
+              {formatRecipeProposalIngredient(ingredient)}
+            </Txt>
+          ))}
+          {proposal.warnings.map((warning, warningIndex) => (
+            <Txt key={`${warning}-${String(warningIndex)}`} variant="caption" tone="secondary">
+              {warning}
+            </Txt>
+          ))}
+          <Button
+            accessibilityLabel={`Rezeptentwurf übernehmen: ${proposal.title}`}
+            disabled={applyingProposalId !== null}
+            onPress={() => void applyRecipeProposal(proposal, key)}
+            variant="primary"
+            size="sm"
+            loading={applyingProposalId === key}
+            title="Als Rezept übernehmen"
             style={styles.proposalAction}
           />
         </Card>

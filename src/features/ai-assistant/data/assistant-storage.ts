@@ -115,6 +115,45 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
       ['clear', 'unknown'].includes(String(value.foodRuleStatus))
     );
   }
+  if (value.kind === 'recipe_proposal.v1') {
+    return (
+      typeof value.title === 'string' &&
+      value.title.trim().length > 0 &&
+      value.title.length <= 160 &&
+      (value.servings === null ||
+        (typeof value.servings === 'number' &&
+          Number.isInteger(value.servings) &&
+          value.servings > 0)) &&
+      Array.isArray(value.ingredients) &&
+      value.ingredients.length > 0 &&
+      value.ingredients.length <= 60 &&
+      value.ingredients.every(
+        (ingredient) =>
+          isRecord(ingredient) &&
+          Object.keys(ingredient).length === 4 &&
+          typeof ingredient.name === 'string' &&
+          ingredient.name.trim().length > 0 &&
+          ingredient.name.length <= 300 &&
+          (ingredient.quantity === null ||
+            (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity))) &&
+          (ingredient.unit === null ||
+            (typeof ingredient.unit === 'string' &&
+              ingredient.unit.trim().length > 0 &&
+              ingredient.unit.length <= 20)) &&
+          ['high', 'medium', 'low'].includes(String(ingredient.confidence)),
+      ) &&
+      Array.isArray(value.steps) &&
+      value.steps.length > 0 &&
+      value.steps.length <= 40 &&
+      value.steps.every(
+        (step) => typeof step === 'string' && step.trim().length > 0 && step.length <= 2_000,
+      ) &&
+      (value.notes === null || (typeof value.notes === 'string' && value.notes.length <= 2_000)) &&
+      Array.isArray(value.warnings) &&
+      value.warnings.length <= 20 &&
+      value.warnings.every((warning) => typeof warning === 'string')
+    );
+  }
   return (
     value.kind === 'ingredient_swap_proposal.v1' &&
     (typeof value.foodRulesUpdatedAt === 'string' || value.foodRulesUpdatedAt === null) &&
@@ -167,6 +206,7 @@ function isAssistantThread(value: unknown): value is AssistantThread {
                 'suggest_ingredient_swap',
                 'propose_shopping_list_item',
                 'propose_shopping_list_items',
+                'propose_recipe',
               ].includes(String(tool)),
             ))) &&
         (message.appliedProposalIndexes === undefined ||

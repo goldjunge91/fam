@@ -221,7 +221,8 @@ type AssistantToolName =
   | 'propose_meal_plan'
   | 'suggest_ingredient_swap'
   | 'propose_shopping_list_item'
-  | 'propose_shopping_list_items';
+  | 'propose_shopping_list_items'
+  | 'propose_recipe';
 
 export type AssistantRecipeReference = {
   recipeId: string;
@@ -291,6 +292,20 @@ type AssistantProposal =
     quantity: number;
     unit: 'g' | 'kg' | 'ml' | 'l' | 'piece' | 'package' | 'portion';
     foodRuleStatus: 'clear' | 'unknown';
+  }
+  | {
+    kind: 'recipe_proposal.v1';
+    title: string;
+    servings: number | null;
+    ingredients: Array<{
+      name: string;
+      quantity: number | null;
+      unit: string | null;
+      confidence: 'high' | 'medium' | 'low';
+    }>;
+    steps: string[];
+    notes: string | null;
+    warnings: string[];
   };
 
 export type GatewayLot = {
@@ -1136,12 +1151,13 @@ function buildSystemPrompt(
       'Beginne mit einer konkreten Idee statt mit einer Ankündigung oder einer allgemeinen Rückfrage. Wenn die Rezeptsuche leer ist, erfinde nur aus Vorratszutaten mit foodRuleStatus clear eine ausdrücklich nicht gespeicherte Mahlzeit. Nutze unknown nicht. Frage nicht zuerst, welche Zutaten vorhanden sind.',
       'Wenn Vorrat und gespeicherte Rezepte tatsächlich leer sind, gib nur bei foodRules.active false eine konkrete allgemeine Idee. Bei aktiven Regeln ohne clear-Abgleich nenne keine konkrete Zutaten- oder Rezeptempfehlung. Sage knapp, dass kein regelgeprüfter Bestand oder Rezept verfügbar ist, und bitte um konkrete Zutaten oder das Hinzufügen eines Rezepts.',
       'Nutze propose_meal_plan für Wochenpläne und suggest_ingredient_swap für Zutatenwechsel. Wiederhole keine Vorschläge, die ein Werkzeug wegen Lebensmittelregeln abgelehnt hat.',
+      'Nutze propose_recipe, wenn der Nutzer eine Kochidee als neues Rezept übernehmen möchte, etwa bei der Frage, was er aus bestimmten Zutaten kochen kann, und kein gespeichertes oder belegtes Rezept passt. Verwende für den Entwurf nur Zutaten, die im freigegebenen Kontext mit foodRuleStatus clear belegt sind, und bleibe bei Vorratsartikeln innerhalb der verfügbaren Menge. Ein Werkzeugaufruf speichert nichts; der Nutzer prüft den Entwurf vor dem Speichern.',
       'Wenn ein Werkzeug foodRuleStatus als unsupported, unknown oder conflict meldet, erkläre knapp, dass sich der Vorschlag mit den hinterlegten Regeln nicht vollständig prüfen lässt. Nenne oder errate keine privaten Freitextregeln.',
       'Schlage eine Planänderung nur vor, wenn der Nutzer danach fragt oder sie klar zum Anliegen passt. Erfinde keine Rezept-IDs.',
       'Bei Zutatenwechseln nenne den konkreten Ersatz und nur belegte Mengen oder Auswirkungen auf Geschmack und Konsistenz. Erfinde keine Mengen. Behaupte keine Prüfung von Verpackungshinweisen oder Kreuzkontamination.',
       'Nutze propose_shopping_list_item für genau einen ausdrücklich gewünschten Artikel und propose_shopping_list_items für mehrere Artikel. Ein Werkzeugaufruf speichert nichts; behaupte nie, dass ein Artikel übernommen wurde. Bei foodRuleStatus unknown weise darauf hin, dass Freitextartikel nicht zuverlässig mit persönlichen Lebensmittelregeln abgeglichen werden können, und bitte den Nutzer, die Artikel vor dem Kauf zu prüfen.',
       'Nenne niemals technische Feldnamen oder rohe Statuswerte wie foodRuleStatus, clear, unknown, unsupported oder conflict gegenüber dem Nutzer. Übersetze Hinweise in natürliches Deutsch. Bei einem Einkaufsartikel mit foodRuleStatus clear sind keine persönlichen Lebensmittelregeln hinterlegt; behaupte dafür keine Allergenprüfung. Halte die Antwort bei einer Einkaufskartenaktion kurz und sage, dass der Vorschlag erst nach Bestätigung übernommen wird.',
-      'Nenne keine ungespeicherten oder frei erfundenen Alternativrezepte. Verwende nur Rezepte, die im freigegebenen Kontext oder im Suchwerkzeug belegt sind. Wenn kein belegtes Rezept passt, sage das klar.',
+      'Nenne im Antworttext keine ungespeicherten oder frei erfundenen Rezepte. Verwende im Text nur Rezepte, die im freigegebenen Kontext oder im Suchwerkzeug belegt sind. Wenn kein belegtes Rezept passt, sage das klar. Ein neues, noch nicht gespeichertes Rezept lieferst du ausschließlich als Entwurf über das Werkzeug propose_recipe und wiederholst seinen Inhalt nicht im Antworttext.',
       'Der optionale Seitenkontext ist vom Haushaltskontext getrennt. Wenn er vorhanden ist, beziehe dich auf das angezeigte Rezept oder die angezeigte Planwoche; wenn er null ist, erfinde keinen aktuellen Seitenbezug.',
       'Gib ausschließlich gültiges JSON mit genau kind, text und suggestions zurück.',
       'kind muss assistant_reply.v1 sein. text ist eine Antwort, suggestions ist ein Array mit höchstens drei kurzen Folgefragen. Wenn du mehrere Alternativen oder Fragen stellst, gib jede konkrete Frage als eigenen suggestions-Eintrag zurück; verbinde keine zwei Aktionen in einem Eintrag.',
@@ -1464,6 +1480,51 @@ const ASSISTANT_TOOLS: ProviderTool[] = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'propose_recipe',
+      description:
+        'Erstelle einen prüfbaren Entwurf für ein neues, noch nicht gespeichertes Rezept. Es werden keine Daten gespeichert; der Nutzer prüft den Entwurf vor dem Speichern.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', minLength: 1, maxLength: 160 },
+          servings: { type: ['integer', 'null'], minimum: 1 },
+          ingredients: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 60,
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', minLength: 1, maxLength: 300 },
+                quantity: { type: ['number', 'null'] },
+                unit: { type: ['string', 'null'], maxLength: 20 },
+                confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+              },
+              required: ['name', 'quantity', 'unit', 'confidence'],
+              additionalProperties: false,
+            },
+          },
+          steps: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 40,
+            items: { type: 'string', minLength: 1, maxLength: 2000 },
+          },
+          notes: { type: ['string', 'null'], maxLength: 2000 },
+          warnings: {
+            type: 'array',
+            maxItems: 20,
+            items: { type: 'string', minLength: 1 },
+          },
+        },
+        required: ['title', 'servings', 'ingredients', 'steps', 'notes', 'warnings'],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 function validIsoDate(value: unknown): value is string {
@@ -1676,6 +1737,9 @@ function assistantTextForActiveFoodRules(
   if (proposals.some((proposal) => proposal.kind === 'meal_plan_proposal.v1')) {
     return 'Ich habe einen mit den Lebensmittelregeln aller Mitessenden abgeglichenen Wochenplan zur Bestätigung vorbereitet.';
   }
+  if (proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')) {
+    return 'Ich habe einen Rezeptentwurf vorbereitet. Er konnte nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe ihn vor dem Speichern.';
+  }
   if (recipeReferenceCount > 0) {
     return 'Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.';
   }
@@ -1724,7 +1788,12 @@ function runAssistantTool(
 } {
   let args: unknown;
   try {
-    if (call.arguments.length > 4_000) return { result: { error: 'arguments_too_large' } };
+    // Rezeptentwürfe tragen Zutaten und Schritte im Argument und brauchen
+    // ein größeres Budget als die übrigen, schlanken Werkzeugaufrufe.
+    const maxArgumentsLength = call.name === 'propose_recipe' ? 16_000 : 4_000;
+    if (call.arguments.length > maxArgumentsLength) {
+      return { result: { error: 'arguments_too_large' } };
+    }
     args = JSON.parse(call.arguments);
   } catch {
     return { result: { error: 'invalid_arguments' } };
@@ -1998,6 +2067,69 @@ function runAssistantTool(
     return { result: proposal, proposal, toolName: 'suggest_ingredient_swap' };
   }
 
+  if (call.name === 'propose_recipe') {
+    if (
+      Object.keys(args).length !== 6 ||
+      !nonEmptyString(args.title) ||
+      args.title.length > 160 ||
+      !(args.servings === null ||
+        (typeof args.servings === 'number' &&
+          Number.isInteger(args.servings) &&
+          args.servings > 0)) ||
+      !Array.isArray(args.ingredients) ||
+      args.ingredients.length < 1 ||
+      args.ingredients.length > 60 ||
+      !Array.isArray(args.steps) ||
+      args.steps.length < 1 ||
+      args.steps.length > 40 ||
+      !args.steps.every((step) => nonEmptyString(step) && step.length <= 2_000) ||
+      !(args.notes === null ||
+        (typeof args.notes === 'string' && args.notes.length <= 2_000)) ||
+      !Array.isArray(args.warnings) ||
+      args.warnings.length > 20 ||
+      !args.warnings.every((warning) => nonEmptyString(warning))
+    ) return { result: { error: 'invalid_recipe_proposal' } };
+    const ingredients: Extract<AssistantProposal, { kind: 'recipe_proposal.v1' }>['ingredients'] =
+      [];
+    for (const candidate of args.ingredients) {
+      if (
+        !isRecord(candidate) ||
+        Object.keys(candidate).length !== 4 ||
+        !nonEmptyString(candidate.name) ||
+        candidate.name.trim().length > 300 ||
+        !(candidate.quantity === null ||
+          (typeof candidate.quantity === 'number' && Number.isFinite(candidate.quantity))) ||
+        !(candidate.unit === null ||
+          (nonEmptyString(candidate.unit) && candidate.unit.trim().length <= 20)) ||
+        !['high', 'medium', 'low'].includes(String(candidate.confidence))
+      ) return { result: { error: 'invalid_recipe_proposal' } };
+      ingredients.push({
+        name: candidate.name.trim(),
+        quantity: candidate.quantity as number | null,
+        unit: typeof candidate.unit === 'string' ? candidate.unit.trim() : null,
+        confidence: candidate.confidence as 'high' | 'medium' | 'low',
+      });
+    }
+    const rules = context.foodRules ?? EMPTY_FOOD_RULES;
+    const warnings = (args.warnings as string[]).map((warning) => warning.trim());
+    if (hasFoodRules(rules) && warnings.length < 20) {
+      warnings.push(
+        'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
+      );
+    }
+    const proposal: AssistantProposal = {
+      kind: 'recipe_proposal.v1',
+      title: args.title.trim(),
+      servings: args.servings as number | null,
+      ingredients,
+      steps: (args.steps as string[]).map((step) => step.trim()),
+      notes: typeof args.notes === 'string' && args.notes.trim().length > 0
+        ? args.notes.trim()
+        : null,
+      warnings,
+    };
+    return { result: proposal, proposal, toolName: 'propose_recipe' };
+  }
   if (call.name === 'propose_shopping_list_item') {
     const allowedUnits = ['g', 'kg', 'ml', 'l', 'piece', 'package', 'portion'];
     if (
@@ -2892,7 +3024,11 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         })),
       });
       for (const call of toolCalls) {
-        if (!nonEmptyString(call.id) || call.id.length > 128 || call.arguments.length > 4_000) {
+        const maxArgumentsLength = call.name === 'propose_recipe' ? 16_000 : 4_000;
+        if (
+          !nonEmptyString(call.id) || call.id.length > 128 ||
+          call.arguments.length > maxArgumentsLength
+        ) {
           return await refundAndRespond({ error: 'invalid_assistant_tool_call' }, 502);
         }
         const toolResult = runAssistantTool(call, preparedContext);
@@ -2986,10 +3122,15 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
     }
 
     if (parsedRequest.skill === 'fam-assistant') {
-      parsedResult.text = sanitizeUnverifiedRecipeClaims(
-        typeof parsedResult.text === 'string' ? parsedResult.text : '',
-        assistantRecipeReferences.size > 0,
-      );
+      // Ein Rezeptentwurf aus propose_recipe ist der freigegebene Weg für ein
+      // ungespeichertes Rezept; der Text-Sanitizer darf die Begleitantwort dann
+      // nicht als unbelegte Rezeptbehauptung verwerfen.
+      if (!proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')) {
+        parsedResult.text = sanitizeUnverifiedRecipeClaims(
+          typeof parsedResult.text === 'string' ? parsedResult.text : '',
+          assistantRecipeReferences.size > 0,
+        );
+      }
       if (hasFoodRules(preparedContext.foodRules ?? EMPTY_FOOD_RULES)) {
         parsedResult.text = assistantTextForActiveFoodRules(
           assistantRecipeReferences.size,

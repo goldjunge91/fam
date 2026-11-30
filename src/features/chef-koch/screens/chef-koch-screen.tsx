@@ -118,6 +118,8 @@ export function ChefKochScreen() {
 
   // Übergabe an den Chef-Koch-Chat: die Auswahl geht dort sofort als
   // Nutzer-Nachricht an das KI-Modell (Auto-Sende-Param der Assistant-Route).
+  // newThread=1 sorgt dafür, dass jede Übergabe einen frischen Thread öffnet
+  // statt den letzten Assistant-Thread weiterzuschreiben.
   function handOverToChefKoch() {
     if (selectedIds.length === 0) return;
     const itemNames = selectableItems
@@ -125,7 +127,7 @@ export function ChefKochScreen() {
       .map((item) => item.name);
     router.push({
       pathname: '/assistant',
-      params: { initialMessage: buildHandoverMessage(itemNames) },
+      params: { initialMessage: buildHandoverMessage(itemNames), newThread: '1' },
     });
   }
 

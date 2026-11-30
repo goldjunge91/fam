@@ -55,7 +55,16 @@ export type AssistantToolName =
   | 'propose_meal_plan'
   | 'suggest_ingredient_swap'
   | 'propose_shopping_list_item'
-  | 'propose_shopping_list_items';
+  | 'propose_shopping_list_items'
+  | 'propose_recipe';
+
+/** Zutat eines KI-Rezeptentwurfs, dieselbe Payload wie recipe_import_draft.v1. */
+export type AssistantRecipeProposalIngredient = {
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  confidence: 'high' | 'medium' | 'low';
+};
 
 export type AssistantProposalFoodRuleCoverage = {
   status: 'clear';
@@ -113,6 +122,15 @@ export type AssistantProposal =
       quantity: number;
       unit: 'g' | 'kg' | 'ml' | 'l' | 'piece' | 'package' | 'portion';
       foodRuleStatus: 'clear' | 'unknown';
+    }
+  | {
+      kind: 'recipe_proposal.v1';
+      title: string;
+      servings: number | null;
+      ingredients: AssistantRecipeProposalIngredient[];
+      steps: string[];
+      notes: string | null;
+      warnings: string[];
     };
 
 export type AssistantThread = {

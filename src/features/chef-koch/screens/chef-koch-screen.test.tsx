@@ -166,7 +166,7 @@ describe('ChefKochScreen', () => {
 
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/assistant',
-      params: { initialMessage: 'Was kann ich aus Tomate kochen?' },
+      params: { initialMessage: 'Was kann ich aus Tomate kochen?', newThread: '1' },
     });
   });
 
