@@ -4,6 +4,24 @@ Status: Plan zur Maintainer-Freigabe
 Quellen: `docs/intent/challenges.md`, `docs/ideas/challenge-katalog.md`,
 `docs/ideas/challenge-design.md`, `docs/ideas/gamification-ui-richtung.md`
 Aufgabenliste: Beads (Index unten). Erstellt 2026-11-28.
+Baseline: HEAD `625ed6b6` (Branch `feat/gamification-source-contracts`).
+
+## Re-Audit 2026-11-28 (Plan gegen neuen HEAD geprüft)
+
+- Die sieben Alt-Gamification-Beads (9dmn, 2j83, fgbx, gqde, huka, jouk,
+  mgoc) sind geschlossen. Zwei unabhängige Audits (Kimi, Grok) bestätigen
+  die Schließung. Release-Gate-Urteil: „Angenommen mit benannten Risiken".
+- Die Acceptance-Matrix liegt jetzt unter `.kiro/specs/gamification/`
+  (Commit `4c68be43`, Pfade `a7614fb6`). Referenzen dorthin anpassen.
+- Seit Baseline geändert: `use-gamification-commands.ts`
+  (Timezone-Opt-in-Queue), `43_gamification_lifecycle.sql` (Purge
+  disabled household scopes, Orphan-Delete), `03_households.sql`,
+  `completion-feedback.ts`.
+- Kollisionseinschätzung neu: niedrig. Die parallele Gamification-Arbeit
+  ist abgeschlossen und committed. `fam-ukdy` und `fam-a0q1` tragen
+  Warnnotizen (Purge-Logik beachten, vor Abbau diffen).
+- Empfohlene Startreihenfolge bleibt: Quellen und Historie zuerst
+  (`fam-htg7`, `fam-u733`, `fam-sbfx` kollisionsfrei).
 
 ## Ziel und Grenzen
 
