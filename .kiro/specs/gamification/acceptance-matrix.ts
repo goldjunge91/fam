@@ -1,4 +1,4 @@
-import { GAMIFICATION_SOURCE_REVERSE_STATES } from './contracts';
+import { GAMIFICATION_SOURCE_REVERSE_STATES } from '../../../src/features/gamification/domain/contracts';
 
 export const MATRIX_STATUS_VALUES = [
   'implemented',
@@ -618,7 +618,7 @@ const HANDOFFS: readonly HandoffRow[] = [
     designSections: ['§§1', '5', '6', '9', '11-15', '19-21'],
     primaryPaths: [
       absolute('src/features/gamification/domain/contracts.ts'),
-      absolute('src/features/gamification/domain/acceptance-matrix.ts'),
+      absolute('.kiro/specs/gamification/acceptance-matrix.ts'),
       absolute('supabase/schemas/30_gamification.sql'),
     ],
     evidence: {
