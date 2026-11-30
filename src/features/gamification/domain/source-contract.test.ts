@@ -6,9 +6,11 @@ import {
   createLogicalSourceKey,
   createPayloadDigest,
   createSourceReference,
+  foldInventoryConsumedRescue,
   GAMIFICATION_SOURCE_ACTIONS,
   GAMIFICATION_SOURCE_SCOPE_MATRIX,
   GAMIFICATION_SOURCE_TYPES,
+  inventoryConsumedPayload,
   retryGamificationOperation,
   validateParticipationReference,
   validateSourceParticipation,
@@ -269,5 +271,66 @@ describe('Gamification source contract', () => {
     expect(() => assertProjectableOutcome({ ...outcome, sourceType: 'workout_completed' })).toThrow(
       'unsupported_source_type',
     );
+  });
+});
+
+describe('inventory_consumed rescue payload', () => {
+  const expiry = '2026-11-30';
+
+  it('qualifies a consume at most 3 milliseconds-precise UTC days before expiry', () => {
+    expect(
+      foldInventoryConsumedRescue({
+        occurredAt: '2026-11-27T00:00:00.000Z',
+        payload: { expiry_date: expiry },
+      }).rescued,
+    ).toBe(true);
+    expect(
+      foldInventoryConsumedRescue({
+        occurredAt: '2026-11-26T23:59:59.999Z',
+        payload: { expiry_date: expiry },
+      }).rescued,
+    ).toBe(false);
+    expect(
+      foldInventoryConsumedRescue({
+        occurredAt: '2026-11-30T23:59:59.999Z',
+        payload: { expiry_date: expiry },
+      }).rescued,
+    ).toBe(true);
+    expect(
+      foldInventoryConsumedRescue({
+        occurredAt: '2026-12-01T00:00:00.000Z',
+        payload: { expiry_date: expiry },
+      }).rescued,
+    ).toBe(false);
+    expect(
+      foldInventoryConsumedRescue({
+        occurredAt: '2026-11-27T00:00:00.0009Z',
+        payload: { expiry_date: expiry },
+      }).rescued,
+    ).toBe(true);
+  });
+
+  it('treats a payload without a usable expiry date as no rescue and does not throw', () => {
+    const occurredAt = '2026-11-27T00:00:00.000Z';
+    const cases = [
+      {},
+      { expiry_date: null },
+      { expiry_date: '2026-02-31' },
+      { expiry_date: '2026-11-30T00:00:00.000Z' },
+      { note: 'old' },
+      null,
+      [],
+    ];
+
+    for (const payload of cases) {
+      expect(foldInventoryConsumedRescue({ occurredAt, payload })).toEqual({ rescued: false });
+    }
+    expect(
+      foldInventoryConsumedRescue({ occurredAt: 'gestern', payload: { expiry_date: expiry } }),
+    ).toEqual({ rescued: false });
+    expect(inventoryConsumedPayload(null)).toEqual({});
+    expect(inventoryConsumedPayload(undefined)).toEqual({});
+    expect(inventoryConsumedPayload('2026-02-31')).toEqual({});
+    expect(inventoryConsumedPayload(expiry)).toEqual({ expiry_date: expiry });
   });
 });

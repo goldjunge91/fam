@@ -243,6 +243,41 @@ describe('inventory mutation hooks', () => {
     );
   });
 
+  it('emittiert das lokale MHD im Consume-Payload und qualifiziert rescued', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-11-27T00:00:00.000Z'));
+    try {
+      mockGetFirstAsync.mockResolvedValue({
+        quantity: 1_000,
+        product_id: 'product-1',
+        location_id: 'loc-1',
+        deleted_at: null,
+        expiry_date: '2026-11-30',
+      });
+      jest
+        .mocked(Crypto.randomUUID)
+        .mockReturnValueOnce('consume-operation-rescue')
+        .mockReturnValueOnce('consume-source-rescue')
+        .mockReturnValueOnce('consume-transaction-rescue');
+      const { result } = await renderHook(() => useConsumeInventoryItemMutation(), { wrapper });
+
+      await act(async () => {
+        await result.current.mutateAsync({ id: 'item-1', household_id: 'hh-1' });
+      });
+
+      expect(result.current.data?.sourceEvidence).toEqual(
+        expect.objectContaining({
+          sourceType: 'inventory_consumed',
+          payload: { expiry_date: '2026-11-30' },
+          occurredAt: '2026-11-27T00:00:00.000Z',
+          rescued: true,
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('erzeugt bei fehlendem lokalem Bestand weder Outbox noch Evidence', async () => {
     mockGetFirstAsync.mockResolvedValue({
       quantity: 0,

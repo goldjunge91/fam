@@ -451,6 +451,7 @@ export function useConsumeInventoryItemMutation() {
         quantityUnits: number;
         newQuantityUnits: number;
         transactionId: string;
+        expiryDate: string | null;
       } | null = null;
 
       await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
@@ -459,8 +460,9 @@ export function useConsumeInventoryItemMutation() {
           product_id: string | null;
           location_id: string | null;
           deleted_at: number | null;
+          expiry_date: string | null;
         }>(
-          'select quantity, product_id, location_id, deleted_at from fridge_items where id = ? and household_id = ?',
+          'select quantity, product_id, location_id, deleted_at, expiry_date from fridge_items where id = ? and household_id = ?',
           [id, household_id],
         );
         if (!existing || existing.deleted_at !== null || existing.quantity <= 0) return [];
@@ -476,6 +478,7 @@ export function useConsumeInventoryItemMutation() {
           quantityUnits: consumedQuantityUnits,
           newQuantityUnits: existing.quantity - consumedQuantityUnits,
           transactionId,
+          expiryDate: typeof existing.expiry_date === 'string' ? existing.expiry_date : null,
         };
         return [
           createInventoryQuantityMutation({
@@ -520,6 +523,7 @@ export function useConsumeInventoryItemMutation() {
         quantityUnits: number;
         newQuantityUnits: number;
         transactionId: string;
+        expiryDate: string | null;
       };
       const sourceEvidence = createInventoryConsumeEvidence({
         operationId: ids.operationId,
@@ -531,6 +535,8 @@ export function useConsumeInventoryItemMutation() {
         quantity: committedResult.quantityUnits,
         consumeAction: 'consume',
         committed: true,
+        expiryDate: committedResult.expiryDate,
+        occurredAt: now,
       });
       if (!sourceEvidence) throw new Error('Consume-Evidence konnte nicht aktiviert werden.');
 
@@ -1408,6 +1414,7 @@ async function enqueueConsumeRestoration(
   const transactionId = Crypto.randomUUID();
   const now = new Date().toISOString();
   let sourceQuantity: number | undefined;
+  let expiryDate: string | null = null;
 
   await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
     const original = await txn.getFirstAsync<{
@@ -1476,6 +1483,7 @@ async function enqueueConsumeRestoration(
     }
 
     sourceQuantity = original.quantity;
+    expiryDate = typeof item.expiry_date === 'string' ? item.expiry_date : null;
     return [
       createInventoryQuantityRestoreMutation({
         payload: {
@@ -1525,6 +1533,8 @@ async function enqueueConsumeRestoration(
     quantity: sourceQuantity,
     consumeAction: 'redo',
     committed: true,
+    expiryDate,
+    occurredAt: now,
   });
   if (!sourceEvidence) throw new Error('Consume-Redo-Evidence konnte nicht aktiviert werden.');
 

@@ -119,7 +119,8 @@ const SOURCE_DEFINITION_LITERAL = {
     completionIdAuthority: 'client',
     completionIdBasis: 'Consume Operation ID',
     evidenceOwner: 'household',
-    completionEvidence: 'Committed positive consume operation with reason consume.',
+    completionEvidence:
+      'Committed positive consume operation with reason consume. Optional payload expiry_date qualifies a rescue within 3 UTC days. A payload without that date is not a rescue.',
     counteractions: ['reverse', 'restore'],
     excludedTriggers: ['delete', 'waste', 'move', 'open', 'inbound', 'correction'],
   },

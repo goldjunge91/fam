@@ -161,4 +161,44 @@ describe('Inventory-Consume-Vertrag', () => {
     ).toBeNull();
     expect(createInventoryConsumeEvidence({ ...base, consumeOperationId: '   ' })).toBeNull();
   });
+
+  it('traegt expiry_date im Payload und qualifiziert rescued nur bis 3 Tage vor Ablauf', () => {
+    const base = {
+      operationId: 'operation-1',
+      consumeOperationId: 'consume-1',
+      itemId: 'item-1',
+      householdId: 'household-1',
+      type: 'out',
+      reason: 'consume',
+      quantity: 1_000,
+      consumeAction: 'consume' as const,
+      committed: true,
+      occurredAt: '2026-11-27T00:00:00.000Z',
+    };
+
+    expect(createInventoryConsumeEvidence({ ...base, expiryDate: '2026-11-30' })).toEqual(
+      expect.objectContaining({
+        payload: { expiry_date: '2026-11-30' },
+        rescued: true,
+      }),
+    );
+    expect(createInventoryConsumeEvidence({ ...base, expiryDate: '2026-12-04' })).toEqual(
+      expect.objectContaining({
+        payload: { expiry_date: '2026-12-04' },
+        rescued: false,
+      }),
+    );
+    expect(createInventoryConsumeEvidence(base)).toEqual(
+      expect.objectContaining({
+        payload: {},
+        rescued: false,
+      }),
+    );
+    expect(createInventoryConsumeEvidence({ ...base, expiryDate: null })).toEqual(
+      expect.objectContaining({
+        payload: {},
+        rescued: false,
+      }),
+    );
+  });
 });
