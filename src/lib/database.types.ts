@@ -1632,7 +1632,6 @@ export type Database = {
           valid_month: string;
           weekly_average: number;
         };
-        ComputedFields: never;
         Insert: {
           classified_at?: string;
           household_id: string;
@@ -6161,16 +6160,15 @@ export type Database = {
       };
       gamification_household_activity_tiers_v: {
         Row: {
-          classified_at: string;
-          household_id: string;
-          id: string;
-          source_type: string;
-          target: number;
-          tier: string;
-          valid_month: string;
-          weekly_average: number;
+          classified_at: string | null;
+          household_id: string | null;
+          id: string | null;
+          source_type: string | null;
+          target: number | null;
+          tier: string | null;
+          valid_month: string | null;
+          weekly_average: number | null;
         };
-        ComputedFields: never;
         Insert: {
           classified_at?: string | null;
           household_id?: string | null;
