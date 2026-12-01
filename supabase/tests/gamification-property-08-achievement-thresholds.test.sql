@@ -4,8 +4,8 @@
 -- Erwartung: Unlock ab Schwelle, Lock darunter, Reaktivierung desselben
 -- States; unlocked_at bleibt nach dem ersten Unlock stabil (kein wiederholtes
 -- Feedback); die geschlossene Definition-Version 1 wird nicht mutiert.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 select tests.create_user('a1600000-0000-4000-8000-000000000001', 'p8-account@fam.test');

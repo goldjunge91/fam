@@ -4,8 +4,8 @@
 -- Multi-Member-Aggregation. Erwartung: Progress nutzt nur erlaubte Household
 -- Outcomes aus dem opaken Event-Spiegel; private Meal Logs, XP und
 -- Achievements wirken nicht; terminale Snapshots bleiben unveraendert.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 -- Emit-Hilfe: Evidence plus Boundary-Command (gemeinsam mit p9-Muster).

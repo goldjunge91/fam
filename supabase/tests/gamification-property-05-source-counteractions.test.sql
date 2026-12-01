@@ -4,8 +4,8 @@
 -- Reihenfolge. Erwartung: ein fachlicher Vorgang haelt genau eine logische
 -- Reward-Quelle; nie zwei aktive Wirkungen; neue Vorgaenge tragen neue
 -- Completion IDs.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(7);
 
 select tests.create_user('a1300000-0000-4000-8000-000000000001', 'p5-account@fam.test');

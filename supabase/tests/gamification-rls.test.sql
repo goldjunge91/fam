@@ -73,8 +73,8 @@ select ok(
 
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
-  'authenticated sieht die sechs Source-Vertraege'
+  7,
+  'authenticated sieht die sieben Source-Vertraege'
 );
 select is(
   (select count(*)::integer from public.gamification_xp_rules_v),
@@ -235,7 +235,7 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
+  7,
   'eigener Account liest den globalen Source Safe-Pull unveraendert'
 );
 
@@ -251,7 +251,7 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
+  7,
   'fremder Account liest denselben globalen Source Safe-Pull'
 );
 
@@ -292,7 +292,7 @@ select is(
 select tests.authenticate_as('a1000000-0000-4000-8000-000000000013');
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
+  7,
   'Mitglied ohne Participation liest denselben Source Safe-Pull'
 );
 select is(
@@ -310,7 +310,7 @@ where household_id = 'c1000000-0000-4000-8000-000000000001'
 select tests.authenticate_as('a1000000-0000-4000-8000-000000000014');
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
+  7,
   'ehemaliges Mitglied liest allgemeine Definitionen weiter'
 );
 select is(
@@ -326,7 +326,7 @@ select is(
 select tests.authenticate_as('a1000000-0000-4000-8000-000000000015');
 select is(
   (select count(*)::integer from public.gamification_source_definitions_v),
-  6,
+  7,
   'Opt-out-Mitglied liest denselben Source Safe-Pull'
 );
 select is(

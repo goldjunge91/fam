@@ -1,8 +1,8 @@
 -- Fix #2 (Grok-Review): Interval-Close, Command-Promotion und Legacy-Clear
 -- muessen den Sync-Cursor bewegen. Die Guards (append-only) lassen genau
 -- diese Revisionsspruenge zu und bleiben fuer alles andere scharf.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(20);
 
 select tests.create_user('a3100000-0000-4000-8000-000000000001', 'cursor-account@fam.test');

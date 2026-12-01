@@ -1,7 +1,7 @@
 -- fam-htg7: Waste-Fold inventory_wasted zaehlt und wird reversed.
-\ir helpers.sql
-
 begin;
+
+\ir helpers.sql
 select no_plan();
 select tests.as_postgres();
 

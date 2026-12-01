@@ -4,8 +4,8 @@
 -- Erwartung: mehrere qualifizierende Outcomes an einem Account Day erzeugen
 -- genau einen Personal Active Day; Reversal bei verbleibender aktiver Quelle
 -- haelt den Tag, Restoration erzeugt keinen zweiten Day-Key.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(6);
 
 select tests.create_user('a1700000-0000-4000-8000-000000000001', 'p12-account@fam.test');

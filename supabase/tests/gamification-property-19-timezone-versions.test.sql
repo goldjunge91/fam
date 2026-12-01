@@ -6,8 +6,8 @@
 -- aus der Tagesprojektion ausgeschlossen. Die zweite Version wird mit
 -- synthetischem effective_at eingespielt, damit die Epochenfenster nicht von
 -- der Wanduhr abhaengen.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(10);
 
 select tests.create_user('a1900000-0000-4000-8000-000000000001', 'p19-account@fam.test');

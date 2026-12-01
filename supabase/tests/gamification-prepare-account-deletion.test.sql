@@ -1,7 +1,7 @@
 -- Review R1: prepare_account_deletion muss den Solo-Haushalt auch dann
 -- loeschen, wenn Zeitversion und Household-Evidence an der Cascade haengen.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(2);
 
 select tests.as_postgres();

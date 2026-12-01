@@ -4,8 +4,8 @@
 -- innerhalb eines bestaetigten Participation-Intervalls erzeugt ein
 -- bestaetigtes Outcome; Fehler hinterlassen kein Outcome und keinen
 -- Source-Rollback (Evidence bleibt erhalten).
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(10);
 
 select tests.create_user('a1200000-0000-4000-8000-000000000001', 'p4-account@fam.test');

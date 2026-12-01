@@ -1,8 +1,8 @@
 -- fam-hrci: bounded Cooking Source RPC and Evidence contract.
 -- Local SQLite, shared Sync, Query invalidation, and runtime pull remain later gates.
-\ir helpers.sql
-
 begin;
+
+\ir helpers.sql
 select plan(23);
 select tests.as_postgres();
 

@@ -3,8 +3,8 @@
 -- Household-Loeschung und Membership loss. Erwartung: private und
 -- Household-owned Daten folgen ihren eigenen Retention-Regeln; Frozen
 -- Snapshots bleiben unveraendert; append-only Historie bleibt erhalten.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 create or replace function tests.p17_emit(

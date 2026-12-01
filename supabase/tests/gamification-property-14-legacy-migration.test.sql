@@ -5,8 +5,8 @@
 -- Erwartung: die Entscheidung ist einmalig und idempotent, erzeugt keine
 -- historischen Source Outcomes und der Continuity Anchor zaehlt nur bei
 -- aktuellem letzten Datum.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 create temp table p14_results (

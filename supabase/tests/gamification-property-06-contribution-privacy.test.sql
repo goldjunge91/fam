@@ -4,8 +4,8 @@
 -- aus, Household aus, Fremder (C). Erwartung: eine eigene aktive Contribution
 -- existiert nur, wenn beide Participation-Zustaende zum occurred_at aktiv
 -- waren; niemals eine Contribution fuer das andere Mitglied.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 select tests.create_user('a1400000-0000-4000-8000-000000000001', 'p6-member-a@fam.test');

@@ -1,7 +1,7 @@
 -- fam-u733: Rescue-Payload im Verbrauch-Outcome.
-\ir helpers.sql
-
 begin;
+
+\ir helpers.sql
 select no_plan();
 select tests.as_postgres();
 

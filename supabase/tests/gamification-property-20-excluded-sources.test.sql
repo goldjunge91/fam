@@ -5,8 +5,8 @@
 -- Erwartung: kein Source Outcome, kein XP, kein Achievement, kein Challenge-
 -- Progress, kein Streak, kein Household Progress. Cooking und Private Meal
 -- Log mit unterschiedlichen IDs duerfen zwei Outcomes erzeugen.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 select tests.create_user('a2600000-0000-4000-8000-000000000001', 'p20-account@fam.test');

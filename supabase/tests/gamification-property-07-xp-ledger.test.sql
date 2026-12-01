@@ -4,8 +4,8 @@
 -- und Rule Version; Reversal neutralisiert, Restoration reaktiviert dieselbe
 -- Zeile; die XP-Bilanz entspricht den aktiven Grants; Achievements und
 -- Challenges praegen kein XP.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 select tests.create_user('a1500000-0000-4000-8000-000000000001', 'p7-account@fam.test');

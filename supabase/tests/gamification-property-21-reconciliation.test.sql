@@ -4,8 +4,8 @@
 -- Unlocks, aktiven Tage oder Challenge-Beitraege; Rejected Operations,
 -- Reversal-vor-Completion, stale Reversal und Frozen Challenges konvergieren
 -- ohne zusaetzliche Wirkung; Source Domain-Evidence bleibt erhalten.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(9);
 
 select tests.create_user('a2700000-0000-4000-8000-000000000001', 'p21-account@fam.test');

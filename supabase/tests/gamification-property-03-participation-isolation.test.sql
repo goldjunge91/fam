@@ -3,8 +3,8 @@
 -- Schluessel: personal(A), household(A,H1), household(A,H2). Erwartung:
 -- akzeptierte Revisionen oeffnen oder schliessen nur ihr eigenes bestaetigtes
 -- Intervall; ein Household-Opt-out veraendert keinen Personal-Zustand.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 select tests.create_user('a1100000-0000-4000-8000-000000000001', 'p3-account@fam.test');

@@ -3,8 +3,8 @@
 -- Types, verteilt auf zwei Montag-Wochen. Erwartung: je Woche genau ein Count
 -- je Source Type und ein distinct Active-Day-Count ohne Mitgliedzuordnung;
 -- reversed zaehlt nicht, restored genau einmal.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 create or replace function tests.p11_emit(

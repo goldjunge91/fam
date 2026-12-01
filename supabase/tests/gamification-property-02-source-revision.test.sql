@@ -2,8 +2,8 @@
 -- 100 Operationsfolgen fuer jeweils einen Logical Source Key, geliefert in
 -- variabler Geraete- und Ankunftsreihenfolge inklusive Wiederholungen.
 -- Erwartung: jeder Stand zeigt die hoechste serverbestaetigte Source Revision.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 -- Fixture: zwei Geraete (Accounts A und B), ein Household, ein Account-Scope.

@@ -5,8 +5,8 @@
 -- halb-offenen Intervall [start, end); fremde Accounts, Household Aggregate
 -- und Quellen vor dem Start zaehlen nicht; Freeze/Leave/Opt-out/Reset
 -- hinterlassen unveraenderte Snapshots.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(9);
 
 -- Fremder Account (bleibt ueber alle Iterationen gleich).

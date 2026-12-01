@@ -2,8 +2,8 @@
 -- delete_orphaned_household aus. Der Cascade-Delete muss die append-only-
 -- Guards oeffnen (R1-Muster aus prepare_account_deletion) — sonst scheitert
 -- der letzte Austritt mit 55000 an Zeitversion oder Household-Evidence.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(2);
 
 select tests.as_postgres();

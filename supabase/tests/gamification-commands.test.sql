@@ -1,5 +1,12 @@
 -- fam-2j83: focused command-boundary and source-revision evidence.
-\ir helpers.sql
+--
+-- Aufbau: Setup laeuft committet (Autocommit), weil die Admin-Fernsession
+-- Trigger, Sequenz und Aufräumfunktion nur committet sehen kann. Die
+-- Assertionstransaktion beginnt danach. Der Teardown am Dateiende baut
+-- alles committete wieder ab, damit der CI-Check 'Schema-Diff muss leer
+-- sein' kein Test-Doppel sieht (urspruengliche Ursache des roten Jobs).
+drop schema if exists tests cascade;
+create schema tests;
 
 create extension if not exists dblink with schema extensions;
 
@@ -110,9 +117,14 @@ $$;
 -- Admin-Fernsession. CREATE TRIGGER in der Haupttransaktion wuerde die
 -- Job-Tabelle bis zum Rollback sperren und dblink-Fernsessions blockieren.
 -- Der Trigger laesst nur den ersten Completed-Insert zur Test-Evidence
--- scheitern. Der gleiche Block entfernt Restdaten beim naechsten Lauf.
+-- scheitern. Der Block entfernt Restdaten frueherer Laeufe; der Abbau am
+-- Dateiende raeumt die committeten Objekte wieder ab, damit die lokale
+-- Datenbank dem deklarierten Schema entspricht (CI: Schema-Diff muss leer
+-- sein). Die Fernsession braucht ihr eigenes committetes Schema `tests`,
+-- weil sie das uncommittete Schema der Haupttransaktion nicht sieht.
 -- Die Verbindung nutzt supabase_admin, weil nur diese Rolle Trigger pausieren
 -- und Append-only-Restdaten entfernen darf.
+
 select extensions.dblink_connect(
   'gamification_admin',
   pg_catalog.format(
@@ -126,6 +138,7 @@ select extensions.dblink_exec(
     drop trigger if exists tests_fail_first_projection_job on public.gamification_projection_jobs;
     drop function if exists tests.fail_first_projection_job();
     drop sequence if exists tests.gamification_projection_failure_once;
+    create schema if not exists tests;
     create sequence tests.gamification_projection_failure_once;
     create function tests.fail_first_projection_job()
     returns trigger
@@ -150,6 +163,9 @@ select extensions.dblink_exec(
 );
 
 begin;
+
+\ir helpers.sql
+
 select no_plan();
 select tests.as_postgres();
 
@@ -1098,3 +1114,13 @@ select throws_ok(
 
 select * from finish();
 rollback;
+-- Teardown ausserhalb der Testtransaktion: Das Setup hat committete Objekte
+-- angelegt (Schema, Helfer, Admin-Trigger, dblink-Erweiterung). Das Rollback
+-- erreicht sie nicht; ohne diesen Block blieben sie in der lokalen Datenbank
+-- liegen und der CI-Check 'Schema-Diff muss leer sein' fiele auf Testreste
+-- statt auf echte Schema-Drift herein. `drop schema ... cascade` entfernt
+-- Helfer- und Admin-Funktionen samt Sequenz; der explizite Trigger-Drop
+-- laeuert vorweg.
+drop trigger if exists tests_fail_first_projection_job on public.gamification_projection_jobs;
+drop schema if exists tests cascade;
+drop extension if exists dblink;

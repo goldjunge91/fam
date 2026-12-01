@@ -4,8 +4,8 @@
 -- nutzt Monatslimits (max. 2 je Monat) und max. zwei aufeinanderfolgende
 -- Tage, erhoeht weder Current noch Best und praegt kein XP, keine aktiven
 -- Tage und keinen Fortschritt.
-\ir helpers.sql
 begin;
+\ir helpers.sql
 select plan(8);
 
 create temp table p13_results (
