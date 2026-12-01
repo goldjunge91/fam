@@ -27,6 +27,7 @@ export const GAMIFICATION_SOURCE_TYPES = [
   'shopping_run_completed',
   'meal_plan_completed',
   'inventory_consumed',
+  'inventory_wasted',
   'recipe_contributed',
   'private_meal_log_saved',
 ] as const;
@@ -52,6 +53,7 @@ const SOURCE_SCOPE_MATRIX_LITERAL = {
   shopping_run_completed: { scopeType: 'household', ownerType: 'household' },
   meal_plan_completed: { scopeType: 'household', ownerType: 'household' },
   inventory_consumed: { scopeType: 'household', ownerType: 'household' },
+  inventory_wasted: { scopeType: 'household', ownerType: 'household' },
   recipe_contributed: { scopeType: 'household', ownerType: 'household' },
   private_meal_log_saved: { scopeType: 'account', ownerType: 'account' },
 } as const satisfies Readonly<Record<GamificationSourceType, GamificationSourceContract>>;
@@ -717,3 +719,72 @@ export function assertProjectableOutcome(input: unknown): AcceptedOutcome {
 }
 
 export const validateAcceptedOutcome = assertProjectableOutcome;
+
+/** Tage vor dem MHD, in denen ein Verbrauch als Rettung gilt. */
+export const INVENTORY_CONSUMED_RESCUE_WINDOW_DAYS = 3;
+export const INVENTORY_CONSUMED_EXPIRY_PAYLOAD_KEY = 'expiry_date';
+
+const RESCUE_DAY_MS = 86_400_000;
+const RESCUE_OCCURRED_AT_PATTERN = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$/;
+const RESCUE_CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export type InventoryConsumedPayload = {
+  readonly expiry_date?: string;
+};
+
+function rescueMillisecondInstant(value: string): number | null {
+  const match = RESCUE_OCCURRED_AT_PATTERN.exec(value);
+  if (!match) return null;
+  const fraction = (match[2] ?? '').slice(0, 3).padEnd(3, '0');
+  const timestamp = `${match[1]}.${fraction}Z`;
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString() !== timestamp) return null;
+  return parsed.getTime();
+}
+
+function rescueCalendarDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !RESCUE_CALENDAR_DATE_PATTERN.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
+  return value;
+}
+
+function payloadExpiryDate(payload: unknown): string | null {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return null;
+  if (!Object.hasOwn(payload, INVENTORY_CONSUMED_EXPIRY_PAYLOAD_KEY)) return null;
+  return rescueCalendarDate((payload as InventoryConsumedPayload).expiry_date);
+}
+
+/**
+ * Payload eines inventory_consumed-Outcomes.
+ * Ein fehlendes oder ungueltiges MHD wird weggelassen. Das ist keine Rettung
+ * und kein Fehler.
+ */
+export function inventoryConsumedPayload(
+  expiryDate: string | null | undefined,
+): InventoryConsumedPayload {
+  const expiry = rescueCalendarDate(expiryDate);
+  return Object.freeze(expiry === null ? {} : { expiry_date: expiry });
+}
+
+/**
+ * Qualifiziert rescued aus occurredAt und Payload.
+ * Das Fenster ist [MHD minus 3 Tage, naechster UTC-Tag) und millisekundengenau.
+ * Fehlendes Datum, ungueltiges Datum oder ungueltiges occurredAt ergeben
+ * rescued=false und werfen nicht.
+ */
+export function foldInventoryConsumedRescue(input: {
+  readonly occurredAt: unknown;
+  readonly payload: unknown;
+}): { readonly rescued: boolean } {
+  const occurredAt =
+    typeof input.occurredAt === 'string' ? rescueMillisecondInstant(input.occurredAt) : null;
+  const expiry = payloadExpiryDate(input.payload);
+  if (occurredAt === null || expiry === null) return Object.freeze({ rescued: false });
+  const expiryStart = Date.parse(`${expiry}T00:00:00.000Z`);
+  const windowStart = expiryStart - INVENTORY_CONSUMED_RESCUE_WINDOW_DAYS * RESCUE_DAY_MS;
+  const expiryEnd = expiryStart + RESCUE_DAY_MS;
+  return Object.freeze({
+    rescued: occurredAt >= windowStart && occurredAt < expiryEnd,
+  });
+}

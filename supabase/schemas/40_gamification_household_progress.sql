@@ -25,6 +25,7 @@ create table if not exists public.gamification_household_outcome_events (
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed'
     )),
   constraint gamification_household_outcome_events_state_check
@@ -168,17 +169,24 @@ begin
     and outcome.scope_id = p_household_id
     and outcome.state = 'active'
   on conflict (household_id, event_id) do update
-    set state = excluded.state;
+    set state = excluded.state,
+        domain_day = excluded.domain_day
+    where public.gamification_household_outcome_events.state is distinct from excluded.state
+       or public.gamification_household_outcome_events.domain_day is distinct from excluded.domain_day;
 
   update public.gamification_household_outcome_events as event
-  set state = 'reversed'
+  set state = 'reversed',
+      domain_day = outcome.domain_day
   from public.gamification_source_outcomes as outcome
   where outcome.scope_type = 'household'
     and outcome.scope_id = p_household_id
     and outcome.state = 'reversed'
     and event.household_id = outcome.scope_id
     and event.event_id = outcome.id
-    and event.state <> 'reversed';
+    and (
+      event.state <> 'reversed'
+      or event.domain_day is distinct from outcome.domain_day
+    );
 
   -- Wirksame Household-Zeitzone (letzte Version); ohne sie keine Wochen.
   select timezone_version.timezone_name into v_tz
@@ -217,7 +225,11 @@ begin
       count(*) filter (where event.source_type = 'meal_plan_completed' and event.state = 'active'),
       count(*) filter (where event.source_type = 'inventory_consumed' and event.state = 'active'),
       count(*) filter (where event.source_type = 'recipe_contributed' and event.state = 'active'),
-      count(distinct event.domain_day) filter (where event.state = 'active'),
+      -- Wegwerfen ist keine positive Haushaltsaktivitaet. inventory_wasted
+      -- bleibt im Event-Spiegel, zaehlt aber keinen aktiven Tag.
+      count(distinct event.domain_day) filter (
+        where event.state = 'active' and event.source_type <> 'inventory_wasted'
+      ),
       1
     from public.gamification_household_outcome_events as event
     where event.household_id = p_household_id

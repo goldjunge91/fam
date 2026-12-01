@@ -1621,6 +1621,48 @@ export type Database = {
           },
         ];
       };
+      gamification_household_activity_tiers: {
+        Row: {
+          classified_at: string;
+          household_id: string;
+          id: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          classified_at?: string;
+          household_id: string;
+          id?: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        Update: {
+          classified_at?: string;
+          household_id?: string;
+          id?: string;
+          source_type?: string;
+          target?: number;
+          tier?: string;
+          valid_month?: string;
+          weekly_average?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_activity_tiers_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_household_challenge_definitions: {
         Row: {
           allowed_source_types: string[];
@@ -5728,6 +5770,7 @@ export type Database = {
         Row: {
           actor: string | null;
           consume_action: string | null;
+          consume_expiry_date: string | null;
           consume_operation_id: string | null;
           created_at: string;
           fridge_item_id: string | null;
@@ -5750,6 +5793,7 @@ export type Database = {
         Insert: {
           actor?: string | null;
           consume_action?: string | null;
+          consume_expiry_date?: string | null;
           consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
@@ -5772,6 +5816,7 @@ export type Database = {
         Update: {
           actor?: string | null;
           consume_action?: string | null;
+          consume_expiry_date?: string | null;
           consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
@@ -6113,6 +6158,48 @@ export type Database = {
           unit?: string | null;
         };
         Relationships: [];
+      };
+      gamification_household_activity_tiers_v: {
+        Row: {
+          classified_at: string;
+          household_id: string;
+          id: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          classified_at?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          source_type?: string | null;
+          target?: number | null;
+          tier?: string | null;
+          valid_month?: string | null;
+          weekly_average?: number | null;
+        };
+        Update: {
+          classified_at?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          source_type?: string | null;
+          target?: number | null;
+          tier?: string | null;
+          valid_month?: string | null;
+          weekly_average?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_activity_tiers_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       gamification_household_challenge_definitions_v: {
         Row: {
@@ -6515,6 +6602,7 @@ export type Database = {
           p_consume_operation_id: string;
           p_created_at: string;
           p_delta: number;
+          p_expiry_date?: string;
           p_household_id: string;
           p_item_id: string;
           p_operation_id: string;

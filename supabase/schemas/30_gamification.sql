@@ -26,6 +26,7 @@ create table if not exists public.gamification_source_definitions (
     'shopping_run_completed',
     'meal_plan_completed',
     'inventory_consumed',
+    'inventory_wasted',
     'recipe_contributed',
     'private_meal_log_saved'
   )),
@@ -62,6 +63,7 @@ create table if not exists public.gamification_xp_rules (
         'shopping_run_completed',
         'meal_plan_completed',
         'inventory_consumed',
+        'inventory_wasted',
         'recipe_contributed',
         'private_meal_log_saved'
       ]::text[]
@@ -93,6 +95,7 @@ create table if not exists public.gamification_achievement_definitions (
         'shopping_run_completed',
         'meal_plan_completed',
         'inventory_consumed',
+        'inventory_wasted',
         'recipe_contributed',
         'private_meal_log_saved'
       ]::text[]
@@ -130,6 +133,7 @@ create table if not exists public.gamification_private_challenge_definitions (
         'shopping_run_completed',
         'meal_plan_completed',
         'inventory_consumed',
+        'inventory_wasted',
         'recipe_contributed',
         'private_meal_log_saved'
       ]::text[]
@@ -165,6 +169,7 @@ create table if not exists public.gamification_household_challenge_definitions (
         'shopping_run_completed',
         'meal_plan_completed',
         'inventory_consumed',
+        'inventory_wasted',
         'recipe_contributed'
       ]::text[]
     ),

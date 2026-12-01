@@ -27,12 +27,13 @@ describe('Gamification contract matrix', () => {
     sourceCompletionId: 'session-1',
   } as const;
 
-  it('defines exactly six sources with stable scope and completion ownership', () => {
+  it('defines the sources with stable scope and completion ownership', () => {
     expect(GAMIFICATION_SOURCE_DEFINITIONS.map(({ sourceType }) => sourceType)).toEqual([
       'cooking_session_completed',
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed',
       'private_meal_log_saved',
     ]);
@@ -52,7 +53,7 @@ describe('Gamification contract matrix', () => {
         }),
       ]),
     );
-    expect(GAMIFICATION_SOURCE_DEFINITIONS).toHaveLength(6);
+    expect(GAMIFICATION_SOURCE_DEFINITIONS).toHaveLength(7);
   });
 
   it('keeps definitions and projections closed over the canonical source tuple', () => {
@@ -167,7 +168,6 @@ describe('Gamification contract matrix', () => {
         'food_entry_row',
         'shopping_history',
         'inventory_delete',
-        'inventory_waste',
         'inventory_move',
         'inventory_correction',
         'historical_reconstruction',

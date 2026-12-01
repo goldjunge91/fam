@@ -1,3 +1,8 @@
+import {
+  foldInventoryConsumedRescue,
+  type InventoryConsumedPayload,
+  inventoryConsumedPayload,
+} from '@/features/gamification/domain/source-contract';
 import { isPositiveIntegerThousandths } from '@/lib/inventory-quantity';
 
 export const INVENTORY_CONSUME_REASON = 'consume' as const;
@@ -34,6 +39,8 @@ export type InventoryConsumeEvidenceInput = InventoryConsumeCompletionInput & {
   readonly operationId: string | null;
   readonly itemId: string;
   readonly householdId: string;
+  readonly expiryDate?: string | null;
+  readonly occurredAt?: string | null;
 };
 
 export type InventoryConsumeEvidence = {
@@ -44,6 +51,9 @@ export type InventoryConsumeEvidence = {
   readonly householdId: string;
   readonly quantity: number;
   readonly sourceAction: InventoryConsumeSourceAction;
+  readonly occurredAt: string | null;
+  readonly payload: InventoryConsumedPayload;
+  readonly rescued: boolean;
 };
 
 function requireId(value: string | null | undefined, label: string): string {
@@ -92,6 +102,8 @@ export function createInventoryConsumeEvidence(
   if (!isInventoryConsumeCompletion(input)) return null;
   if (input.operationId?.trim() === input.consumeOperationId?.trim()) return null;
   const consumeAction = input.consumeAction as Extract<InventoryConsumeAction, 'consume' | 'redo'>;
+  const payload = inventoryConsumedPayload(input.expiryDate);
+  const occurredAt = typeof input.occurredAt === 'string' ? input.occurredAt : null;
   return Object.freeze({
     sourceType: 'inventory_consumed' as const,
     sourceCompletionId: requireId(input.consumeOperationId as string, 'Consume Operation ID'),
@@ -100,6 +112,9 @@ export function createInventoryConsumeEvidence(
     householdId: requireId(input.householdId, 'Household-ID'),
     quantity: input.quantity as number,
     sourceAction: sourceActionForConsumeAction(consumeAction),
+    occurredAt,
+    payload,
+    rescued: foldInventoryConsumedRescue({ occurredAt, payload }).rescued,
   });
 }
 

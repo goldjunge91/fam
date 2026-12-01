@@ -991,7 +991,8 @@ values
   ('10000000-0000-4000-8000-000000000003', 'meal_plan_completed', 'household', 1, 'server_uuid'),
   ('10000000-0000-4000-8000-000000000004', 'inventory_consumed', 'household', 1, 'client_uuid'),
   ('10000000-0000-4000-8000-000000000005', 'recipe_contributed', 'household', 1, 'client_uuid'),
-  ('10000000-0000-4000-8000-000000000006', 'private_meal_log_saved', 'account', 1, 'client_uuid')
+  ('10000000-0000-4000-8000-000000000006', 'private_meal_log_saved', 'account', 1, 'client_uuid'),
+  ('10000000-0000-4000-8000-000000000007', 'inventory_wasted', 'household', 1, 'client_uuid')
 on conflict (source_type, version) do nothing;
 
 insert into public.gamification_xp_rules

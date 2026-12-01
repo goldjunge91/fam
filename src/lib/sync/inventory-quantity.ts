@@ -17,6 +17,7 @@ export type InventoryQuantityAdjustmentPayload = {
   reason?: 'consume' | null;
   consume_operation_id?: string | null;
   consume_action?: 'consume' | 'redo' | null;
+  expiry_date?: string | null;
 };
 
 export type InventoryQuantityDeletePayload = {
@@ -112,6 +113,17 @@ function parseConsumeAction(
   return value;
 }
 
+/** Fehlendes oder unbrauchbares MHD ist keine Rettung und kein Fehler. */
+function optionalConsumeExpiryDate(payload: Record<string, unknown>): string | null | undefined {
+  if (!Object.hasOwn(payload, 'expiry_date')) return undefined;
+  const value = payload.expiry_date;
+  if (typeof value !== 'string') return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
+  return value;
+}
+
 /** Validiert den persistierten Delta-Umschlag vor dem Netzwerkzugriff. */
 export function parseInventoryQuantityPayload(
   payload: Record<string, unknown>,
@@ -150,6 +162,7 @@ export function parseInventoryQuantityPayload(
     ...(reason === undefined ? {} : { reason }),
     ...(consumeOperationId === undefined ? {} : { consume_operation_id: consumeOperationId }),
     ...(consumeAction === undefined ? {} : { consume_action: consumeAction }),
+    ...(reason === 'consume' ? { expiry_date: optionalConsumeExpiryDate(payload) ?? null } : {}),
   };
 }
 
@@ -711,12 +724,18 @@ export function createInventoryMergeUndoMutation(args: {
 
 export type InventoryMoveTransaction = Omit<
   Database['public']['Tables']['transactions']['Row'],
-  'operation_id' | 'reversal_of' | 'sync_sequence' | 'origin_item_id' | 'origin_quantity'
+  | 'operation_id'
+  | 'reversal_of'
+  | 'sync_sequence'
+  | 'origin_item_id'
+  | 'origin_quantity'
+  | 'consume_expiry_date'
 > & {
   operation_id: string | null;
   reversal_of?: string | null;
   origin_item_id?: string | null;
   origin_quantity?: number | null;
+  consume_expiry_date?: string | null;
 };
 
 export type InventoryMovePayload = {

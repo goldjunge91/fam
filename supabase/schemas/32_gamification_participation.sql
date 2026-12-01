@@ -87,6 +87,7 @@ create table if not exists public.gamification_household_evidence (
       'shopping_run_completed',
       'meal_plan_completed',
       'inventory_consumed',
+      'inventory_wasted',
       'recipe_contributed'
     )),
   constraint gamification_household_evidence_sync_revision_check

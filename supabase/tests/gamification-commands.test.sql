@@ -165,8 +165,8 @@ select is(
     from public.gamification_source_definitions
     where version = 1
   ),
-  'cooking_session_completed:household,inventory_consumed:household,meal_plan_completed:household,private_meal_log_saved:account,recipe_contributed:household,shopping_run_completed:household',
-  'SQL seed contract uses the six TypeScript source scopes'
+  'cooking_session_completed:household,inventory_consumed:household,inventory_wasted:household,meal_plan_completed:household,private_meal_log_saved:account,recipe_contributed:household,shopping_run_completed:household',
+  'SQL seed contract uses the TypeScript source scopes'
 );
 select throws_ok(
   $$ select public.apply_gamification_command(

@@ -317,6 +317,7 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
                 location_id: locationId,
                 reason: null,
                 previous_expiry_date: null,
+                consume_expiry_date: null,
                 notes: null,
                 consume_action: null,
                 consume_operation_id: null,

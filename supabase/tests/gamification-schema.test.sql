@@ -152,8 +152,8 @@ select set_eq(
 
 select is(
   (select count(*)::integer from public.gamification_source_definitions),
-  6,
-  'der Seed enthaelt genau sechs erlaubte Source-Vertraege'
+  7,
+  'der Seed enthaelt genau sieben erlaubte Source-Vertraege'
 );
 select set_eq(
   $$ select source_type || '|' || scope_type || '|' || version::text || '|' || completion_id_kind
@@ -163,6 +163,7 @@ select set_eq(
     ('shopping_run_completed|household|1|client_uuid'),
     ('meal_plan_completed|household|1|server_uuid'),
     ('inventory_consumed|household|1|client_uuid'),
+    ('inventory_wasted|household|1|client_uuid'),
     ('recipe_contributed|household|1|client_uuid'),
     ('private_meal_log_saved|account|1|client_uuid') $$,
   'Source-Seed entspricht der freigegebenen Scope-Matrix'
