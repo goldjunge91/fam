@@ -72,6 +72,7 @@ export const transactions = sqliteTable(
     locationId: text('location_id'),
     reason: text('reason'),
     previousExpiryDate: text('previous_expiry_date'),
+    consumeExpiryDate: text('consume_expiry_date'),
     originItemId: text('origin_item_id'),
     originQuantity: integer('origin_quantity'),
     notes: text('notes'),
@@ -118,6 +119,10 @@ export const transactions = sqliteTable(
     check(
       'transactions_previous_expiry_only_for_open',
       sql`${table.previousExpiryDate} is null or ${table.type} = 'open'`,
+    ),
+    check(
+      'transactions_consume_expiry_only_for_consume',
+      sql`${table.consumeExpiryDate} is null or ${table.consumeAction} = 'consume'`,
     ),
     check(
       'transactions_operation_id_move_type',

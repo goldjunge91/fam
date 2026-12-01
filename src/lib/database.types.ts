@@ -5728,6 +5728,7 @@ export type Database = {
         Row: {
           actor: string | null;
           consume_action: string | null;
+          consume_expiry_date: string | null;
           consume_operation_id: string | null;
           created_at: string;
           fridge_item_id: string | null;
@@ -5750,6 +5751,7 @@ export type Database = {
         Insert: {
           actor?: string | null;
           consume_action?: string | null;
+          consume_expiry_date?: string | null;
           consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
@@ -5772,6 +5774,7 @@ export type Database = {
         Update: {
           actor?: string | null;
           consume_action?: string | null;
+          consume_expiry_date?: string | null;
           consume_operation_id?: string | null;
           created_at?: string;
           fridge_item_id?: string | null;
@@ -6515,6 +6518,7 @@ export type Database = {
           p_consume_operation_id: string;
           p_created_at: string;
           p_delta: number;
+          p_expiry_date?: string;
           p_household_id: string;
           p_item_id: string;
           p_operation_id: string;

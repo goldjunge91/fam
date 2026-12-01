@@ -160,6 +160,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
       'location_id',
       'reason',
       'previous_expiry_date',
+      'consume_expiry_date',
       'origin_item_id',
       'origin_quantity',
       'notes',

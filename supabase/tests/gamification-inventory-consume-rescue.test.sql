@@ -25,15 +25,15 @@ values
     'Rettung',
     1000,
     'piece',
-    '2026-11-30'
+    '2026-12-31'
   ),
   (
     'e7330000-0000-4000-8000-000000000002',
     'c7330000-0000-4000-8000-000000000001',
-    'Ohne MHD',
+    'Lebendes MHD',
     1000,
     'piece',
-    null
+    '2026-11-30'
   );
 
 select ok(
@@ -67,6 +67,30 @@ select ok(
     'select'
   ),
   'authenticated liest die Consume-Payloads nicht'
+);
+select ok(
+  not has_table_privilege(
+    'authenticated',
+    'private.inventory_consumed_projection_jobs',
+    'select'
+  ),
+  'authenticated liest die Consume-Projektionsjobs nicht'
+);
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'private.replay_inventory_consumed_payloads(uuid)',
+    'execute'
+  ),
+  'authenticated darf den Consume-Nachweis nicht neu schreiben'
+);
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'private.project_inventory_consumed_payloads(uuid)',
+    'execute'
+  ),
+  'authenticated darf die Consume-Projektion nicht ausfuehren'
 );
 
 select is(
@@ -157,7 +181,7 @@ select is(
 
 insert into public.transactions (
   id, operation_id, consume_operation_id, consume_action, household_id,
-  fridge_item_id, actor, type, quantity, reason, created_at
+  fridge_item_id, actor, type, quantity, reason, consume_expiry_date, created_at
 ) values (
   'd7330000-0000-4000-8000-000000000001',
   'b7330000-0000-4000-8000-000000000001',
@@ -169,6 +193,7 @@ insert into public.transactions (
   'out',
   1000,
   'consume',
+  '2026-11-30',
   '2026-11-27 00:00:00.000+00'
 );
 
@@ -179,7 +204,7 @@ select is(
     where source_completion_id = 'f7330000-0000-4000-8000-000000000001'
   ),
   '2026-11-30',
-  'der Consume-Insert kopiert expiry_date in das Payload'
+  'der Consume-Insert uebernimmt expiry_date aus der Buchung, nicht aus fridge_items'
 );
 select is(
   (select rescued_count from private.fold_inventory_consumed_rescue('c7330000-0000-4000-8000-000000000001')),
@@ -211,7 +236,7 @@ select is(
     where source_completion_id = 'f7330000-0000-4000-8000-000000000002'
   ),
   '{}'::jsonb,
-  'ein Bestand ohne MHD erzeugt ein leeres Payload'
+  'ein Consume ohne Datum erzeugt ein leeres Payload, auch wenn der Artikel ein MHD hat'
 );
 select is(
   (select plain_count from private.fold_inventory_consumed_rescue('c7330000-0000-4000-8000-000000000001')),
@@ -264,6 +289,161 @@ select is(
   (select rescued_count from private.fold_inventory_consumed_rescue('c7330000-0000-4000-8000-000000000001')),
   0,
   'ein rueckgaengig gemachter Verbrauch zaehlt nicht als Rettung'
+);
+select is(
+  (
+    select occurred_at = '2026-11-27 00:00:00+00'::timestamptz
+      and payload ->> 'expiry_date' = '2026-11-30'
+      and state = 'reversed'
+    from private.inventory_consumed_outcome_payloads
+    where source_completion_id = 'f7330000-0000-4000-8000-000000000001'
+  ),
+  true,
+  'Undo behaelt Zeitpunkt und Payload und setzt nur reversed'
+);
+
+update public.fridge_items
+set expiry_date = '2026-01-01'
+where id = 'e7330000-0000-4000-8000-000000000001';
+
+insert into public.transactions (
+  id, operation_id, consume_operation_id, consume_action, household_id,
+  fridge_item_id, actor, type, quantity, reason, reversal_of, created_at
+) values (
+  'd7330000-0000-4000-8000-000000000004',
+  'b7330000-0000-4000-8000-000000000004',
+  'f7330000-0000-4000-8000-000000000001',
+  'redo',
+  'c7330000-0000-4000-8000-000000000001',
+  'e7330000-0000-4000-8000-000000000001',
+  'a7330000-0000-4000-8000-000000000001',
+  'out',
+  1000,
+  'consume',
+  'd7330000-0000-4000-8000-000000000003',
+  '2026-12-10 12:00:00+00'
+);
+
+select is(
+  (
+    select occurred_at = '2026-11-27 00:00:00+00'::timestamptz
+      and payload ->> 'expiry_date' = '2026-11-30'
+      and state = 'active'
+    from private.inventory_consumed_outcome_payloads
+    where source_completion_id = 'f7330000-0000-4000-8000-000000000001'
+  ),
+  true,
+  'Redo setzt nur active und behaelt Zeitpunkt und Payload'
+);
+select is(
+  (select rescued_count from private.fold_inventory_consumed_rescue('c7330000-0000-4000-8000-000000000001')),
+  1,
+  'Redo nach dem MHD bleibt eine Rettung des urspruenglichen Verbrauchs'
+);
+
+insert into public.transactions (
+  id, operation_id, consume_operation_id, consume_action, household_id,
+  fridge_item_id, actor, type, quantity, reason, consume_expiry_date, created_at
+) values (
+  'd7330000-0000-4000-8000-000000000005',
+  'b7330000-0000-4000-8000-000000000005',
+  'f7330000-0000-4000-8000-000000000005',
+  'consume',
+  'c7330000-0000-4000-8000-000000000001',
+  'e7330000-0000-4000-8000-000000000001',
+  'a7330000-0000-4000-8000-000000000001',
+  'out',
+  1000,
+  'consume',
+  '2026-11-30',
+  '2026-11-27 00:00:00+00'
+);
+
+create or replace function private.replay_inventory_consumed_payloads(p_household_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  raise exception using errcode = 'P0001', message = 'consume_payload_boom';
+end;
+$$;
+
+insert into public.transactions (
+  id, operation_id, consume_operation_id, consume_action, household_id,
+  fridge_item_id, actor, type, quantity, reversal_of, created_at
+) values (
+  'd7330000-0000-4000-8000-000000000006',
+  'b7330000-0000-4000-8000-000000000006',
+  'f7330000-0000-4000-8000-000000000005',
+  'undo',
+  'c7330000-0000-4000-8000-000000000001',
+  'e7330000-0000-4000-8000-000000000001',
+  'a7330000-0000-4000-8000-000000000001',
+  'in',
+  1000,
+  'd7330000-0000-4000-8000-000000000005',
+  '2026-11-27 02:00:00+00'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.transactions
+    where id = 'd7330000-0000-4000-8000-000000000006'
+  ),
+  1,
+  'ein Projektionsfehler laesst die Undo-Buchung stehen'
+);
+select is(
+  (
+    select state
+    from private.inventory_consumed_outcome_payloads
+    where source_completion_id = 'f7330000-0000-4000-8000-000000000005'
+  ),
+  'active',
+  'der fehlgeschlagene State-Schreibvorgang aendert die Zeile nicht'
+);
+select is(
+  (select rescued_count from private.fold_inventory_consumed_rescue('c7330000-0000-4000-8000-000000000001')),
+  1,
+  'ein fehlgeschlagenes Undo laesst die Rettung nicht aktiv'
+);
+select is(
+  (
+    select status || '|' || last_error || '|' || attempts::text
+    from private.inventory_consumed_projection_jobs
+    where household_id = 'c7330000-0000-4000-8000-000000000001'
+  ),
+  'pending|consume_payload_boom|1',
+  'der Projektionsfehler bleibt im Job stehen'
+);
+
+insert into public.transactions (
+  id, operation_id, consume_operation_id, consume_action, household_id,
+  fridge_item_id, actor, type, quantity, reason, created_at
+) values (
+  'd7330000-0000-4000-8000-000000000007',
+  'b7330000-0000-4000-8000-000000000007',
+  'f7330000-0000-4000-8000-000000000007',
+  'consume',
+  'c7330000-0000-4000-8000-000000000001',
+  'e7330000-0000-4000-8000-000000000002',
+  'a7330000-0000-4000-8000-000000000001',
+  'out',
+  1000,
+  'consume',
+  '2026-11-27 03:00:00+00'
+);
+select is(
+  (
+    select attempts
+    from private.inventory_consumed_projection_jobs
+    where household_id = 'c7330000-0000-4000-8000-000000000001'
+  ),
+  2,
+  'der naechste Consume stoesst die fehlgeschlagene Projektion erneut an'
 );
 
 select * from finish();

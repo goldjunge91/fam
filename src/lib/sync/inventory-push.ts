@@ -449,6 +449,7 @@ async function attemptInventoryQuantity(
       p_household_id: operation.payload.household_id,
       p_delta: operation.payload.delta,
       p_created_at: operation.payload.created_at,
+      p_expiry_date: operation.payload.expiry_date ?? null,
     });
   } else {
     rpcRequest = rpc('adjust_fridge_item_quantity', {

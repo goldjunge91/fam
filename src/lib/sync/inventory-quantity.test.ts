@@ -106,6 +106,53 @@ describe('parseInventoryQuantityPayload', () => {
     });
     expect(parsed.delta).toBe(-3_000);
   });
+
+  it('laesst ein fehlendes Consume-MHD als leeren Nachweis durch', () => {
+    const parsed = parseInventoryQuantityPayload({
+      operation_id: 'quantity-operation-1',
+      transaction_id: 'quantity-transaction-1',
+      item_id: 'item-quantity',
+      household_id: 'hh-1',
+      delta: -1_000,
+      created_at: '2026-11-27T00:00:00.000Z',
+      reason: 'consume',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+    });
+    expect(parsed.expiry_date).toBeNull();
+  });
+
+  it('verwirft ein unbrauchbares Consume-MHD ohne Fehler', () => {
+    const parsed = parseInventoryQuantityPayload({
+      operation_id: 'quantity-operation-1',
+      transaction_id: 'quantity-transaction-1',
+      item_id: 'item-quantity',
+      household_id: 'hh-1',
+      delta: -1_000,
+      created_at: '2026-11-27T00:00:00.000Z',
+      reason: 'consume',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+      expiry_date: '2026-02-31',
+    });
+    expect(parsed.expiry_date).toBeNull();
+  });
+
+  it('behaelt ein gueltiges Consume-MHD', () => {
+    const parsed = parseInventoryQuantityPayload({
+      operation_id: 'quantity-operation-1',
+      transaction_id: 'quantity-transaction-1',
+      item_id: 'item-quantity',
+      household_id: 'hh-1',
+      delta: -1_000,
+      created_at: '2026-11-27T00:00:00.000Z',
+      reason: 'consume',
+      consume_operation_id: 'consume-source-1',
+      consume_action: 'consume',
+      expiry_date: '2026-11-30',
+    });
+    expect(parsed.expiry_date).toBe('2026-11-30');
+  });
 });
 
 describe('parseInventoryQuantityCorrectionPayload', () => {

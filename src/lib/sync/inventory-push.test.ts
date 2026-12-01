@@ -232,9 +232,14 @@ describe('inventory consume completion feedback (N-3)', () => {
       },
     });
 
-    const result = await applyInventoryQuantityPush(db, pushSuccessClient(), entry, 100, 0);
+    const client = pushSuccessClient();
+    const result = await applyInventoryQuantityPush(db, client, entry, 100, 0);
 
     expect(result).toMatchObject({ outcome: { kind: 'pushed' } });
+    expect(client.rpc).toHaveBeenCalledWith(
+      'consume_fridge_item_quantity',
+      expect.objectContaining({ p_expiry_date: null }),
+    );
     expect(rememberCompletionFeedbackCandidate).toHaveBeenCalledTimes(1);
     expect(rememberCompletionFeedbackCandidate).toHaveBeenCalledWith({
       accountId: 'account-1',
@@ -243,6 +248,35 @@ describe('inventory consume completion feedback (N-3)', () => {
       sourceType: 'inventory_consumed',
       sourceCompletionId: 'consume-op-1',
     });
+  });
+
+  it('schickt das lokale MHD im Consume-RPC und nicht das lebende Artikel-MHD', async () => {
+    const entry = await createEntry(db, {
+      entity: 'fridge_items',
+      entityId: 'item-1',
+      op: 'adjust_quantity',
+      payload: {
+        operation_id: 'op-expiry',
+        consume_operation_id: 'consume-op-expiry',
+        consume_action: 'consume',
+        transaction_id: 'tx-expiry',
+        item_id: 'item-1',
+        household_id: 'hh-1',
+        delta: -1000,
+        reason: 'consume',
+        created_at: '2026-11-27T00:00:00.000Z',
+        expiry_date: '2026-11-30',
+      },
+    });
+    const client = pushSuccessClient();
+
+    const result = await applyInventoryQuantityPush(db, client, entry, 100, 0);
+
+    expect(result).toMatchObject({ outcome: { kind: 'pushed' } });
+    expect(client.rpc).toHaveBeenCalledWith(
+      'consume_fridge_item_quantity',
+      expect.objectContaining({ p_expiry_date: '2026-11-30' }),
+    );
   });
 
   it('merkt Feedback fuer eine bestaetigte Consume-Wiederherstellung (Redo) vor', async () => {

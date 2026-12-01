@@ -216,6 +216,7 @@ describe('inventory mutation hooks', () => {
           consume_action: 'consume',
           reason: 'consume',
           delta: -3_000,
+          expiry_date: null,
         }),
       }),
     ]);
@@ -231,6 +232,7 @@ describe('inventory mutation hooks', () => {
         reason: 'consume',
         type: 'out',
         quantity: 3_000,
+        consume_expiry_date: null,
       }),
       expect.any(Number),
     );
@@ -272,6 +274,17 @@ describe('inventory mutation hooks', () => {
           occurredAt: '2026-11-27T00:00:00.000Z',
           rescued: true,
         }),
+      );
+      expect(lastMutations()[0]?.payload).toEqual(
+        expect.objectContaining({ expiry_date: '2026-11-30' }),
+      );
+      await lastMutations()[0]?.applyLocally?.({} as never);
+      expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+        expect.anything(),
+        'transactions',
+        'insert',
+        expect.objectContaining({ consume_expiry_date: '2026-11-30' }),
+        expect.any(Number),
       );
     } finally {
       jest.useRealTimers();
@@ -708,6 +721,8 @@ describe('inventory mutation hooks', () => {
         product_id: 'product-1',
         location_id: 'loc-1',
         fridge_item_id: 'item-1',
+        created_at: '2026-11-27T00:00:00.000Z',
+        consume_expiry_date: '2026-11-30',
       })
       .mockResolvedValueOnce({
         id: 'undo-transaction-1',
@@ -759,7 +774,13 @@ describe('inventory mutation hooks', () => {
       },
     });
     expect(result.current.data?.sourceEvidence).toEqual(
-      expect.objectContaining({ sourceCompletionId: 'consume-source-1', sourceAction: 'restore' }),
+      expect.objectContaining({
+        sourceCompletionId: 'consume-source-1',
+        sourceAction: 'restore',
+        occurredAt: '2026-11-27T00:00:00.000Z',
+        payload: { expiry_date: '2026-11-30' },
+        rescued: true,
+      }),
     );
   });
   it('protokolliert eine Bestandserhöhung als Bestandsmutation', async () => {

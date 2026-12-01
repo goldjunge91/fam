@@ -71,6 +71,7 @@ type TransactionPayload = Omit<
   | 'reversal_of'
   | 'consume_operation_id'
   | 'consume_action'
+  | 'consume_expiry_date'
   | 'sync_sequence'
   | 'origin_item_id'
   | 'origin_quantity'
@@ -79,6 +80,7 @@ type TransactionPayload = Omit<
   reversal_of: string | null;
   consume_operation_id?: string | null;
   consume_action?: 'consume' | 'undo' | 'redo' | null;
+  consume_expiry_date?: string | null;
   origin_item_id?: string | null;
   origin_quantity?: number | null;
 };
@@ -492,6 +494,7 @@ export function useConsumeInventoryItemMutation() {
               delta,
               reason: INVENTORY_CONSUME_REASON,
               created_at: now,
+              expiry_date: typeof existing.expiry_date === 'string' ? existing.expiry_date : null,
             },
             transaction: {
               id: transactionId,
@@ -507,6 +510,8 @@ export function useConsumeInventoryItemMutation() {
               location_id: existing.location_id,
               reason: INVENTORY_CONSUME_REASON,
               previous_expiry_date: null,
+              consume_expiry_date:
+                typeof existing.expiry_date === 'string' ? existing.expiry_date : null,
               notes: null,
               undone: false,
               created_at: now,
@@ -1415,6 +1420,7 @@ async function enqueueConsumeRestoration(
   const now = new Date().toISOString();
   let sourceQuantity: number | undefined;
   let expiryDate: string | null = null;
+  let originalOccurredAt: string | null = null;
 
   await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
     const original = await txn.getFirstAsync<{
@@ -1423,8 +1429,11 @@ async function enqueueConsumeRestoration(
       product_id: string | null;
       location_id: string | null;
       fridge_item_id: string | null;
+      created_at: string | null;
+      consume_expiry_date: string | null;
     }>(
-      `select id, quantity, product_id, location_id, fridge_item_id
+      `select id, quantity, product_id, location_id, fridge_item_id, created_at,
+              consume_expiry_date
          from transactions
         where household_id = ?
           and consume_operation_id = ?
@@ -1483,7 +1492,9 @@ async function enqueueConsumeRestoration(
     }
 
     sourceQuantity = original.quantity;
-    expiryDate = typeof item.expiry_date === 'string' ? item.expiry_date : null;
+    expiryDate =
+      typeof original.consume_expiry_date === 'string' ? original.consume_expiry_date : null;
+    originalOccurredAt = typeof original.created_at === 'string' ? original.created_at : null;
     return [
       createInventoryQuantityRestoreMutation({
         payload: {
@@ -1534,7 +1545,7 @@ async function enqueueConsumeRestoration(
     consumeAction: 'redo',
     committed: true,
     expiryDate,
-    occurredAt: now,
+    occurredAt: originalOccurredAt,
   });
   if (!sourceEvidence) throw new Error('Consume-Redo-Evidence konnte nicht aktiviert werden.');
 

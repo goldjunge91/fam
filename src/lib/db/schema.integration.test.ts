@@ -127,6 +127,7 @@ describe('lokales Schema', () => {
         'location_id',
         'reason',
         'previous_expiry_date',
+        'consume_expiry_date',
         'notes',
         'undone',
         'created_at',

@@ -144,6 +144,11 @@ create table if not exists public.transactions (
   previous_expiry_date date,
   constraint transactions_previous_expiry_only_for_open
     check (previous_expiry_date is null or type = 'open'),
+  -- MHD aus dem Consume-Nachweis des Clients. Nur die urspruengliche
+  -- Consume-Zeile traegt es. Redo und Undo lassen es leer.
+  consume_expiry_date date,
+  constraint transactions_consume_expiry_only_for_consume
+    check (consume_expiry_date is null or consume_action = 'consume'),
   origin_item_id uuid references public.fridge_items (id) on delete set null,
   origin_quantity bigint check (origin_quantity > 0),
   constraint transactions_split_origin_complete
@@ -526,7 +531,8 @@ create or replace function public.consume_fridge_item_quantity(
   p_item_id uuid,
   p_household_id uuid,
   p_delta bigint,
-  p_created_at timestamptz
+  p_created_at timestamptz,
+  p_expiry_date date default null
 )
 returns uuid
 language plpgsql
@@ -571,7 +577,8 @@ begin
       or existing_transaction.quantity is distinct from abs(p_delta)
       or existing_transaction.reason is distinct from 'consume'
       or existing_transaction.consume_operation_id is distinct from p_consume_operation_id
-      or existing_transaction.consume_action is distinct from 'consume' then
+      or existing_transaction.consume_action is distinct from 'consume'
+      or existing_transaction.consume_expiry_date is distinct from p_expiry_date then
       raise exception 'Consume-Operation % passt nicht zum vorhandenen Ledger', p_operation_id;
     end if;
     return current_item.id;
@@ -603,13 +610,14 @@ begin
   insert into public.transactions (
     id, operation_id, consume_operation_id, consume_action,
     household_id, fridge_item_id, product_id, actor, type, quantity,
-    location_id, reason, previous_expiry_date, notes, undone, created_at
+    location_id, reason, previous_expiry_date, consume_expiry_date, notes,
+    undone, created_at
   )
   values (
     p_transaction_id, p_operation_id, p_consume_operation_id, 'consume',
     p_household_id, p_item_id, current_item.product_id, (select auth.uid()),
-    'out', expected_quantity, current_item.location_id, 'consume', null, null,
-    false, p_created_at
+    'out', expected_quantity, current_item.location_id, 'consume', null,
+    p_expiry_date, null, false, p_created_at
   );
 
   return current_item.id;

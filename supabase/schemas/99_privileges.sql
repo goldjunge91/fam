@@ -252,10 +252,10 @@ grant execute on function public.adjust_fridge_item_quantity(
 ) to authenticated, service_role;
 
 revoke execute on function public.consume_fridge_item_quantity(
-  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz
+  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz, date
 ) from public, anon;
 grant execute on function public.consume_fridge_item_quantity(
-  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz
+  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz, date
 ) to authenticated, service_role;
 
 revoke execute on function public.delete_fridge_item_quantity(
