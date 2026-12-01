@@ -17,6 +17,7 @@ on:
         default: false
         type: boolean
   pull_request:
+    types: [opened, reopened]  # Kein 'synchronize'!
     branches:
       - main
 
