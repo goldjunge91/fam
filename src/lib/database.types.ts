@@ -1621,6 +1621,48 @@ export type Database = {
           },
         ];
       };
+      gamification_household_activity_tiers: {
+        Row: {
+          classified_at: string;
+          household_id: string;
+          id: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          classified_at?: string;
+          household_id: string;
+          id?: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        Update: {
+          classified_at?: string;
+          household_id?: string;
+          id?: string;
+          source_type?: string;
+          target?: number;
+          tier?: string;
+          valid_month?: string;
+          weekly_average?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_activity_tiers_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gamification_household_challenge_definitions: {
         Row: {
           allowed_source_types: string[];
@@ -6116,6 +6158,48 @@ export type Database = {
           unit?: string | null;
         };
         Relationships: [];
+      };
+      gamification_household_activity_tiers_v: {
+        Row: {
+          classified_at: string;
+          household_id: string;
+          id: string;
+          source_type: string;
+          target: number;
+          tier: string;
+          valid_month: string;
+          weekly_average: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          classified_at?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          source_type?: string | null;
+          target?: number | null;
+          tier?: string | null;
+          valid_month?: string | null;
+          weekly_average?: number | null;
+        };
+        Update: {
+          classified_at?: string | null;
+          household_id?: string | null;
+          id?: string | null;
+          source_type?: string | null;
+          target?: number | null;
+          tier?: string | null;
+          valid_month?: string | null;
+          weekly_average?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gamification_household_activity_tiers_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       gamification_household_challenge_definitions_v: {
         Row: {

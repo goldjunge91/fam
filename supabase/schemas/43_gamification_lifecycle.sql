@@ -254,6 +254,8 @@ begin
   where household_id = p_household_id;
   delete from public.gamification_household_progress_weeks
   where household_id = p_household_id;
+  delete from public.gamification_household_activity_tiers
+  where household_id = p_household_id;
   delete from public.gamification_household_outcome_events
   where household_id = p_household_id;
   delete from public.gamification_household_evidence
