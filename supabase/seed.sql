@@ -1055,3 +1055,145 @@ values
     ARRAY['private_meal_log_saved']::text[]
   )
 on conflict (definition_id, definition_version) do nothing;
+
+insert into public.gamification_achievement_definitions
+  (id, definition_id, definition_version, threshold, unit, allowed_source_types)
+values
+  (
+    '30000000-0000-4000-8000-000000000004',
+    'household-helper-25',
+    1,
+    25,
+    'active_personal_contributions',
+    array[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'recipe_contributed'
+    ]::text[]
+  ),
+  (
+    '30000000-0000-4000-8000-000000000005',
+    'household-helper-50',
+    1,
+    50,
+    'active_personal_contributions',
+    array[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'recipe_contributed'
+    ]::text[]
+  ),
+  (
+    '30000000-0000-4000-8000-000000000006',
+    'meal-logger-14',
+    1,
+    14,
+    'active_meal_logs',
+    array['private_meal_log_saved']::text[]
+  ),
+  (
+    '30000000-0000-4000-8000-000000000007',
+    'meal-logger-30',
+    1,
+    30,
+    'active_meal_logs',
+    array['private_meal_log_saved']::text[]
+  )
+on conflict (definition_id, definition_version) do nothing;
+
+insert into public.gamification_household_challenge_definitions
+  (id, definition_id, definition_version, allowed_source_types, target, unit, rule_payload)
+values
+  (
+    '40000000-0000-4000-8000-000000000001',
+    'household-week-rescue',
+    1,
+    array['inventory_consumed']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"rescue"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000002',
+    'household-week-cooking',
+    1,
+    array['cooking_session_completed']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"pool"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000003',
+    'household-week-consumption',
+    1,
+    array['inventory_consumed']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"pool"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000004',
+    'household-week-plan',
+    1,
+    array['meal_plan_completed']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"pool"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000005',
+    'household-week-shopping',
+    1,
+    array['shopping_run_completed']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"pool"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000006',
+    'household-week-zero-waste',
+    1,
+    array['inventory_consumed', 'inventory_wasted']::text[],
+    1,
+    'active_outcomes',
+    '{"weeklySlot":"zero_waste"}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000007',
+    'household-starter-first-shopping',
+    1,
+    array['shopping_run_completed']::text[],
+    1,
+    'active_outcomes',
+    '{}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000008',
+    'household-starter-first-plan',
+    1,
+    array['meal_plan_completed']::text[],
+    1,
+    'active_outcomes',
+    '{}'::jsonb
+  ),
+  (
+    '40000000-0000-4000-8000-000000000009',
+    'household-starter-first-ten-outcomes',
+    1,
+    array[
+      'cooking_session_completed',
+      'shopping_run_completed',
+      'meal_plan_completed',
+      'inventory_consumed',
+      'inventory_wasted',
+      'recipe_contributed'
+    ]::text[],
+    10,
+    'active_outcomes',
+    '{}'::jsonb
+  )
+on conflict (definition_id, definition_version) do nothing;
