@@ -4,8 +4,11 @@
 -- Spalte und bleibt aussen vor.
 -- Es zaehlen genau die vier abgeschlossenen Montagswochen vor dem
 -- lokalen Wochenstart. Die laufende Woche zaehlt nicht.
--- Fehlt eine dieser Wochen, ist die Historie unvollstaendig und die
--- Stufe ist ruhig. Ein Teil-Schnitt darf die Stufe nicht anheben.
+-- Die vier Montage werden fest erzeugt und per Left Join gezaehlt.
+-- Eine fehlende Woche im Fenster zaehlt als 0, sobald alle vier Zeilen
+-- da sind oder eine Wochenzeile strikt vor dem Fenster liegt. Sonst
+-- bleibt die Stufe ruhig und der gespeicherte Schnitt ist 0. Ein
+-- Teil-Schnitt ohne solche Verankerung darf die Stufe nicht anheben.
 -- Schwellen: Schnitt >= 8 ist Motor (Ziel 8), Schnitt >= 4 ist aktiv
 -- (Ziel 5), sonst ruhig (Ziel 3). Werte zwischen 3 und 4 bleiben ruhig.
 -- Werte zwischen 7 und 8 bleiben aktiv.
@@ -98,7 +101,8 @@ grant select on public.gamification_household_activity_tiers_v
 
 -- Schreibt die Monatszeilen hoechstens einmal und liefert sie zurueck.
 -- p_as_of wird in der letzten Haushalts-Zeitzone gelesen. Ohne Version
--- gilt UTC, und fehlende Wochen bleiben ruhig.
+-- gilt UTC. Fehlende Wochen bleiben ruhig, solange keine aeltere
+-- Wochenzeile das Fenster verankert.
 create or replace function private.read_gamification_household_activity_tiers(
   p_household_id uuid,
   p_as_of timestamptz
@@ -157,24 +161,33 @@ begin
     target,
     weekly_average
   )
-  with window_weeks as (
+  with slots as (
+    select (v_current_week - slot.offset_days) as week_start
+    from (values (7), (14), (21), (28)) as slot(offset_days)
+  ),
+  window_weeks as (
     select
-      week.cooking_session_count,
-      week.shopping_run_count,
-      week.meal_plan_count,
-      week.inventory_consume_count,
-      week.recipe_contribution_count
-    from public.gamification_household_progress_weeks as week
-    where week.household_id = p_household_id
-      and week.week_start in (
-        v_current_week - 7,
-        v_current_week - 14,
-        v_current_week - 21,
-        v_current_week - 28
-      )
+      coalesce(week.cooking_session_count, 0) as cooking_session_count,
+      coalesce(week.shopping_run_count, 0) as shopping_run_count,
+      coalesce(week.meal_plan_count, 0) as meal_plan_count,
+      coalesce(week.inventory_consume_count, 0) as inventory_consume_count,
+      coalesce(week.recipe_contribution_count, 0) as recipe_contribution_count,
+      (week.household_id is not null) as present
+    from slots
+    left join public.gamification_household_progress_weeks as week
+      on week.household_id = p_household_id
+      and week.week_start = slots.week_start
   ),
   coverage as (
-    select count(*) = 4 as history_complete
+    select (
+      bool_and(window_weeks.present)
+      or exists (
+        select 1
+        from public.gamification_household_progress_weeks as older
+        where older.household_id = p_household_id
+          and older.week_start < v_current_week - 28
+      )
+    ) as history_complete
     from window_weeks
   ),
   averages as (
