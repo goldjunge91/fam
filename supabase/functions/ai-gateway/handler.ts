@@ -2306,6 +2306,144 @@ function parseRecipeImportDraft(result: JsonRecord): RecipeImportDraft | null {
   } as RecipeImportDraft;
 }
 
+function recipeImportIngredientCheckFailures(value: unknown): string[] {
+  const ingredient = normalizeRecipeImportIngredient(value);
+  if (!ingredient) {
+    if (
+      isRecord(value) &&
+      Object.hasOwn(value, 'confidence') &&
+      !['high', 'medium', 'low'].includes(String(value.confidence))
+    ) {
+      return ['ingredients.confidence'];
+    }
+    return ['ingredients.entry'];
+  }
+
+  const failures: string[] = [];
+  if (
+    !nonEmptyString(ingredient.name) ||
+    (typeof ingredient.name === 'string' && ingredient.name.length > 300)
+  ) {
+    failures.push('ingredients.name');
+  }
+  if (
+    !(ingredient.quantity === null ||
+      (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity)))
+  ) {
+    failures.push('ingredients.quantity');
+  }
+  if (
+    !(ingredient.unit === null ||
+      (nonEmptyString(ingredient.unit) && ingredient.unit.length <= 20))
+  ) {
+    failures.push('ingredients.unit');
+  }
+  if (!['high', 'medium', 'low'].includes(String(ingredient.confidence))) {
+    failures.push('ingredients.confidence');
+  }
+  return failures;
+}
+
+function recipeImportDraftCheckFailures(result: JsonRecord): string[] {
+  const allowedKeys = new Set([
+    'kind',
+    'title',
+    'servings',
+    'ingredients',
+    'steps',
+    'notes',
+    'warnings',
+  ]);
+  const failures: string[] = [];
+  const keys = Object.keys(result);
+  if (keys.some((key) => !allowedKeys.has(key))) failures.push('extra_key');
+  if ([...allowedKeys].some((key) => !Object.hasOwn(result, key))) {
+    failures.push('missing_key');
+  }
+  if (result.kind !== 'recipe_import_draft.v1') failures.push('kind');
+  if (
+    !nonEmptyString(result.title) ||
+    (typeof result.title === 'string' && result.title.length > 160)
+  ) {
+    failures.push('title');
+  }
+  if (
+    !(result.servings === null ||
+      (typeof result.servings === 'number' &&
+        Number.isInteger(result.servings) &&
+        result.servings > 0))
+  ) {
+    failures.push('servings');
+  }
+  if (
+    !Array.isArray(result.ingredients) ||
+    result.ingredients.length === 0 ||
+    result.ingredients.length > 60
+  ) {
+    failures.push('ingredients');
+  }
+  if (Array.isArray(result.ingredients)) {
+    for (const ingredient of result.ingredients) {
+      for (const failure of recipeImportIngredientCheckFailures(ingredient)) {
+        if (!failures.includes(failure)) failures.push(failure);
+      }
+    }
+  }
+  if (!Array.isArray(result.steps) || result.steps.length === 0 || result.steps.length > 40) {
+    failures.push('steps');
+  }
+  if (
+    Array.isArray(result.steps) &&
+    result.steps.some((step) =>
+      !nonEmptyString(step) || (typeof step === 'string' && step.length > 2_000)
+    )
+  ) {
+    failures.push('steps.entry');
+  }
+  if (
+    !(result.notes === null ||
+      (typeof result.notes === 'string' && result.notes.length <= 2_000))
+  ) {
+    failures.push('notes');
+  }
+  if (!Array.isArray(result.warnings) || result.warnings.length > 20) {
+    failures.push('warnings');
+  }
+  if (
+    Array.isArray(result.warnings) &&
+    result.warnings.some((warning) => !nonEmptyString(warning))
+  ) {
+    failures.push('warnings.entry');
+  }
+  return failures;
+}
+
+function recipeImportSourceHost(request: RecipeImportRequest): string | null {
+  if (request.sourceType !== 'url' && request.sourceType !== 'video') return null;
+  if (!nonEmptyString(request.sourceUrl)) return null;
+  try {
+    return new URL(request.sourceUrl).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+// Loggt Skill, Quellenart, Host und die verletzten Feldnamen.
+// Kein Rezepttext, kein Prompt und keine URL mit Query.
+function logInvalidRecipeImportDraft(
+  request: RecipeImportRequest,
+  result: JsonRecord,
+): void {
+  const sourceHost = recipeImportSourceHost(request);
+  console.warn(JSON.stringify({
+    event: 'invalid_recipe_import_draft',
+    skill: request.skill,
+    sourceType: request.sourceType,
+    ...(sourceHost ? { sourceHost } : {}),
+    checks: recipeImportDraftCheckFailures(result),
+  }));
+}
+
 function isRecipeImportUnavailable(result: JsonRecord): boolean {
   return Object.keys(result).length === 2 &&
     result.kind === 'recipe_import_unavailable.v1' &&
@@ -3105,6 +3243,12 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           content: provider.content,
           toolCallCount: provider.toolCalls?.length ?? 0,
         });
+      }
+      if (
+        validationError === 'invalid_recipe_import_draft' &&
+        parsedRequest.skill === 'fam-recipe-import'
+      ) {
+        logInvalidRecipeImportDraft(parsedRequest, parsedResult);
       }
       return await refundAndRespond({ error: validationError }, 502);
     }

@@ -1110,6 +1110,100 @@ Deno.test('keeps missing and unclear ingredient amounts empty instead of combini
   assertEquals(await invalidResponse.json(), { error: 'invalid_recipe_import_draft' });
 });
 
+Deno.test('logs violated checks when a recipe import draft is rejected', async () => {
+  const sourceText = 'QUELLTEXT-NICHT-LOGGEN';
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = ((...values: unknown[]) => {
+    warnings.push(values.map(String).join(' '));
+  }) as typeof console.warn;
+  const configured = setup({
+    providerContent: JSON.stringify({
+      ...RECIPE_IMPORT_RESULT,
+      ingredients: [{ name: 'Linsen', quantity: '200', unit: 'g', confidence: 'high' }],
+      steps: [],
+    }),
+  });
+  try {
+    const response = await configured.handler(request({
+      skill: 'fam-recipe-import',
+      householdId: 'household-1',
+      sourceType: 'text',
+      sourceText,
+    }));
+    assertEquals(response.status, 502);
+    assertEquals(await response.json(), { error: 'invalid_recipe_import_draft' });
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assertEquals(configured.refunds, [{
+    requestId: 'request-1',
+    subscriberUserId: 'subscriber-1',
+  }]);
+  const entry = warnings.find((warning) =>
+    warning.includes('"event":"invalid_recipe_import_draft"')
+  );
+  assert(entry);
+  assertEquals(JSON.parse(entry), {
+    event: 'invalid_recipe_import_draft',
+    skill: 'fam-recipe-import',
+    sourceType: 'text',
+    checks: ['ingredients.quantity', 'steps'],
+  });
+  assertEquals(warnings.join('\n').includes(sourceText), false);
+});
+
+Deno.test('omits model text and url query from a rejected recipe import log', async () => {
+  const modelText = 'GEHEIMER-REZEPTTEXT-NICHT-LOGGEN';
+  const queryValue = 'signed-token-nicht-loggen';
+  const sourceUrl = `https://recipes.example/suppe?token=${queryValue}`;
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = ((...values: unknown[]) => {
+    warnings.push(values.map(String).join(' '));
+  }) as typeof console.warn;
+  const configured = setup({
+    providerContent: JSON.stringify({
+      ...RECIPE_IMPORT_RESULT,
+      title: modelText,
+      notes: modelText,
+      steps: [''],
+    }),
+    recipePage: { ok: true, text: 'Seite ohne Modelltext.', draft: null },
+  });
+  try {
+    const response = await configured.handler(request({
+      skill: 'fam-recipe-import',
+      householdId: 'household-1',
+      sourceType: 'url',
+      sourceUrl,
+    }));
+    assertEquals(response.status, 502);
+    assertEquals(await response.json(), { error: 'invalid_recipe_import_draft' });
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  const logText = warnings.join('\n');
+  assertEquals(logText.includes(modelText), false);
+  assertEquals(logText.includes(queryValue), false);
+  assertEquals(logText.includes(sourceUrl), false);
+  assertEquals(logText.includes('token='), false);
+  assertEquals(logText.includes('/suppe'), false);
+  const entry = warnings.find((warning) =>
+    warning.includes('"event":"invalid_recipe_import_draft"')
+  );
+  assert(entry);
+  assertEquals(JSON.parse(entry), {
+    event: 'invalid_recipe_import_draft',
+    skill: 'fam-recipe-import',
+    sourceType: 'url',
+    sourceHost: 'recipes.example',
+    checks: ['steps.entry'],
+  });
+});
+
 Deno.test('imports an Instagram recipe caption when Whisper finds no speech', async () => {
   const mediaUrl = 'https://scontent.cdninstagram.com/music.mp4?token=signed';
   const caption = 'Linsensuppe: 200 g Linsen. Linsen weich kochen.';
