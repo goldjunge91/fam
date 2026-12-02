@@ -23,6 +23,10 @@ jest.mock('@/features/household/active-household-provider', () => ({
   },
 }));
 
+jest.mock('@/features/gamification/gamification-participation-bootstrap', () => ({
+  GamificationParticipationBootstrap: () => null,
+}));
+
 jest.mock('@/features/premium/premium-provider', () => ({
   PremiumProvider: ({ children }: { children: ReactNode }) => {
     mockPremiumProvider();

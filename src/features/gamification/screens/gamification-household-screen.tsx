@@ -44,10 +44,7 @@ export function GamificationHouseholdScreen({
 
   return (
     <View>
-      <HubHeader
-        value={week ? `Woche ${week.weekStart.slice(5)}` : 'Woche'}
-        sub="Haushalt · ohne Personenzuordnung"
-      />
+      <HubHeader value={week ? `Woche ${week.weekStart.slice(5)}` : 'Woche'} />
       <HubStrip
         items={[
           { n: total, c: 'Vorgänge' },

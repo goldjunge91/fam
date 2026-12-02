@@ -1,4 +1,4 @@
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { space } from '@/components/theme';
@@ -182,33 +182,6 @@ export function HubRow({
           {value}
         </Txt>
       ) : null}
-    </View>
-  );
-}
-
-export function HubSwitchRow({
-  label,
-  value,
-  onValueChange,
-  last,
-}: {
-  label: string;
-  value: boolean;
-  onValueChange: (next: boolean) => void;
-  last?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.row, last && styles.rowLast]}>
-      <Txt variant="body" style={{ flexShrink: 1 }}>
-        {label}
-      </Txt>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: colors.backgroundSoft, true: colors.accent }}
-        thumbColor="#FFFFFF"
-      />
     </View>
   );
 }

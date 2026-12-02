@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GamificationScreen } from './gamification-screen';
@@ -28,6 +28,10 @@ jest.mock('@/features/household/active-household-provider', () => ({
 
 jest.mock('@/features/household/api', () => ({
   useHouseholdMembers: () => ({ data: [] }),
+}));
+
+jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
+  useNavigationChrome: () => ({ openDrawer: jest.fn() }),
 }));
 
 jest.mock('@/lib/db/local-client', () => ({
@@ -137,32 +141,32 @@ describe('GamificationScreen (Hub)', () => {
     mockListCandidates.mockResolvedValue([]);
   });
 
-  it('zeigt das Opt-in-Setup, solange die Teilnahme disabled ist', async () => {
+  it('zeigt Fortschritt ohne Einwilligung, Opt-out oder Personenhinweise', async () => {
     mockDatabaseFor('setup');
     await renderScreen(createQueryClient());
 
-    expect(await screen.findByText('TEILNAHME')).toBeOnTheScreen();
-    expect(screen.getByText('Aktivieren')).toBeOnTheScreen();
-    expect(screen.getByText('Später')).toBeOnTheScreen();
-    expect(screen.getByText('Mitgliedzuordnung')).toBeOnTheScreen();
+    expect(await screen.findByText('Tage in Folge')).toBeOnTheScreen();
+    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.queryByText('Einwilligung')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Opt-out')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
   });
 
-  it('zeigt bei unlesbarem Speicher den unavailable-Zustand ohne Source-Aenderung', async () => {
+  it('zeigt bei unlesbarem Speicher einen verständlichen Fehler', async () => {
     mockDatabaseFor('error');
     await renderScreen(createQueryClient());
 
-    expect(await screen.findByText(/nicht lesbar/)).toBeOnTheScreen();
+    expect(await screen.findByText('Fortschritt konnte nicht geladen werden.')).toBeOnTheScreen();
   });
 
   it('zeigt den persoenlichen Hub bei enabled Participation', async () => {
     mockDatabaseFor('hub');
     await renderScreen(createQueryClient());
 
-    expect(await screen.findByText('240 XP')).toBeOnTheScreen();
-    expect(screen.getByText(/Streak 6/)).toBeOnTheScreen();
-    expect(screen.getByText('Erster Vorgang')).toBeOnTheScreen();
-    expect(screen.getByText('Haushaltshelfer')).toBeOnTheScreen();
-    expect(screen.getByText('Meal Logger')).toBeOnTheScreen();
+    expect(await screen.findByText('6')).toBeOnTheScreen();
+    expect(screen.getByText('Tage in Folge')).toBeOnTheScreen();
+    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.getByText('Achievements')).toBeOnTheScreen();
   });
 
   it('zeigt den Gastzustand ohne aktiven Account', async () => {
@@ -176,35 +180,19 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('personal-error');
     await renderScreen(createQueryClient());
 
-    expect(
-      await screen.findByText(/lokale Fortschritts-Speicher ist nicht lesbar/),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText('Fortschritt konnte nicht geladen werden.')).toBeOnTheScreen();
   });
 
-  it('zeigt den Haushalts-Hub und reiht Teilnahme- und Reset-Aktionen ein', async () => {
-    const user = userEvent.setup();
+  it('zeigt Haushaltswerte ohne Opt-out oder Zuordnungshinweise', async () => {
     mockHouseholdId = 'household-1';
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    expect(await screen.findByText('240 XP')).toBeOnTheScreen();
-    await user.press(screen.getByRole('button', { name: 'Haushalt' }));
-    expect(await screen.findByText('Haushalt · ohne Personenzuordnung')).toBeOnTheScreen();
-    expect(screen.getByText('3')).toBeOnTheScreen();
-    const optOutButtons = screen.getAllByText('Opt-out');
-    await user.press(optOutButtons[0]);
-    await user.press(optOutButtons[1]);
-    await user.press(screen.getByText('Reset'));
-
-    expect(mockMutate).toHaveBeenNthCalledWith(1, {
-      action: 'disable',
-      target: { scope: 'personal' },
-    });
-    expect(mockMutate).toHaveBeenNthCalledWith(2, {
-      action: 'disable',
-      target: { scope: 'household', householdId: 'household-1' },
-    });
-    expect(mockMutate).toHaveBeenNthCalledWith(3);
+    expect(await screen.findByText('Tage in Folge')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Haushalt'));
+    expect(await screen.findByText('Woche 11-30')).toBeOnTheScreen();
+    expect(screen.queryByText('Opt-out')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
   });
 
   it('verarbeitet einmaliges Completion-Feedback nach Claim', async () => {
