@@ -57,8 +57,8 @@ values
 
 select is(
   private.generate_gamification_household_weekly_sets(now()),
-  6,
-  'the cron entrypoint creates a set for each active household'
+  9,
+  'the cron entrypoint creates sets for all enabled households'
 );
 select ok(
   (select bool_and(
@@ -69,17 +69,27 @@ select ok(
       'week', (now() at time zone timezone_name)::date::timestamp
     ) + interval '7 days') at time zone timezone_name
   )
-   from public.gamification_household_challenge_instances),
+   from public.gamification_household_challenge_instances
+   where household_id in (
+     'c9700000-0000-4000-8000-000000000021',
+     'c9700000-0000-4000-8000-000000000022'
+   )
+     and definition_id like 'household-week-%'),
   'each set uses its household local week boundaries'
 );
 select is(
   private.generate_gamification_household_weekly_sets(now()),
-  6,
-  'a catch-up double run returns the existing weekly sets'
+  9,
+  'a catch-up double run returns existing sets for all enabled households'
 );
 select is(
   (select count(*)::integer
-   from public.gamification_household_challenge_instances),
+   from public.gamification_household_challenge_instances
+   where household_id in (
+     'c9700000-0000-4000-8000-000000000021',
+     'c9700000-0000-4000-8000-000000000022'
+   )
+     and definition_id like 'household-week-%'),
   6,
   'a double run creates no duplicate instances'
 );

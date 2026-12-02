@@ -1,8 +1,10 @@
+import { act, renderHook } from '@testing-library/react-native';
+
 const mockStorage = {
   getString: jest.fn((_key: string): string | undefined => undefined),
   set: jest.fn((_key: string, _value: string): void => undefined),
   remove: jest.fn((_key: string): void => undefined),
-  addOnValueChangedListener: jest.fn(() => ({ remove: jest.fn() })),
+  addOnValueChangedListener: jest.fn((_listener: (key: string) => void) => ({ remove: jest.fn() })),
 };
 
 jest.mock('@/lib/storage/local-device-storage', () => ({
@@ -10,7 +12,7 @@ jest.mock('@/lib/storage/local-device-storage', () => ({
 }));
 
 import { clearLegacyStreakMarker, LEGACY_STREAK_KEY } from './domain/legacy';
-import { getStreak, recordActivity } from './streak';
+import { getStreak, recordActivity, useStreak } from './streak';
 
 jest.mock('@/lib/db/outbox', () => ({
   enqueueMutationsInExclusiveTransaction: jest.fn(async (_db: unknown, task: () => unknown) =>
@@ -77,6 +79,50 @@ describe('streak', () => {
     );
 
     expect(getStreak()).toEqual({ count: 0, best: 4, activeToday: false });
+  });
+
+  it('uses the reactive storage listener and seals its view after migration', async () => {
+    let stored = JSON.stringify({ count: 2, lastDate: '2026-09-04', best: 4 });
+    let onValueChanged: (key: string) => void = () => undefined;
+    const remove = jest.fn();
+    mockStorage.getString.mockImplementation((key: string) =>
+      key === 'srf:cook-streak-decided' ? undefined : stored,
+    );
+    mockStorage.addOnValueChangedListener.mockImplementation((listener: (key: string) => void) => {
+      onValueChanged = listener;
+      return { remove };
+    });
+
+    const hook = await renderHook(() => useStreak());
+    expect(hook.result.current).toEqual({ count: 2, best: 4, activeToday: true });
+
+    stored = JSON.stringify({ count: 1, lastDate: '2026-09-03', best: 4 });
+    await act(async () => onValueChanged('srf:cook-streak'));
+    expect(hook.result.current).toEqual({ count: 1, best: 4, activeToday: false });
+
+    mockStorage.getString.mockImplementation((key: string) =>
+      key === 'srf:cook-streak-decided' ? '1' : stored,
+    );
+    await act(async () => onValueChanged('srf:cook-streak-decided'));
+    expect(hook.result.current).toEqual({ count: 0, best: 0, activeToday: false });
+    hook.unmount();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('ignores malformed storage and storage read or write failures', () => {
+    mockStorage.getString.mockReturnValue('{malformed');
+    expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
+
+    mockStorage.getString.mockImplementation(() => {
+      throw new Error('device storage unavailable');
+    });
+    expect(getStreak()).toEqual({ count: 0, best: 0, activeToday: false });
+
+    mockStorage.getString.mockReturnValue(undefined);
+    mockStorage.set.mockImplementation(() => {
+      throw new Error('device storage unavailable');
+    });
+    expect(recordActivity()).toEqual({ count: 1, increased: true, milestone: false });
   });
 
   it('versiegelt Lese- und Schreibpfad nach der Migration Decision', () => {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GamificationScreen } from './gamification-screen';
@@ -8,17 +8,22 @@ const mockGetFirstAsync = jest.fn();
 const mockGetAllAsync = jest.fn();
 const mockCelebrate = jest.fn();
 const mockListCandidates = jest.fn();
+const mockClaim = jest.fn();
+const mockMutate = jest.fn();
+let mockSession: { user: { id: string } } | null = { user: { id: 'account-1' } };
+let mockHouseholdId: string | null = null;
 
 jest.mock('@/features/gamification/celebration', () => ({
   celebrate: (...args: unknown[]) => mockCelebrate(...args),
 }));
 
 jest.mock('@/features/auth/session-provider', () => ({
-  useSession: () => ({ session: { user: { id: 'account-1' } } }),
+  useSession: () => ({ session: mockSession }),
 }));
 
 jest.mock('@/features/household/active-household-provider', () => ({
-  useOptionalActiveHousehold: () => null,
+  useOptionalActiveHousehold: () =>
+    mockHouseholdId === null ? null : { activeHousehold: { id: mockHouseholdId } },
 }));
 
 jest.mock('@/features/household/api', () => ({
@@ -33,8 +38,14 @@ jest.mock('@/lib/db/local-client', () => ({
 }));
 
 jest.mock('@/lib/storage/installation-feedback-store', () => ({
-  claimCompletionFeedbackByDigest: jest.fn(async () => false),
+  claimCompletionFeedbackByDigest: (...args: unknown[]) => mockClaim(...args),
   listCompletionFeedbackCandidates: (...args: unknown[]) => mockListCandidates(...args),
+}));
+
+jest.mock('@/features/gamification/hooks/use-gamification-commands', () => ({
+  useGamificationParticipationCommands: () => ({ mutate: mockMutate }),
+  useGamificationPersonalReset: () => ({ mutate: mockMutate }),
+  useGamificationChallengeCommands: () => ({ mutate: mockMutate }),
 }));
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
@@ -68,13 +79,13 @@ function renderScreen(queryClient: QueryClient) {
 function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
-      mutations: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
     },
   });
 }
 
-function mockDatabaseFor(role: 'setup' | 'hub' | 'error') {
+function mockDatabaseFor(role: 'setup' | 'hub' | 'error' | 'household' | 'personal-error') {
   if (role === 'error') {
     mockGetFirstAsync.mockRejectedValue(new Error('store unreadable'));
     mockGetAllAsync.mockRejectedValue(new Error('store unreadable'));
@@ -83,8 +94,26 @@ function mockDatabaseFor(role: 'setup' | 'hub' | 'error') {
   mockGetAllAsync.mockResolvedValue([]);
   mockGetFirstAsync.mockImplementation(async (sql: string) => {
     if (role === 'setup') return null;
+    if (role === 'personal-error' && sql.includes('gamification_xp_grants')) {
+      throw new Error('personal store unreadable');
+    }
     if (sql.includes('gamification_personal_participation')) {
       return { state: 'enabled', participation_revision: 1 };
+    }
+    if (role === 'household' && sql.includes('from households')) return { id: 'household-1' };
+    if (role === 'household' && sql.includes('gamification_household_participation')) {
+      return { id: 'membership-1', state: 'enabled', participation_revision: 1 };
+    }
+    if (role === 'household' && sql.includes('gamification_household_progress_weeks')) {
+      return {
+        week_start: '2026-11-30',
+        cooking_session_count: 2,
+        shopping_run_count: 1,
+        meal_plan_count: 0,
+        inventory_consume_count: 3,
+        recipe_contribution_count: 0,
+        active_days: 4,
+      };
     }
     if (sql.includes('gamification_account_timezone_versions')) {
       return { timezone_name: 'Europe/Berlin' };
@@ -102,6 +131,9 @@ function mockDatabaseFor(role: 'setup' | 'hub' | 'error') {
 describe('GamificationScreen (Hub)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSession = { user: { id: 'account-1' } };
+    mockHouseholdId = null;
+    mockClaim.mockResolvedValue(false);
     mockListCandidates.mockResolvedValue([]);
   });
 
@@ -131,5 +163,56 @@ describe('GamificationScreen (Hub)', () => {
     expect(screen.getByText('Erster Vorgang')).toBeOnTheScreen();
     expect(screen.getByText('Haushaltshelfer')).toBeOnTheScreen();
     expect(screen.getByText('Meal Logger')).toBeOnTheScreen();
+  });
+
+  it('zeigt den Gastzustand ohne aktiven Account', async () => {
+    mockSession = null;
+    await renderScreen(createQueryClient());
+
+    expect(screen.getByText('Kein aktiver Account.')).toBeOnTheScreen();
+  });
+
+  it('zeigt einen persönlichen Speicherfehler im Hub', async () => {
+    mockDatabaseFor('personal-error');
+    await renderScreen(createQueryClient());
+
+    expect(
+      await screen.findByText(/lokale Fortschritts-Speicher ist nicht lesbar/),
+    ).toBeOnTheScreen();
+  });
+
+  it('zeigt den Haushalts-Hub und reiht Teilnahme- und Reset-Aktionen ein', async () => {
+    const user = userEvent.setup();
+    mockHouseholdId = 'household-1';
+    mockDatabaseFor('household');
+    await renderScreen(createQueryClient());
+
+    expect(await screen.findByText('240 XP')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Haushalt' }));
+    expect(await screen.findByText('Haushalt · ohne Personenzuordnung')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toBeOnTheScreen();
+    const optOutButtons = screen.getAllByText('Opt-out');
+    await user.press(optOutButtons[0]);
+    await user.press(optOutButtons[1]);
+    await user.press(screen.getByText('Reset'));
+
+    expect(mockMutate).toHaveBeenNthCalledWith(1, {
+      action: 'disable',
+      target: { scope: 'personal' },
+    });
+    expect(mockMutate).toHaveBeenNthCalledWith(2, {
+      action: 'disable',
+      target: { scope: 'household', householdId: 'household-1' },
+    });
+    expect(mockMutate).toHaveBeenNthCalledWith(3);
+  });
+
+  it('verarbeitet einmaliges Completion-Feedback nach Claim', async () => {
+    mockDatabaseFor('hub');
+    mockListCandidates.mockResolvedValue(['digest-1']);
+    mockClaim.mockResolvedValue(true);
+    await renderScreen(createQueryClient());
+
+    await waitFor(() => expect(mockCelebrate).toHaveBeenCalledWith('✓ Verbucht · +10 XP'));
   });
 });

@@ -1,10 +1,5 @@
-/**
- * Tests fuer use-gamification-commands.ts.
- * Testet nur die reine Mutations-Konfiguration und disabled-Guards;
- * keine echten Crypto/DB-Calls.
- */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react-native';
+import { renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 import {
   useGamificationChallengeCommands,
@@ -12,89 +7,199 @@ import {
   useGamificationPersonalReset,
 } from './use-gamification-commands';
 
-const ACCOUNT_ID = 'account-1';
+const mockDbGetFirst = jest.fn(async (..._args: unknown[]) => null as { id: string } | null);
+const mockEnqueueParticipation = jest.fn(async (..._args: unknown[]) => undefined);
+const mockEnqueueTimezone = jest.fn(async (..._args: unknown[]) => undefined);
+const mockEnqueueLegacy = jest.fn(async (..._args: unknown[]) => undefined);
+const mockEnqueueCommand = jest.fn(async (..._args: unknown[]) => undefined);
+const mockLegacyDecided = jest.fn(() => false);
+const mockReadLegacy = jest.fn<{ count: number; best: number; lastDate: string } | null, []>(
+  () => null,
+);
+const queryClients = new Set<QueryClient>();
 
-jest.mock('expo-crypto', () => ({
-  randomUUID: jest.fn(() => 'mock-uuid'),
-}));
+jest.mock('expo-crypto', () => ({ randomUUID: jest.fn(() => 'mock-uuid') }));
 
 jest.mock('@/lib/db/local-client', () => ({
   getDatabase: jest.fn(async () => ({
-    getFirstAsync: jest.fn(async () => null),
+    getFirstAsync: (...args: unknown[]) => mockDbGetFirst(...args),
     getAllAsync: jest.fn(async () => []),
     runAsync: jest.fn(async () => ({ changes: 0, lastInsertRowId: 0 })),
     execAsync: jest.fn(async () => undefined),
-    withExclusiveTransactionAsync: jest.fn(async (fn: (txn: unknown) => Promise<void>) => {
-      await fn({
-        getFirstAsync: jest.fn(async () => null),
-        getAllAsync: jest.fn(async () => []),
-        runAsync: jest.fn(async () => ({ changes: 0, lastInsertRowId: 0 })),
-      });
-    }),
+    withExclusiveTransactionAsync: jest.fn(),
   })),
 }));
 
 jest.mock('@/lib/sync/gamification-outbox', () => ({
-  enqueueGamificationParticipation: jest.fn(async () => undefined),
-  enqueueGamificationTimezoneIfNeeded: jest.fn(async () => undefined),
-  enqueueLegacyMigrationDecision: jest.fn(async () => undefined),
-  enqueueGamificationCommand: jest.fn(async () => undefined),
+  enqueueGamificationParticipation: (...args: unknown[]) => mockEnqueueParticipation(...args),
+  enqueueGamificationTimezoneIfNeeded: (...args: unknown[]) => mockEnqueueTimezone(...args),
+  enqueueLegacyMigrationDecision: (...args: unknown[]) => mockEnqueueLegacy(...args),
+  enqueueGamificationCommand: (...args: unknown[]) => mockEnqueueCommand(...args),
 }));
 
 jest.mock('@/features/gamification/domain/legacy', () => ({
-  readLegacyStreakSnapshot: jest.fn(() => null),
-  isLegacyMigrationDecidedLocally: jest.fn(() => false),
+  readLegacyStreakSnapshot: () => mockReadLegacy(),
+  isLegacyMigrationDecidedLocally: () => mockLegacyDecided(),
 }));
 
-function wrapper({ children }: { children: ReactNode }) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return createElement(QueryClientProvider, { client: queryClient }, children);
+function createWrapper(queryClient = createQueryClient()) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return createElement(QueryClientProvider, { client: queryClient }, children);
+  };
 }
 
-describe('useGamificationParticipationCommands', () => {
-  it('stellt mutateFn bereit', async () => {
-    const { result } = await renderHook(() => useGamificationParticipationCommands(ACCOUNT_ID), {
-      wrapper,
-    });
-    expect(typeof result.current.mutate).toBe('function');
+function createQueryClient() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+  queryClients.add(queryClient);
+  return queryClient;
+}
+
+describe('Gamification commands', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDbGetFirst.mockResolvedValue(null);
+    mockLegacyDecided.mockReturnValue(false);
+    mockReadLegacy.mockReturnValue(null);
   });
 
-  it('ist idle wenn accountId undefined', async () => {
-    const { result } = await renderHook(() => useGamificationParticipationCommands(undefined), {
-      wrapper,
-    });
-    expect(result.current.status).toBe('idle');
-  });
-});
-
-describe('useGamificationChallengeCommands', () => {
-  it('stellt mutateFn bereit', async () => {
-    const { result } = await renderHook(() => useGamificationChallengeCommands(ACCOUNT_ID), {
-      wrapper,
-    });
-    expect(typeof result.current.mutate).toBe('function');
+  afterEach(() => {
+    for (const queryClient of queryClients) queryClient.clear();
+    queryClients.clear();
   });
 
-  it('ist idle wenn accountId undefined', async () => {
-    const { result } = await renderHook(() => useGamificationChallengeCommands(undefined), {
-      wrapper,
+  it('aktiviert persönliche Teilnahme mit Zeitzone und einmaliger Legacy-Entscheidung', async () => {
+    const { result } = await renderHook(() => useGamificationParticipationCommands('account-1'), {
+      wrapper: createWrapper(),
     });
-    expect(result.current.status).toBe('idle');
-  });
-});
 
-describe('useGamificationPersonalReset', () => {
-  it('stellt mutateFn bereit', async () => {
-    const { result } = await renderHook(() => useGamificationPersonalReset(ACCOUNT_ID), {
-      wrapper,
+    await result.current.mutateAsync({ action: 'enable', target: { scope: 'personal' } });
+
+    expect(mockEnqueueTimezone).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        scopeType: 'account',
+        scopeId: 'account-1',
+        timezoneName: expect.any(String),
+        operationId: 'mock-uuid',
+      }),
+    );
+    expect(mockEnqueueParticipation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        accountId: 'account-1',
+        scope: 'personal',
+        action: 'enable',
+        operationId: 'mock-uuid',
+      }),
+    );
+    expect(mockEnqueueLegacy).toHaveBeenCalledWith(expect.anything(), {
+      operationId: 'mock-uuid',
+      decision: 'restart',
     });
-    expect(typeof result.current.mutate).toBe('function');
   });
 
-  it('ist idle wenn accountId undefined', async () => {
-    const { result } = await renderHook(() => useGamificationPersonalReset(undefined), { wrapper });
-    expect(result.current.status).toBe('idle');
+  it('importiert einen Legacy-Snapshot und überspringt vorhandene Entscheidungen', async () => {
+    mockReadLegacy.mockReturnValue({ count: 4, best: 7, lastDate: '2026-11-30' });
+    const first = await renderHook(() => useGamificationParticipationCommands('account-1'), {
+      wrapper: createWrapper(),
+    });
+    await first.result.current.mutateAsync({ action: 'enable', target: { scope: 'personal' } });
+    expect(mockEnqueueLegacy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        decision: 'import',
+        snapshot: { count: 4, best: 7, lastDate: '2026-11-30' },
+      }),
+    );
+
+    jest.clearAllMocks();
+    mockDbGetFirst.mockResolvedValueOnce({ id: 'existing' });
+    const second = await renderHook(() => useGamificationParticipationCommands('account-1'), {
+      wrapper: createWrapper(),
+    });
+    await second.result.current.mutateAsync({ action: 'enable', target: { scope: 'personal' } });
+    expect(mockEnqueueLegacy).not.toHaveBeenCalled();
+  });
+
+  it('schaltet Haushaltsteilnahme ohne persönliche Migration aus', async () => {
+    const { result } = await renderHook(() => useGamificationParticipationCommands('account-1'), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({
+      action: 'disable',
+      target: { scope: 'household', householdId: 'home-1' },
+    });
+
+    expect(mockEnqueueTimezone).not.toHaveBeenCalled();
+    expect(mockEnqueueLegacy).not.toHaveBeenCalled();
+    expect(mockEnqueueParticipation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        scope: { householdId: 'home-1' },
+        action: 'disable',
+      }),
+    );
+  });
+
+  it('reiht private und Household-Challenges sowie den persönlichen Reset ein', async () => {
+    const { result: challenges } = await renderHook(
+      () => useGamificationChallengeCommands('account-1'),
+      { wrapper: createWrapper() },
+    );
+    await challenges.current.mutateAsync({
+      kind: 'private_challenge.leave',
+      instanceId: 'private-1',
+    });
+    await challenges.current.mutateAsync({
+      kind: 'household_challenge.cancel',
+      instanceId: 'house-1',
+      householdId: 'home-1',
+    });
+
+    const { result: reset } = await renderHook(() => useGamificationPersonalReset('account-1'), {
+      wrapper: createWrapper(),
+    });
+    await reset.current.mutateAsync();
+
+    expect(mockEnqueueCommand).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        entity: 'gamification_private_challenge_instances',
+        entityId: 'private-1',
+      }),
+    );
+    expect(mockEnqueueCommand).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        entity: 'gamification_household_challenge_instances',
+        entityId: 'house-1',
+      }),
+    );
+    expect(mockEnqueueCommand).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({
+        entity: 'gamification_personal_participation',
+        args: expect.objectContaining({ p_command: { kind: 'personal_progress.reset' } }),
+      }),
+    );
+  });
+
+  it('meldet fehlende Accounts als Mutationsfehler', async () => {
+    const { result } = await renderHook(() => useGamificationPersonalReset(undefined), {
+      wrapper: createWrapper(),
+    });
+    const mutation = result.current.mutateAsync();
+
+    await expect(mutation).rejects.toThrow('Kein aktiver Account.');
+    await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });

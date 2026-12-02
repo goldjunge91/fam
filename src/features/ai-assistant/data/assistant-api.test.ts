@@ -148,6 +148,49 @@ describe('assistant API', () => {
     });
   });
 
+  it('accepts bounded household and catalog recipe references', async () => {
+    const references = [
+      { recipeId: 'recipe-1', title: 'Suppe', source: 'household' },
+      { recipeId: 'catalog-1', title: 'Brot', source: 'catalog', slug: 'brot' },
+    ];
+    mockInvoke.mockResolvedValue({
+      data: reply({ result: { ...reply().result, recipeReferences: references } }),
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Rezepte?',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(result.result.recipeReferences).toEqual(references);
+  });
+
+  it.each([
+    [{ recipeId: '', title: 'Suppe', source: 'household' }],
+    [{ recipeId: 'recipe-1', title: '', source: 'household' }],
+    [{ recipeId: 'catalog-1', title: 'Brot', source: 'catalog' }],
+    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'unknown' }],
+    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', slug: 1 }],
+    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', coverImagePath: false }],
+  ])('rejects malformed recipe references %p', async (recipeReference) => {
+    mockInvoke.mockResolvedValue({
+      data: reply({ result: { ...reply().result, recipeReferences: [recipeReference] } }),
+      error: null,
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Rezepte?',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
+  });
+
   it('omits usage when the provider returned no token or cost data', async () => {
     mockInvoke.mockResolvedValue({
       data: reply({ result: { ...reply().result, proposals: [] } }),

@@ -5,6 +5,7 @@
  * (happy path, transient error, rejection).
  */
 
+import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import {
   applyGamificationPush,
@@ -203,6 +204,30 @@ describe('executeGamificationRpc', () => {
       executeGamificationRpc(supabase as never, cookingPayload()),
     ).resolves.toBeDefined();
   });
+
+  it('rejects unknown result codes and accepts array-wrapped acknowledgements', async () => {
+    const rejected = makeSupabase({
+      rpcFn: async () => ({
+        data: { resultCode: 'stale_operation' },
+        error: null,
+        status: 200,
+      }),
+    });
+    await expect(
+      executeGamificationRpc(rejected as never, cookingPayload()),
+    ).rejects.toBeInstanceOf(GamificationRejectedError);
+
+    const accepted = makeSupabase({
+      rpcFn: async () => ({
+        data: [{ resultCode: 'accepted' }],
+        error: null,
+        status: 200,
+      }),
+    });
+    await expect(executeGamificationRpc(accepted as never, cookingPayload())).resolves.toEqual([
+      { resultCode: 'accepted' },
+    ]);
+  });
 });
 
 // --------- applyGamificationPush -----------------------------------------
@@ -317,5 +342,110 @@ describe('applyGamificationPush', () => {
       0,
     );
     expect(result.outcome.kind).toBe('failed-permanent');
+  });
+
+  it('bestaetigt Meal-Plan-Completion mit normalisiertem Serverzeitstempel', async () => {
+    const db = makeDb();
+    const payload: GamificationCommandPayload = {
+      operationId: 'op-meal-plan',
+      rpc: 'set_meal_plan_completion',
+      args: {},
+      confirm: { type: 'meal_plan_completion', mealPlanId: 'meal-plan-1' },
+    };
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: {
+          completion_state: 'completed',
+          completion_id: 'completion-1',
+          completed_at: '2026-12-01T10:00:00.000Z',
+          completion_revision: 2,
+          updated_at: 'not-a-date',
+        },
+        error: null,
+        status: 200,
+      }),
+    });
+
+    await applyGamificationPush(db as never, supabase as never, makeEntry(payload), 1234, 0);
+
+    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('update meal_plans'), [
+      'completed',
+      'completion-1',
+      '2026-12-01T10:00:00.000Z',
+      2,
+      1234,
+      'meal-plan-1',
+    ]);
+  });
+
+  it('markiert private Evidence und löscht Legacy-Daten erst nach Bestätigung', async () => {
+    const db = makeDb();
+    const supabase = makeSupabase();
+
+    await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry({
+        operationId: 'op-evidence',
+        rpc: 'save_private_meal_log',
+        args: {},
+        confirm: { type: 'private_meal_log_evidence', evidenceId: 'evidence-1' },
+      }),
+      Date.now(),
+      0,
+    );
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('gamification_private_evidence'),
+      ['evidence-1'],
+    );
+
+    await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry({
+        operationId: 'op-legacy',
+        rpc: 'apply_gamification_command',
+        args: {},
+        confirm: { type: 'legacy_migration' },
+      }),
+      Date.now(),
+      0,
+    );
+    expect(clearLegacyStreakMarker).toHaveBeenCalled();
+  });
+
+  it('stellt Participation nach permanenter Ablehnung wieder her und löscht Provisional-Zeile', async () => {
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: 'P0001', message: 'not allowed' },
+        status: 400,
+      }),
+    });
+    const payload: GamificationCommandPayload = {
+      operationId: 'op-opt-in',
+      rpc: 'apply_gamification_command',
+      args: { p_command: { kind: 'personal_participation.enable' } },
+    };
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(payload),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('failed-permanent');
+    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('set state = ?'), [
+      'disabled',
+      'row-1',
+      'enabled',
+    ]);
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('participation_revision = 0'),
+      ['row-1'],
+    );
   });
 });

@@ -295,7 +295,10 @@ select is(
   'Spaeterer Timezone-Wechsel verschiebt gespeicherte historische Tage nicht'
 );
 select is(
-  (select coalesce(max(active_day.domain_day), current_date - 1) <= current_date
+  (select coalesce(
+      max(active_day.domain_day),
+      (now() at time zone 'Europe/Berlin')::date - 1
+    ) <= (now() at time zone 'Europe/Berlin')::date
    from public.gamification_personal_active_days as active_day
    where active_day.owner_account_id = 'a1900000-0000-4000-8000-000000000001'::uuid
      and active_day.state = 'active'),

@@ -83,8 +83,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_achievement_definitions_v),
-  3,
-  'authenticated sieht die drei Achievement-Definitionen'
+  7,
+  'authenticated sieht alle sieben Achievement-Definitionen'
 );
 
 select throws_ok(
@@ -259,8 +259,8 @@ select is(
 select tests.authenticate_as('a1000000-0000-4000-8000-000000000012');
 select is(
   (select count(*)::integer from public.gamification_household_challenge_definitions_v),
-  0,
-  'Member mit aktiver Participation liest den Household-Regel-Pull'
+  9,
+  'Member mit aktiver Participation liest alle neun Household-Regeln'
 );
 select is(
   (select count(*)::integer from public.gamification_xp_rules_v),
@@ -278,8 +278,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_achievement_definitions_v),
-  3,
-  'Admin mit aktiver Participation liest dieselben Achievement-Definitionen'
+  7,
+  'Admin mit aktiver Participation liest dieselben sieben Achievement-Definitionen'
 );
 select is(
   (select count(*)::integer from public.private_meal_logs
@@ -331,8 +331,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_achievement_definitions_v),
-  3,
-  'Opt-out-Mitglied liest dieselben Achievement-Definitionen'
+  7,
+  'Opt-out-Mitglied liest dieselben sieben Achievement-Definitionen'
 );
 select tests.as_postgres();
 select ok(

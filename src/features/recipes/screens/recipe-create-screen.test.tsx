@@ -233,6 +233,10 @@ describe('RecipeCreateScreen', () => {
     expect(await screen.findByDisplayValue('Importierte Suppe')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('Schnell kochen')).toBeOnTheScreen();
     const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Originaltext anzeigen' }));
+    expect(screen.getByText('Tomaten waschen')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Originaltext ausblenden' }));
+    expect(screen.queryByText('Tomaten waschen')).toBeNull();
     await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
     expect(screen.getByDisplayValue('Tomaten')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('150')).toBeOnTheScreen();
@@ -491,6 +495,22 @@ describe('RecipeCreateScreen', () => {
         hashtags: ['schnell'],
       }),
     );
+  });
+
+  it('zeigt einen verständlichen Fehler, wenn das Speichern fehlschlägt', async () => {
+    const user = userEvent.setup();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockCreateRecipeMutateAsync.mockRejectedValueOnce(new Error('Speicher nicht verfügbar'));
+    await renderScreen();
+
+    await user.paste(screen.getByLabelText('Titel'), 'Pasta Pesto');
+    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
+    await user.press(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Fehler', 'Speicher nicht verfügbar'));
+    alert.mockRestore();
   });
 
   it('legt ein Rezept mit ausgewählter Zutat und ausgefülltem Schritt an', async () => {

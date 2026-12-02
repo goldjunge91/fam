@@ -7,7 +7,7 @@ const mockRouterPush = jest.fn();
 let mockHasAI = true;
 let mockHouseholdId: string | null = 'household-1';
 
-const inventory = [
+let mockInventory = [
   {
     id: 'lot-tomato',
     household_id: 'household-1',
@@ -37,8 +37,8 @@ jest.mock('@shopify/flash-list', () => {
       ListEmptyComponent,
       ListFooterComponent,
     }: {
-      data: typeof inventory;
-      renderItem: (input: { item: (typeof inventory)[number] }) => ReactNode;
+      data: typeof mockInventory;
+      renderItem: (input: { item: (typeof mockInventory)[number] }) => ReactNode;
       ListHeaderComponent?: ReactNode;
       ListEmptyComponent?: ReactNode;
       ListFooterComponent?: ReactNode;
@@ -144,7 +144,7 @@ jest.mock('@/features/household/active-household-provider', () => ({
   useActiveHousehold: () => ({ activeHouseholdId: mockHouseholdId }),
 }));
 jest.mock('@/features/inventory/use-inventory-items', () => ({
-  useInventoryItems: () => ({ data: inventory, isLoading: false }),
+  useInventoryItems: () => ({ data: mockInventory, isLoading: false }),
 }));
 jest.mock('@/features/premium/premium-provider', () => ({
   usePremium: () => ({ hasAI: mockHasAI }),
@@ -154,6 +154,24 @@ describe('ChefKochScreen', () => {
   beforeEach(() => {
     mockHasAI = true;
     mockHouseholdId = 'household-1';
+    mockInventory = [
+      {
+        id: 'lot-tomato',
+        household_id: 'household-1',
+        location_id: null,
+        product_id: null,
+        name: 'Tomate',
+        quantity: 2,
+        unit: 'Stück',
+        package_size: null,
+        package_size_unit: null,
+        expiry_date: '2099-01-01',
+        added_by: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+        location_kind: 'fridge',
+        location_name: 'Kühlschrank',
+      },
+    ];
     mockRouterPush.mockClear();
   });
 
@@ -188,5 +206,41 @@ describe('ChefKochScreen', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/aktives Fam KI-Abo/);
     expect(screen.queryByRole('button', { name: 'An Chef-Koch übergeben' })).not.toBeOnTheScreen();
+  });
+
+  it('shows the no-household state before the inventory list', async () => {
+    mockHouseholdId = null;
+    await render(<ChefKochScreen />);
+
+    expect(screen.getByText('Wähle zuerst einen Haushalt aus.')).toBeOnTheScreen();
+  });
+
+  it('shows the empty message and expired inventory copy', async () => {
+    mockInventory = [];
+    const user = userEvent.setup();
+    await render(<ChefKochScreen />);
+    expect(screen.getByText('Keine passenden Lebensmittel im Vorrat.')).toBeOnTheScreen();
+
+    mockInventory = [
+      {
+        id: 'lot-expired',
+        household_id: 'household-1',
+        location_id: null,
+        product_id: null,
+        name: 'Alte Tomate',
+        quantity: 1,
+        unit: 'Stück',
+        package_size: null,
+        package_size_unit: null,
+        expiry_date: '2026-01-01',
+        added_by: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+        location_kind: 'fridge',
+        location_name: 'Kühlschrank',
+      },
+    ];
+    await render(<ChefKochScreen />);
+    await user.press(screen.getByRole('checkbox', { name: /Alte Tomate/ }));
+    expect(screen.getByText(/expiry\.expired/)).toBeOnTheScreen();
   });
 });

@@ -124,6 +124,59 @@ describe('Gamification contract matrix', () => {
         endsAt: '2026-11-24T09:00:00.000Z',
       }),
     ).toThrow('invalid_participation');
+
+    expect(
+      validateParticipationInterval({
+        kind: 'personal',
+        accountId: 'account-1',
+        revision: 1,
+        operationId: 'participation-op-1',
+        startsAt: '2026-11-24T10:00:00.000Z',
+      }),
+    ).toEqual({
+      kind: 'personal',
+      accountId: 'account-1',
+      revision: 1,
+      operationId: 'participation-op-1',
+      startsAt: '2026-11-24T10:00:00.000Z',
+    });
+    expect(() => validateParticipationInterval(null)).toThrow('Participation-Intervall fehlt');
+    expect(() =>
+      validateParticipationInterval({
+        kind: 'unknown',
+        accountId: 'account-1',
+        revision: 0,
+        operationId: 'participation-op-1',
+        startsAt: '2026-11-24T10:00:00.000Z',
+      }),
+    ).toThrow('invalid_participation');
+    expect(() =>
+      validateParticipationInterval({
+        kind: 'unknown',
+        accountId: 'account-1',
+        revision: 1,
+        operationId: 'participation-op-1',
+        startsAt: '2026-11-24T10:00:00.000Z',
+      }),
+    ).toThrow('muss personal oder household sein');
+    expect(() =>
+      validateParticipationInterval({
+        kind: 'personal',
+        accountId: 'account-1',
+        revision: 0,
+        operationId: 'participation-op-1',
+        startsAt: '2026-11-24T10:00:00.000Z',
+      }),
+    ).toThrow('invalid_participation');
+    expect(() =>
+      validateParticipationInterval({
+        kind: 'personal',
+        accountId: 'account-1',
+        revision: 1,
+        operationId: 'participation-op-1',
+        startsAt: 'yesterday',
+      }),
+    ).toThrow('invalid_participation');
   });
 
   it('keeps status values and projection ownership explicit', () => {

@@ -188,8 +188,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_achievement_definitions),
-  3,
-  'der Seed enthaelt genau drei Achievement-Definitionen'
+  7,
+  'der Seed enthaelt genau sieben Achievement-Definitionen'
 );
 select set_eq(
   $$ select definition_id || '|' || definition_version::text || '|' || threshold::text || '|' || unit
@@ -197,8 +197,12 @@ select set_eq(
   $$ values
     ('first-outcome|1|1|active_outcomes'),
     ('household-helper-10|1|10|active_personal_contributions'),
-    ('meal-logger-7|1|7|active_meal_logs') $$,
-  'die drei Achievement-Definitionen entsprechen dem Vertrag'
+    ('household-helper-25|1|25|active_personal_contributions'),
+    ('household-helper-50|1|50|active_personal_contributions'),
+    ('meal-logger-7|1|7|active_meal_logs'),
+    ('meal-logger-14|1|14|active_meal_logs'),
+    ('meal-logger-30|1|30|active_meal_logs') $$,
+  'die sieben Achievement-Definitionen entsprechen dem Vertrag'
 );
 select is(
   (select count(*)::integer from public.gamification_private_challenge_definitions),
@@ -207,8 +211,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_household_challenge_definitions),
-  0,
-  'keine nicht freigegebene Household-Challenge-Definition ist geseedet'
+  9,
+  'der Seed enthaelt neun Household-Challenge-Definitionen'
 );
 
 select is(
