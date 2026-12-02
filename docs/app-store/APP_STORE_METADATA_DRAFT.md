@@ -110,7 +110,7 @@ visuell nicht zur aktuellen App-Oberfläche passt.
 
 - Icon-Vektorquelle: `assets/images/icon-fam-v4-pantry.svg`
 - Raster-Icon: `assets/images/icon-fam-v4-pantry.png`
-- Splash-Asset: `assets/splash/fam-splash-icon.png`
+- Splash-Asset: `assets/splash/fam_splash_icon.png`
 - Screenshot-Arbeitsmaterial: `screenshots/`
 - iPhone-6.5-Screenshotmaterial mit passender Rohgröße: `screenshots/tagebuch/`
 - Vor dem Upload: neue Screenshots mit dem finalen `fam1`-TestFlight-Build erzeugen

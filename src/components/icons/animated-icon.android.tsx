@@ -23,7 +23,7 @@ const DURATION = 600;
 const SPLASH_ICON_SIZE = 180;
 const SPLASH_MIN_DISPLAY_DURATION = 2400;
 const SPLASH_BACKGROUND = Colors.light.background;
-const SPLASH_ICON = require('@/assets/splash/fam-splash-icon.png');
+const SPLASH_ICON = require('@/assets/splash/fam_splash_icon.png');
 const SPLASH_COLOR_STOPS = [
   Colors.light.background,
   Colors.light.accent,

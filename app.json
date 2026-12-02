@@ -281,7 +281,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#F8F4EF",
-          "image": "./assets/splash/fam-splash-icon.png",
+          "image": "./assets/splash/fam_splash_icon.png",
           "imageWidth": 180,
           "resizeMode": "contain"
         }

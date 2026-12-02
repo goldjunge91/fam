@@ -1,7 +1,7 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = config => ({
   type: "watch",
-  icon: '../../assets/splash/fam-splash-icon.png',
+  icon: '../../assets/splash/fam_splash_icon.png',
   colors: { $accent: "darkcyan", },
   deploymentTarget: "10.6",
   entitlements: {
