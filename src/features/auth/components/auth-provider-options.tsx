@@ -27,9 +27,14 @@ const styles = StyleSheet.create((theme) => ({
 interface AuthProviderOptionsProps {
   mode: 'sign_in' | 'sign_up';
   onAuthAttempt?: () => void;
+  onAuthSuccess?: () => void;
 }
 
-export function AuthProviderOptions({ mode, onAuthAttempt }: AuthProviderOptionsProps) {
+export function AuthProviderOptions({
+  mode,
+  onAuthAttempt,
+  onAuthSuccess,
+}: AuthProviderOptionsProps) {
   const { t } = useTranslation();
   const [oauthError, setOAuthError] = useState<string | null>(null);
 
@@ -42,14 +47,20 @@ export function AuthProviderOptions({ mode, onAuthAttempt }: AuthProviderOptions
       </View>
 
       <View style={styles.providers}>
-        <AppleSignInButton onAuthStart={onAuthAttempt} onError={(error) => setOAuthError(error)} />
+        <AppleSignInButton
+          onAuthStart={onAuthAttempt}
+          onAuthSuccess={onAuthSuccess}
+          onError={(error) => setOAuthError(error)}
+        />
 
         <AuthProviderIconButton
           accessibilityLabel={t('auth.providers.googleSignIn')}
           onPress={async () => {
             setOAuthError(null);
             onAuthAttempt?.();
-            const { error } = await signInWithOAuthProvider('google');
+            const { error } = await (onAuthSuccess
+              ? signInWithOAuthProvider('google', { onSuccess: onAuthSuccess })
+              : signInWithOAuthProvider('google'));
             if (error) setOAuthError(authErrorMessage(error, t));
           }}
           provider="google"

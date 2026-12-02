@@ -348,4 +348,21 @@ describe('remaining environment settings', () => {
     process.env.EXPO_PUBLIC_ADS_ENABLED = '';
     expect(env.adsEnabled).toBe(true);
   });
+
+  it('disables forcePremium, forceOnboarding and offFactsOffline when __DEV__ is false', () => {
+    const devGlobal = globalThis as unknown as { __DEV__: boolean };
+    const previousDev = devGlobal.__DEV__;
+    devGlobal.__DEV__ = false;
+    try {
+      process.env.EXPO_PUBLIC_FORCE_PREMIUM = 'true';
+      process.env.EXPO_PUBLIC_FORCE_ONBOARDING = 'true';
+      process.env.EXPO_PUBLIC_OFF_OFFLINE = 'true';
+
+      expect(env.forceOnboarding).toBe(false);
+      expect(env.forcePremium).toBe(false);
+      expect(env.offFactsOffline).toBe(false);
+    } finally {
+      devGlobal.__DEV__ = previousDev;
+    }
+  });
 });

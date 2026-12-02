@@ -9,6 +9,7 @@ import { ContentCard } from '@/components/ui/content-card';
 import { Button, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { describeSyncStatus } from '@/features/settings/sync-status-text';
+import { useDevToolsAccess } from '@/hooks/use-dev-tools-access';
 import { useSyncStatus } from '@/hooks/use-sync-status';
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { getDatabase } from '@/lib/db/local-client';
@@ -25,6 +26,7 @@ export function SyncSettingsScreen() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { activeHousehold } = useActiveHousehold();
+  const hasDevToolsAccess = useDevToolsAccess();
   const syncStatus = useSyncStatus(getDatabase);
 
   const [isSyncing, setIsSyncing] = useState(false);
@@ -94,11 +96,13 @@ export function SyncSettingsScreen() {
             loading={isSyncing}
             disabled={!activeHousehold}
           />
-          <Button
-            title={t('settings.sync.diagnosticsButton')}
-            variant="secondary"
-            onPress={() => router.push('/settings/sync-debug')}
-          />
+          {hasDevToolsAccess ? (
+            <Button
+              title={t('settings.sync.diagnosticsButton')}
+              variant="secondary"
+              onPress={() => router.push('/settings/sync-debug')}
+            />
+          ) : null}
         </View>
       </ContentCard>
     </Screen>

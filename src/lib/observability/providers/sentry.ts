@@ -44,8 +44,8 @@ export function initSentry(): void {
       enableLogs: env.devTools,
       // Profiling erfasst jeden bereits gesampelten Trace.
       profilesSampleRate: env.devTools ? 1.0 : 0,
-      // PII umfasst IP-Adresse und erweiterte Gerätekontexte.
-      sendDefaultPii: true,
+      // PII bleibt deaktiviert, um IP-Adressen nicht ohne Einwilligung zu übertragen.
+      sendDefaultPii: false,
       ...getSentryReplayOptions(SENTRY_REPLAY_DISABLE),
       integrations: [navigationIntegration],
     });

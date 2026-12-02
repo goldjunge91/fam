@@ -87,4 +87,28 @@ describe('AuthProviderOptions', () => {
     expect(screen.getByText('Apple failed')).toBeOnTheScreen();
     expect(onAuthAttempt).toHaveBeenCalledTimes(3);
   });
+
+  it('calls onAuthSuccess only after Google OAuth completes without cancellation or error', async () => {
+    const user = userEvent.setup();
+    const onAuthSuccess = jest.fn();
+    mockSignInWithOAuthProvider.mockImplementationOnce(
+      async (_provider: string, options?: { onSuccess?: () => void }) => {
+        expect(options?.onSuccess).toEqual(expect.any(Function));
+        return { error: null };
+      },
+    );
+
+    await render(<AuthProviderOptions mode="sign_in" onAuthSuccess={onAuthSuccess} />);
+    await user.press(screen.getByRole('button', { name: i18n.t('auth.providers.googleSignIn') }));
+    expect(onAuthSuccess).not.toHaveBeenCalled();
+
+    mockSignInWithOAuthProvider.mockImplementationOnce(
+      async (_provider: string, options?: { onSuccess?: () => void }) => {
+        options?.onSuccess?.();
+        return { error: null };
+      },
+    );
+    await user.press(screen.getByRole('button', { name: i18n.t('auth.providers.googleSignIn') }));
+    expect(onAuthSuccess).toHaveBeenCalledTimes(1);
+  });
 });

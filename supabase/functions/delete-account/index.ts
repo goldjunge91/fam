@@ -1,5 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
+import { readAppleAuthConfig, revokeAppleRefreshToken } from '../_shared/apple-auth.ts';
 import { requireEnv } from '../_shared/env.ts';
 import { requireDefaultSupabaseKey } from '../_shared/supabase-keys.ts';
 import { createDeleteAccountHandler } from './handler.ts';
@@ -115,6 +116,37 @@ const deleteAnalyticsData = deletePostHogPerson ?? (() =>
     message: 'PostHog deletion is not configured',
   }));
 
+async function revokeAppleAuth(userId: string) {
+  const { data, error } = await adminClient
+    .from('apple_auth_tokens')
+    .select('refresh_token')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    return { code: 'apple_token_lookup_failed', message: error.message };
+  }
+  if (!data?.refresh_token) {
+    return null;
+  }
+
+  const config = readAppleAuthConfig();
+  if (!config) {
+    return { code: 'apple_auth_not_configured', message: 'Apple auth config missing' };
+  }
+
+  const revokeResult = await revokeAppleRefreshToken({
+    config,
+    refreshToken: data.refresh_token,
+  });
+  if (revokeResult.error) {
+    return { code: 'apple_revoke_failed', message: revokeResult.error.message };
+  }
+
+  await adminClient.from('apple_auth_tokens').delete().eq('user_id', userId);
+  return null;
+}
+
 Deno.serve(
   createDeleteAccountHandler({
     getUserId: async (authorization) => {
@@ -124,6 +156,7 @@ Deno.serve(
     prepareDeletion: async (authorization) =>
       (await userClient(authorization).rpc('prepare_account_deletion')).error,
     deleteAnalyticsData,
+    revokeAppleAuth,
     deleteUser: async (userId) => (await adminClient.auth.admin.deleteUser(userId)).error,
   }),
 );

@@ -17,6 +17,8 @@ function setup(
     analyticsError = null,
     analyticsResult = { status: 'not_found' },
     includeAnalytics = false,
+    appleRevokeError = null,
+    includeAppleRevoke = false,
     deleteError = null,
   }: {
     userId?: string | null;
@@ -24,6 +26,8 @@ function setup(
     analyticsError?: DbError | null;
     analyticsResult?: AnalyticsDeletionResult;
     includeAnalytics?: boolean;
+    appleRevokeError?: DbError | null;
+    includeAppleRevoke?: boolean;
     deleteError?: DbError | null;
   } = {},
 ) {
@@ -41,6 +45,12 @@ function setup(
         return Promise.resolve(analyticsOutcome);
       }
       : () => Promise.resolve(analyticsResult),
+    revokeAppleAuth: includeAppleRevoke
+      ? (id: string) => {
+        calls.push(`revokeApple:${id}`);
+        return Promise.resolve(appleRevokeError);
+      }
+      : () => Promise.resolve(appleRevokeError),
     deleteUser: (id) => {
       calls.push(`delete:${id}`);
       return Promise.resolve(deleteError);
@@ -196,4 +206,33 @@ Deno.test('deletes exactly the authenticated user after prepare succeeds', async
   assertEquals(res.status, 200);
   assertEquals(await res.json(), { success: true, analyticsDeletion: 'not_found' });
   assertEquals(calls, ['prepare', `delete:${USER_ID}`]);
+});
+
+Deno.test('revokes Apple auth after analytics cleanup and before deleting the user', async () => {
+  const { handler, calls } = setup({
+    includeAnalytics: true,
+    includeAppleRevoke: true,
+    analyticsResult: { status: 'verified' },
+  });
+  const res = await handler(post());
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { success: true, analyticsDeletion: 'verified' });
+  assertEquals(calls, [
+    'prepare',
+    `analytics:${USER_ID}`,
+    `revokeApple:${USER_ID}`,
+    `delete:${USER_ID}`,
+  ]);
+});
+
+Deno.test('does not delete the account when Apple token revocation fails', async () => {
+  const { handler, calls } = setup({
+    includeAnalytics: true,
+    includeAppleRevoke: true,
+    appleRevokeError: { code: 'apple_revoke_failed', message: 'HTTP 400' },
+  });
+  const res = await handler(post());
+  assertEquals(res.status, 502);
+  assertEquals(await res.json(), { error: 'apple_revoke_failed' });
+  assertEquals(calls, ['prepare', `analytics:${USER_ID}`, `revokeApple:${USER_ID}`]);
 });

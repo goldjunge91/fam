@@ -108,14 +108,37 @@ async function fetchOwnerPages<T>(table: GamificationOwnerTable, userId: string)
   return rows;
 }
 
-async function fetchGamificationData(userId: string): Promise<GamificationDataExport> {
+/** Liest alle Zeilen von gamification_private_source_outcomes_v seitenweise. */
+async function fetchPrivateSourceOutcomePages(): Promise<Record<string, unknown>[]> {
   const supabase = getSupabase();
+  const rows: Record<string, unknown>[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('gamification_private_source_outcomes_v')
+      .select('*')
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    rows.push(...(data as Record<string, unknown>[]));
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+
+  return rows;
+}
+
+async function fetchGamificationData(userId: string): Promise<GamificationDataExport> {
   const [
     personalParticipation,
     personalIntervals,
     householdParticipation,
     householdIntervals,
-    privateSourceOutcomesResult,
+    privateSourceOutcomes,
     personalContributions,
     xpGrants,
     achievementStates,
@@ -133,7 +156,7 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
     fetchOwnerPages<Record<string, unknown>>('gamification_personal_intervals', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_household_participation', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_household_intervals', userId),
-    supabase.from('gamification_private_source_outcomes_v').select('*'),
+    fetchPrivateSourceOutcomePages(),
     fetchOwnerPages<Record<string, unknown>>('gamification_personal_contributions', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_xp_grants', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_achievement_states', userId),
@@ -147,13 +170,12 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
     fetchOwnerPages<Record<string, unknown>>('gamification_legacy_migrations', userId),
     fetchOwnerPages<Record<string, unknown>>('private_meal_logs', userId),
   ]);
-  if (privateSourceOutcomesResult.error) throw privateSourceOutcomesResult.error;
   return {
     personalParticipation,
     personalIntervals,
     householdParticipation,
     householdIntervals,
-    privateSourceOutcomes: privateSourceOutcomesResult.data ?? [],
+    privateSourceOutcomes,
     personalContributions,
     xpGrants,
     achievementStates,

@@ -183,6 +183,8 @@
         "confirmDelete": "Endgültig löschen",
         "notYetPossibleTitle": "Noch nicht möglich",
         "notYetPossibleBody": "Du bist in mindestens einem Haushalt mit weiteren Mitgliedern der letzte Administrator. Übertrage dort zuerst die Administratorrolle oder lösche den Haushalt in den Mitglieder-Einstellungen — danach kannst du deinen Account löschen.",
+        "analyticsPendingTitle": "Löschung wird noch verarbeitet",
+        "analyticsPendingBody": "Die Löschung deiner Analysedaten läuft noch beim Drittanbieter. Bitte tippe in wenigen Sekunden erneut auf „Account löschen“, um den Vorgang abzuschließen.",
         "failedTitle": "Löschen fehlgeschlagen",
         "unknownError": "Unbekannter Fehler"
       },
@@ -234,6 +236,13 @@
           "noOptionsBody": "Google stellt für dieses Gerät derzeit kein zusätzliches Privacy-Options-Formular bereit.",
           "errorTitle": "Werbe-Einstellungen nicht verfügbar",
           "errorBody": "Die Werbe-Einstellungen konnten gerade nicht geladen werden."
+        },
+        "legalLinks": {
+          "title": "Rechtliches & Support",
+          "description": "Vollständige Rechtstexte und Support-Kontakt im Browser öffnen.",
+          "privacyButton": "Vollständige Datenschutzerklärung",
+          "termsButton": "Nutzungsbedingungen",
+          "supportButton": "Support & Impressum"
         }
       }
     }

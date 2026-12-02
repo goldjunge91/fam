@@ -51,7 +51,7 @@ describe('initSentry', () => {
       expect.objectContaining({
         dsn: 'https://example@o1.ingest.sentry.io/1',
         integrations: [expect.any(Object)],
-        sendDefaultPii: true,
+        sendDefaultPii: false,
       }),
     );
     expect(initOptions).not.toHaveProperty('replaysOnErrorSampleRate');

@@ -78,6 +78,20 @@ export function groupByCategory(
     );
 }
 
+function syncShoppingListWidgetSnapshot(items: readonly LocalShoppingItem[]): void {
+  const openItems = items.filter((item) => item.checked_at === null);
+  try {
+    const widgetModule =
+      require('@/widgets/shopping-list-widget') as typeof import('@/widgets/shopping-list-widget');
+    widgetModule.default.updateSnapshot({
+      openCount: openItems.length,
+      nextItem: openItems[0]?.name,
+    });
+  } catch {
+    // Widget-Updates duerfen die Einkaufslisten-Abfrage nie blockieren.
+  }
+}
+
 export function useShoppingList(householdId: string | undefined) {
   return useQuery({
     queryKey: ['shopping_list_items', householdId],
@@ -100,6 +114,7 @@ export function useShoppingList(householdId: string | undefined) {
         [householdId],
       );
       const items = rows.map(toShoppingItem);
+      syncShoppingListWidgetSnapshot(items);
 
       return groupByCategory(items);
     },

@@ -10,7 +10,12 @@ const STORAGE_KEY_AI = 'dev.force_ai_override';
  * denen `EXPO_PUBLIC_FORCE_PREMIUM` nicht mehr geändert werden kann. `null` bedeutet
  * "kein Override", dann gilt der zur Build-Zeit gesetzte `env.forcePremium`-Wert.
  */
+function isRuntimeOverrideAllowed(): boolean {
+  return typeof __DEV__ !== 'undefined' && __DEV__;
+}
+
 function readStoredOverride(): boolean | null {
+  if (!isRuntimeOverrideAllowed()) return null;
   try {
     const raw = getDeviceStorage().getString(STORAGE_KEY);
     if (raw === 'true') return true;
@@ -22,6 +27,7 @@ function readStoredOverride(): boolean | null {
 }
 
 function readStoredAiOverride(): boolean | null {
+  if (!isRuntimeOverrideAllowed()) return null;
   try {
     const raw = getDeviceStorage().getString(STORAGE_KEY_AI);
     if (raw === 'true') return true;
@@ -40,6 +46,10 @@ interface ForcePremiumOverrideStore {
 export const useForcePremiumOverrideStore = create<ForcePremiumOverrideStore>((set) => ({
   override: readStoredOverride(),
   setOverride: (value) => {
+    if (!isRuntimeOverrideAllowed()) {
+      set({ override: null });
+      return;
+    }
     try {
       const storage = getDeviceStorage();
       if (value === null) {
@@ -57,6 +67,10 @@ export const useForcePremiumOverrideStore = create<ForcePremiumOverrideStore>((s
 export const useForceAiOverrideStore = create<ForcePremiumOverrideStore>((set) => ({
   override: readStoredAiOverride(),
   setOverride: (value) => {
+    if (!isRuntimeOverrideAllowed()) {
+      set({ override: null });
+      return;
+    }
     try {
       const storage = getDeviceStorage();
       if (value === null) {

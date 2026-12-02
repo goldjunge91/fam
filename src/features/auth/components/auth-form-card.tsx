@@ -16,6 +16,7 @@ const styles = StyleSheet.create((theme) => ({
 
 type SharedAuthFormProps = {
   onAuthAttempt?: () => void;
+  onAuthSuccess?: () => void;
   submitLabel?: string;
   testIDPrefix?: string;
 };
@@ -55,7 +56,11 @@ export function AuthFormCard(props: AuthFormCardProps) {
             />
           )}
 
-          <AuthProviderOptions mode={props.mode} onAuthAttempt={props.onAuthAttempt} />
+          <AuthProviderOptions
+            mode={props.mode}
+            onAuthAttempt={props.onAuthAttempt}
+            onAuthSuccess={props.onAuthSuccess}
+          />
 
           {props.mode === 'sign_up' ? (
             <Button

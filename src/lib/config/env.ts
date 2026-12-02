@@ -39,7 +39,7 @@ export const env = {
   },
 
   get devTools(): boolean {
-    return isFlagEnabled(process.env.EXPO_PUBLIC_DEV_TOOLS);
+    return __DEV__ && isFlagEnabled(process.env.EXPO_PUBLIC_DEV_TOOLS);
   },
 
   get debugLogsEnabled(): boolean {
@@ -47,11 +47,11 @@ export const env = {
   },
 
   get offFactsOffline(): boolean {
-    return isFlagEnabled(process.env.EXPO_PUBLIC_OFF_OFFLINE);
+    return __DEV__ && isFlagEnabled(process.env.EXPO_PUBLIC_OFF_OFFLINE);
   },
 
   get forcePremium(): boolean {
-    return isFlagEnabled(process.env.EXPO_PUBLIC_FORCE_PREMIUM);
+    return __DEV__ && isFlagEnabled(process.env.EXPO_PUBLIC_FORCE_PREMIUM);
   },
 
   /**
@@ -95,6 +95,9 @@ export const env = {
 
   get aptabaseAppKey(): string | undefined {
     return process.env.EXPO_PUBLIC_APTABASE_APP_KEY?.trim() || undefined;
+  },
+  get websiteUrl(): string | undefined {
+    return process.env.EXPO_PUBLIC_WEBSITE_URL?.trim() || undefined;
   },
   /**
    * AdMob Anzeigenblock-IDs, plattformabhaengig (iOS / Android).

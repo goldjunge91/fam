@@ -1,6 +1,6 @@
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { rs } from '@/components/theme/index';
 import { pollHouseholdUntilEntitlementActive } from '@/features/premium/household-entitlement-sync';
@@ -397,5 +397,40 @@ describe('PlusAndAiScreen', () => {
     await waitFor(() => {
       expect(alertSpy).toHaveBeenCalledWith('Wiederherstellen fehlgeschlagen', 'Restorefehler');
     });
+  });
+
+  it('zeigt Abo-Verlängerungshinweise und öffnet Datenschutz- sowie Nutzungsbedingungen-Links', async () => {
+    const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await renderScreen('plus');
+
+    expect(screen.getByText(/verlängert sich automatisch/i)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Datenschutz' }));
+    expect(openUrlSpy).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/.+\/datenschutz$/));
+
+    await user.press(screen.getByRole('button', { name: 'Nutzungsbedingungen' }));
+    expect(openUrlSpy).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/.+\/agb$/));
+
+    openUrlSpy.mockRestore();
+  });
+
+  it('fängt Fehler beim Öffnen des Customer Centers ab und zeigt eine Meldung an', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    mockHasPlus = true;
+    mockPresentCustomerCenter.mockRejectedValueOnce(new Error('Center nicht verfügbar'));
+    const user = userEvent.setup();
+    await renderScreen('plus');
+
+    await user.press(screen.getByRole('button', { name: 'Abo verwalten' }));
+
+    await waitFor(() => {
+      expect(alertSpy).toHaveBeenCalledWith(
+        'Abo-Verwaltung fehlgeschlagen',
+        'Center nicht verfügbar',
+      );
+    });
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Abo verwalten' })).toBeEnabled();
   });
 });

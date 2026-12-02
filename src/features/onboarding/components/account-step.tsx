@@ -99,14 +99,14 @@ export function AccountStepForm({ onNext }: AccountStepFormProps) {
                   mode="sign_up"
                   onSuccess={onNext}
                   onPendingVerification={setPendingSignUp}
-                  onAuthAttempt={enterAppAfterSignIn}
+                  onAuthSuccess={enterAppAfterSignIn}
                   onSwitchToSignIn={() => setAuthMode('sign_in')}
                 />
               ) : (
                 <AuthFormCard
                   mode="sign_in"
                   onSuccess={enterAppAfterSignIn}
-                  onAuthAttempt={enterAppAfterSignIn}
+                  onAuthSuccess={enterAppAfterSignIn}
                 />
               )}
 

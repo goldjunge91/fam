@@ -11,6 +11,7 @@ import { usePremium } from '@/features/premium/premium-provider';
 import { usePaywall } from '@/features/premium/use-paywall';
 import { SettingsGroup, SettingsRow } from '@/features/settings/settings-menu';
 import { trackAnalyticsEvent } from '@/lib/analytics';
+import { getLegalUrls, openExternalUrl } from '@/lib/config/legal-urls';
 import { TIER_CONTENT } from './tier-content';
 import type { PaywallTier } from './types';
 
@@ -70,6 +71,17 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.radius.famLarge,
     backgroundColor: theme.backgroundSoft,
     gap: theme.space.xs,
+  },
+  legalBox: {
+    marginTop: theme.space.xs,
+    gap: theme.space.xs,
+    alignItems: 'center',
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: theme.space.md,
   },
 }));
 
@@ -134,6 +146,11 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
     setManaging(true);
     try {
       await presentCustomerCenter();
+    } catch (error) {
+      Alert.alert(
+        'Abo-Verwaltung fehlgeschlagen',
+        error instanceof Error ? error.message : 'Die Abo-Verwaltung konnte nicht geöffnet werden.',
+      );
     } finally {
       setManaging(false);
       await refresh();
@@ -275,6 +292,28 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
             />
           </>
         )}
+
+        <View style={styles.legalBox}>
+          <Txt variant="caption" tone="secondary" center>
+            Das Abo verlängert sich automatisch, sofern es nicht mindestens 24 Stunden vor Ablauf
+            des aktuellen Zeitraums gekündigt wird. Die Abrechnung und Kündigung erfolgt über dein
+            Store-Konto.
+          </Txt>
+          <View style={styles.legalLinks}>
+            <Button
+              title="Datenschutz"
+              variant="link"
+              size="sm"
+              onPress={() => void openExternalUrl(getLegalUrls().privacyUrl)}
+            />
+            <Button
+              title="Nutzungsbedingungen"
+              variant="link"
+              size="sm"
+              onPress={() => void openExternalUrl(getLegalUrls().termsUrl)}
+            />
+          </View>
+        </View>
       </ScrollView>
     </HubScreen>
   );

@@ -3,6 +3,11 @@ const mockSignInWithIdToken = jest.fn();
 const mockOpenAuthSessionAsync = jest.fn();
 const mockExchangeCodeForSession = jest.fn();
 const mockSetSession = jest.fn();
+const mockUpdateUser = jest.fn();
+const mockProfileEq = jest.fn();
+const mockProfileUpdate = jest.fn(() => ({ eq: mockProfileEq }));
+const mockFrom = jest.fn(() => ({ update: mockProfileUpdate }));
+const mockFunctionsInvoke = jest.fn();
 const mockSignInWithApple = jest.fn();
 const mockDigestStringAsync = jest.fn();
 const mockRandomUUID = jest.fn();
@@ -15,6 +20,11 @@ jest.mock('@/lib/backend/supabase/remote-client', () => ({
       exchangeCodeForSession: mockExchangeCodeForSession,
       signInWithOAuth: mockSignInWithOAuth,
       signInWithIdToken: mockSignInWithIdToken,
+      updateUser: mockUpdateUser,
+    },
+    from: mockFrom,
+    functions: {
+      invoke: mockFunctionsInvoke,
     },
   }),
 }));
@@ -51,6 +61,9 @@ describe('provider auth', () => {
     jest.clearAllMocks();
     mockExchangeCodeForSession.mockResolvedValue({ error: null });
     mockSetSession.mockResolvedValue({ error: null });
+    mockUpdateUser.mockResolvedValue({ data: {}, error: null });
+    mockProfileEq.mockResolvedValue({ error: null });
+    mockFunctionsInvoke.mockResolvedValue({ data: { success: true }, error: null });
     mockDigestStringAsync.mockResolvedValue('hashed-nonce');
     mockRandomUUID.mockReturnValue('raw-nonce');
   });
@@ -234,5 +247,66 @@ describe('provider auth', () => {
       data: null,
       error: { message: AUTH_ERROR_KEYS.appleSignInFailed },
     });
+  });
+
+  it('saves credential.fullName to auth metadata and profile on first Apple sign-in', async () => {
+    mockSignInWithApple.mockResolvedValueOnce({
+      identityToken: 'apple-token',
+      fullName: { givenName: 'Lena', familyName: 'Meyer' },
+    });
+    mockSignInWithIdToken.mockResolvedValueOnce({
+      data: { user: { id: 'apple-user-1' }, session: { access_token: 'tok' } },
+      error: null,
+    });
+
+    await expect(signInWithApple()).resolves.toMatchObject({
+      data: { user: { id: 'apple-user-1' } },
+      error: null,
+    });
+    expect(mockUpdateUser).toHaveBeenCalledWith({
+      data: { display_name: 'Lena Meyer', full_name: 'Lena Meyer' },
+    });
+    expect(mockFrom).toHaveBeenCalledWith('profiles');
+    expect(mockProfileUpdate).toHaveBeenCalledWith({ display_name: 'Lena Meyer' });
+    expect(mockProfileEq).toHaveBeenCalledWith('id', 'apple-user-1');
+  });
+
+  it('forwards credential.authorizationCode best-effort to apple-auth-token for future revocation', async () => {
+    mockSignInWithApple.mockResolvedValueOnce({
+      identityToken: 'apple-token',
+      authorizationCode: 'apple-auth-code-1',
+    });
+    mockSignInWithIdToken.mockResolvedValueOnce({
+      data: { user: { id: 'apple-user-1' }, session: { access_token: 'tok' } },
+      error: null,
+    });
+    mockFunctionsInvoke.mockRejectedValueOnce(new Error('edge unavailable'));
+
+    await expect(signInWithApple()).resolves.toMatchObject({
+      data: { user: { id: 'apple-user-1' } },
+      error: null,
+    });
+    expect(mockFunctionsInvoke).toHaveBeenCalledWith('apple-auth-token', {
+      body: { authorizationCode: 'apple-auth-code-1' },
+    });
+  });
+
+  it('invokes onSuccess only after browser OAuth exchanges code without error', async () => {
+    const onSuccess = jest.fn();
+    mockSignInWithOAuth.mockResolvedValue({
+      data: { url: 'https://accounts.example.com/oauth', flowId: 'flow-google' },
+      error: null,
+    });
+    mockOpenAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' });
+
+    await signInWithOAuthProvider('google', { onSuccess });
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    mockOpenAuthSessionAsync.mockResolvedValueOnce({
+      type: 'success',
+      url: 'fam:///sign-in?code=auth-code',
+    });
+    await signInWithOAuthProvider('google', { onSuccess });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });

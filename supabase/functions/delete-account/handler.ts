@@ -19,11 +19,18 @@ type Dependencies = {
   getUserId: (authorization: string) => Promise<string | null>;
   prepareDeletion: (authorization: string) => Promise<DbError | null>;
   deleteAnalyticsData: (userId: string) => Promise<DbError | AnalyticsDeletionResult>;
+  revokeAppleAuth: (userId: string) => Promise<DbError | null>;
   deleteUser: (userId: string) => Promise<DbError | null>;
 };
 
 export function createDeleteAccountHandler(
-  { getUserId, prepareDeletion, deleteAnalyticsData, deleteUser }: Dependencies,
+  {
+    getUserId,
+    prepareDeletion,
+    deleteAnalyticsData,
+    revokeAppleAuth,
+    deleteUser,
+  }: Dependencies,
 ) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -62,6 +69,17 @@ export function createDeleteAccountHandler(
     }
     if (analyticsResult.status === 'accepted') {
       return json({ error: 'analytics_delete_pending' }, 202);
+    }
+
+    // Revoke Sign in with Apple refresh tokens (App Review 5.1.1(v)) before removing auth.users.
+    const revokeError = await revokeAppleAuth(userId);
+    if (revokeError) {
+      console.error(JSON.stringify({
+        event: 'delete_account_apple_revoke_failed',
+        provider: 'apple',
+        code: revokeError.code ?? 'apple_revoke_failed',
+      }));
+      return json({ error: 'apple_revoke_failed' }, 502);
     }
 
     // Use the service role only after user-scoped and third-party cleanup succeeds.

@@ -183,6 +183,8 @@
         "confirmDelete": "Delete permanently",
         "notYetPossibleTitle": "Not possible yet",
         "notYetPossibleBody": "You are the last admin in at least one household with other members. Transfer the admin role there first, or delete the household in the member settings — then you can delete your account.",
+        "analyticsPendingTitle": "Deletion still in progress",
+        "analyticsPendingBody": "Deletion of your analytics data is still pending with the third-party provider. Please tap \"Delete account\" again in a few seconds to complete deletion.",
         "failedTitle": "Deletion failed",
         "unknownError": "Unknown error"
       },
@@ -234,6 +236,13 @@
           "noOptionsBody": "Google does not currently provide an additional privacy options form for this device.",
           "errorTitle": "Ad settings unavailable",
           "errorBody": "The ad settings could not be loaded right now."
+        },
+        "legalLinks": {
+          "title": "Legal & support",
+          "description": "Open the full legal documents and support page in your browser.",
+          "privacyButton": "Full privacy policy",
+          "termsButton": "Terms of use",
+          "supportButton": "Support & legal notice"
         }
       }
     }

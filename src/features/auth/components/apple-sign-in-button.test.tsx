@@ -61,4 +61,27 @@ describe('AppleSignInButton', () => {
 
     expect(mockAuthErrorMessage).not.toHaveBeenCalled();
   });
+
+  it('calls onAuthSuccess only after Apple sign-in succeeds with a session', async () => {
+    const onAuthSuccess = jest.fn();
+    mockSignInWithApple.mockResolvedValueOnce({ data: null, error: null });
+
+    await render(<AppleSignInButton onAuthSuccess={onAuthSuccess} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Mit Apple anmelden' }));
+    expect(onAuthSuccess).not.toHaveBeenCalled();
+
+    mockSignInWithApple.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'failed' },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Mit Apple anmelden' }));
+    expect(onAuthSuccess).not.toHaveBeenCalled();
+
+    mockSignInWithApple.mockResolvedValueOnce({
+      data: { user: { id: 'user-1' }, session: { access_token: 'tok' } },
+      error: null,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Mit Apple anmelden' }));
+    expect(onAuthSuccess).toHaveBeenCalledTimes(1);
+  });
 });

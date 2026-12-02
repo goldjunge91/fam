@@ -95,6 +95,12 @@
     "production-local": {
       "extends": "production",
       "autoIncrement": true
+    },
+    "development-ios-simulator": {
+      "developmentClient": true,
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
@@ -106,7 +112,8 @@
     },
     "production": {
       "ios": {
-        "appleTeamId": "SW8RP7PA3W"
+        "appleTeamId": "SW8RP7PA3W",
+        "ascAppId": "6803078545"
       }
     }
   }
