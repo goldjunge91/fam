@@ -501,6 +501,8 @@ as $$
 declare
   v_projection_error text;
   v_response jsonb;
+  v_completed_challenges_before uuid[] := '{}'::uuid[];
+  v_completed_challenges_after uuid[] := '{}'::uuid[];
 begin
   -- This nested block is the projection savepoint. Source state and source
   -- operations are written by the caller before this block is entered.
@@ -520,8 +522,22 @@ begin
     -- Household projections (Tasks 15.1/15.2): opaker Event-Spiegel,
     -- Wochenaggregate und Household Challenges im selben Savepoint.
     if p_scope_type = 'household' then
+      perform pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('gamification:projection:household:' || p_scope_id::text, 701)
+      );
+      select coalesce(array_agg(instance.id), '{}'::uuid[])
+        into v_completed_challenges_before
+      from public.gamification_household_challenge_instances as instance
+      where instance.household_id = p_scope_id
+        and instance.state = 'completed';
       perform private.fold_gamification_household_progress(p_scope_id);
       perform private.fold_gamification_household_challenges(p_scope_id);
+      select coalesce(array_agg(instance.id), '{}'::uuid[])
+        into v_completed_challenges_after
+      from public.gamification_household_challenge_instances as instance
+      where instance.household_id = p_scope_id
+        and instance.state = 'completed'
+        and not (instance.id = any(v_completed_challenges_before));
     end if;
 
     if p_scope_type = 'household' then
@@ -565,7 +581,9 @@ begin
         || p_source_type || ':' || p_source_completion_id::text,
       'sourceRevision', p_source_revision,
       'state', p_result_state,
-      'projectionState', 'projection_confirmed'
+      'projectionState', 'projection_confirmed',
+      'newlyCompletedHouseholdChallengeInstanceIds',
+        to_jsonb(v_completed_challenges_after)
     );
     return jsonb_build_object('resultCode', 'accepted', 'response', v_response);
   exception when others then

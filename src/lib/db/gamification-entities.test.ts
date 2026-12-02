@@ -48,6 +48,7 @@ const EXPECTED_SCOPES: Record<GamificationEntity, EntityScope> = {
   gamification_private_challenge_inputs: 'account',
   gamification_personal_active_days: 'account',
   gamification_protection_days: 'account',
+  gamification_protection_grants: 'account',
   gamification_personal_streaks: 'account',
   gamification_legacy_migrations: 'account',
   gamification_household_outcome_events: 'household',
@@ -80,6 +81,7 @@ const EXPECTED_CURSORS: Record<GamificationEntity, SyncCursorColumn> = {
   gamification_private_challenge_inputs: 'sync_revision',
   gamification_personal_active_days: 'sync_revision',
   gamification_protection_days: 'sync_revision',
+  gamification_protection_grants: 'sync_revision',
   gamification_personal_streaks: 'sync_revision',
   gamification_legacy_migrations: 'sync_revision',
   gamification_household_outcome_events: 'sync_revision',
@@ -113,6 +115,7 @@ const EXPECTED_REVISION_COLUMNS: Record<GamificationEntity, RevisionColumn | und
   gamification_private_challenge_inputs: 'projection_revision',
   gamification_personal_active_days: 'projection_revision',
   gamification_protection_days: 'projection_revision',
+  gamification_protection_grants: 'projection_revision',
   gamification_personal_streaks: 'projection_revision',
   gamification_legacy_migrations: undefined,
   gamification_household_outcome_events: undefined,
@@ -145,8 +148,8 @@ describe('Gamification-Entity-Registry', () => {
     const gamificationTables = [...localTableNames].filter(
       (name) => name.startsWith('gamification_') || name === 'private_meal_logs',
     );
-    // Schutz gegen stille Registry-Luecken: 28 Tabellen aus Task 9.1 plus private_meal_logs.
-    expect(gamificationTables).toHaveLength(29);
+    // Schutz gegen stille Registry-Luecken: 29 Tabellen plus private_meal_logs.
+    expect(gamificationTables).toHaveLength(30);
 
     for (const table of gamificationTables) {
       expect(GAMIFICATION_ENTITIES).toContain(table);

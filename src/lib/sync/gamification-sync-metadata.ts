@@ -50,6 +50,7 @@ export const GAMIFICATION_DEPLOYED_PULL_ENTITIES: readonly Entity[] = [
   // Tages- und Streak-Projektionen (Task 14.1).
   'gamification_personal_active_days',
   'gamification_protection_days',
+  'gamification_protection_grants',
   'gamification_personal_streaks',
   'gamification_legacy_migrations',
   // Private Challenges (Task 15.1).

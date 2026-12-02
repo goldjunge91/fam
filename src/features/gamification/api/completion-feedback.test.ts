@@ -1,4 +1,5 @@
 import {
+  challengeCompletionFeedbackKeysForCommand,
   completionFeedbackKeyForCommand,
   completionFeedbackKeyForInventoryConsume,
 } from './completion-feedback';
@@ -277,5 +278,103 @@ describe('completionFeedbackKeyForInventoryConsume', () => {
       sourceType: 'inventory_consumed',
       sourceCompletionId: 'consume-1',
     });
+  });
+});
+
+describe('challengeCompletionFeedbackKeysForCommand', () => {
+  const command = payload('complete_cooking_session', {
+    p_action: 'complete',
+    p_household_id: HOUSEHOLD_ID,
+    p_cooking_session_id: 'session-1',
+  });
+
+  it('liefert Keys fuer neu abgeschlossene Challenges aus bestaetigter Projektion', () => {
+    expect(
+      challengeCompletionFeedbackKeysForCommand(
+        command,
+        {
+          resultCode: 'accepted',
+          response: {
+            projectionState: 'projection_confirmed',
+            newlyCompletedHouseholdChallengeInstanceIds: ['challenge-1', 'challenge-2'],
+          },
+        },
+        ACCOUNT_ID,
+      ),
+    ).toEqual([
+      {
+        accountId: ACCOUNT_ID,
+        scopeType: 'household',
+        scopeId: HOUSEHOLD_ID,
+        sourceType: 'household_challenge_completed',
+        sourceCompletionId: 'challenge-1',
+      },
+      {
+        accountId: ACCOUNT_ID,
+        scopeType: 'household',
+        scopeId: HOUSEHOLD_ID,
+        sourceType: 'household_challenge_completed',
+        sourceCompletionId: 'challenge-2',
+      },
+    ]);
+  });
+
+  it('ignoriert wartende, fehlgeschlagene oder unvollstaendige Antworten', () => {
+    expect(
+      challengeCompletionFeedbackKeysForCommand(
+        command,
+        {
+          resultCode: 'projection_pending',
+          response: {
+            projectionState: 'projection_pending',
+            newlyCompletedHouseholdChallengeInstanceIds: ['challenge-1'],
+          },
+        },
+        ACCOUNT_ID,
+      ),
+    ).toEqual([]);
+    expect(
+      challengeCompletionFeedbackKeysForCommand(
+        command,
+        {
+          resultCode: 'accepted',
+          response: {
+            projectionState: 'projection_confirmed',
+            newlyCompletedHouseholdChallengeInstanceIds: [null, ''],
+          },
+        },
+        ACCOUNT_ID,
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignoriert Reversals und Commands ausserhalb der Household-Completions', () => {
+    const confirmedResponse = {
+      resultCode: 'accepted',
+      response: {
+        projectionState: 'projection_confirmed',
+        newlyCompletedHouseholdChallengeInstanceIds: ['challenge-1'],
+      },
+    };
+    expect(
+      challengeCompletionFeedbackKeysForCommand(
+        payload('complete_cooking_session', {
+          ...command.args,
+          p_action: 'reverse',
+        }),
+        confirmedResponse,
+        ACCOUNT_ID,
+      ),
+    ).toEqual([]);
+    expect(
+      challengeCompletionFeedbackKeysForCommand(
+        payload('apply_gamification_command', {
+          p_action: 'complete',
+          p_household_id: HOUSEHOLD_ID,
+        }),
+        confirmedResponse,
+        ACCOUNT_ID,
+      ),
+    ).toEqual([]);
   });
 });

@@ -205,6 +205,9 @@ describe('Gamification contract matrix', () => {
         }),
       ]),
     );
+    expect(GAMIFICATION_PROJECTION_DEFINITIONS.map((projection) => projection.id)).not.toContain(
+      'private_challenges',
+    );
   });
 
   it('lists the excluded sources and alternate farming paths', () => {

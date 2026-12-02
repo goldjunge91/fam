@@ -5,7 +5,6 @@ import {
   gamificationHouseholdProgressQueryKey,
   gamificationParticipationQueryKey,
   gamificationPersonalQueryKey,
-  gamificationPrivateChallengesQueryKey,
 } from '@/features/gamification/domain/query-keys';
 import type { GamificationEntity } from '@/lib/db/entities';
 
@@ -62,6 +61,9 @@ export function gamificationInvalidationQueryKeys(
     // Command- und Operations-Ledger spiegeln sich im Sync-Zustand.
     case 'gamification_command_results':
     case 'gamification_source_operations':
+    // Legacy-Spiegel ohne aktive Challenge-Ansicht.
+    case 'gamification_private_challenge_instances':
+    case 'gamification_private_challenge_inputs':
       return [SYNC_STATUS_QUERY_KEY];
 
     // Private Meal Logs (Besitzer: calorie-tracking); Entries reisen darin
@@ -83,14 +85,10 @@ export function gamificationInvalidationQueryKeys(
     case 'gamification_achievement_states':
     case 'gamification_personal_active_days':
     case 'gamification_protection_days':
+    case 'gamification_protection_grants':
     case 'gamification_personal_streaks':
     case 'gamification_legacy_migrations':
       return [gamificationPersonalQueryKey(scope.accountId)];
-
-    // Private Challenges.
-    case 'gamification_private_challenge_instances':
-    case 'gamification_private_challenge_inputs':
-      return [gamificationPrivateChallengesQueryKey(scope.accountId)];
 
     // Household Participation je Account-Household-Paar.
     case 'gamification_household_participation':

@@ -5,7 +5,6 @@ import {
   gamificationHouseholdProgressQueryKey,
   gamificationParticipationQueryKey,
   gamificationPersonalQueryKey,
-  gamificationPrivateChallengesQueryKey,
 } from '@/features/gamification/domain/query-keys';
 import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import { gamificationInvalidationQueryKeys } from '@/lib/sync/gamification-query-invalidation';
@@ -31,11 +30,6 @@ describe('Gamification-Query-Praefixe', () => {
     expect(gamificationPersonalQueryKey(ACCOUNT_ID)).toEqual([
       'gamification',
       'personal',
-      ACCOUNT_ID,
-    ]);
-    expect(gamificationPrivateChallengesQueryKey(ACCOUNT_ID)).toEqual([
-      'gamification',
-      'private-challenges',
       ACCOUNT_ID,
     ]);
     expect(gamificationHouseholdParticipationQueryKey(ACCOUNT_ID, HOUSEHOLD_ID)).toEqual([
@@ -125,9 +119,6 @@ describe('gamificationInvalidationQueryKeys', () => {
     expect(gamificationInvalidationQueryKeys('gamification_xp_grants', SCOPE)).toEqual([
       ['gamification', 'personal', ACCOUNT_ID],
     ]);
-    expect(
-      gamificationInvalidationQueryKeys('gamification_private_challenge_instances', SCOPE),
-    ).toEqual([['gamification', 'private-challenges', ACCOUNT_ID]]);
     expect(
       gamificationInvalidationQueryKeys('gamification_household_participation', SCOPE),
     ).toEqual([['gamification', 'household-participation', ACCOUNT_ID, HOUSEHOLD_ID]]);

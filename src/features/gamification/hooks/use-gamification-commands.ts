@@ -97,9 +97,6 @@ async function enqueueLegacyMigrationDecisionOnce(db: Awaited<ReturnType<typeof 
 
 export type GamificationChallengeCommandInput = {
   readonly kind:
-    | 'private_challenge.start'
-    | 'private_challenge.leave'
-    | 'private_challenge.reset'
     | 'household_challenge.activate'
     | 'household_challenge.cancel'
     | 'household_challenge.reset';
@@ -123,20 +120,12 @@ export function useGamificationChallengeCommands(accountId: string | undefined) 
           p_operation_id: operationId,
           p_command: { kind: input.kind, instanceId: input.instanceId },
         },
-        entity:
-          input.kind.startsWith('private_challenge') === true
-            ? 'gamification_private_challenge_instances'
-            : 'gamification_household_challenge_instances',
+        entity: 'gamification_household_challenge_instances',
         entityId: input.instanceId,
       });
     },
     onSettled: (_data, _error, input) => {
       if (!accountId) return;
-      if (input?.kind.startsWith('private_challenge') === true) {
-        queryClient.invalidateQueries({
-          queryKey: ['gamification', 'private-challenges', accountId],
-        });
-      }
       if (input?.householdId !== undefined) {
         queryClient.invalidateQueries({
           queryKey: ['gamification', 'household-challenges', input.householdId],

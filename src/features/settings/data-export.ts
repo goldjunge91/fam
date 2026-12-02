@@ -36,6 +36,7 @@ export type GamificationDataExport = {
   privateChallengeInputs: Record<string, unknown>[];
   activeDays: Record<string, unknown>[];
   protectionDays: Record<string, unknown>[];
+  protectionGrants: Record<string, unknown>[];
   personalStreaks: Record<string, unknown>[];
   accountTimezoneVersions: Record<string, unknown>[];
   legacyMigrations: Record<string, unknown>[];
@@ -81,6 +82,7 @@ type GamificationOwnerTable =
   | 'gamification_private_challenge_inputs'
   | 'gamification_personal_active_days'
   | 'gamification_protection_days'
+  | 'gamification_protection_grants'
   | 'gamification_personal_streaks'
   | 'gamification_account_timezone_versions'
   | 'gamification_legacy_migrations'
@@ -121,6 +123,7 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
     privateChallengeInputs,
     activeDays,
     protectionDays,
+    protectionGrants,
     personalStreaks,
     accountTimezoneVersions,
     legacyMigrations,
@@ -138,6 +141,7 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
     fetchOwnerPages<Record<string, unknown>>('gamification_private_challenge_inputs', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_personal_active_days', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_protection_days', userId),
+    fetchOwnerPages<Record<string, unknown>>('gamification_protection_grants', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_personal_streaks', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_account_timezone_versions', userId),
     fetchOwnerPages<Record<string, unknown>>('gamification_legacy_migrations', userId),
@@ -157,6 +161,7 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
     privateChallengeInputs,
     activeDays,
     protectionDays,
+    protectionGrants,
     personalStreaks,
     accountTimezoneVersions,
     legacyMigrations,

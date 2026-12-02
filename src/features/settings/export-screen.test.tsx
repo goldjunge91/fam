@@ -35,6 +35,7 @@ const exportData: UserDataExport = {
     privateChallengeInputs: [],
     activeDays: [],
     protectionDays: [],
+    protectionGrants: [],
     personalStreaks: [],
     accountTimezoneVersions: [],
     legacyMigrations: [],

@@ -50,11 +50,13 @@ export function GamificationScreen() {
     let cancelled = false;
     void (async () => {
       const candidates = await listCompletionFeedbackCandidates(accountId);
+      let claimedAny = false;
       for (const digest of candidates) {
         if (cancelled) return;
         const claimed = await claimCompletionFeedbackByDigest(digest, accountId);
-        if (claimed) celebrate('✓ Verbucht · +10 XP');
+        claimedAny ||= claimed;
       }
+      if (!cancelled && claimedAny) celebrate('✓ Fortschritt verbucht');
     })();
     return () => {
       cancelled = true;

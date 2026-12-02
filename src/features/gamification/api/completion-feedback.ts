@@ -15,6 +15,12 @@ export type GamificationCommandPayloadLike = {
 };
 
 const ACTIVATING_ACTIONS = new Set(['complete', 'recomplete', 'restore']);
+const HOUSEHOLD_COMPLETION_RPCS = new Set([
+  'complete_cooking_session',
+  'apply_shopping_run',
+  'set_meal_plan_completion',
+  'publish_recipe',
+]);
 
 function stringArg(args: Record<string, unknown>, key: string): string | null {
   const value = args[key];
@@ -128,4 +134,43 @@ export function completionFeedbackKeyForInventoryConsume(input: {
     sourceType: 'inventory_consumed',
     sourceCompletionId: input.consumeOperationId,
   };
+}
+
+/**
+ * Challenge-Schluessel aus einer bestaetigten Source-RPC-Antwort.
+ * Nur neu abgeschlossene Instanzen aus einer erfolgreichen Projektion zaehlen.
+ */
+export function challengeCompletionFeedbackKeysForCommand(
+  payload: GamificationCommandPayloadLike,
+  data: unknown,
+  accountId: string,
+): CompletionFeedbackKey[] {
+  if (!activatingActionOf(payload) || !HOUSEHOLD_COMPLETION_RPCS.has(payload.rpc)) return [];
+  const householdId = stringArg(payload.args, 'p_household_id');
+  if (householdId === null || data === null || typeof data !== 'object') return [];
+
+  const result = data as Record<string, unknown>;
+  const response = result.response;
+  if (result.resultCode !== 'accepted' || response === null || typeof response !== 'object') {
+    return [];
+  }
+
+  const projection = response as Record<string, unknown>;
+  if (projection.projectionState !== 'projection_confirmed') return [];
+  const instanceIds = projection.newlyCompletedHouseholdChallengeInstanceIds;
+  if (!Array.isArray(instanceIds)) return [];
+
+  return instanceIds.flatMap((instanceId): CompletionFeedbackKey[] =>
+    typeof instanceId === 'string' && instanceId.length > 0
+      ? [
+          {
+            accountId,
+            scopeType: 'household',
+            scopeId: householdId,
+            sourceType: 'household_challenge_completed',
+            sourceCompletionId: instanceId,
+          },
+        ]
+      : [],
+  );
 }

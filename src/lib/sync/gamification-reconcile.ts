@@ -92,6 +92,7 @@ const PERSONAL_RESET_MIRROR_ENTITIES = [
   'gamification_personal_contributions',
   'gamification_personal_active_days',
   'gamification_protection_days',
+  'gamification_protection_grants',
   'gamification_personal_streaks',
   'gamification_private_evidence',
   'gamification_private_source_outcomes',

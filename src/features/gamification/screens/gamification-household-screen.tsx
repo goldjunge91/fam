@@ -136,13 +136,14 @@ export function GamificationHouseholdScreen({
         })
       )}
 
-      <Txt
-        variant="caption"
-        tone="secondary"
-        style={{ paddingHorizontal: space.sm, marginTop: space.md }}>
-        Wochensummen ohne Namen. Wer was beigetragen hat, bleibt privat.
-        {provisional ? ' Synchronisation läuft — Werte sind provisorisch.' : ''}
-      </Txt>
+      {provisional ? (
+        <Txt
+          variant="caption"
+          tone="secondary"
+          style={{ paddingHorizontal: space.sm, marginTop: space.md }}>
+          Synchronisation läuft. Werte sind provisorisch.
+        </Txt>
+      ) : null}
     </View>
   );
 }

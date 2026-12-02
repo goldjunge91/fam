@@ -73,6 +73,7 @@ export type Entity =
   | 'gamification_private_challenge_inputs'
   | 'gamification_personal_active_days'
   | 'gamification_protection_days'
+  | 'gamification_protection_grants'
   | 'gamification_personal_streaks'
   | 'gamification_legacy_migrations'
   // Gamification: Household-Projektionen ohne Mitgliedzuordnung

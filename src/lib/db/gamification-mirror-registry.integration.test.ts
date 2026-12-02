@@ -79,6 +79,7 @@ const EXPECTED_UNIQUE_KEYS: Partial<Record<GamificationEntity, readonly string[]
   gamification_private_challenge_inputs: ['instance_id', 'source_outcome_id'],
   gamification_personal_active_days: ['owner_account_id', 'domain_day'],
   gamification_protection_days: ['owner_account_id', 'domain_day'],
+  gamification_protection_grants: ['owner_account_id', 'source_type', 'source_key'],
   gamification_personal_streaks: ['owner_account_id'],
   gamification_legacy_migrations: ['owner_account_id'],
   gamification_household_outcome_events: ['household_id', 'event_id'],
@@ -125,13 +126,13 @@ describe('Gamification-Spiegel gegen Migrationskette und Registry', () => {
       expect(creates).toBe(1);
     }
 
-    // Das migrierte Schema enthaelt exakt die 28 Gamification-Tabellen — kein
+    // Das migrierte Schema enthaelt exakt die 29 Gamification-Tabellen; kein
     // verwaister gamification_-Tisch ausserhalb der Registry.
     const tables = await db.getAllAsync<{ name: string }>(
       "select name from sqlite_master where type = 'table' and name like 'gamification_%' order by name",
     );
     const gamificationTables = tables.map(({ name }) => name);
-    expect(gamificationTables).toHaveLength(28);
+    expect(gamificationTables).toHaveLength(29);
     for (const table of gamificationTables) {
       expect(GAMIFICATION_ENTITIES).toContain(table);
     }

@@ -23,12 +23,12 @@ const ACHIEVEMENTS = {
 } as const;
 
 const CHALLENGE_LABELS: Record<string, string> = {
-  'cook-three-meals': '3 Rezepte kochen',
-  'cook-week': 'Kochen in dieser Woche',
-  'consume-before-expiry': 'Bald ablaufende Vorräte verbrauchen',
-  'meal-plan-week': 'Woche planen',
-  'shopping-run': 'Einkäufe abschließen',
-  'zero-waste-week': 'Lebensmittel retten',
+  'household-week-rescue': 'Vorräte rechtzeitig retten',
+  'household-week-cooking': 'Gemeinsam kochen',
+  'household-week-consumption': 'Vorräte verbrauchen',
+  'household-week-plan': 'Wochenplan erstellen',
+  'household-week-shopping': 'Einkäufe abschließen',
+  'household-week-zero-waste': 'Weniger verschwenden',
 };
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;

@@ -41,8 +41,7 @@ grant delete, insert, maintain, references, select, trigger, truncate, update
 create index if not exists gamification_personal_active_days_cursor_idx
   on public.gamification_personal_active_days (owner_account_id, projection_revision, id);
 
--- Protection Days: geschuetzte Missed Days des Accounts (monatlich zwei,
--- hoechstens zwei aufeinanderfolgend, ohne Uebertrag).
+-- Protection Days: vergebene Schutz-Tage fuer verpasste Account-Tage.
 create table if not exists public.gamification_protection_days (
   id uuid primary key default gen_random_uuid(),
   owner_account_id uuid not null,
@@ -77,6 +76,139 @@ grant delete, insert, maintain, references, select, trigger, truncate, update
 
 create index if not exists gamification_protection_days_cursor_idx
   on public.gamification_protection_days (owner_account_id, projection_revision, id);
+
+-- Protection grants are earned from household weeks or personal streak milestones.
+create table if not exists public.gamification_protection_grants (
+  id uuid primary key default gen_random_uuid(),
+  owner_account_id uuid not null,
+  household_id uuid,
+  source_type text not null,
+  source_key text not null,
+  source_date date,
+  state text not null default 'active',
+  projection_revision bigint not null default 1,
+  sync_revision bigint not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint gamification_protection_grants_owner_account_id_fkey
+    foreign key (owner_account_id) references public.profiles(id) on delete cascade,
+  constraint gamification_protection_grants_household_id_fkey
+    foreign key (household_id) references public.households(id) on delete cascade,
+  constraint gamification_protection_grants_source_type_check
+    check (source_type in ('streak_milestone', 'perfect_household_weeks', 'legacy_protection')),
+  constraint gamification_protection_grants_state_check
+    check (state in ('active', 'revoked')),
+  constraint gamification_protection_grants_source_unique
+    unique (owner_account_id, source_type, source_key),
+  constraint gamification_protection_grants_projection_revision_check
+    check (projection_revision >= 0),
+  constraint gamification_protection_grants_sync_revision_check
+    check (sync_revision > 0),
+  constraint gamification_protection_grants_source_shape_check
+    check (
+      (source_type = 'streak_milestone' and household_id is null and source_date is null)
+      or (source_type = 'perfect_household_weeks' and household_id is not null and source_date is not null)
+      or (source_type = 'legacy_protection' and household_id is null and source_date is not null)
+    )
+);
+
+alter table public.gamification_protection_grants enable row level security;
+revoke all on table public.gamification_protection_grants
+  from public, anon, authenticated, service_role;
+create policy gamification_protection_grants_own_read
+  on public.gamification_protection_grants
+  for select to authenticated
+  using (owner_account_id = (select auth.uid()));
+grant select on table public.gamification_protection_grants to authenticated;
+grant delete, insert, maintain, references, select, trigger, truncate, update
+  on table public.gamification_protection_grants to service_role;
+
+create index if not exists gamification_protection_grants_cursor_idx
+  on public.gamification_protection_grants (owner_account_id, projection_revision, id);
+
+create or replace function private.grant_gamification_protection_day(
+  p_owner_account_id uuid,
+  p_source_type text,
+  p_source_key text,
+  p_household_id uuid default null,
+  p_source_date date default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_grants integer;
+  v_used integer;
+begin
+  if p_owner_account_id is null or p_source_type is null or p_source_key is null then
+    raise exception using errcode = '22023', message = 'gamification_protection_grant_input_required';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('gamification-protection:' || p_owner_account_id::text, 0)
+  );
+
+  if exists (
+    select 1
+    from public.gamification_protection_grants as grant_row
+    where grant_row.owner_account_id = p_owner_account_id
+      and grant_row.source_type = p_source_type
+      and grant_row.source_key = p_source_key
+  ) then
+    return false;
+  end if;
+
+  select count(*)::integer into v_grants
+  from public.gamification_protection_grants as grant_row
+  where grant_row.owner_account_id = p_owner_account_id
+    and grant_row.state = 'active';
+
+  select count(*)::integer into v_used
+  from public.gamification_protection_days as protection_day
+  where protection_day.owner_account_id = p_owner_account_id
+    and protection_day.state = 'protected';
+
+  if v_grants - v_used >= 5 then
+    return false;
+  end if;
+
+  insert into public.gamification_protection_grants (
+    owner_account_id, household_id, source_type, source_key, source_date, state
+  ) values (
+    p_owner_account_id, p_household_id, p_source_type, p_source_key, p_source_date, 'active'
+  );
+  return true;
+end;
+$$;
+
+revoke all on function private.grant_gamification_protection_day(uuid, text, text, uuid, date)
+  from public, anon, authenticated, service_role;
+
+create or replace function private.backfill_gamification_protection_grants(
+  p_owner_account_id uuid,
+  p_timezone_name text
+)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.gamification_protection_grants (
+    owner_account_id, source_type, source_key, source_date, state, created_at
+  )
+  select protection_day.owner_account_id, 'legacy_protection', protection_day.domain_day::text,
+         protection_day.domain_day, 'active',
+         protection_day.domain_day::timestamp at time zone p_timezone_name
+  from public.gamification_protection_days as protection_day
+  where protection_day.owner_account_id = p_owner_account_id
+    and protection_day.state = 'protected'
+  on conflict (owner_account_id, source_type, source_key) do nothing;
+$$;
+
+revoke all on function private.backfill_gamification_protection_grants(uuid, text)
+  from public, anon, authenticated, service_role;
 
 -- Personal Streaks: eine Current-Zeile je Account.
 create table if not exists public.gamification_personal_streaks (
@@ -190,9 +322,8 @@ declare
   v_best integer := 0;
   v_active_days date[] := '{}';
   v_protected_days date[] := '{}';
-  v_month_budget jsonb := '{}'::jsonb;
-  v_month text;
-  v_month_used integer;
+  v_earned_credits integer;
+  v_protection_credits integer := 0;
 begin
   -- Wirksame Account-Zeitzone (letzte Version); ohne Zeitzone keine Tage.
   select timezone_version.timezone_name into v_tz
@@ -204,6 +335,7 @@ begin
     return;
   end if;
   v_today := (now() at time zone v_tz)::date;
+  perform private.backfill_gamification_protection_grants(p_actor, v_tz);
 
   -- Reset-Grenze (Design 17.3): nur Evidence nach der Grenze zaehlt.
   select (participation.effective_at at time zone v_tz)::date into v_reset_boundary
@@ -306,17 +438,19 @@ begin
       elsif v_day < v_today then
         -- Nur vollstaendig abgelaufene Tage sind Missed Days (Req. 14.11).
         v_gap := v_gap + 1;
-        v_month := to_char(v_day, 'YYYY-MM');
-        v_month_used := coalesce((v_month_budget ->> v_month)::integer, 0);
-        if v_run > 0 and v_gap <= 2 and v_month_used < 2 then
+        select count(*)::integer into v_earned_credits
+        from public.gamification_protection_grants as grant_row
+        where grant_row.owner_account_id = p_actor
+          and grant_row.state = 'active'
+          and grant_row.created_at < ((v_day + 1)::timestamp at time zone v_tz);
+        v_protection_credits := least(
+          5,
+          greatest(0, v_earned_credits - coalesce(array_length(v_protected_days, 1), 0))
+        );
+        if v_run > 0 and v_gap <= 2 and v_protection_credits > 0 then
           -- Protection erhaelt die Folge, ohne sie zu erhoehen.
           v_protected_days := v_protected_days || v_day;
-          v_month_budget := jsonb_set(
-            v_month_budget,
-            array[v_month],
-            to_jsonb(v_month_used + 1),
-            true
-          );
+          v_protection_credits := v_protection_credits - 1;
         else
           v_run := 0;
           v_gap := 0;
@@ -398,6 +532,16 @@ begin
           else public.gamification_personal_streaks.projection_revision
         end,
         updated_at = now();
+
+  if v_best >= 30 then
+    perform private.grant_gamification_protection_day(p_actor, 'streak_milestone', '30');
+  end if;
+  if v_best >= 60 then
+    perform private.grant_gamification_protection_day(p_actor, 'streak_milestone', '60');
+  end if;
+  if v_best >= 100 then
+    perform private.grant_gamification_protection_day(p_actor, 'streak_milestone', '100');
+  end if;
 end;
 $$;
 

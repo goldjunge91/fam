@@ -6,7 +6,7 @@
 -- Achievements wirken nicht; terminale Snapshots bleiben unveraendert.
 begin;
 \ir helpers.sql
-select plan(8);
+select plan(11);
 
 -- Emit-Hilfe: Evidence plus Boundary-Command (gemeinsam mit p9-Muster).
 create or replace function tests.p10_emit(
@@ -17,13 +17,14 @@ create or replace function tests.p10_emit(
   p_operation uuid,
   p_action text,
   p_occurred timestamptz
-) returns void
+) returns jsonb
 language plpgsql
 as $$
 declare
   v_scope text := case when p_source_type = 'private_meal_log_saved' then 'account' else 'household' end;
   v_scope_id uuid := case when p_source_type = 'private_meal_log_saved' then p_actor else p_household end;
   v_command jsonb;
+  v_response jsonb;
 begin
   perform tests.as_postgres();
   if v_scope = 'household' then
@@ -60,8 +61,9 @@ begin
     'payload', jsonb_build_object('op', p_operation::text)
   );
   perform tests.authenticate_as(p_actor);
-  perform public.apply_gamification_command(p_operation, v_command);
+  v_response := public.apply_gamification_command(p_operation, v_command);
   perform tests.as_postgres();
+  return v_response;
 end;
 $$;
 
@@ -73,6 +75,12 @@ create temp table p10_results (
   expected_state text,
   actual_state text,
   detail_ok boolean
+) on commit drop;
+
+create temp table p10_signal_results (
+  challenge_id uuid not null,
+  completion_signal jsonb not null,
+  followup_signal jsonb not null
 ) on commit drop;
 
 do $$
@@ -92,8 +100,12 @@ declare
   v_state text;
   v_frozen timestamptz;
   v_rev_progress integer;
+  v_rev_xp_count integer;
+  v_restored_xp_count integer;
   v_rev_state text;
   v_detail boolean;
+  v_completion_signal jsonb;
+  v_followup_signal jsonb;
 begin
   for i in 1..100 loop
     v_case := i % 4;
@@ -160,7 +172,7 @@ begin
       perform tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
         v_c1, ('c6100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 1), 12, '0'))::uuid,
         'complete', (current_date - 15 + interval '12 hours')::timestamptz);
-      perform tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
+      v_completion_signal := tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
         v_c2, ('c6100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 2), 12, '0'))::uuid,
         'complete', (current_date - 12 + interval '12 hours')::timestamptz);
       perform tests.p10_emit(v_actor, v_household, 'meal_plan_completed',
@@ -177,6 +189,17 @@ begin
       from public.gamification_household_challenge_instances as instance
       where instance.id = v_instance;
       insert into p10_results values (i, v_case, 2, v_progress, 'completed', v_state, true);
+      if i = 4 then
+        v_followup_signal := tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
+          ('c2100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 8), 12, '0'))::uuid,
+          ('c6100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 8), 12, '0'))::uuid,
+          'complete', (current_date - 11 + interval '12 hours')::timestamptz);
+        insert into p10_signal_results values (
+          v_instance,
+          v_completion_signal -> 'response' -> 'newlyCompletedHouseholdChallengeInstanceIds',
+          v_followup_signal -> 'response' -> 'newlyCompletedHouseholdChallengeInstanceIds'
+        );
+      end if;
     elsif v_case = 1 then
       perform tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
         v_c1, ('c6100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 1), 12, '0'))::uuid,
@@ -190,15 +213,24 @@ begin
       select instance.progress, instance.state into v_rev_progress, v_rev_state
       from public.gamification_household_challenge_instances as instance
       where instance.id = v_instance;
+      select count(*) into v_rev_xp_count
+      from public.gamification_xp_grants as grant_row
+      where grant_row.household_challenge_instance_id = v_instance
+        and grant_row.state = 'neutralized';
       perform tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
         v_c2, ('c6100000-0000-4000-8000-' || lpad(to_hex(i * 16 + 7), 12, '0'))::uuid,
         'restore', (current_date - 10 + interval '12 hours')::timestamptz);
       select instance.progress, instance.state into v_progress, v_state
       from public.gamification_household_challenge_instances as instance
       where instance.id = v_instance;
+      select count(*) into v_restored_xp_count
+      from public.gamification_xp_grants as grant_row
+      where grant_row.household_challenge_instance_id = v_instance
+        and grant_row.state = 'active';
       insert into p10_results values (
         i, v_case, 2, v_progress, 'completed', v_state,
         v_rev_progress = 1 and v_rev_state = 'active'
+          and v_rev_xp_count = 2 and v_restored_xp_count = 2
       );
     elsif v_case = 2 then
       perform tests.p10_emit(v_actor, v_household, 'cooking_session_completed',
@@ -237,6 +269,7 @@ begin
       where instance.id = v_instance;
       insert into p10_results values (i, v_case, 2, v_progress, 'completed', v_state, true);
     end if;
+    perform private.fold_gamification_household_challenges(v_household);
   end loop;
 end;
 $$;
@@ -260,6 +293,28 @@ select is(
   (select count(*) from p10_results where not detail_ok),
   0::bigint,
   'Reversal/Restoration vor Ende; terminale Snapshots bleiben unveraendert'
+);
+select is(
+  (select count(*)
+   from p10_signal_results
+   where completion_signal <> jsonb_build_array(challenge_id::text)
+      or followup_signal <> '[]'::jsonb),
+  0::bigint,
+  'Bestaetigte Challenges melden den Abschluss einmalig'
+);
+select is(
+  (select count(*) from public.gamification_xp_grants
+   where household_challenge_instance_id is not null),
+  200::bigint,
+  'jeder Household-Abschluss gibt jedem teilnehmenden Account genau einen XP-Grant'
+);
+select is(
+  (select count(*)
+   from public.gamification_xp_grants
+   where household_challenge_instance_id is not null
+     and (awarded_xp <> 50 or state <> 'active')),
+  0::bigint,
+  'XP-Grants bleiben bei 50 XP aktiv'
 );
 select is(
   (select count(*)

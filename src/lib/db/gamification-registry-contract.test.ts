@@ -20,7 +20,7 @@ import {
  * (Requirements 19.24–19.25, Design 8.4 und 12.2).
  */
 
-/** Design 12.2.1: die 28 Pull-Entities; food_entries folgt mit dem lokalen
+/** Design 12.2.1: die 29 Pull-Entities; food_entries folgt mit dem lokalen
  * Spiegel (fam-4w37, P-3) und ist bis dahin nicht pullbar. */
 const DESIGN_PULL_ENTITIES: readonly GamificationEntity[] = [
   // Globale Definitionen
@@ -50,6 +50,7 @@ const DESIGN_PULL_ENTITIES: readonly GamificationEntity[] = [
   'gamification_private_challenge_inputs',
   'gamification_personal_active_days',
   'gamification_protection_days',
+  'gamification_protection_grants',
   'gamification_personal_streaks',
   'gamification_legacy_migrations',
   // Household-Projektionen ohne Mitgliedzuordnung
@@ -87,6 +88,7 @@ const LOGICAL_UNIQUE_KEYS: Partial<Record<GamificationEntity, readonly string[]>
   gamification_private_challenge_inputs: ['instance_id', 'source_outcome_id'],
   gamification_personal_active_days: ['owner_account_id', 'domain_day'],
   gamification_protection_days: ['owner_account_id', 'domain_day'],
+  gamification_protection_grants: ['owner_account_id', 'source_type', 'source_key'],
   gamification_personal_streaks: ['owner_account_id'],
   gamification_legacy_migrations: ['owner_account_id'],
   gamification_household_outcome_events: ['household_id', 'event_id'],
@@ -114,8 +116,8 @@ const MEMBER_ATTRIBUTION_COLUMNS = [
 
 describe('Gamification-Register gegen den Design-Vertrag', () => {
   it('bildet die verbindliche Pull-Matrix aus Design 12.2.1 exakt ab', () => {
-    expect(DESIGN_PULL_ENTITIES).toHaveLength(28);
-    expect(new Set(DESIGN_PULL_ENTITIES).size).toBe(28);
+    expect(DESIGN_PULL_ENTITIES).toHaveLength(29);
+    expect(new Set(DESIGN_PULL_ENTITIES).size).toBe(29);
 
     // Kein Datensatz der Pull-Matrix fehlt und keiner kommt dazu.
     expect(new Set(GAMIFICATION_PULL_ORDER)).toEqual(new Set(DESIGN_PULL_ENTITIES));

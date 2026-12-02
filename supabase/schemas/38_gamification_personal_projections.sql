@@ -49,10 +49,11 @@ create table if not exists public.gamification_xp_grants (
   id uuid primary key default gen_random_uuid(),
   owner_account_id uuid not null,
   rule_id text not null,
-  rule_version integer not null,
+  rule_version integer,
   awarded_xp integer not null,
   source_outcome_id uuid,
   contribution_id uuid,
+  household_challenge_instance_id uuid,
   state text not null,
   projection_revision bigint not null default 1,
   sync_revision bigint not null default 1,
@@ -76,7 +77,9 @@ create table if not exists public.gamification_xp_grants (
   constraint gamification_xp_grants_state_check
     check (state in ('active', 'neutralized')),
   constraint gamification_xp_grants_source_reference_check
-    check ((source_outcome_id is not null) <> (contribution_id is not null)),
+    check (num_nonnulls(source_outcome_id, contribution_id, household_challenge_instance_id) = 1),
+  constraint gamification_xp_grants_rule_reference_check
+    check ((rule_id is null) = (rule_version is null)),
   constraint gamification_xp_grants_projection_revision_check
     check (projection_revision >= 0),
   constraint gamification_xp_grants_sync_revision_check
@@ -100,6 +103,9 @@ create unique index if not exists gamification_xp_grants_outcome_unique
 create unique index if not exists gamification_xp_grants_contribution_unique
   on public.gamification_xp_grants (owner_account_id, rule_id, rule_version, contribution_id)
   where contribution_id is not null;
+create unique index if not exists gamification_xp_grants_household_challenge_unique
+  on public.gamification_xp_grants (owner_account_id, household_challenge_instance_id)
+  where household_challenge_instance_id is not null;
 create index if not exists gamification_xp_grants_cursor_idx
   on public.gamification_xp_grants (owner_account_id, projection_revision, id);
 

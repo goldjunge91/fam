@@ -79,6 +79,8 @@ begin
   where owner_account_id = p_actor_account_id;
   delete from public.gamification_protection_days
   where owner_account_id = p_actor_account_id;
+  delete from public.gamification_protection_grants
+  where owner_account_id = p_actor_account_id;
   delete from public.gamification_personal_streaks
   where owner_account_id = p_actor_account_id;
 
@@ -157,6 +159,8 @@ begin
   delete from public.gamification_personal_active_days
   where owner_account_id = p_account_id;
   delete from public.gamification_protection_days
+  where owner_account_id = p_account_id;
+  delete from public.gamification_protection_grants
   where owner_account_id = p_account_id;
   delete from public.gamification_personal_streaks
   where owner_account_id = p_account_id;

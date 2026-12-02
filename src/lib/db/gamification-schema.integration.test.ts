@@ -40,6 +40,7 @@ const GAMIFICATION_TABLES = [
   'gamification_private_challenge_inputs',
   'gamification_personal_active_days',
   'gamification_protection_days',
+  'gamification_protection_grants',
   'gamification_personal_streaks',
   'gamification_legacy_migrations',
   'gamification_household_outcome_events',
@@ -64,6 +65,7 @@ const ACCOUNT_SCOPED_TABLES = [
   'gamification_private_challenge_inputs',
   'gamification_personal_active_days',
   'gamification_protection_days',
+  'gamification_protection_grants',
   'gamification_personal_streaks',
   'gamification_legacy_migrations',
 ] as const;

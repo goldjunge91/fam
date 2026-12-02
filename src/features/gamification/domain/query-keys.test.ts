@@ -5,7 +5,6 @@ import {
   gamificationHouseholdProgressQueryKey,
   gamificationParticipationQueryKey,
   gamificationPersonalQueryKey,
-  gamificationPrivateChallengesQueryKey,
 } from './query-keys';
 
 describe('Gamification query keys', () => {
@@ -19,11 +18,6 @@ describe('Gamification query keys', () => {
     expect(gamificationPersonalQueryKey('account-1')).toEqual([
       'gamification',
       'personal',
-      'account-1',
-    ]);
-    expect(gamificationPrivateChallengesQueryKey('account-1')).toEqual([
-      'gamification',
-      'private-challenges',
       'account-1',
     ]);
   });

@@ -7,8 +7,8 @@ describe('local SQLite schema registry', () => {
     const tables = Object.values(localDrizzleSchema).map((table) => getTableConfig(table));
     const tableNames = tables.map(({ name }) => name);
 
-    expect(tables).toHaveLength(70);
-    expect(new Set(tableNames).size).toBe(70);
+    expect(tables).toHaveLength(71);
+    expect(new Set(tableNames).size).toBe(71);
     expect(tables.every(({ columns }) => columns.length > 0)).toBe(true);
     for (const name of [
       'households',
@@ -44,6 +44,7 @@ describe('local SQLite schema registry', () => {
       'gamification_private_challenge_inputs',
       'gamification_personal_active_days',
       'gamification_protection_days',
+      'gamification_protection_grants',
       'gamification_personal_streaks',
       'gamification_legacy_migrations',
       'gamification_household_outcome_events',

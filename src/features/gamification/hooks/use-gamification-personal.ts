@@ -5,8 +5,8 @@ import { getDatabase } from '@/lib/db/local-client';
 
 /**
  * Persoenliche Projektionen aus dem lokalen Spiegel (Hub-Variante):
- * XP-Summe, Streak, Schutztage des laufenden Monats, Achievements und
- * Private Challenges. Nur lesen — Writes bleiben der Server-Fold.
+ * XP-Summe, Streak, verfuegbare Schutz-Tage und Achievements.
+ * Nur lesen — Writes bleiben der Server-Fold.
  */
 
 export type GamificationAchievementView = {
@@ -16,22 +16,12 @@ export type GamificationAchievementView = {
   readonly current: number;
 };
 
-export type GamificationPrivateChallengeView = {
-  readonly id: string;
-  readonly definitionId: string;
-  readonly state: 'available' | 'active' | 'completed' | 'left' | 'expired';
-  readonly progress: number;
-  readonly target: number;
-  readonly frozen: boolean;
-};
-
 export type GamificationPersonalView = {
   readonly xp: number;
   readonly currentStreak: number;
   readonly bestStreak: number;
   readonly protectionAvailable: number;
   readonly achievements: readonly GamificationAchievementView[];
-  readonly privateChallenges: readonly GamificationPrivateChallengeView[];
 };
 
 const ACHIEVEMENT_ORDER = ['first-outcome', 'household-helper-10', 'meal-logger-7'] as const;
@@ -62,23 +52,13 @@ export function useGamificationPersonal(accountId: string | undefined) {
         [accountId as string],
       );
 
-      const timezone = await db.getFirstAsync<{ timezone_name: string }>(
-        `select timezone_name from gamification_account_timezone_versions
-          where owner_account_id = ?
-          order by effective_at desc, timezone_revision desc limit 1`,
-        [accountId as string],
-      );
-      const monthStart = timezone
-        ? await db.getFirstAsync<{ month_start: string }>(
-            `select date('now', 'start of month') as month_start`,
-          )
-        : null;
-      void monthStart;
-      const protectionRow = await db.getFirstAsync<{ used: number }>(
-        `select count(*) as used from gamification_protection_days
-          where owner_account_id = ? and state = 'protected'
-            and domain_day >= date('now', 'start of month')`,
-        [accountId as string],
+      const protectionRow = await db.getFirstAsync<{ granted: number; used: number }>(
+        `select
+           (select count(*) from gamification_protection_grants
+             where owner_account_id = ? and state = 'active') as granted,
+           (select count(*) from gamification_protection_days
+             where owner_account_id = ? and state = 'protected') as used`,
+        [accountId as string, accountId as string],
       );
 
       const achievementRows = await db.getAllAsync<{
@@ -128,35 +108,15 @@ export function useGamificationPersonal(accountId: string | undefined) {
         (achievement as { current: number }).current = currentById[achievement.definitionId] ?? 0;
       }
 
-      const challengeRows = await db.getAllAsync<{
-        id: string;
-        definition_id: string;
-        state: string;
-        progress: number;
-        target: number;
-        frozen_at: string | null;
-      }>(
-        `select id, definition_id, state, progress, target, frozen_at
-           from gamification_private_challenge_instances
-          where owner_account_id = ?
-          order by created_at desc, id`,
-        [accountId as string],
-      );
-
       return {
         xp: xpRow?.xp ?? 0,
         currentStreak: streak?.current_streak ?? 0,
         bestStreak: streak?.best_streak ?? 0,
-        protectionAvailable: Math.max(0, 2 - (protectionRow?.used ?? 0)),
+        protectionAvailable: Math.max(
+          0,
+          Math.min(5, (protectionRow?.granted ?? 0) - (protectionRow?.used ?? 0)),
+        ),
         achievements,
-        privateChallenges: challengeRows.map((row) => ({
-          id: row.id,
-          definitionId: row.definition_id,
-          state: row.state as GamificationPrivateChallengeView['state'],
-          progress: row.progress,
-          target: row.target,
-          frozen: row.frozen_at !== null,
-        })),
       };
     },
   });

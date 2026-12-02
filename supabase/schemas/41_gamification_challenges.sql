@@ -152,6 +152,19 @@ create table if not exists public.gamification_household_challenge_instances (
     check (sync_revision > 0)
 );
 
+alter table public.gamification_xp_grants
+  drop constraint if exists gamification_xp_grants_rule_fk;
+alter table public.gamification_xp_grants
+  alter column rule_id drop not null;
+alter table public.gamification_xp_grants
+  add constraint gamification_xp_grants_rule_fk
+    foreign key (rule_id, rule_version)
+    references public.gamification_xp_rules(rule_id, rule_version);
+alter table public.gamification_xp_grants
+  add constraint gamification_xp_grants_household_challenge_instance_fkey
+    foreign key (household_challenge_instance_id)
+    references public.gamification_household_challenge_instances(id) on delete cascade;
+
 alter table public.gamification_household_challenge_instances enable row level security;
 revoke all on table public.gamification_household_challenge_instances
   from public, anon, authenticated, service_role;
@@ -331,7 +344,7 @@ begin
     select instance.id, instance.owner_account_id, instance.definition_id,
            instance.definition_version, instance.allowed_source_types,
            instance.target, instance.unit, instance.start_at, instance.end_at,
-           instance.state, instance.progress
+           instance.state, instance.progress, instance.rule_payload
     from public.gamification_private_challenge_instances as instance
     where instance.owner_account_id = p_actor
       and instance.state in ('active', 'completed')
@@ -416,6 +429,59 @@ revoke all on function private.fold_gamification_private_challenges(uuid)
 
 -- Household-Challenge-Fold: nur fuenf Household Source Types aus dem opaken
 -- Event-Spiegel; private Meal Logs bleiben ausgeschlossen.
+create or replace function private.grant_gamification_protection_for_perfect_weeks(
+  p_household_id uuid,
+  p_week_start date
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_perfect_weeks boolean;
+begin
+  select coalesce(bool_and(week_is_perfect), false)
+    into v_perfect_weeks
+  from (
+    select (
+      select count(*) = 3
+        and count(distinct instance.definition_id) = 3
+        and coalesce(bool_and(instance.state = 'completed'), false)
+      from public.gamification_household_challenge_instances as instance
+      where instance.household_id = p_household_id
+        and nullif(instance.rule_payload ->> 'weeklyWeekStart', '')::date
+          = p_week_start - (week_offset.offset_count * 7)
+        and instance.definition_id in (
+          'household-week-rescue',
+          'household-week-cooking',
+          'household-week-consumption',
+          'household-week-plan',
+          'household-week-shopping',
+          'household-week-zero-waste'
+        )
+    ) as week_is_perfect
+    from generate_series(0, 3) as week_offset(offset_count)
+  ) as recent_weeks;
+
+  if v_perfect_weeks then
+    perform private.grant_gamification_protection_day(
+      participation.owner_account_id,
+      'perfect_household_weeks',
+      p_household_id::text || ':' || p_week_start::text,
+      p_household_id,
+      p_week_start
+    )
+    from public.gamification_household_participation as participation
+    where participation.household_id = p_household_id
+      and participation.state = 'enabled';
+  end if;
+end;
+$$;
+
+revoke all on function private.grant_gamification_protection_for_perfect_weeks(uuid, date)
+  from public, anon, authenticated, service_role;
+
 create or replace function private.fold_gamification_household_challenges(
   p_household_id uuid
 )
@@ -428,6 +494,7 @@ declare
   v_instance record;
   v_progress integer;
   v_new_state text;
+  v_week_start date;
 begin
   perform private.finalize_due_gamification_challenges(now());
 
@@ -435,7 +502,7 @@ begin
     select instance.id, instance.household_id, instance.definition_id,
            instance.definition_version, instance.allowed_source_types,
            instance.target, instance.unit, instance.start_at, instance.end_at,
-           instance.state, instance.progress
+           instance.state, instance.progress, instance.rule_payload
     from public.gamification_household_challenge_instances as instance
     where instance.household_id = p_household_id
       and instance.state in ('active', 'completed')
@@ -526,6 +593,43 @@ begin
         end,
         updated_at = now()
     where instance.id = v_instance.id;
+
+    if v_new_state = 'completed' then
+      insert into public.gamification_xp_grants (
+        owner_account_id, rule_id, rule_version, awarded_xp,
+        household_challenge_instance_id, state, projection_revision
+      )
+      select participation.owner_account_id, null, null, 50,
+             v_instance.id, 'active', 1
+      from public.gamification_household_participation as participation
+      where participation.household_id = p_household_id
+        and participation.state = 'enabled'
+      on conflict (owner_account_id, household_challenge_instance_id)
+        where household_challenge_instance_id is not null
+      do update
+        set state = 'active',
+            projection_revision = case
+              when public.gamification_xp_grants.state is distinct from 'active'
+                then public.gamification_xp_grants.projection_revision + 1
+              else public.gamification_xp_grants.projection_revision
+            end,
+            updated_at = now();
+    else
+      update public.gamification_xp_grants as grant_row
+      set state = 'neutralized',
+          projection_revision = grant_row.projection_revision + 1,
+          updated_at = now()
+      where grant_row.household_challenge_instance_id = v_instance.id
+        and grant_row.state = 'active';
+    end if;
+
+    v_week_start := nullif(v_instance.rule_payload ->> 'weeklyWeekStart', '')::date;
+    if v_week_start is not null then
+      perform private.grant_gamification_protection_for_perfect_weeks(
+        p_household_id,
+        v_week_start
+      );
+    end if;
   end loop;
 end;
 $$;

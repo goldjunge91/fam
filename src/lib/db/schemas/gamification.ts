@@ -72,8 +72,8 @@ export const gamificationXpRules = sqliteTable(
   'gamification_xp_rules',
   {
     id: text('id').notNull(),
-    ruleId: text('rule_id').notNull(),
-    ruleVersion: integer('rule_version').notNull(),
+    ruleId: text('rule_id'),
+    ruleVersion: integer('rule_version'),
     awardedXp: integer('awarded_xp').notNull(),
     allowedSourceTypes: text('allowed_source_types').notNull().default('[]'),
     effectiveAt: text('effective_at').notNull(),
@@ -735,6 +735,7 @@ export const gamificationXpGrants = sqliteTable(
     awardedXp: integer('awarded_xp').notNull(),
     sourceOutcomeId: text('source_outcome_id'),
     contributionId: text('contribution_id'),
+    householdChallengeInstanceId: text('household_challenge_instance_id'),
     state: text('state').notNull(),
     projectionRevision: integer('projection_revision').notNull().default(0),
     syncRevision: integer('sync_revision').notNull().default(1),
@@ -748,7 +749,11 @@ export const gamificationXpGrants = sqliteTable(
     check('gamification_xp_grants_state_check', sql`${table.state} in ('active', 'neutralized')`),
     check(
       'gamification_xp_grants_source_reference_check',
-      sql`(${table.sourceOutcomeId} is not null) <> (${table.contributionId} is not null)`,
+      sql`(${table.sourceOutcomeId} is not null) + (${table.contributionId} is not null) + (${table.householdChallengeInstanceId} is not null) = 1`,
+    ),
+    check(
+      'gamification_xp_grants_rule_reference_check',
+      sql`(${table.ruleId} is null) = (${table.ruleVersion} is null)`,
     ),
     check(
       'gamification_xp_grants_projection_revision_check',
@@ -761,6 +766,9 @@ export const gamificationXpGrants = sqliteTable(
     uniqueIndex('gamification_xp_grants_contribution_unique')
       .on(table.ownerAccountId, table.ruleId, table.ruleVersion, table.contributionId)
       .where(sql`${table.contributionId} is not null`),
+    uniqueIndex('gamification_xp_grants_household_challenge_unique')
+      .on(table.ownerAccountId, table.householdChallengeInstanceId)
+      .where(sql`${table.householdChallengeInstanceId} is not null`),
     index('gamification_xp_grants_cursor_idx').on(
       table.ownerAccountId,
       table.projectionRevision,
@@ -871,6 +879,53 @@ export const gamificationProtectionDays = sqliteTable(
       table.domainDay,
     ),
     index('gamification_protection_days_cursor_idx').on(
+      table.ownerAccountId,
+      table.projectionRevision,
+      table.id,
+    ),
+  ],
+);
+
+export const gamificationProtectionGrants = sqliteTable(
+  'gamification_protection_grants',
+  {
+    id: text('id').notNull(),
+    ownerAccountId: text('owner_account_id').notNull(),
+    householdId: text('household_id'),
+    sourceType: text('source_type').notNull(),
+    sourceKey: text('source_key').notNull(),
+    sourceDate: text('source_date'),
+    state: text('state').notNull(),
+    projectionRevision: integer('projection_revision').notNull().default(0),
+    syncRevision: integer('sync_revision').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      'gamification_protection_grants_source_type_check',
+      sql`${table.sourceType} in ('streak_milestone', 'perfect_household_weeks', 'legacy_protection')`,
+    ),
+    check(
+      'gamification_protection_grants_state_check',
+      sql`${table.state} in ('active', 'revoked')`,
+    ),
+    check(
+      'gamification_protection_grants_source_shape_check',
+      sql`(${table.sourceType} = 'streak_milestone' and ${table.householdId} is null and ${table.sourceDate} is null) or (${table.sourceType} = 'perfect_household_weeks' and ${table.householdId} is not null and ${table.sourceDate} is not null) or (${table.sourceType} = 'legacy_protection' and ${table.householdId} is null and ${table.sourceDate} is not null)`,
+    ),
+    check(
+      'gamification_protection_grants_projection_revision_check',
+      sql`${table.projectionRevision} >= 0`,
+    ),
+    check('gamification_protection_grants_sync_revision_check', sql`${table.syncRevision} > 0`),
+    uniqueIndex('gamification_protection_grants_source_unique').on(
+      table.ownerAccountId,
+      table.sourceType,
+      table.sourceKey,
+    ),
+    index('gamification_protection_grants_cursor_idx').on(
       table.ownerAccountId,
       table.projectionRevision,
       table.id,

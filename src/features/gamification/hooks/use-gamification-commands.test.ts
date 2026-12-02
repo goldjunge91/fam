@@ -147,15 +147,11 @@ describe('Gamification commands', () => {
     );
   });
 
-  it('reiht private und Household-Challenges sowie den persönlichen Reset ein', async () => {
+  it('reiht Household-Challenges sowie den persönlichen Reset ein', async () => {
     const { result: challenges } = await renderHook(
       () => useGamificationChallengeCommands('account-1'),
       { wrapper: createWrapper() },
     );
-    await challenges.current.mutateAsync({
-      kind: 'private_challenge.leave',
-      instanceId: 'private-1',
-    });
     await challenges.current.mutateAsync({
       kind: 'household_challenge.cancel',
       instanceId: 'house-1',
@@ -171,20 +167,12 @@ describe('Gamification commands', () => {
       1,
       expect.anything(),
       expect.objectContaining({
-        entity: 'gamification_private_challenge_instances',
-        entityId: 'private-1',
-      }),
-    );
-    expect(mockEnqueueCommand).toHaveBeenNthCalledWith(
-      2,
-      expect.anything(),
-      expect.objectContaining({
         entity: 'gamification_household_challenge_instances',
         entityId: 'house-1',
       }),
     );
     expect(mockEnqueueCommand).toHaveBeenNthCalledWith(
-      3,
+      2,
       expect.anything(),
       expect.objectContaining({
         entity: 'gamification_personal_participation',

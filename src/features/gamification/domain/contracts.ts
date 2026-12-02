@@ -196,7 +196,6 @@ export type GamificationProjectionId =
   | 'personal_contributions'
   | 'personal_xp'
   | 'personal_achievements'
-  | 'private_challenges'
   | 'household_challenges'
   | 'household_progress'
   | 'personal_streak'
@@ -234,13 +233,6 @@ export const GAMIFICATION_PROJECTION_DEFINITIONS: readonly GamificationProjectio
   },
   {
     id: 'personal_achievements',
-    owner: 'account',
-    sourceTypes: ALL_SOURCE_TYPES,
-    directClientWrite: 'denied',
-    evidence: PROJECTION_EVIDENCE,
-  },
-  {
-    id: 'private_challenges',
     owner: 'account',
     sourceTypes: ALL_SOURCE_TYPES,
     directClientWrite: 'denied',

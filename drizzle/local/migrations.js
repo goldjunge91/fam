@@ -42,6 +42,7 @@ import m0038 from './20261127024256_charming_ultimatum/migration.sql';
 import m0039 from './20261127174551_tough_aaron_stack/migration.sql';
 import m0040 from './20261130063722_vengeful_sprite/migration.sql';
 import m0041 from './20261130074307_nifty_mojo/migration.sql';
+import m0042 from './20261202040128_hesitant_grandmaster/migration.sql';
 
   export default {
     migrations: {
@@ -86,6 +87,7 @@ import m0041 from './20261130074307_nifty_mojo/migration.sql';
 "20261127024256_charming_ultimatum": m0038,
 "20261127174551_tough_aaron_stack": m0039,
 "20261130063722_vengeful_sprite": m0040,
-"20261130074307_nifty_mojo": m0041
+"20261130074307_nifty_mojo": m0041,
+"20261202040128_hesitant_grandmaster": m0042
 }
   }

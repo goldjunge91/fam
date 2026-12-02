@@ -60,8 +60,8 @@ describe('GamificationHouseholdScreen', () => {
     expect(screen.getByText('11')).toBeOnTheScreen();
     expect(screen.getByText('5')).toBeOnTheScreen();
     expect(screen.getByText('Keine aktiven Haushalts-Challenges.')).toBeOnTheScreen();
-    expect(screen.getByText(/ohne Namen/)).toBeOnTheScreen();
-    expect(screen.queryByText('Synchronisation läuft — Werte sind provisorisch.')).toBeNull();
+    expect(screen.queryByText(/ohne Namen/)).toBeNull();
+    expect(screen.queryByText(/Synchronisation läuft/)).toBeNull();
   });
 
   it('zeigt Zustände, Fortschritt, provisorischen Hinweis und Admin-Aktionen', async () => {

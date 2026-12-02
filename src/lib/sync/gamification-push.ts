@@ -1,4 +1,7 @@
-import { completionFeedbackKeyForCommand } from '@/features/gamification/api/completion-feedback';
+import {
+  challengeCompletionFeedbackKeysForCommand,
+  completionFeedbackKeyForCommand,
+} from '@/features/gamification/api/completion-feedback';
 import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import { metaOf } from '@/lib/db/entities';
@@ -435,6 +438,14 @@ export async function applyGamificationPush(
         const feedbackKey = completionFeedbackKeyForCommand(payload, data, accountId);
         if (feedbackKey !== null) {
           await rememberCompletionFeedbackCandidate(feedbackKey);
+        }
+        const challengeFeedbackKeys = challengeCompletionFeedbackKeysForCommand(
+          payload,
+          data,
+          accountId,
+        );
+        for (const challengeFeedbackKey of challengeFeedbackKeys) {
+          await rememberCompletionFeedbackCandidate(challengeFeedbackKey);
         }
       }
     } catch {

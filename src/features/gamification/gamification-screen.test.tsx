@@ -12,6 +12,15 @@ const mockClaim = jest.fn();
 const mockMutate = jest.fn();
 let mockSession: { user: { id: string } } | null = { user: { id: 'account-1' } };
 let mockHouseholdId: string | null = null;
+let mockHouseholdAdmin = false;
+let mockChallengeRows: {
+  id: string;
+  definition_id: string;
+  state: string;
+  progress: number;
+  target: number;
+  frozen_at: string | null;
+}[] = [];
 
 jest.mock('@/features/gamification/celebration', () => ({
   celebrate: (...args: unknown[]) => mockCelebrate(...args),
@@ -27,7 +36,9 @@ jest.mock('@/features/household/active-household-provider', () => ({
 }));
 
 jest.mock('@/features/household/api', () => ({
-  useHouseholdMembers: () => ({ data: [] }),
+  useHouseholdMembers: () => ({
+    data: mockHouseholdAdmin ? [{ user_id: 'account-1', role: 'admin' }] : [],
+  }),
 }));
 
 jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
@@ -95,7 +106,9 @@ function mockDatabaseFor(role: 'setup' | 'hub' | 'error' | 'household' | 'person
     mockGetAllAsync.mockRejectedValue(new Error('store unreadable'));
     return;
   }
-  mockGetAllAsync.mockResolvedValue([]);
+  mockGetAllAsync.mockImplementation(async (sql: string) =>
+    sql.includes('gamification_household_challenge_instances') ? mockChallengeRows : [],
+  );
   mockGetFirstAsync.mockImplementation(async (sql: string) => {
     if (role === 'setup') return null;
     if (role === 'personal-error' && sql.includes('gamification_xp_grants')) {
@@ -137,6 +150,8 @@ describe('GamificationScreen (Hub)', () => {
     jest.clearAllMocks();
     mockSession = { user: { id: 'account-1' } };
     mockHouseholdId = null;
+    mockHouseholdAdmin = false;
+    mockChallengeRows = [];
     mockClaim.mockResolvedValue(false);
     mockListCandidates.mockResolvedValue([]);
   });
@@ -195,12 +210,81 @@ describe('GamificationScreen (Hub)', () => {
     expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
   });
 
+  it('öffnet alle Detailansichten über die Hauptansicht', async () => {
+    mockHouseholdId = 'household-1';
+    mockDatabaseFor('household');
+    await renderScreen(createQueryClient());
+
+    await screen.findByText('Nächste Stufe');
+    await fireEvent.press(screen.getByText('Erster Vorgang'));
+    expect(await screen.findByText('Zu erreichen')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Zurück zu Fortschritt' }));
+    await fireEvent.press(screen.getByText('Rekorde'));
+    expect(await screen.findByText('Längste Streak')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Zurück zu Fortschritt' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
+    expect(await screen.findByText('Keine aktiven Challenges.')).toBeOnTheScreen();
+  });
+
+  it('verbirgt Challenge-Aktionen vor Nicht-Admins', async () => {
+    mockHouseholdId = 'household-1';
+    mockChallengeRows = [
+      {
+        id: 'challenge-1',
+        definition_id: 'household-week-rescue',
+        state: 'available',
+        progress: 0,
+        target: 2,
+        frozen_at: null,
+      },
+    ];
+    mockDatabaseFor('household');
+    await renderScreen(createQueryClient());
+
+    await screen.findByText('Nächste Stufe');
+    await fireEvent.press(screen.getByText('Haushalt'));
+    await screen.findByText('Woche 11-30');
+    expect(await screen.findByText('Vorräte rechtzeitig retten')).toBeOnTheScreen();
+    expect(screen.queryByText('Aktivieren')).not.toBeOnTheScreen();
+  });
+
+  it('sendet Admin-Aktivierung an den Challenge-Command', async () => {
+    mockHouseholdId = 'household-1';
+    mockHouseholdAdmin = true;
+    mockChallengeRows = [
+      {
+        id: 'challenge-1',
+        definition_id: 'household-week-rescue',
+        state: 'available',
+        progress: 0,
+        target: 2,
+        frozen_at: null,
+      },
+    ];
+    mockDatabaseFor('household');
+    await renderScreen(createQueryClient());
+
+    await screen.findByText('Nächste Stufe');
+    await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
+    await fireEvent.press(await screen.findByText('Aktivieren'));
+    expect(mockMutate).toHaveBeenCalledWith({
+      kind: 'household_challenge.activate',
+      instanceId: 'challenge-1',
+      householdId: 'household-1',
+    });
+  });
+
   it('verarbeitet einmaliges Completion-Feedback nach Claim', async () => {
     mockDatabaseFor('hub');
-    mockListCandidates.mockResolvedValue(['digest-1']);
+    mockListCandidates.mockResolvedValue(['digest-1', 'digest-2']);
     mockClaim.mockResolvedValue(true);
     await renderScreen(createQueryClient());
 
-    await waitFor(() => expect(mockCelebrate).toHaveBeenCalledWith('✓ Verbucht · +10 XP'));
+    await waitFor(() => {
+      expect(mockCelebrate).toHaveBeenCalledTimes(1);
+      expect(mockCelebrate).toHaveBeenCalledWith('✓ Fortschritt verbucht');
+    });
   });
 });

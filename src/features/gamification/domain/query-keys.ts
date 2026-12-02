@@ -21,10 +21,6 @@ export function gamificationPersonalQueryKey(accountId: string) {
   return ['gamification', 'personal', accountId] as const;
 }
 
-export function gamificationPrivateChallengesQueryKey(accountId: string) {
-  return ['gamification', 'private-challenges', accountId] as const;
-}
-
 export function gamificationHouseholdParticipationQueryKey(accountId: string, householdId: string) {
   return ['gamification', 'household-participation', accountId, householdId] as const;
 }

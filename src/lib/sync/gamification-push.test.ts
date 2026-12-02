@@ -5,7 +5,9 @@
  * (happy path, transient error, rejection).
  */
 
+import { challengeCompletionFeedbackKeysForCommand } from '@/features/gamification/api/completion-feedback';
 import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
+import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import {
   applyGamificationPush,
@@ -18,6 +20,7 @@ import {
 // --------- Mocks ---------------------------------------------------------
 
 jest.mock('@/features/gamification/api/completion-feedback', () => ({
+  challengeCompletionFeedbackKeysForCommand: jest.fn(() => []),
   completionFeedbackKeyForCommand: jest.fn(() => null),
 }));
 jest.mock('@/features/gamification/domain/legacy', () => ({
@@ -233,6 +236,11 @@ describe('executeGamificationRpc', () => {
 // --------- applyGamificationPush -----------------------------------------
 
 describe('applyGamificationPush', () => {
+  beforeEach(() => {
+    jest.mocked(challengeCompletionFeedbackKeysForCommand).mockReturnValue([]);
+    jest.mocked(rememberCompletionFeedbackCandidate).mockClear();
+  });
+
   it('liefert pushed-Outcome bei Erfolg', async () => {
     const db = makeDb();
     const supabase = makeSupabase({
@@ -249,6 +257,42 @@ describe('applyGamificationPush', () => {
     );
     expect(result.outcome.kind).toBe('pushed');
     expect(result.stop).toBe(false);
+  });
+
+  it('merkt neu abgeschlossene Challenges nur nach erfolgreichem Push vor', async () => {
+    const challengeFeedbackKey = {
+      accountId: 'account-1',
+      scopeType: 'household' as const,
+      scopeId: 'household-1',
+      sourceType: 'household_challenge_completed',
+      sourceCompletionId: 'challenge-1',
+    };
+    jest.mocked(challengeCompletionFeedbackKeysForCommand).mockReturnValue([challengeFeedbackKey]);
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: {
+          resultCode: 'accepted',
+          response: {
+            projectionState: 'projection_confirmed',
+            newlyCompletedHouseholdChallengeInstanceIds: ['challenge-1'],
+          },
+        },
+        error: null,
+        status: 200,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(cookingPayload()),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('pushed');
+    expect(rememberCompletionFeedbackCandidate).toHaveBeenCalledWith(challengeFeedbackKey);
   });
 
   it('liefert failed-transient-Outcome und stop=true bei Netzwerkfehler', async () => {

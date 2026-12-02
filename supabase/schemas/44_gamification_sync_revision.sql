@@ -172,6 +172,11 @@ drop trigger if exists gamification_protection_days_sync_revision
 create trigger gamification_protection_days_sync_revision
   before insert or update on public.gamification_protection_days
   for each row execute function private.assign_gamification_sync_revision();
+drop trigger if exists gamification_protection_grants_sync_revision
+  on public.gamification_protection_grants;
+create trigger gamification_protection_grants_sync_revision
+  before insert or update on public.gamification_protection_grants
+  for each row execute function private.assign_gamification_sync_revision();
 drop trigger if exists gamification_personal_streaks_sync_revision
   on public.gamification_personal_streaks;
 create trigger gamification_personal_streaks_sync_revision

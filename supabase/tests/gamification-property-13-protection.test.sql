@@ -1,7 +1,7 @@
 -- fam-gqde Task 14.3: Property 13 — Protection bewahrt Folgen ohne Aktivitaet zu erzeugen.
--- 100 chronologische Account-Day-Sequenzen mit Missed Days, Monatsgrenzen und
--- Monatsbudget-Dopplungen. Erwartung (einfaches Spiegel-Oracle): Protection
--- nutzt Monatslimits (max. 2 je Monat) und max. zwei aufeinanderfolgende
+-- 100 chronologische Account-Day-Sequenzen mit Missed Days und Monatsgrenzen.
+-- Erwartung (einfaches Spiegel-Oracle): Protection nutzt verdiente Grants
+-- (max. fuenf verfuegbare) und max. zwei aufeinanderfolgende
 -- Tage, erhoeht weder Current noch Best und praegt kein XP, keine aktiven
 -- Tage und keinen Fortschritt.
 begin;
@@ -37,13 +37,11 @@ declare
   v_operation uuid;
   v_occurred timestamptz;
   v_command jsonb;
-  -- Spiegel-Oracle (einfache Regel: Luecke <= 2 und Monatsbudget < 2).
+  -- Spiegel-Oracle (einfache Regel: Luecke <= 2 und Grant-Budget verfuegbar).
   v_run integer;
   v_best integer;
   v_gap integer;
-  v_month text;
-  v_used integer;
-  v_budget jsonb;
+  v_credits integer;
   v_protected date[];
   -- Ist-Werte.
   v_protected_actual date[];
@@ -93,6 +91,13 @@ begin
       where not (d::date = any(v_gap_dates))
     );
 
+    insert into public.gamification_protection_grants (
+      owner_account_id, source_type, source_key, state, created_at
+    )
+    select v_actor, 'streak_milestone', 'p13-seed-' || grant_no, 'active',
+           (v_w0::timestamp at time zone 'UTC') - interval '1 minute'
+    from generate_series(1, 5) as grant_no;
+
     -- Synthetische Historie: Zeitversion und Intervall ab Fensterbeginn.
     insert into public.gamification_account_timezone_versions (
       owner_account_id, timezone_name, effective_at, timezone_revision
@@ -109,7 +114,7 @@ begin
     v_run := 0;
     v_best := 0;
     v_gap := 0;
-    v_budget := '{}'::jsonb;
+    v_credits := 5;
     v_protected := array[]::date[];
     for v_day in select d::date from generate_series(v_w0, current_date - 1, interval '1 day') as d loop
       if v_day = any(v_active_dates) then
@@ -118,11 +123,9 @@ begin
         v_best := greatest(v_best, v_run);
       else
         v_gap := v_gap + 1;
-        v_month := to_char(v_day, 'YYYY-MM');
-        v_used := coalesce((v_budget ->> v_month)::integer, 0);
-        if v_run > 0 and v_gap <= 2 and v_used < 2 then
+        if v_run > 0 and v_gap <= 2 and v_credits > 0 then
           v_protected := v_protected || v_day;
-          v_budget := jsonb_set(v_budget, array[v_month], to_jsonb(v_used + 1), true);
+          v_credits := v_credits - 1;
         else
           v_run := 0;
           v_gap := 0;
@@ -230,15 +233,14 @@ select is(
 );
 select is(
   (select count(*) from (
-     select protection_day.owner_account_id, to_char(protection_day.domain_day, 'YYYY-MM') as month,
-            count(*) as used
+     select protection_day.owner_account_id, count(*) as used
      from public.gamification_protection_days as protection_day
      where protection_day.state = 'protected'
-     group by protection_day.owner_account_id, to_char(protection_day.domain_day, 'YYYY-MM')
-     having count(*) > 2
+     group by protection_day.owner_account_id
+     having count(*) > 5
    ) as violations),
   0::bigint,
-  'Ablauf ohne Uebertrag: nie mehr als zwei Protected Days je Monat'
+  'verbraucht nie mehr als fuenf verfuegbare Schutz-Tage'
 );
 
 select * from finish();
