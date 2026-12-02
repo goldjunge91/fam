@@ -107,6 +107,17 @@
       "ios": {
         "simulator": true
       }
+    },
+    "agentic-ci": {
+      "extends": "preview",
+      "environment": "agentic-ci",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

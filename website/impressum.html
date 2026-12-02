@@ -32,38 +32,33 @@
         <h1>Impressum</h1>
         <p class="lead">Anbieterkennzeichnung und Kontakt.</p>
       </div>
-      <p class="document-date">Stand: 25. Oktober 2026</p>
+      <p class="document-date">Stand: 3. Dezember 2026</p>
       <article class="prose">
-        <div class="callout callout-warning">
-          <strong>Musterangaben</strong>
-          <p>
-            Die folgenden Anbieter- und Adressangaben sind Platzhalter und müssen vor der
-            Veröffentlichung durch die tatsächlichen Angaben ersetzt werden. Die Angabe zur
-            Umsatzsteuer-Identifikationsnummer ist noch zu klären.
-          </p>
-        </div>
         <h2>Diensteanbieter</h2>
         <p>
-          <strong>Max Mustermann</strong><br>
-          Musterstraße 1<br>
-          12345 Musterstadt<br>
-          Deutschland
+          <strong>{{LEGAL_NAME}}</strong><br>
+          {{LEGAL_STREET}}<br>
+          {{LEGAL_POSTAL_CITY}}<br>
+          {{LEGAL_COUNTRY}}
         </p>
 
         <h2>Kontaktmöglichkeiten</h2>
         <p>
           <strong>E-Mail:</strong>
-          <a href="mailto:support@scrappy-app.de">support@scrappy-app.de</a><br>
-          <strong>Website:</strong> <a href="https://scrappy-app.de">https://scrappy-app.de</a>
+          <a href="mailto:{{LEGAL_EMAIL_ENCODED}}">{{LEGAL_EMAIL}}</a><br>
+          <strong>Website:</strong>
+          <a href="{{LEGAL_WEBSITE_URL}}">{{LEGAL_WEBSITE_URL}}</a>
         </p>
 
         <h2>Verantwortlich für den redaktionellen Inhalt</h2>
         <p>
           Gemäß § 18 Abs. 2 Medienstaatsvertrag (MStV):<br>
-          <strong>Max Mustermann</strong><br>
-          Musterstraße 1<br>
-          12345 Musterstadt
+          <strong>{{LEGAL_NAME}}</strong><br>
+          {{LEGAL_STREET}}<br>
+          {{LEGAL_POSTAL_CITY}}
         </p>
+
+        {{LEGAL_VAT_BLOCK}}
 
         <h2>Verbraucherstreitbeilegung</h2>
         <p>

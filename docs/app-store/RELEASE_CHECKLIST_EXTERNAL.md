@@ -86,13 +86,10 @@ Apple prüft, ob Nutzer bei Problemen einen echten Kontakt finden.
 * [ ] Apple Developer Program Mitgliedschaft aktiv.
 * [ ] **Agreements, Tax and Banking:** In App Store Connect unter „Verträge“ die Vereinbarung für *Paid Applications* abschließen (Steuer- und Bankdaten hinterlegen). Ohne dies können keine In-App-Käufe/Abos freigeschaltet werden.
 
-### 5.2 App Privacy (Datenschutzfragebogen)
-In App Store Connect müssen folgende SDK-Datensammlungen deklariert werden:
-* [ ] **AdMob:** Kennungen (Geräte-ID, Werbe-ID), Nutzungsdaten (Interaktion mit Werbung), Diagnosedaten.
-* [ ] **Supabase:** Kontaktinformationen (E-Mail), Benutzerinhalte (Haushalt, Einkaufsliste, Vorrat).
-* [ ] **Sentry:** Diagnosedaten (Absturzdaten, Performance).
-* [ ] **PostHog / Aptabase:** Produktinteraktion, Nutzungsdaten.
-* [ ] **Standort (Coarse Location):** Falls die Prospekte-Funktion aktiv bleibt.
+### 5.2 App Privacy & Data Safety (Datenschutzfragebogen)
+Die vollständige, ausfüllfertige Tabelle für **App Store Connect (App Privacy)** und **Google Play Console (Data Safety)** steht ab sofort 1:1 in [`docs/architecture/PRIVACY_LABELS.md`](../architecture/PRIVACY_LABELS.md) (abgeglichen mit `app.json` und `DATENSCHUTZ.md`):
+* [x] **App-Code & Privacy Manifest (`app.json`):** `NSPrivacyCollectedDataTypes`, `NSPrivacyAccessedAPITypes`, `sendDefaultPii: false` in Sentry und Sign-in-with-Apple `/auth/revoke` im Code erledigt.
+* [ ] **Übertrag in die Konsolen:** Die Werte aus `PRIVACY_LABELS.md` direkt in App Store Connect und Google Play Console eintragen.
 
 ### 5.3 Metadaten & App-Texte
 * [ ] **Name:** `Scrappy` (ggf. mit Zusatz: `Scrappy – Vorrat & Einkauf`, max. 30 Zeichen).
