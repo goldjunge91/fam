@@ -1,4 +1,7 @@
-import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
+import {
+  retryFailedOutboxEntries,
+  retryObsoleteHouseholdChallengeCancels,
+} from '@/lib/db/outbox-retry';
 import type { SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 
@@ -145,5 +148,82 @@ describe('retryFailedOutboxEntries', () => {
       "update outbox set attempts = 0, next_attempt_at = ? where attempts >= ? or last_error like '%unit%'",
       [1234, MAX_ATTEMPTS],
     );
+  });
+});
+
+describe('retryObsoleteHouseholdChallengeCancels', () => {
+  const instanceId = 'instance-1';
+  const cancelPayload = JSON.stringify({
+    rpc: 'apply_gamification_command',
+    args: {
+      p_command: { kind: 'household_challenge.cancel', instanceId },
+    },
+  });
+
+  function fake(rows: { id: number; entity_id: string; payload: string }[]) {
+    const getAllAsync = jest.fn().mockResolvedValue(rows);
+    const runAsync = jest.fn().mockResolvedValue({ lastInsertRowId: 0, changes: 1 });
+    return { db: { getAllAsync, runAsync } as unknown as SqlDatabase, getAllAsync, runAsync };
+  }
+
+  it('setzt ausschließlich passende terminale cancel Befehle fällig', async () => {
+    const { db, getAllAsync, runAsync } = fake([
+      { id: 1, entity_id: instanceId, payload: cancelPayload },
+      {
+        id: 2,
+        entity_id: instanceId,
+        payload: cancelPayload.replace('apply_gamification_command', 'other_rpc'),
+      },
+      { id: 3, entity_id: instanceId, payload: '{' },
+      { id: 4, entity_id: instanceId, payload: 'null' },
+      { id: 5, entity_id: instanceId, payload: '[]' },
+      { id: 6, entity_id: 'different-instance', payload: cancelPayload },
+      {
+        id: 7,
+        entity_id: instanceId,
+        payload: cancelPayload.replace('household_challenge.cancel', 'household_challenge.reset'),
+      },
+      {
+        id: 8,
+        entity_id: instanceId,
+        payload: JSON.stringify({ rpc: 'apply_gamification_command' }),
+      },
+      {
+        id: 9,
+        entity_id: instanceId,
+        payload: JSON.stringify({
+          rpc: 'apply_gamification_command',
+          args: { p_command: null },
+        }),
+      },
+    ]);
+
+    await expect(retryObsoleteHouseholdChallengeCancels(db, 4321)).resolves.toBe(1);
+    expect(getAllAsync).toHaveBeenCalledWith(
+      expect.stringContaining("entity = 'gamification_household_challenge_instances'"),
+      [MAX_ATTEMPTS],
+    );
+    expect(runAsync).toHaveBeenCalledWith(
+      'update outbox set attempts = 0, next_attempt_at = ? where id = ? and attempts >= ?',
+      [4321, 1, MAX_ATTEMPTS],
+    );
+  });
+
+  it('bricht nach dem Lesen ab, bevor ein Outbox-Eintrag geändert wird', async () => {
+    const controller = new AbortController();
+    const { db, runAsync, getAllAsync } = fake([
+      { id: 1, entity_id: instanceId, payload: cancelPayload },
+    ]);
+    getAllAsync.mockImplementationOnce(async () => {
+      controller.abort();
+      return [{ id: 1, entity_id: instanceId, payload: cancelPayload }];
+    });
+
+    await expect(
+      retryObsoleteHouseholdChallengeCancels(db, 4321, controller.signal),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(runAsync).not.toHaveBeenCalled();
   });
 });

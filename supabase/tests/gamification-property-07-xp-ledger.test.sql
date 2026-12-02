@@ -6,7 +6,7 @@
 -- Challenges praegen kein XP.
 begin;
 \ir helpers.sql
-select plan(8);
+select plan(9);
 
 select tests.create_user('a1500000-0000-4000-8000-000000000001', 'p7-account@fam.test');
 select tests.authenticate_as('a1500000-0000-4000-8000-000000000001');
@@ -204,10 +204,11 @@ select is(
 select is(
   (select coalesce(sum(grant_row.awarded_xp), 0) from public.gamification_xp_grants as grant_row
    where grant_row.owner_account_id = 'a1500000-0000-4000-8000-000000000001'::uuid
-     and grant_row.state = 'active'),
+     and grant_row.state = 'active'
+     and grant_row.household_challenge_instance_id is null),
   (select coalesce(sum(case when final_active then expected_xp else 0 end), 0)::bigint
    from p7_results),
-  'XP-Bilanz entspricht den aktiven Grants ohne doppelte Restorations'
+  'Source-XP entspricht den aktiven Grants ohne Challenge-Belohnungen oder doppelte Restorations'
 );
 select is(
   (select count(*) from p7_results
@@ -219,9 +220,19 @@ select is(
   (select count(*) from public.gamification_xp_grants as grant_row
    where grant_row.owner_account_id = 'a1500000-0000-4000-8000-000000000001'::uuid
      and grant_row.source_outcome_id is null
-     and grant_row.contribution_id is null),
+     and grant_row.contribution_id is null
+     and grant_row.household_challenge_instance_id is null),
   0::bigint,
-  'Achievements und Challenges praegen kein XP (Null-XP)'
+  'Es gibt keine XP-Grants ohne Source, Contribution oder Household-Challenge'
+);
+select is(
+  (select count(*) from public.gamification_xp_grants as grant_row
+   where grant_row.owner_account_id = 'a1500000-0000-4000-8000-000000000001'::uuid
+     and grant_row.household_challenge_instance_id is not null
+     and grant_row.state = 'active'
+     and grant_row.awarded_xp = 50),
+  1::bigint,
+  'Der abgeschlossene Household-Challenge-Fold vergibt genau einen aktiven 50-XP-Grant'
 );
 select is(
   (select count(*) from p7_results where not linkage_ok),
