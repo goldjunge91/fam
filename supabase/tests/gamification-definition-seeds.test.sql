@@ -92,10 +92,78 @@ select is(
 );
 select is(
   (select count(*)::integer
+   from public.gamification_household_challenge_instances
+   where household_id = 'c9700000-0000-4000-8000-000000000011'
+     and state = 'active'),
+  6,
+  'all weekly and starter challenges start active'
+);
+update public.gamification_household_challenge_instances
+set state = 'available'
+where household_id = 'c9700000-0000-4000-8000-000000000011'
+  and definition_id = 'household-starter-first-shopping';
+select private.ensure_gamification_household_challenge_instances(
+  'c9700000-0000-4000-8000-000000000011'
+);
+select tests.authenticate_as('a9700000-0000-4000-8000-000000000011');
+select is(
+  public.apply_gamification_command(
+    'd9700000-0000-4000-8000-000000000011',
+    jsonb_build_object(
+      'kind', 'household_challenge.activate',
+      'instanceId', (
+        select id::text
+        from public.gamification_household_challenge_instances
+        where household_id = 'c9700000-0000-4000-8000-000000000011'
+          and definition_id = 'household-starter-first-shopping'
+      )
+    )
+  ) ->> 'resultCode',
+  'accepted',
+  'a stale activate retry succeeds when the challenge already runs'
+);
+select tests.as_postgres();
+select is(
+  (select count(*)::integer
+   from public.gamification_household_challenge_instances
+   where household_id = 'c9700000-0000-4000-8000-000000000011'
+     and state = 'active'),
+  6,
+  'ensure activates legacy available instances without duplicating them'
+);
+select is(
+  (select count(*)::integer
    from public.gamification_private_challenge_instances
    where owner_account_id = 'a9700000-0000-4000-8000-000000000011'),
   0,
   'ensure creates no private challenge instances'
+);
+
+select tests.authenticate_as('a9700000-0000-4000-8000-000000000011');
+select is(
+  public.apply_gamification_command(
+    'd9700000-0000-4000-8000-000000000012',
+    jsonb_build_object(
+      'kind', 'household_challenge.cancel',
+      'instanceId', (
+        select id::text
+        from public.gamification_household_challenge_instances
+        where household_id = 'c9700000-0000-4000-8000-000000000011'
+          and definition_id = 'household-starter-first-shopping'
+      )
+    )
+  ) ->> 'resultCode',
+  'accepted',
+  'a stale cancel retry succeeds under the always-active challenge contract'
+);
+select tests.as_postgres();
+select is(
+  (select state
+   from public.gamification_household_challenge_instances
+   where household_id = 'c9700000-0000-4000-8000-000000000011'
+     and definition_id = 'household-starter-first-shopping'),
+  'active',
+  'a stale cancel retry leaves the challenge active'
 );
 
 select * from finish();

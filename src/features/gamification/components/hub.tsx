@@ -97,7 +97,7 @@ export function HubHeader({ value, sub }: { value: string; sub?: string }) {
         {value}
       </Txt>
       {sub ? (
-        <Txt variant="caption" tone="secondary" style={styles.headerSub}>
+        <Txt variant="body" tone="secondary" style={styles.headerSub}>
           {sub}
         </Txt>
       ) : null}
@@ -115,7 +115,7 @@ export function HubStrip({ items }: { items: readonly { n: string | number; c: s
           <Txt variant="title" style={styles.stripNumber} selectable>
             {item.n}
           </Txt>
-          <Txt variant="caption" tone="secondary">
+          <Txt variant="body" tone="secondary">
             {item.c}
           </Txt>
         </View>
@@ -127,7 +127,7 @@ export function HubStrip({ items }: { items: readonly { n: string | number; c: s
 export function HubSectionTitle({ title }: { title: string }) {
   return (
     <View style={styles.section}>
-      <Txt variant="caption" tone="secondary" weight="700">
+      <Txt variant="body" tone="secondary" weight="700">
         {title.toUpperCase()}
       </Txt>
     </View>
@@ -148,7 +148,7 @@ export function HubPill({ label, tone }: { label: string; tone: HubPillTone }) {
         : colors.textSecondary;
   return (
     <View style={[styles.pill, toneStyle]}>
-      <Txt variant="caption" style={{ color: textColor }}>
+      <Txt variant="body" style={{ color: textColor }}>
         {label}
       </Txt>
     </View>

@@ -107,8 +107,13 @@ export function gamificationInvalidationQueryKeys(
 
     // Household Challenges.
     case 'gamification_household_challenge_instances':
-    case 'gamification_household_challenge_inputs':
-      return [gamificationHouseholdChallengesQueryKey(requireHouseholdId(entity, scope))];
+    case 'gamification_household_challenge_inputs': {
+      const householdId = requireHouseholdId(entity, scope);
+      return [
+        gamificationHouseholdProgressQueryKey(householdId),
+        gamificationHouseholdChallengesQueryKey(householdId),
+      ];
+    }
 
     // Household-Zeitzonen speisen Domain Days beider Household-Projektionen.
     case 'gamification_household_timezone_versions': {

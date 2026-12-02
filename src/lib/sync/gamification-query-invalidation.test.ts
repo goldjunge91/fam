@@ -127,7 +127,10 @@ describe('gamificationInvalidationQueryKeys', () => {
     ).toEqual([['gamification', 'household-progress', HOUSEHOLD_ID]]);
     expect(
       gamificationInvalidationQueryKeys('gamification_household_challenge_instances', SCOPE),
-    ).toEqual([['gamification', 'household-challenges', HOUSEHOLD_ID]]);
+    ).toEqual([
+      ['gamification', 'household-progress', HOUSEHOLD_ID],
+      ['gamification', 'household-challenges', HOUSEHOLD_ID],
+    ]);
     // Household-Zeitzonen speisen Domain Days beider Household-Projektionen.
     expect(
       gamificationInvalidationQueryKeys('gamification_household_timezone_versions', SCOPE),

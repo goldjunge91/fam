@@ -95,6 +95,14 @@ select is(
   'the weekly set contains exactly three instances'
 );
 select is(
+  (select count(*)::integer
+   from public.gamification_household_challenge_instances
+   where household_id = 'c9700000-0000-4000-8000-000000000001'
+     and state = 'active'),
+  3,
+  'weekly challenges start active without a manual activation step'
+);
+select is(
   (select target
    from public.gamification_household_challenge_instances
    where household_id = 'c9700000-0000-4000-8000-000000000001'

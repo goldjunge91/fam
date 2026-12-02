@@ -11,7 +11,6 @@ import { useGamificationHousehold } from '@/features/gamification/hooks/use-gami
 import { useGamificationPersonal } from '@/features/gamification/hooks/use-gamification-personal';
 import { GamificationProgressHub } from '@/features/gamification/screens/gamification-progress-hub';
 import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
-import { useHouseholdMembers } from '@/features/household/api';
 import { useNavigationChrome } from '@/features/navigation/navigation-chrome-provider';
 import {
   claimCompletionFeedbackByDigest,
@@ -42,7 +41,6 @@ export function GamificationScreen() {
   const householdId = useOptionalActiveHousehold()?.activeHousehold?.id;
   const personal = useGamificationPersonal(accountId);
   const household = useGamificationHousehold(accountId, householdId);
-  const householdMembers = useHouseholdMembers(householdId ?? '');
   const { openDrawer } = useNavigationChrome();
 
   useEffect(() => {
@@ -112,15 +110,9 @@ export function GamificationScreen() {
   return (
     <View style={styles.root}>
       <GamificationProgressHub
-        accountId={accountId}
         householdId={householdId}
         personal={personal.data}
         household={household.data}
-        isHouseholdAdmin={
-          householdMembers.data?.some(
-            (member) => member.user_id === accountId && member.role === 'admin',
-          ) ?? false
-        }
         onOpenDrawer={openDrawer}
       />
     </View>

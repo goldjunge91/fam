@@ -187,7 +187,7 @@ grant delete, insert, maintain, references, select, trigger, truncate, update
 
 create unique index if not exists gamification_household_challenge_available_unique
   on public.gamification_household_challenge_instances (household_id, definition_id, definition_version)
-  where state = 'available';
+  where state in ('available', 'active');
 create index if not exists gamification_household_challenge_instances_cursor_idx
   on public.gamification_household_challenge_instances (household_id, projection_revision, id);
 
@@ -942,7 +942,7 @@ begin
           else 'pool'
         end
       ),
-      'available',
+      'active',
       0
     );
     v_inserted := v_inserted + 1;
@@ -1011,6 +1011,15 @@ as $$
 begin
   perform private.generate_gamification_household_weekly_set(p_household_id, now());
 
+  update public.gamification_household_challenge_instances as instance
+  set state = case when instance.end_at > now() then 'active' else 'expired' end,
+      frozen_at = case when instance.end_at > now() then null else instance.end_at end,
+      projection_revision = instance.projection_revision + 1,
+      sync_revision = instance.sync_revision + 1,
+      updated_at = now()
+  where instance.household_id = p_household_id
+    and instance.state = 'available';
+
   insert into public.gamification_household_challenge_instances (
     household_id, definition_id, definition_version, allowed_source_types,
     target, unit, start_at, end_at, timezone_basis, timezone_name,
@@ -1034,7 +1043,7 @@ begin
       limit 1
     ), 'UTC'),
     definition.rule_payload,
-    'available',
+    'active',
     0
   from public.gamification_household_challenge_definitions as definition
   where definition.effective_at <= now()
@@ -1051,7 +1060,7 @@ begin
         and existing.definition_version = definition.definition_version
     )
   on conflict (household_id, definition_id, definition_version)
-    where state = 'available'
+    where state = 'active'
   do nothing;
 end;
 $$;
@@ -1153,7 +1162,7 @@ $$;
 revoke all on function private.apply_gamification_private_challenge_command(uuid, uuid, jsonb)
   from public, anon, authenticated, service_role;
 
--- Household-Challenge-Commands: nur Admins aktivieren, beenden oder resetten.
+-- Household-Challenge-Commands: Admins koennen Challenges resetten.
 create or replace function private.apply_gamification_household_challenge_command(
   p_actor_account_id uuid,
   p_operation_id uuid,
@@ -1190,26 +1199,20 @@ begin
   end if;
 
   if v_kind = 'household_challenge.activate' then
-    if v_instance.state <> 'available' then
+    if v_instance.state = 'available' then
+      update public.gamification_household_challenge_instances as instance
+      set state = 'active',
+          last_operation_id = p_operation_id,
+          projection_revision = instance.projection_revision + 1,
+          updated_at = now()
+      where instance.id = v_instance_id;
+    elsif v_instance.state not in ('active', 'completed') then
       raise exception using errcode = '22023', message = 'gamification_challenge_invalid_transition';
     end if;
-    update public.gamification_household_challenge_instances as instance
-    set state = 'active',
-        last_operation_id = p_operation_id,
-        projection_revision = instance.projection_revision + 1,
-        updated_at = now()
-    where instance.id = v_instance_id;
   elsif v_kind = 'household_challenge.cancel' then
-    if v_instance.state not in ('active', 'completed') then
-      raise exception using errcode = '22023', message = 'gamification_challenge_invalid_transition';
-    end if;
-    update public.gamification_household_challenge_instances as instance
-    set state = 'cancelled',
-        frozen_at = now(),
-        last_operation_id = p_operation_id,
-        projection_revision = instance.projection_revision + 1,
-        updated_at = now()
-    where instance.id = v_instance_id;
+    -- Older clients queued this command before challenges became always active.
+    -- Acknowledge it without changing the current challenge state.
+    null;
   elsif v_kind = 'household_challenge.reset' then
     if v_instance.state not in ('active', 'completed') or v_instance.end_at <= now() then
       raise exception using errcode = '22023', message = 'gamification_challenge_invalid_transition';
@@ -1229,7 +1232,7 @@ begin
       v_instance.household_id, v_instance.definition_id, v_instance.definition_version,
       v_instance.allowed_source_types, v_instance.target, v_instance.unit,
       now(), v_instance.end_at, v_instance.timezone_basis, v_instance.timezone_name,
-      v_instance.rule_payload, 'available', 0, p_operation_id
+      v_instance.rule_payload, 'active', 0, p_operation_id
     )
     returning id into v_new_instance_id;
   else

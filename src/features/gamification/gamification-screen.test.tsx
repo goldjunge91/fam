@@ -12,7 +12,6 @@ const mockClaim = jest.fn();
 const mockMutate = jest.fn();
 let mockSession: { user: { id: string } } | null = { user: { id: 'account-1' } };
 let mockHouseholdId: string | null = null;
-let mockHouseholdAdmin = false;
 let mockChallengeRows: {
   id: string;
   definition_id: string;
@@ -35,12 +34,6 @@ jest.mock('@/features/household/active-household-provider', () => ({
     mockHouseholdId === null ? null : { activeHousehold: { id: mockHouseholdId } },
 }));
 
-jest.mock('@/features/household/api', () => ({
-  useHouseholdMembers: () => ({
-    data: mockHouseholdAdmin ? [{ user_id: 'account-1', role: 'admin' }] : [],
-  }),
-}));
-
 jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
   useNavigationChrome: () => ({ openDrawer: jest.fn() }),
 }));
@@ -60,7 +53,6 @@ jest.mock('@/lib/storage/installation-feedback-store', () => ({
 jest.mock('@/features/gamification/hooks/use-gamification-commands', () => ({
   useGamificationParticipationCommands: () => ({ mutate: mockMutate }),
   useGamificationPersonalReset: () => ({ mutate: mockMutate }),
-  useGamificationChallengeCommands: () => ({ mutate: mockMutate }),
 }));
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
@@ -150,7 +142,6 @@ describe('GamificationScreen (Hub)', () => {
     jest.clearAllMocks();
     mockSession = { user: { id: 'account-1' } };
     mockHouseholdId = null;
-    mockHouseholdAdmin = false;
     mockChallengeRows = [];
     mockClaim.mockResolvedValue(false);
     mockListCandidates.mockResolvedValue([]);
@@ -250,9 +241,8 @@ describe('GamificationScreen (Hub)', () => {
     expect(screen.queryByText('Aktivieren')).not.toBeOnTheScreen();
   });
 
-  it('sendet Admin-Aktivierung an den Challenge-Command', async () => {
+  it('zeigt verfügbare Challenges ohne manuelle Aktionen', async () => {
     mockHouseholdId = 'household-1';
-    mockHouseholdAdmin = true;
     mockChallengeRows = [
       {
         id: 'challenge-1',
@@ -268,12 +258,10 @@ describe('GamificationScreen (Hub)', () => {
 
     await screen.findByText('Nächste Stufe');
     await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
-    await fireEvent.press(await screen.findByText('Aktivieren'));
-    expect(mockMutate).toHaveBeenCalledWith({
-      kind: 'household_challenge.activate',
-      instanceId: 'challenge-1',
-      householdId: 'household-1',
-    });
+    expect(await screen.findByText('0 von 2')).toBeOnTheScreen();
+    expect(screen.queryByText('Aktivieren')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Beenden')).not.toBeOnTheScreen();
+    expect(mockMutate).not.toHaveBeenCalled();
   });
 
   it('verarbeitet einmaliges Completion-Feedback nach Claim', async () => {

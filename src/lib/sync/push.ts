@@ -5,6 +5,7 @@ import {
   loadPendingOutboxEntries,
   recordOutboxOutcome,
 } from '@/lib/db/outbox';
+import { retryObsoleteHouseholdChallengeCancels } from '@/lib/db/outbox-retry';
 import type { Entity, OutboxEntry, SqlDatabase, SqlParam } from '@/lib/db/types';
 import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
@@ -771,6 +772,7 @@ export async function pushOutbox(deps: {
   const nowMs = deps.now ? deps.now() : Date.now();
   const db = createAbortAwareDatabase(deps.db, deps.signal);
 
+  await retryObsoleteHouseholdChallengeCancels(db, nowMs, deps.signal);
   const pendingEntries = await loadPendingOutboxEntries(db);
   const blockedKeys = new Set<string>();
   const entries: OutboxEntry[] = [];

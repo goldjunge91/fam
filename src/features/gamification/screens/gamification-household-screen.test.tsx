@@ -1,16 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import type { GamificationHouseholdView } from '@/features/gamification/hooks/use-gamification-household';
 import { GamificationHouseholdScreen } from './gamification-household-screen';
-
-jest.mock('@/features/gamification/hooks/use-gamification-commands', () => ({
-  useGamificationChallengeCommands: jest.fn(() => ({ mutate: jest.fn() })),
-}));
-
-import { useGamificationChallengeCommands } from '@/features/gamification/hooks/use-gamification-commands';
-
-const mutate = jest.fn();
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
@@ -39,22 +31,10 @@ function baseView(overrides: Partial<GamificationHouseholdView> = {}): Gamificat
 }
 
 describe('GamificationHouseholdScreen', () => {
-  beforeEach(() => {
-    mutate.mockClear();
-    (useGamificationChallengeCommands as unknown as jest.Mock).mockReturnValue({ mutate });
-  });
-
   it('zeigt nur Wochensummen und den leeren Challenge-Zustand', async () => {
-    await render(
-      <GamificationHouseholdScreen
-        accountId="account-1"
-        householdId="household-1"
-        view={baseView()}
-        isAdmin={false}
-        provisional={false}
-      />,
-      { wrapper },
-    );
+    await render(<GamificationHouseholdScreen view={baseView()} provisional={false} />, {
+      wrapper,
+    });
 
     expect(screen.getByText('Woche 11-30')).toBeOnTheScreen();
     expect(screen.getByText('11')).toBeOnTheScreen();
@@ -64,12 +44,9 @@ describe('GamificationHouseholdScreen', () => {
     expect(screen.queryByText(/Synchronisation läuft/)).toBeNull();
   });
 
-  it('zeigt Zustände, Fortschritt, provisorischen Hinweis und Admin-Aktionen', async () => {
-    const user = userEvent.setup();
+  it('zeigt Fortschritt ohne manuelle Challenge-Aktionen', async () => {
     await render(
       <GamificationHouseholdScreen
-        accountId="account-1"
-        householdId="household-1"
         view={baseView({
           challenges: [
             {
@@ -114,7 +91,6 @@ describe('GamificationHouseholdScreen', () => {
             },
           ],
         })}
-        isAdmin
         provisional
       />,
       { wrapper },
@@ -124,29 +100,14 @@ describe('GamificationHouseholdScreen', () => {
     expect(screen.getByText('2 / 4')).toBeOnTheScreen();
     expect(screen.getByText('3 / 3')).toBeOnTheScreen();
     expect(screen.getAllByText('eingefroren')).toHaveLength(2);
-    expect(screen.getAllByText('Beenden')).toHaveLength(2);
+    expect(screen.queryByText('Beenden')).toBeNull();
+    expect(screen.queryByText('Aktivieren')).toBeNull();
     expect(screen.getByText(/Synchronisation läuft/)).toBeOnTheScreen();
-
-    await user.press(screen.getByText('Aktivieren'));
-    await user.press(screen.getAllByText('Beenden')[0]);
-
-    expect(mutate).toHaveBeenNthCalledWith(1, {
-      kind: 'household_challenge.activate',
-      instanceId: 'available',
-      householdId: 'household-1',
-    });
-    expect(mutate).toHaveBeenNthCalledWith(2, {
-      kind: 'household_challenge.cancel',
-      instanceId: 'active',
-      householdId: 'household-1',
-    });
   });
 
   it('verbirgt Admin-Aktionen und rendert eine Woche ohne Projektion', async () => {
     await render(
       <GamificationHouseholdScreen
-        accountId="account-1"
-        householdId="household-1"
         view={baseView({
           week: null,
           challenges: [
@@ -160,7 +121,6 @@ describe('GamificationHouseholdScreen', () => {
             },
           ],
         })}
-        isAdmin={false}
         provisional={false}
       />,
       { wrapper },

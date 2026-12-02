@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { space } from '@/components/theme';
-import { Press, Txt } from '@/constants/ui';
+import { Txt } from '@/constants/ui';
 import {
   HubBar,
   HubHeader,
@@ -9,7 +9,6 @@ import {
   HubSectionTitle,
   HubStrip,
 } from '@/features/gamification/components/hub';
-import { useGamificationChallengeCommands } from '@/features/gamification/hooks/use-gamification-commands';
 import type { GamificationHouseholdView } from '@/features/gamification/hooks/use-gamification-household';
 
 const CHALLENGE_STATE_PILLS: Record<string, { label: string; tone: 'ok' | 'warn' | 'off' }> = {
@@ -21,22 +20,15 @@ const CHALLENGE_STATE_PILLS: Record<string, { label: string; tone: 'ok' | 'warn'
 /**
  * Household-Hub (Variante C): Wochenaggregate und Household Challenges —
  * ausschliesslich Summen, niemals Mitgliedzuordnung oder private Details.
- * Admin-Aktionen (activate/cancel) nur fuer Admins sichtbar.
+ * Challenge-Instanzen starten automatisch und laufen ohne manuelle Aktionen.
  */
 export function GamificationHouseholdScreen({
-  accountId,
-  householdId,
   view,
-  isAdmin,
   provisional,
 }: {
-  accountId: string;
-  householdId: string;
   view: GamificationHouseholdView;
-  isAdmin: boolean;
   provisional: boolean;
 }) {
-  const challenges = useGamificationChallengeCommands(accountId);
   const week = view.week;
   const total = week
     ? week.cooking + week.shopping + week.mealPlan + week.consume + week.recipes
@@ -50,8 +42,9 @@ export function GamificationHouseholdScreen({
           { n: total, c: 'Vorgänge' },
           { n: week?.activeDays ?? 0, c: 'Tage aktiv' },
           {
-            n: view.challenges.filter((c) => c.state === 'active' || c.state === 'completed')
-              .length,
+            n: view.challenges.filter(
+              (c) => c.state === 'active' || c.state === 'available' || c.state === 'completed',
+            ).length,
             c: 'Challenges',
           },
         ]}
@@ -68,7 +61,7 @@ export function GamificationHouseholdScreen({
 
       <HubSectionTitle title="Challenges" />
       {view.challenges.length === 0 ? (
-        <Txt variant="caption" tone="secondary" style={{ paddingHorizontal: space.sm }}>
+        <Txt variant="body" tone="secondary" style={{ paddingHorizontal: space.sm }}>
           Keine aktiven Haushalts-Challenges.
         </Txt>
       ) : (
@@ -78,58 +71,17 @@ export function GamificationHouseholdScreen({
             <View key={challenge.id}>
               <HubRow
                 label={challenge.definitionId}
-                value={
-                  challenge.state === 'available'
-                    ? undefined
-                    : `${challenge.progress} / ${challenge.target}`
-                }
+                value={`${challenge.progress} / ${challenge.target}`}
                 pill={frozen?.label}
                 pillTone={frozen?.tone ?? 'off'}
                 last={index === view.challenges.length - 1}
               />
-              {challenge.state === 'active' || challenge.state === 'completed' ? (
+              {challenge.state === 'available' ||
+              challenge.state === 'active' ||
+              challenge.state === 'completed' ? (
                 <HubBar
                   progress={challenge.target > 0 ? challenge.progress / challenge.target : 0}
                 />
-              ) : null}
-              {isAdmin && challenge.state === 'available' ? (
-                <Press
-                  accessibilityRole="button"
-                  scaleTo={1}
-                  onPress={() =>
-                    challenges.mutate({
-                      kind: 'household_challenge.activate',
-                      instanceId: challenge.id,
-                      householdId,
-                    })
-                  }>
-                  <Txt
-                    variant="caption"
-                    tone="accent"
-                    weight="700"
-                    style={{ paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-                    Aktivieren
-                  </Txt>
-                </Press>
-              ) : null}
-              {isAdmin && (challenge.state === 'active' || challenge.state === 'completed') ? (
-                <Press
-                  accessibilityRole="button"
-                  scaleTo={1}
-                  onPress={() =>
-                    challenges.mutate({
-                      kind: 'household_challenge.cancel',
-                      instanceId: challenge.id,
-                      householdId,
-                    })
-                  }>
-                  <Txt
-                    variant="caption"
-                    tone="secondary"
-                    style={{ paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-                    Beenden
-                  </Txt>
-                </Press>
               ) : null}
             </View>
           );
@@ -138,7 +90,7 @@ export function GamificationHouseholdScreen({
 
       {provisional ? (
         <Txt
-          variant="caption"
+          variant="body"
           tone="secondary"
           style={{ paddingHorizontal: space.sm, marginTop: space.md }}>
           Synchronisation läuft. Werte sind provisorisch.

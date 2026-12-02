@@ -132,7 +132,6 @@ describe('triggerHouseholdSync — Query-Invalidierung (#115-Befund)', () => {
 
     // biome-ignore lint/suspicious/noExplicitAny: Test-Double, keine echte QueryClient-Instanz noetig
     await triggerHouseholdSync(['household-1'], false, queryClient as any);
-
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ['fridge_items', 'household-1'],
     });

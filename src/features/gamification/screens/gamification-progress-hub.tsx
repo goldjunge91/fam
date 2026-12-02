@@ -7,10 +7,6 @@ import { space } from '@/components/theme';
 import { MenuButton } from '@/components/ui/menu-button';
 import { IconButton, Press, Txt } from '@/constants/ui';
 import { HubBar } from '@/features/gamification/components/hub';
-import {
-  type GamificationChallengeCommandInput,
-  useGamificationChallengeCommands,
-} from '@/features/gamification/hooks/use-gamification-commands';
 import type { GamificationHouseholdView } from '@/features/gamification/hooks/use-gamification-household';
 import type { GamificationPersonalView } from '@/features/gamification/hooks/use-gamification-personal';
 
@@ -173,16 +169,14 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: space.lg,
   },
   detailGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: space.sm,
     paddingHorizontal: space.lg,
   },
   challengeRow: {
     paddingVertical: space.md,
-  },
-  challengeAction: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingLeft: space.md,
   },
   empty: {
     paddingHorizontal: space.lg,
@@ -191,24 +185,20 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export function GamificationProgressHub({
-  accountId,
   householdId,
   personal,
   household,
-  isHouseholdAdmin,
   onOpenDrawer,
 }: {
-  accountId: string;
   householdId?: string;
   personal: GamificationPersonalView | undefined;
   household: GamificationHouseholdView | undefined;
-  isHouseholdAdmin: boolean;
   onOpenDrawer: () => void;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
-  const challengeCommands = useGamificationChallengeCommands(accountId);
   const activeChallenges =
-    household?.challenges.filter((item) => item.state === 'active').length ?? 0;
+    household?.challenges.filter((item) => item.state === 'active' || item.state === 'available')
+      .length ?? 0;
   const totalHouseholdActions = household?.week
     ? household.week.cooking +
       household.week.shopping +
@@ -253,7 +243,7 @@ export function GamificationProgressHub({
                 <Txt variant="display" weight="800" style={styles.heroNumber}>
                   {personal?.currentStreak ?? 0}
                 </Txt>
-                <Txt variant="label" tone="secondary" style={styles.heroCaption}>
+                <Txt variant="body" tone="secondary" style={styles.heroCaption}>
                   Tage in Folge
                 </Txt>
               </View>
@@ -270,7 +260,7 @@ export function GamificationProgressHub({
             </View>
 
             <View style={styles.section}>
-              <Txt variant="label" weight="700">
+              <Txt variant="body" weight="700">
                 Nächste Stufe
               </Txt>
             </View>
@@ -286,7 +276,7 @@ export function GamificationProgressHub({
                   <AchievementTile key={item.definitionId} achievement={item} />
                 ))}
               {personal?.achievements.every((item) => item.state === 'unlocked') ? (
-                <Txt variant="caption" tone="secondary" style={styles.empty}>
+                <Txt variant="body" tone="secondary" style={styles.empty}>
                   Alle Stufen erreicht.
                 </Txt>
               ) : null}
@@ -304,7 +294,8 @@ export function GamificationProgressHub({
             />
             <MenuRow
               label="Challenges"
-              value={`${activeChallenges} aktiv`}
+              value={`${activeChallenges}/${activeChallenges} aktiv`}
+              largeValue
               onPress={() => setPanel('challenges')}
             />
             <MenuRow
@@ -321,8 +312,6 @@ export function GamificationProgressHub({
             personal={personal}
             household={household}
             householdId={householdId}
-            isHouseholdAdmin={isHouseholdAdmin}
-            onChallengeAction={(input) => challengeCommands.mutate(input)}
           />
         )}
       </ScrollView>
@@ -345,12 +334,12 @@ function WeekDots({ todayIndex, streak }: { todayIndex: number; streak: number }
                 index === todayIndex && styles.dotToday,
               ]}>
               {active ? (
-                <Txt variant="caption" style={styles.dotCheck}>
+                <Txt variant="body" style={styles.dotCheck}>
                   ✓
                 </Txt>
               ) : null}
             </View>
-            <Txt variant="caption" tone="secondary" style={styles.weekLabel}>
+            <Txt variant="body" tone="secondary" style={styles.weekLabel}>
               {label}
             </Txt>
           </View>
@@ -374,7 +363,7 @@ function StripCell({
       <Txt variant="title" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Txt>
-      <Txt variant="caption" tone="secondary">
+      <Txt variant="body" tone="secondary">
         {label}
       </Txt>
     </View>
@@ -398,10 +387,10 @@ function AchievementTile({
         {meta?.icon ?? '🏅'}
       </Txt>
       <View>
-        <Txt variant="label" weight="700" numberOfLines={1}>
+        <Txt variant="body" weight="700" numberOfLines={1}>
           {meta?.label ?? achievement.definitionId}
         </Txt>
-        <Txt variant="caption" tone="secondary">
+        <Txt variant="body" tone="secondary">
           {current >= target ? 'komplett' : `${current} / ${target}`}
         </Txt>
         <View style={styles.tileProgress}>
@@ -426,12 +415,14 @@ function MenuRow({
   onPress,
   last = false,
   disabled = false,
+  largeValue = false,
 }: {
   label: string;
   value: string;
   onPress: () => void;
   last?: boolean;
   disabled?: boolean;
+  largeValue?: boolean;
 }) {
   return (
     <Press
@@ -444,7 +435,7 @@ function MenuRow({
         {label}
       </Txt>
       <View style={styles.rowValue}>
-        <Txt variant="caption" tone="secondary">
+        <Txt variant="body" tone="secondary" weight={largeValue ? '700' : undefined}>
           {value}
         </Txt>
         <Txt variant="body" tone="secondary">
@@ -460,15 +451,11 @@ function DetailPanel({
   personal,
   household,
   householdId,
-  isHouseholdAdmin,
-  onChallengeAction,
 }: {
   panel: Panel;
   personal: GamificationPersonalView | undefined;
   household: GamificationHouseholdView | undefined;
   householdId?: string;
-  isHouseholdAdmin: boolean;
-  onChallengeAction: (input: GamificationChallengeCommandInput) => void;
 }) {
   if (panel === 'achievements') {
     return (
@@ -518,7 +505,7 @@ function DetailPanel({
         value={
           panel === 'household'
             ? `Woche ${week?.weekStart.slice(5) ?? '–'}`
-            : `${challenges.filter((item) => item.state === 'active').length} aktiv`
+            : `${challenges.filter((item) => item.state === 'active' || item.state === 'available').length} aktiv`
         }
       />
       {panel === 'household' ? (
@@ -538,18 +525,21 @@ function DetailPanel({
       ) : null}
       <SectionTitle title="Challenges" />
       {challenges.length === 0 ? (
-        <Txt variant="caption" tone="secondary" style={styles.empty}>
+        <Txt variant="body" tone="secondary" style={styles.empty}>
           Keine aktiven Challenges.
         </Txt>
       ) : (
         challenges.map((challenge) => {
-          const active = challenge.state === 'active' || challenge.state === 'completed';
+          const active =
+            challenge.state === 'active' ||
+            challenge.state === 'available' ||
+            challenge.state === 'completed';
           const label = CHALLENGE_LABELS[challenge.definitionId] ?? challenge.definitionId;
           return (
             <View key={challenge.id} style={[styles.row, styles.challengeRow]}>
               <View style={styles.rowLabel}>
                 <Txt variant="body">{label}</Txt>
-                <Txt variant="caption" tone="secondary">
+                <Txt variant="body" tone="secondary">
                   {active
                     ? `${challenge.progress} von ${challenge.target}`
                     : `Ziel: ${challenge.target}`}
@@ -560,30 +550,6 @@ function DetailPanel({
                   />
                 ) : null}
               </View>
-              {isHouseholdAdmin ? (
-                <Press
-                  accessibilityRole="button"
-                  onPress={() =>
-                    onChallengeAction(
-                      active
-                        ? {
-                            kind: 'household_challenge.cancel',
-                            instanceId: challenge.id,
-                            householdId,
-                          }
-                        : {
-                            kind: 'household_challenge.activate',
-                            instanceId: challenge.id,
-                            householdId,
-                          },
-                    )
-                  }
-                  style={styles.challengeAction}>
-                  <Txt variant="caption" tone="accent" weight="700">
-                    {active ? 'Beenden' : 'Aktivieren'}
-                  </Txt>
-                </Press>
-              ) : null}
             </View>
           );
         })
@@ -620,7 +586,7 @@ function DetailHeading({ value, sub }: { value: string; sub?: string }) {
         {value}
       </Txt>
       {sub ? (
-        <Txt variant="label" tone="secondary">
+        <Txt variant="body" tone="secondary">
           {sub}
         </Txt>
       ) : null}
@@ -631,7 +597,7 @@ function DetailHeading({ value, sub }: { value: string; sub?: string }) {
 function SectionTitle({ title }: { title: string }) {
   return (
     <View style={styles.section}>
-      <Txt variant="label" weight="700">
+      <Txt variant="body" weight="700">
         {title}
       </Txt>
     </View>
