@@ -57,7 +57,9 @@ values
 
 select is(
   private.generate_gamification_household_weekly_sets(now()),
-  9,
+  (select count(*)::integer * 3
+   from public.gamification_household_participation
+   where state = 'enabled'),
   'the cron entrypoint creates sets for all enabled households'
 );
 select ok(
@@ -79,7 +81,9 @@ select ok(
 );
 select is(
   private.generate_gamification_household_weekly_sets(now()),
-  9,
+  (select count(*)::integer * 3
+   from public.gamification_household_participation
+   where state = 'enabled'),
   'a catch-up double run returns existing sets for all enabled households'
 );
 select is(
