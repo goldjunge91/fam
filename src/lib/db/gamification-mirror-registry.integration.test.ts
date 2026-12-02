@@ -171,9 +171,9 @@ describe('Gamification-Spiegel gegen Migrationskette und Registry', () => {
     },
   );
 
-  it('erzwingt beide partiellen XP-Grant-Schluessel im migrierten Schema', async () => {
-    // Design 12.2.1: Account, Source, Rule und Version — je Quellweg ein
-    // partieller Index (Outcome oder Contribution, nie beides).
+  it('erzwingt die partiellen XP-Grant-Schluessel im migrierten Schema', async () => {
+    // Source-Grants nutzen Outcome oder Contribution. Household-Challenges
+    // nutzen ihre Instanz-ID und können deshalb ohne XP-Regel referenzieren.
     const indexes = await uniqueIndexesOf(db, 'gamification_xp_grants');
     const partialKeys = indexes
       .filter((index) => index.partial === 1)
@@ -190,6 +190,7 @@ describe('Gamification-Spiegel gegen Migrationskette und Registry', () => {
       'rule_version',
       'contribution_id',
     ]);
+    expect(partialKeys).toContainEqual(['owner_account_id', 'household_challenge_instance_id']);
   });
 
   it('speichert Household-Projektionen ohne Mitgliedspalten', async () => {

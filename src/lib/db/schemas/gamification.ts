@@ -730,8 +730,8 @@ export const gamificationXpGrants = sqliteTable(
   {
     id: text('id').notNull(),
     ownerAccountId: text('owner_account_id').notNull(),
-    ruleId: text('rule_id').notNull(),
-    ruleVersion: integer('rule_version').notNull(),
+    ruleId: text('rule_id'),
+    ruleVersion: integer('rule_version'),
     awardedXp: integer('awarded_xp').notNull(),
     sourceOutcomeId: text('source_outcome_id'),
     contributionId: text('contribution_id'),

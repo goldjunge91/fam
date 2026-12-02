@@ -850,6 +850,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
       'awarded_xp',
       'source_outcome_id',
       'contribution_id',
+      'household_challenge_instance_id',
       'state',
       'projection_revision',
       'sync_revision',

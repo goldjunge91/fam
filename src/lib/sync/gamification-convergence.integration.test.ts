@@ -224,21 +224,28 @@ describe('Property 18: Local-first-Operationen konvergieren', () => {
       .from('gamification_xp_grants')
       .select('id', { count: 'exact', head: true })
       .eq('owner_account_id', user.id)
+      .is('household_challenge_instance_id', null)
       .eq('state', 'active');
     expect(serverGrants).toBe(ITERATION_COUNT);
+    const { count: serverChallengeGrants } = await deviceA.client
+      .from('gamification_xp_grants')
+      .select('id', { count: 'exact', head: true })
+      .eq('owner_account_id', user.id)
+      .not('household_challenge_instance_id', 'is', null)
+      .eq('state', 'active');
+    expect(serverChallengeGrants).toBe(1);
 
-    // XP auf beiden Geraeten identisch: 100 aktive Grants zu je 10 XP.
+    // Beide Geraete gleichen 100 Source-Grants und eine 50-XP-Challenge ab.
     const xpA = await deviceA.db.getFirstAsync<{ total: number }>(
       `select coalesce(sum(awarded_xp), 0) as total from gamification_xp_grants where state = 'active'`,
     );
     const xpB = await deviceB.db.getFirstAsync<{ total: number }>(
       `select coalesce(sum(awarded_xp), 0) as total from gamification_xp_grants where state = 'active'`,
     );
-    expect(xpA?.total).toBe(ITERATION_COUNT * 10);
-    expect(xpB?.total).toBe(ITERATION_COUNT * 10);
-    expect(await countRows(deviceA.db, 'gamification_xp_grants')).toBe(
-      await countRows(deviceB.db, 'gamification_xp_grants'),
-    );
+    expect(xpA?.total).toBe(ITERATION_COUNT * 10 + 50);
+    expect(xpB?.total).toBe(ITERATION_COUNT * 10 + 50);
+    expect(await countRows(deviceA.db, 'gamification_xp_grants')).toBe(ITERATION_COUNT + 1);
+    expect(await countRows(deviceB.db, 'gamification_xp_grants')).toBe(ITERATION_COUNT + 1);
 
     // Streak und Household Progress konvergieren auf beiden Geraeten.
     const streakA = await deviceA.db.getFirstAsync<{ current_streak: number }>(
