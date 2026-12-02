@@ -14,6 +14,28 @@ export type InventoryQuantityAdjustmentPayload = {
   household_id: string;
   delta: number;
   created_at: string;
+  reason?: 'consume' | null;
+  consume_operation_id?: string | null;
+  consume_action?: 'consume' | 'redo' | null;
+  expiry_date?: string | null;
+};
+
+export type InventoryQuantityDeletePayload = {
+  operation_id: string;
+  transaction_id: string;
+  item_id: string;
+  household_id: string;
+  created_at: string;
+};
+
+export type InventoryQuantityRestorePayload = {
+  operation_id: string;
+  transaction_id: string;
+  reversal_of: string;
+  consume_operation_id: string;
+  item_id: string;
+  household_id: string;
+  created_at: string;
 };
 
 export type InventoryQuantityCorrectionPayload = {
@@ -66,11 +88,70 @@ function requiredSignedQuantityUnits(
   return value;
 }
 
+function optionalInventoryNullableString(
+  payload: Record<string, unknown>,
+  key: string,
+  context: string,
+): string | null | undefined {
+  const value = payload[key];
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`${context} enthaelt kein gueltiges Feld ${key}.`);
+  }
+  return value;
+}
+
+function parseConsumeAction(
+  payload: Record<string, unknown>,
+  context: string,
+): 'consume' | 'redo' | null | undefined {
+  const value = payload.consume_action;
+  if (value === undefined || value === null) return value;
+  if (value !== 'consume' && value !== 'redo') {
+    throw new Error(`${context} enthaelt keine gueltige Consume-Aktion.`);
+  }
+  return value;
+}
+
+/** Fehlendes oder unbrauchbares MHD ist keine Rettung und kein Fehler. */
+function optionalConsumeExpiryDate(payload: Record<string, unknown>): string | null | undefined {
+  if (!Object.hasOwn(payload, 'expiry_date')) return undefined;
+  const value = payload.expiry_date;
+  if (typeof value !== 'string') return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
+  return value;
+}
+
 /** Validiert den persistierten Delta-Umschlag vor dem Netzwerkzugriff. */
 export function parseInventoryQuantityPayload(
   payload: Record<string, unknown>,
 ): InventoryQuantityAdjustmentPayload {
   const context = 'Mengen-Payload';
+  const reason = optionalInventoryNullableString(payload, 'reason', context);
+  const consumeOperationId = optionalInventoryNullableString(
+    payload,
+    'consume_operation_id',
+    context,
+  );
+  const consumeAction = parseConsumeAction(payload, context);
+  if (reason !== undefined && reason !== null && reason !== 'consume') {
+    throw new Error(`${context} enthaelt keinen gueltigen Reason.`);
+  }
+  if (
+    (consumeOperationId === undefined || consumeOperationId === null) !==
+    (consumeAction === undefined || consumeAction === null)
+  ) {
+    throw new Error(`${context} braucht Consume Operation ID und Aktion gemeinsam.`);
+  }
+  if (reason === 'consume' && (consumeOperationId === undefined || consumeAction === undefined)) {
+    throw new Error(`${context} braucht Consume Operation ID und Aktion.`);
+  }
+  if (reason !== 'consume' && consumeOperationId !== undefined && consumeOperationId !== null) {
+    throw new Error(`${context} darf Consume-Provenienz nur mit reason=consume tragen.`);
+  }
+
   return {
     operation_id: requiredString(payload, 'operation_id', context),
     transaction_id: requiredString(payload, 'transaction_id', context),
@@ -78,6 +159,10 @@ export function parseInventoryQuantityPayload(
     household_id: requiredString(payload, 'household_id', context),
     delta: requiredSignedQuantityUnits(payload, 'delta', context),
     created_at: requiredString(payload, 'created_at', context),
+    ...(reason === undefined ? {} : { reason }),
+    ...(consumeOperationId === undefined ? {} : { consume_operation_id: consumeOperationId }),
+    ...(consumeAction === undefined ? {} : { consume_action: consumeAction }),
+    ...(reason === 'consume' ? { expiry_date: optionalConsumeExpiryDate(payload) ?? null } : {}),
   };
 }
 
@@ -181,6 +266,34 @@ export function parseInventoryQuantityReversalPayload(
   };
 }
 
+export function parseInventoryQuantityDeletePayload(
+  payload: Record<string, unknown>,
+): InventoryQuantityDeletePayload {
+  const context = 'Delete-Payload';
+  return {
+    operation_id: requiredString(payload, 'operation_id', context),
+    transaction_id: requiredString(payload, 'transaction_id', context),
+    item_id: requiredString(payload, 'item_id', context),
+    household_id: requiredString(payload, 'household_id', context),
+    created_at: requiredString(payload, 'created_at', context),
+  };
+}
+
+export function parseInventoryQuantityRestorePayload(
+  payload: Record<string, unknown>,
+): InventoryQuantityRestorePayload {
+  const context = 'Consume-Redo-Payload';
+  return {
+    operation_id: requiredString(payload, 'operation_id', context),
+    transaction_id: requiredString(payload, 'transaction_id', context),
+    reversal_of: requiredString(payload, 'reversal_of', context),
+    consume_operation_id: requiredString(payload, 'consume_operation_id', context),
+    item_id: requiredString(payload, 'item_id', context),
+    household_id: requiredString(payload, 'household_id', context),
+    created_at: requiredString(payload, 'created_at', context),
+  };
+}
+
 /** Validiert den Compare-and-set-Umschlag vor dem Netzwerkzugriff (fam-lem.27.6). */
 export function parseInventoryQuantityCorrectionPayload(
   payload: Record<string, unknown>,
@@ -213,7 +326,8 @@ export function createInventoryQuantityMutation(args: {
   resultQuantity: number;
   nowMs: number;
 }): EnqueueMutationInput {
-  const { payload, transaction, resultQuantity, nowMs } = args;
+  const adjustment = parseInventoryQuantityPayload(args.payload);
+  const { transaction, resultQuantity, nowMs } = args;
   // Integer-nativ: resultQuantity ist der lokale Spiegelwert bereits in
   // Integer-Tausendstel, wie delta/Ledger in payload/transaction.
   if (!isNonNegativeIntegerThousandths(resultQuantity)) {
@@ -222,27 +336,155 @@ export function createInventoryQuantityMutation(args: {
   const normalizedResultQuantity = resultQuantity;
   return {
     entity: 'fridge_items',
-    entityId: payload.item_id,
+    entityId: adjustment.item_id,
     op: 'adjust_quantity',
-    payload: { ...payload },
+    payload: { ...adjustment },
     applyLocally: async (txn) => {
       if (normalizedResultQuantity === 0) {
         await applyLocalMirrorWrite(
           txn,
           'fridge_items',
           'update',
-          { id: payload.item_id, quantity: 0 },
+          { id: adjustment.item_id, quantity: 0 },
           nowMs,
         );
-        await applyLocalMirrorWrite(txn, 'fridge_items', 'delete', { id: payload.item_id }, nowMs);
+        await applyLocalMirrorWrite(
+          txn,
+          'fridge_items',
+          'delete',
+          { id: adjustment.item_id },
+          nowMs,
+        );
       } else {
         await applyLocalMirrorWrite(
           txn,
           'fridge_items',
           'update',
-          { id: payload.item_id, quantity: normalizedResultQuantity },
+          { id: adjustment.item_id, quantity: normalizedResultQuantity },
           nowMs,
         );
+      }
+      await applyLocalMirrorWrite(
+        txn,
+        'transactions',
+        'insert',
+        { reversal_of: null, ...transaction },
+        nowMs,
+      );
+    },
+  };
+}
+
+/** Schreibt einen expliziten Delete-Vorgang mit nicht qualifizierendem Reason. */
+export function createInventoryQuantityDeleteMutation(args: {
+  payload: InventoryQuantityDeletePayload;
+  transaction: Record<string, unknown>;
+  nowMs: number;
+}): EnqueueMutationInput {
+  const { payload, transaction, nowMs } = args;
+  const deletion = parseInventoryQuantityDeletePayload(payload);
+  return {
+    entity: 'fridge_items',
+    entityId: deletion.item_id,
+    op: 'delete_quantity',
+    payload: { ...deletion },
+    applyLocally: async (txn) => {
+      await applyLocalMirrorWrite(txn, 'fridge_items', 'delete', { id: deletion.item_id }, nowMs);
+      await applyLocalMirrorWrite(
+        txn,
+        'transactions',
+        'insert',
+        { reversal_of: null, ...transaction },
+        nowMs,
+      );
+    },
+  };
+}
+
+/** Schreibt Consume-Redo als eigene Outbox-Operation mit derselben Quelle. */
+export function createInventoryQuantityRestoreMutation(args: {
+  payload: InventoryQuantityRestorePayload;
+  transaction: Record<string, unknown>;
+  resultQuantity: number;
+  nowMs: number;
+}): EnqueueMutationInput {
+  const { payload, transaction, resultQuantity, nowMs } = args;
+  const restoration = parseInventoryQuantityRestorePayload(payload);
+  if (!isNonNegativeIntegerThousandths(resultQuantity)) {
+    throw new Error('Bestandsmengen muessen nicht negativ sein.');
+  }
+  return {
+    entity: 'fridge_items',
+    entityId: restoration.item_id,
+    op: 'restore_quantity',
+    payload: { ...restoration },
+    applyLocally: async (txn) => {
+      await applyLocalMirrorWrite(
+        txn,
+        'fridge_items',
+        'update',
+        { id: restoration.item_id, quantity: resultQuantity },
+        nowMs,
+      );
+      if (resultQuantity === 0) {
+        await applyLocalMirrorWrite(
+          txn,
+          'fridge_items',
+          'delete',
+          { id: restoration.item_id },
+          nowMs,
+        );
+      }
+      await applyLocalMirrorWrite(
+        txn,
+        'transactions',
+        'insert',
+        { reversal_of: null, ...transaction },
+        nowMs,
+      );
+    },
+  };
+}
+
+/** Schreibt Consume-Undo mit eigener Operation ID und stabiler Quelle. */
+export function createInventoryConsumeReversalMutation(args: {
+  payload: InventoryQuantityReversalPayload & {
+    operation_id: string;
+    consume_operation_id: string;
+  };
+  transaction: Record<string, unknown>;
+  resultQuantity: number;
+  restore: boolean;
+  nowMs: number;
+}): EnqueueMutationInput {
+  const { payload, transaction, restore, nowMs } = args;
+  const reversal = parseInventoryQuantityReversalPayload(payload);
+  if (!isNonNegativeIntegerThousandths(args.resultQuantity)) {
+    throw new Error('Die Gegenbuchung würde eine negative Bestandsmenge erzeugen.');
+  }
+  return {
+    entity: 'fridge_items',
+    entityId: reversal.item_id,
+    op: 'reverse_quantity',
+    payload: { ...payload },
+    applyLocally: async (txn) => {
+      await applyLocalMirrorWrite(
+        txn,
+        'fridge_items',
+        'update',
+        { id: reversal.item_id, quantity: args.resultQuantity },
+        nowMs,
+      );
+      if (restore) {
+        await applyLocalMirrorWrite(
+          txn,
+          'fridge_items',
+          'restore',
+          { id: reversal.item_id },
+          nowMs,
+        );
+      } else if (args.resultQuantity === 0) {
+        await applyLocalMirrorWrite(txn, 'fridge_items', 'delete', { id: reversal.item_id }, nowMs);
       }
       await applyLocalMirrorWrite(
         txn,
@@ -482,12 +724,18 @@ export function createInventoryMergeUndoMutation(args: {
 
 export type InventoryMoveTransaction = Omit<
   Database['public']['Tables']['transactions']['Row'],
-  'operation_id' | 'reversal_of' | 'sync_sequence' | 'origin_item_id' | 'origin_quantity'
+  | 'operation_id'
+  | 'reversal_of'
+  | 'sync_sequence'
+  | 'origin_item_id'
+  | 'origin_quantity'
+  | 'consume_expiry_date'
 > & {
   operation_id: string | null;
   reversal_of?: string | null;
   origin_item_id?: string | null;
   origin_quantity?: number | null;
+  consume_expiry_date?: string | null;
 };
 
 export type InventoryMovePayload = {

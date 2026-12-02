@@ -33,6 +33,17 @@ import m0029 from './20261108083750_gigantic_gambit/migration.sql';
 import m0030 from './20261108085548_peaceful_iron_lad/migration.sql';
 import m0031 from './20261108233625_far_gamma_corps/migration.sql';
 import m0032 from './20261115192113_steep_stature/migration.sql';
+import m0033 from './20261124085401_purple_sebastian_shaw/migration.sql';
+import m0034 from './20261124085532_supreme_bedlam/migration.sql';
+import m0035 from './20261124091544_big_omega_red/migration.sql';
+import m0036 from './20261124092724_ambiguous_redwing/migration.sql';
+import m0037 from './20261126194704_careful_the_hood/migration.sql';
+import m0038 from './20261127024256_charming_ultimatum/migration.sql';
+import m0039 from './20261127174551_tough_aaron_stack/migration.sql';
+import m0040 from './20261130063722_vengeful_sprite/migration.sql';
+import m0041 from './20261130074307_nifty_mojo/migration.sql';
+import m0042 from './20261202040128_hesitant_grandmaster/migration.sql';
+import m0043 from './20261202104204_lying_xavin/migration.sql';
 
   export default {
     migrations: {
@@ -68,6 +79,17 @@ import m0032 from './20261115192113_steep_stature/migration.sql';
 "20261108083750_gigantic_gambit": m0029,
 "20261108085548_peaceful_iron_lad": m0030,
 "20261108233625_far_gamma_corps": m0031,
-"20261115192113_steep_stature": m0032
+"20261115192113_steep_stature": m0032,
+"20261124085401_purple_sebastian_shaw": m0033,
+"20261124085532_supreme_bedlam": m0034,
+"20261124091544_big_omega_red": m0035,
+"20261124092724_ambiguous_redwing": m0036,
+"20261126194704_careful_the_hood": m0037,
+"20261127024256_charming_ultimatum": m0038,
+"20261127174551_tough_aaron_stack": m0039,
+"20261130063722_vengeful_sprite": m0040,
+"20261130074307_nifty_mojo": m0041,
+"20261202040128_hesitant_grandmaster": m0042,
+"20261202104204_lying_xavin": m0043
 }
   }

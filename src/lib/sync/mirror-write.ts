@@ -1,6 +1,7 @@
-import { metaOf } from '@/lib/db/entities';
+import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import type { Entity, SqlDatabase, SqlParam } from '@/lib/db/types';
 import { toEpochMs } from '@/lib/sync/cursor';
+import { resetGamificationPersonalMirror } from '@/lib/sync/gamification-reconcile';
 import { resolve, type SyncSide } from '@/lib/sync/resolve';
 
 /** Gemeinsamer Remote→Lokal-Schreibpfad für Pull, Push-Antworten und Realtime. */
@@ -266,6 +267,10 @@ export async function applyRemoteRow(
   remoteRow: RemoteRow,
   clockCeilingMs: number,
 ): Promise<'written' | 'local-wins'> {
+  if (isGamificationMirrorEntity(entity)) {
+    return applyGamificationRemoteRow(txn, entity, remoteRow);
+  }
+
   const meta = mirrorMetaOf(entity);
 
   const local = await txn.getFirstAsync<LocalRowMeta>(
@@ -344,8 +349,12 @@ export async function applyLocalMirrorWrite(
   }
 
   if (op === 'insert') {
-    const columns = [...meta.columns, 'updated_at', '_dirty'];
-    const values = meta.columns.map((column) =>
+    // Nur gesetzte Payload-Felder einfuegen: fehlende Felder bekommen den
+    // SQL-Default der Spalte statt eines expliziten NULL (z. B.
+    // meal_plans.completion_state beim Assistant-Proposal).
+    const fields = meta.columns.filter((column) => payload[column] !== undefined);
+    const columns = [...fields, 'updated_at', '_dirty'];
+    const values = fields.map((column) =>
       toSqlParam(payload[column], (meta.jsonObjectColumns ?? []).includes(column)),
     );
     values.push(nowMs, 1);
@@ -376,4 +385,218 @@ export async function applyLocalMirrorWrite(
 export async function deleteMirrorRow(txn: SqlDatabase, entity: Entity, id: string): Promise<void> {
   const meta = mirrorMetaOf(entity);
   await txn.runAsync(`delete from ${meta.table} where id = ?`, [id]);
+}
+
+// ---------------------------------------------------- Gamification (Design 13)
+// Spezialisierter Apply-Pfad: Gamification-Entitys vergleichen serverautoritative
+// Revisionen statt `updated_at`. Ihre lokalen Tabellen besitzen keine generischen
+// Sync-Spalten (`_dirty`, technisches `deleted_at`); geschrieben wird exakt die
+// registrierte Spaltenliste aus `entities.ts`.
+
+const GAMIFICATION_MIRROR_ENTITIES: ReadonlySet<Entity> = new Set(GAMIFICATION_ENTITIES);
+
+function isGamificationMirrorEntity(entity: Entity): entity is GamificationEntity {
+  return GAMIFICATION_MIRROR_ENTITIES.has(entity);
+}
+
+/** Gleiche Revision mit abweichenden fachlichen Feldern ist ein Integritätsfehler. */
+export class GamificationIntegrityError extends Error {
+  constructor(
+    readonly entity: Entity,
+    readonly rowId: string,
+    readonly column: string,
+  ) {
+    super(
+      `Integritätsfehler: ${entity} (${rowId}) weicht bei gleicher Revision in ${column} vom Server ab.`,
+    );
+    this.name = 'GamificationIntegrityError';
+  }
+}
+
+/** Ordnungsspalte: die fachliche Revision schlägt den technischen Pull-Cursor. */
+function gamificationOrderingColumn(meta: ReturnType<typeof metaOf>): string {
+  return meta.revisionColumn ?? meta.syncCursorColumn ?? 'sync_revision';
+}
+
+function gamificationOrderingValue(row: Record<string, unknown>, column: string): number {
+  const value = row[column];
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    if (value.trim() !== '' && !Number.isNaN(Number(value))) return Number(value);
+    return toEpochMs(value);
+  }
+  throw new Error(`Gamification-Zeile hat keinen gültigen Ordnungswert in ${column}.`);
+}
+
+/**
+ * Eine bestätigte Serverzeile ersetzt die passende vorläufige Zeile (Design 13):
+ * Provisional-Participation trägt Revision 0 und eine lokale ID; sie wird vor
+ * dem Upsert der bestätigten Zeile anhand des fachlichen Schlüssels entfernt.
+ */
+async function removeProvisionalParticipationRows(
+  txn: SqlDatabase,
+  entity: Entity,
+  remoteRow: Record<string, unknown>,
+): Promise<void> {
+  if (entity === 'gamification_personal_participation') {
+    await txn.runAsync(
+      `delete from gamification_personal_participation
+        where owner_account_id = ? and id <> ? and participation_revision = 0`,
+      [String(remoteRow.owner_account_id), String(remoteRow.id)],
+    );
+    return;
+  }
+  if (entity === 'gamification_household_participation') {
+    await txn.runAsync(
+      `delete from gamification_household_participation
+        where owner_account_id = ? and household_id = ? and id <> ? and participation_revision = 0`,
+      [String(remoteRow.owner_account_id), String(remoteRow.household_id), String(remoteRow.id)],
+    );
+  }
+}
+
+/**
+ * Upsert einer Gamification-Remote-Zeile anhand ihrer technischen `id`.
+ * Schreibt exakt die registrierten Spalten — keine generischen Sync-Spalten.
+ */
+export async function upsertGamificationRow(
+  txn: SqlDatabase,
+  entity: Entity,
+  remoteRow: Record<string, unknown>,
+): Promise<void> {
+  const meta = metaOf(entity);
+  await removeProvisionalParticipationRows(txn, entity, remoteRow);
+  const columns = meta.columns;
+  const jsonObjectColumns = new Set(meta.jsonObjectColumns ?? []);
+  const values = columns.map((column) =>
+    toSqlParam(remoteRow[column], jsonObjectColumns.has(column)),
+  );
+  const placeholders = columns.map(() => '?').join(', ');
+  const updateAssignments = columns.map((column) => `${column} = excluded.${column}`).join(', ');
+  await txn.runAsync(
+    `insert into ${meta.table} (${columns.join(', ')})
+     values (${placeholders})
+     on conflict(id) do update set ${updateAssignments}`,
+    values,
+  );
+}
+
+/**
+ * Vergleicht die fachlichen Felder bei gleicher Revision. Technische Ordnungs-
+ * und Cursor-Spalten (`id`, Revision, `sync_revision`) bleiben ausgenommen —
+ * ebenso `updated_at`: die Server-Folds schreiben ihn bei jedem Lauf neu,
+ * ohne die fachliche Revision zu erhoehen; er traegt also keine eigene
+ * Standesaussage (Design 13).
+ * Liefert die erste abweichende Spalte oder `null`.
+ */
+function gamificationMismatchColumn(
+  meta: ReturnType<typeof metaOf>,
+  orderingColumn: string,
+  localRow: Record<string, unknown>,
+  remoteRow: Record<string, unknown>,
+  ignoredColumns?: ReadonlySet<string>,
+): string | null {
+  const jsonObjectColumns = new Set(meta.jsonObjectColumns ?? []);
+  for (const column of meta.columns) {
+    if (
+      column === 'id' ||
+      column === orderingColumn ||
+      column === 'sync_revision' ||
+      column === 'updated_at' ||
+      ignoredColumns?.has(column) === true
+    ) {
+      continue;
+    }
+    const expected = toSqlParam(remoteRow[column], jsonObjectColumns.has(column));
+    const actual = (localRow[column] ?? null) as SqlParam;
+    if (column.endsWith('_at') && typeof actual === 'string' && typeof expected === 'string') {
+      const actualMs = Date.parse(actual);
+      const expectedMs = Date.parse(expected);
+      if (!Number.isNaN(actualMs) && !Number.isNaN(expectedMs) && actualMs === expectedMs) {
+        continue;
+      }
+    }
+    if (!Object.is(actual, expected)) return column;
+  }
+  return null;
+}
+
+const PROVISIONAL_PARTICIPATION_COLUMNS: ReadonlySet<string> = new Set(['state']);
+
+/** Offenes Participation-Overlay: der lokale Zustand gilt bis zur hoeheren Server-Revision. */
+async function hasPendingParticipationOverlay(
+  txn: SqlDatabase,
+  entityId: string,
+): Promise<boolean> {
+  const row = await txn.getFirstAsync<{ n: number }>(
+    `select count(*) as n from outbox
+      where op = 'gamification_participation' and entity_id = ?`,
+    [entityId],
+  );
+  return (row?.n ?? 0) > 0;
+}
+
+/**
+ * Revision-Apply (Design 13): die höhere Serverrevision gewinnt unabhängig von
+ * Zeitstempeln, eine niedrigere wird ignoriert, gleiche Revision verlangt
+ * gleiche fachliche Felder. Vorläufige Zeilen (Revision 0) verlieren immer.
+ */
+async function applyGamificationRemoteRow(
+  txn: SqlDatabase,
+  entity: GamificationEntity,
+  remoteRow: Record<string, unknown> & { id: string },
+): Promise<'written' | 'local-wins'> {
+  const meta = metaOf(entity);
+  const orderingColumn = gamificationOrderingColumn(meta);
+  const remoteOrdering = gamificationOrderingValue(remoteRow, orderingColumn);
+
+  const local = await txn.getFirstAsync<Record<string, unknown>>(
+    `select * from ${meta.table} where id = ?`,
+    [remoteRow.id],
+  );
+
+  if (local === null) {
+    await upsertGamificationRow(txn, entity, remoteRow);
+    return 'written';
+  }
+
+  const localOrdering = gamificationOrderingValue(local, orderingColumn);
+  if (remoteOrdering > localOrdering) {
+    // Personal-Reset-Fold (Grok-Review #1): eine gestiegene Reset-Revision
+    // loescht die lokalen Projektionen des Accounts, bevor die neue Zeile
+    // angewendet wird — der Server hat sie bereits entfernt.
+    if (entity === 'gamification_personal_participation') {
+      const remoteReset = remoteRow.personal_reset_revision;
+      const localReset = local.personal_reset_revision;
+      if (
+        typeof remoteReset === 'number' &&
+        typeof localReset === 'number' &&
+        remoteReset > localReset
+      ) {
+        await resetGamificationPersonalMirror(
+          txn,
+          String(remoteRow.owner_account_id ?? local.owner_account_id),
+        );
+      }
+    }
+    await upsertGamificationRow(txn, entity, remoteRow);
+    return 'written';
+  }
+  if (remoteOrdering < localOrdering) return 'local-wins';
+
+  const provisionalParticipation =
+    (entity === 'gamification_personal_participation' ||
+      entity === 'gamification_household_participation') &&
+    (await hasPendingParticipationOverlay(txn, remoteRow.id));
+  const mismatch = gamificationMismatchColumn(
+    meta,
+    orderingColumn,
+    local,
+    remoteRow,
+    provisionalParticipation ? PROVISIONAL_PARTICIPATION_COLUMNS : undefined,
+  );
+  if (mismatch !== null) {
+    throw new GamificationIntegrityError(entity, remoteRow.id, mismatch);
+  }
+  return 'local-wins';
 }

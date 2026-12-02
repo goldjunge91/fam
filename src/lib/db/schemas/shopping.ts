@@ -121,6 +121,7 @@ export const shoppingHistory = sqliteTable(
     productId: text('product_id'),
     locationKind: text('location_kind'),
     expiryDate: text('expiry_date'),
+    shoppingRunId: text('shopping_run_id'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
@@ -149,6 +150,112 @@ export const shoppingHistory = sqliteTable(
       sql`${table.categoryClassifierVersion} is null or length(trim(${table.categoryClassifierVersion})) between 1 and 100`,
     ),
     index('shopping_history_hh_idx').on(table.householdId, table.completedAt),
+    index('shopping_history_run_idx').on(table.shoppingRunId, table.id),
+  ],
+);
+
+export const shoppingRuns = sqliteTable(
+  'shopping_runs',
+  {
+    id: text('id').notNull(),
+    householdId: text('household_id').notNull(),
+    actorUserId: text('actor_user_id'),
+    sourceType: text('source_type').notNull().default('shopping_run_completed'),
+    completionOperationId: text('completion_operation_id').notNull(),
+    lastOperationId: text('last_operation_id').notNull(),
+    state: text('state').notNull(),
+    transferLegCount: integer('transfer_leg_count').notNull(),
+    inventoryItemCount: integer('inventory_item_count').notNull(),
+    sourceRevision: integer('source_revision'),
+    occurredAt: text('occurred_at').notNull(),
+    domainDay: text('domain_day').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    uniqueIndex('shopping_runs_completion_operation_idx').on(table.completionOperationId),
+    check('shopping_runs_source_type_check', sql`${table.sourceType} = 'shopping_run_completed'`),
+    check('shopping_runs_state_check', sql`${table.state} in ('active', 'reversed')`),
+    check('shopping_runs_transfer_count_check', sql`${table.transferLegCount} > 0`),
+    check('shopping_runs_inventory_count_check', sql`${table.inventoryItemCount} > 0`),
+    check(
+      'shopping_runs_source_revision_check',
+      sql`${table.sourceRevision} is null or ${table.sourceRevision} > 0`,
+    ),
+    index('shopping_runs_household_idx').on(table.householdId, table.updatedAt, table.id),
+  ],
+);
+
+export const shoppingRunEvidence = sqliteTable(
+  'shopping_run_evidence',
+  {
+    id: text('id').notNull(),
+    shoppingRunId: text('shopping_run_id').notNull(),
+    householdId: text('household_id').notNull(),
+    shoppingItemId: text('shopping_item_id').notNull(),
+    transferLegId: text('transfer_leg_id').notNull(),
+    inventoryItemId: text('inventory_item_id').notNull(),
+    transactionId: text('transaction_id').notNull(),
+    quantity: integer('quantity').notNull(),
+    unit: text('unit').notNull(),
+    locationKind: text('location_kind').notNull(),
+    expiryDate: text('expiry_date'),
+    sourceType: text('source_type').notNull().default('shopping_run_completed'),
+    logicalSourceKey: text('logical_source_key').notNull(),
+    payloadDigest: text('payload_digest').notNull(),
+    operationId: text('operation_id').notNull(),
+    state: text('state').notNull(),
+    occurredAt: text('occurred_at').notNull(),
+    domainDay: text('domain_day').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    uniqueIndex('shopping_run_evidence_run_item_idx').on(table.shoppingRunId, table.shoppingItemId),
+    check(
+      'shopping_run_evidence_source_type_check',
+      sql`${table.sourceType} = 'shopping_run_completed'`,
+    ),
+    check('shopping_run_evidence_state_check', sql`${table.state} in ('active', 'reversed')`),
+    check('shopping_run_evidence_quantity_check', sql`${table.quantity} > 0`),
+    index('shopping_run_evidence_household_idx').on(
+      table.householdId,
+      table.shoppingRunId,
+      table.id,
+    ),
+  ],
+);
+
+export const shoppingRunOperations = sqliteTable(
+  'shopping_run_operations',
+  {
+    id: text('id').notNull(),
+    shoppingRunId: text('shopping_run_id').notNull(),
+    householdId: text('household_id').notNull(),
+    action: text('action').notNull(),
+    resultingState: text('resulting_state').notNull(),
+    logicalSourceKey: text('logical_source_key').notNull(),
+    payloadDigest: text('payload_digest').notNull(),
+    evidenceIds: text('evidence_ids').notNull(),
+    transferLegCount: integer('transfer_leg_count').notNull(),
+    inventoryItemCount: integer('inventory_item_count').notNull(),
+    occurredAt: text('occurred_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      'shopping_run_operations_action_check',
+      sql`${table.action} in ('complete', 'reverse', 'restore')`,
+    ),
+    check(
+      'shopping_run_operations_state_check',
+      sql`${table.resultingState} in ('active', 'reversed')`,
+    ),
+    check('shopping_run_operations_transfer_count_check', sql`${table.transferLegCount} > 0`),
+    check('shopping_run_operations_inventory_count_check', sql`${table.inventoryItemCount} > 0`),
+    index('shopping_run_operations_run_idx').on(table.shoppingRunId, table.createdAt, table.id),
   ],
 );
 

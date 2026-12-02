@@ -6,13 +6,11 @@ type RevenueCatApiEntitlement = {
   product_identifier: string;
 };
 
-type RevenueCatApiSubscription = {
-  is_sandbox: boolean;
-};
+// Sandbox-Markierungen (is_sandbox) werden nicht gelesen: RevenueCat hat eine
+// gelieferte Berechtigung bereits ueber Sandbox Testing Access entschieden.
+type RevenueCatApiSubscription = Record<string, unknown>;
 
-type RevenueCatApiNonSubscription = {
-  is_sandbox: boolean;
-};
+type RevenueCatApiNonSubscription = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -46,19 +44,19 @@ function parseEntitlement(value: unknown): RevenueCatApiEntitlement {
 }
 
 function parseSubscription(value: unknown): RevenueCatApiSubscription {
-  if (!isRecord(value) || typeof value.is_sandbox !== 'boolean') {
+  if (!isRecord(value)) {
     throw new Error('RevenueCat returned an invalid subscription.');
   }
-  return { is_sandbox: value.is_sandbox };
+  return value;
 }
 
 function parseNonSubscription(value: unknown): RevenueCatApiNonSubscription[] {
   if (!Array.isArray(value)) throw new Error('RevenueCat returned invalid non-subscriptions.');
   return value.map((purchase) => {
-    if (!isRecord(purchase) || typeof purchase.is_sandbox !== 'boolean') {
+    if (!isRecord(purchase)) {
       throw new Error('RevenueCat returned an invalid non-subscription purchase.');
     }
-    return { is_sandbox: purchase.is_sandbox };
+    return purchase;
   });
 }
 
@@ -85,17 +83,14 @@ function parseSubscriberAttributes(value: unknown): Record<string, SubscriberAtt
   return attributes;
 }
 
+/** Ein Kauf gilt, wenn ein Abo- oder Nicht-Abo-Eintrag zum Produkt existiert. */
 function hasPermittedPurchase(
   productIdentifier: string,
   subscriptions: Record<string, RevenueCatApiSubscription>,
   nonSubscriptions: Record<string, RevenueCatApiNonSubscription[]>,
-  allowSandbox: boolean,
 ): boolean {
-  const subscription = subscriptions[productIdentifier];
-  if (subscription) return allowSandbox || !subscription.is_sandbox;
-  return nonSubscriptions[productIdentifier]?.some(
-    (purchase) => allowSandbox || !purchase.is_sandbox,
-  ) ?? false;
+  if (subscriptions[productIdentifier]) return true;
+  return (nonSubscriptions[productIdentifier]?.length ?? 0) > 0;
 }
 
 function activeUntil(entitlement: RevenueCatApiEntitlement): string | null {
@@ -111,10 +106,7 @@ function isActiveAt(expiry: string | null, requestDateMs: number): boolean {
   return expiry === null || Date.parse(expiry) > requestDateMs;
 }
 
-function parseSubscriberStatus(
-  value: unknown,
-  { allowSandbox = false }: { allowSandbox?: boolean } = {},
-): RevenueCatSubscriberStatus {
+function parseSubscriberStatus(value: unknown): RevenueCatSubscriberStatus {
   if (
     !isRecord(value) ||
     typeof value.request_date_ms !== 'number' ||
@@ -158,7 +150,6 @@ function parseSubscriberStatus(
       entitlement.product_identifier,
       subscriptions,
       nonSubscriptions,
-      allowSandbox,
     );
     resolvedEntitlements[entitlementId] = {
       active: permittedPurchase && isActiveAt(expiresAt, value.request_date_ms),
@@ -173,11 +164,13 @@ function parseSubscriberStatus(
   };
 }
 
-/** Reads production status by default; callers may allow sandbox only for local Supabase. */
+/**
+ * Reads the RevenueCat customer status. Jede von RevenueCat als aktiv gemeldete
+ * Berechtigung gilt, unabhaengig von einer Sandbox-Markierung.
+ */
 export function createRevenueCatSubscriberStatusReader(
   secretApiKey: string | undefined,
   fetcher: typeof fetch = fetch,
-  { allowSandbox = false }: { allowSandbox?: boolean } = {},
 ): (appUserId: string) => Promise<RevenueCatSubscriberStatus> {
   return async (appUserId) => {
     if (!secretApiKey) throw new Error('RevenueCat secret API key is not configured.');
@@ -193,6 +186,6 @@ export function createRevenueCatSubscriberStatusReader(
     );
     if (!response.ok) throw new Error(`RevenueCat customer lookup failed (${response.status}).`);
 
-    return parseSubscriberStatus(await response.json(), { allowSandbox });
+    return parseSubscriberStatus(await response.json());
   };
 }

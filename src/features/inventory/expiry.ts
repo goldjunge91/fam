@@ -69,6 +69,21 @@ export function getExpiryInfo(
   return { bucket: 'ok', daysLeft, label: `noch ${daysLeft} Tage`, themeColor: 'textSecondary' };
 }
 
+/**
+ * MHD-Ampel der Listenzeilen: verbindliche Farbrolle pro Stufe. Vorrats- und
+ * Chef-Koch-Liste teilen sich diese Tabelle, damit beide identisch einfaerben.
+ */
+export const EXPIRY_BAR_TONE: Record<
+  ExpiryBucket,
+  'danger' | 'warning' | 'success' | 'transparent'
+> = {
+  expired: 'danger',
+  critical: 'danger',
+  soon: 'warning',
+  ok: 'success',
+  none: 'transparent',
+};
+
 /** Sortierreihenfolge: was zuerst verbraucht werden muss, steht oben. */
 const BUCKET_ORDER: Record<ExpiryBucket, number> = {
   expired: 0,

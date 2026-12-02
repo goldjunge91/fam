@@ -5,33 +5,30 @@ const path = require('node:path');
 /**
  * Richtet die Integrationstests auf die Supabase-Instanz aus.
  *
- * Bevorzugt lokale `supabase status`-Werte, faellt bei fehlender lokaler
- * Instanz sauber auf die konfigurierte Remote Testing DB aus
- * `.env.development` zurueck.
+ * Nutzt ausschließlich die lokale Instanz aus `supabase status`.
  */
 
-function readDotenv() {
-  const envPath = path.resolve(__dirname, '../.env.development');
-  if (!fs.existsSync(envPath)) return {};
-  const content = fs.readFileSync(envPath, 'utf8');
-  const values = {};
-  for (const line of content.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx !== -1) {
-      const key = trimmed.slice(0, eqIdx).trim();
-      const val = trimmed.slice(eqIdx + 1).trim();
-      values[key] = val;
-    }
-  }
-  return values;
-}
-
 function resolveSupabaseEnv() {
-  // 1. Lokales `supabase status` versuchen
+  // Root-`.env` kann ein Verzeichnis sein. Daher fragt die CLI im isolierten
+  // Arbeitsordner nach der laufenden lokalen Instanz.
   try {
+    const projectRoot = path.resolve(__dirname, '..');
+    const cliWorkdir = path.join(projectRoot, 'build/tmp/supabase-integration-cli');
+    const cliSupabaseDir = path.join(cliWorkdir, 'supabase');
+    fs.mkdirSync(cliSupabaseDir, { recursive: true });
+    fs.copyFileSync(
+      path.join(projectRoot, 'supabase/config.toml'),
+      path.join(cliSupabaseDir, 'config.toml'),
+    );
+    fs.cpSync(
+      path.join(projectRoot, 'supabase/templates'),
+      path.join(cliSupabaseDir, 'templates'),
+      { recursive: true, force: true },
+    );
+    fs.writeFileSync(path.join(cliWorkdir, '.env'), '');
+
     const raw = execFileSync('supabase', ['status', '-o', 'env'], {
+      cwd: cliWorkdir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
@@ -40,32 +37,19 @@ function resolveSupabaseEnv() {
       const match = line.match(/^([A-Z_]+)="(.*)"$/);
       if (match) values[match[1]] = match[2];
     }
-    if (values.API_URL && values.ANON_KEY) {
-      return {
-        url: values.API_URL,
-        publishableKey: values.ANON_KEY,
-        serviceRoleKey: values.SERVICE_ROLE_KEY || '',
-      };
+    if (!values.API_URL || !(values.PUBLISHABLE_KEY || values.ANON_KEY)) {
+      throw new Error('Lokale Supabase-CLI lieferte keine API-URL oder Publishable Key.');
     }
-  } catch {
-    // Keine lokale Instanz aktiv — nutze Umgebungsvariablen / .env.development
-  }
-
-  // 2. .env.development / process.env auslesen
-  const env = readDotenv();
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL || env.EXPO_PUBLIC_SUPABASE_URL;
-  const publishableKey =
-    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const serviceRoleKey = process.env.SUPABASE_SECRET_KEY || env.SUPABASE_SECRET_KEY;
-
-  if (!url || !publishableKey) {
+    return {
+      url: values.API_URL,
+      publishableKey: values.PUBLISHABLE_KEY || values.ANON_KEY,
+      serviceRoleKey: values.SECRET_KEY || values.SERVICE_ROLE_KEY || '',
+    };
+  } catch (error) {
     throw new Error(
-      'Keine Supabase-Konfiguration gefunden. Bitte `.env.development` pflegen oder `supabase start` ausfuehren.',
+      `Lokale Supabase-Instanz nicht verfügbar. Integrationstests laufen nie gegen Remote-Datenbanken. ${String(error)}`,
     );
   }
-
-  return { url, publishableKey, serviceRoleKey };
 }
 
 const config = resolveSupabaseEnv();

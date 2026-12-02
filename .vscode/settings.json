@@ -76,5 +76,7 @@
   "explorer.compactFolders": false,
   "files.eol": "\n",
   "git.enabled": true,
-  "git.enableCommitSigning": false
+  "git.enableCommitSigning": false,
+  "expo.appManifest.fileReferences": true,
+  "merge-conflict.autoNavigateNextConflict.enabled": true
 }

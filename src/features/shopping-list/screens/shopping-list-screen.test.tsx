@@ -492,6 +492,25 @@ describe('ShoppingListScreen', () => {
     expect(mockToggleMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'item-1', household_id: 'hh-1', checked_by: 'user-1' }),
     );
+    expect(mockCompleteRunMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('öffnet das Transfer-Sheet ohne einen Shopping-Run zu erzeugen', async () => {
+    mockShoppingListChecked = true;
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen();
+    await user.press(screen.getByRole('button', { name: /Supermarkt/ }));
+    await act(() => {
+      jest.advanceTimersByTime(60);
+    });
+    await user.press(
+      screen.getByRole('button', { name: /Einkaufsliste bei Supermarkt abschließen/ }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Testabschluss bestätigen' }),
+    ).toBeOnTheScreen();
+    expect(mockCompleteRunMutateAsync).not.toHaveBeenCalled();
   });
 
   it('bestätigt den Einkaufsabschluss mit den abgehakten Artikeln', async () => {

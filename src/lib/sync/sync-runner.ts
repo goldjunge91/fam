@@ -8,12 +8,15 @@ import {
   symptomLogsRootQueryKey,
 } from '@/features/glp1/domain/query-keys';
 import { getSupabase, serverClock } from '@/lib/backend/supabase/remote-client';
+import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import { getDatabase } from '@/lib/db/local-client';
 import { onOutboxChanged } from '@/lib/db/outbox';
 import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
-import type { Entity } from '@/lib/db/types';
+import type { Entity, SqlDatabase } from '@/lib/db/types';
 import { startPerformanceSpan } from '@/lib/observability/performance';
+import { activeAccountId } from '@/lib/sync/active-account';
 import { isSyncAbortError } from '@/lib/sync/cancellation';
+import { gamificationInvalidationQueryKeys } from '@/lib/sync/gamification-query-invalidation';
 import { startNetworkReconnectTrigger } from '@/lib/sync/network-trigger';
 import { type RealtimeSubscribeState, subscribeHouseholdRealtime } from '@/lib/sync/realtime';
 import { type SyncRunResult, syncHousehold } from '@/lib/sync/remote-sync-engine';
@@ -113,7 +116,35 @@ function recordRealtimeLatency(
   realtimeLatencySampleVersion += 1;
 }
 
+const GAMIFICATION_ENTITY_SET: ReadonlySet<Entity> = new Set(GAMIFICATION_ENTITIES);
+
+function isGamificationEntity(entity: Entity): entity is GamificationEntity {
+  return GAMIFICATION_ENTITY_SET.has(entity);
+}
+
+/**
+ * Gamification-Invalidierung (Design 11.3): Push-Antwort, Pull-Seitencommit
+ * und Realtime-Hinweis nutzen dieselbe Mapping-Funktion. Account-Entities
+ * invalidieren nur Account-Praefixe, Household-Entities nur Household-Praefixe.
+ */
+function invalidateGamificationQueries(
+  queryClient: QueryClient,
+  entity: GamificationEntity,
+  householdId: string,
+) {
+  const accountId = activeAccountId();
+  if (accountId === null) return;
+  const scope = metaOf(entity).scope === 'household' ? { accountId, householdId } : { accountId };
+  for (const queryKey of gamificationInvalidationQueryKeys(entity, scope)) {
+    queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 function invalidateEntityQueries(queryClient: QueryClient, entity: Entity, householdId: string) {
+  if (isGamificationEntity(entity)) {
+    invalidateGamificationQueries(queryClient, entity, householdId);
+    return;
+  }
   if (entity === 'medication_logs') {
     queryClient.invalidateQueries({ queryKey: medicationLogsRootQueryKey });
     queryClient.invalidateQueries({ queryKey: correlationSeriesRootQueryKey });
@@ -341,6 +372,7 @@ async function performHouseholdSync(
       }
     }
 
+    notifyGamificationChannelReconcile();
     return result;
   } catch (err) {
     if (signal.aborted || isSyncAbortError(err)) {
@@ -354,6 +386,20 @@ async function performHouseholdSync(
   } finally {
     finishAccountSyncRun();
   }
+}
+
+const gamificationChannelReconciles = new Set<() => void>();
+
+/** Registriert den Channel-Abgleich nach einem normalen Sync (Review #10). */
+export function registerGamificationChannelReconcile(reconcile: () => void): () => void {
+  gamificationChannelReconciles.add(reconcile);
+  return () => {
+    gamificationChannelReconciles.delete(reconcile);
+  };
+}
+
+function notifyGamificationChannelReconcile(): void {
+  for (const reconcile of gamificationChannelReconciles) reconcile();
 }
 
 let activeSyncEngineIntervals = 0;
@@ -488,6 +534,29 @@ export function useSyncEngine(
   }, [householdId, queryClient, syncAndNotify, onSyncCompleted]);
 }
 
+/**
+ * Bewertet, ob der Gamification-Channel aktiv sein soll (Grok-Review #10):
+ * enabled Participation mit bestaetigter Revision im lokalen Spiegel — die
+ * Server-RLS sperrt die Gamification-Tabellen sonst und blockiert den Channel.
+ */
+export async function resolveGamificationChannelDesired(
+  db: SqlDatabase,
+  accountId: string | null,
+  householdId: string,
+): Promise<boolean> {
+  if (accountId === null) return false;
+  const participation = await db.getFirstAsync<{
+    state: string;
+    participation_revision: number;
+  }>(
+    `select state, participation_revision
+       from gamification_household_participation
+      where owner_account_id = ? and household_id = ?`,
+    [accountId, householdId],
+  );
+  return participation?.state === 'enabled' && participation.participation_revision >= 1;
+}
+
 export function useRealtimeSync(householdId: string | undefined) {
   const queryClient = useQueryClient();
 
@@ -502,6 +571,7 @@ export function useRealtimeSync(householdId: string | undefined) {
     let disposed = false;
     let isBackgrounded = AppState.currentState === 'background';
     let unsubscribeRealtime: (() => Promise<void>) | null = null;
+    let channelGamificationEnabled = false;
     let transition = Promise.resolve();
 
     const reconcileRealtime = (catchUp = false) => {
@@ -517,6 +587,23 @@ export function useRealtimeSync(householdId: string | undefined) {
             return;
           }
 
+          // Participation-Wechsel erzwingt einen Channel-Neuaufbau: der Stand
+          // der ersten Einrichtung gilt nicht dauerhaft (Grok-Review #10).
+          if (unsubscribeRealtime) {
+            const db = await getDatabase();
+            const desiredGamification = await resolveGamificationChannelDesired(
+              db,
+              activeAccountId(),
+              householdId,
+            );
+            if (desiredGamification !== channelGamificationEnabled) {
+              const unsubscribe = unsubscribeRealtime;
+              unsubscribeRealtime = null;
+              lastRealtimeStatus = null;
+              await unsubscribe();
+            }
+          }
+
           if (!unsubscribeRealtime) {
             const finishAccountSyncSetup = beginAccountSyncRun();
             if (!finishAccountSyncSetup) return;
@@ -525,11 +612,22 @@ export function useRealtimeSync(householdId: string | undefined) {
               const db = await getDatabase();
               if (disposed || isBackgrounded) return;
 
+              // Gamification-Realtime-Hinweise nur bei aktiver lokaler
+              // Participation abonnieren (Req. 13.10/19.27): die Server-RLS
+              // sperrt die Tabellen sonst — und ein unlesbarer Abo-Tisch
+              // wuerde den ganzen Channel blockieren.
+              const gamificationHouseholdIds: string[] = [];
+              const accountId = activeAccountId();
+              if (await resolveGamificationChannelDesired(db, accountId, householdId)) {
+                gamificationHouseholdIds.push(householdId);
+              }
+
               const supabase = getSupabase();
               const unsubscribe = subscribeHouseholdRealtime({
                 db,
                 supabase,
                 householdIds: [householdId],
+                gamificationHouseholdIds,
                 serverClock,
                 onReconnectResyncNeeded: onReconnect,
                 onRowApplied: (event) => {
@@ -553,7 +651,10 @@ export function useRealtimeSync(householdId: string | undefined) {
               });
 
               if (disposed || isBackgrounded) await unsubscribe();
-              else unsubscribeRealtime = unsubscribe;
+              else {
+                unsubscribeRealtime = unsubscribe;
+                channelGamificationEnabled = gamificationHouseholdIds.length > 0;
+              }
             } finally {
               finishAccountSyncSetup();
             }
@@ -574,6 +675,9 @@ export function useRealtimeSync(householdId: string | undefined) {
     };
 
     reconcileRealtime();
+    const unregisterChannelReconcile = registerGamificationChannelReconcile(() => {
+      reconcileRealtime();
+    });
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
       const wasBackgrounded = isBackgrounded;
       isBackgrounded = nextState === 'background';
@@ -585,6 +689,7 @@ export function useRealtimeSync(householdId: string | undefined) {
       if (disposed) return;
       disposed = true;
       isBackgrounded = true;
+      unregisterChannelReconcile();
       appStateSubscription.remove();
       lastRealtimeStatus = null;
       stopNetworkTrigger();

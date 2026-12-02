@@ -28,11 +28,6 @@ const SNAPSHOT_UNAVAILABLE = {
   status: 503,
   error: 'food_rule_snapshot_unavailable',
 } as const;
-const SNAPSHOT_INCOMPLETE = {
-  ok: false,
-  status: 409,
-  error: 'food_rule_snapshot_incomplete',
-} as const;
 const SNAPSHOT_FORBIDDEN = {
   ok: false,
   status: 403,
@@ -81,7 +76,6 @@ export type HouseholdFoodRuleSnapshot = {
 export type HouseholdFoodRuleSnapshotResult =
   | { ok: true; snapshot: HouseholdFoodRuleSnapshot }
   | typeof SNAPSHOT_UNAVAILABLE
-  | typeof SNAPSHOT_INCOMPLETE
   | typeof SNAPSHOT_FORBIDDEN;
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -203,11 +197,9 @@ export async function projectHouseholdFoodRuleSnapshot(
   const raw = parseRawSnapshot(value);
   if (!raw) return SNAPSHOT_UNAVAILABLE;
   if (!raw.authorized) return SNAPSHOT_FORBIDDEN;
-  if (
-    raw.adults.some((subject) => subject.rules === null) ||
-    raw.children.some((subject) => subject.rules === null || !subject.manager_authorized)
-  ) return SNAPSHOT_INCOMPLETE;
 
+  // Fehlende Regelzeilen bedeuten „keine Regeln", nicht „unvollständig":
+  // Sie tragen einfach nichts zum aggregierten Regelset bei.
   const adults = [...raw.adults].sort((left, right) =>
     left.subject_id.localeCompare(right.subject_id)
   );

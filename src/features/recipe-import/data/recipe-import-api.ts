@@ -136,10 +136,7 @@ export async function importRecipeSource(input: RecipeImportInput): Promise<Reci
       if (detail === 'ai_credit_limit_exceeded') {
         throw new Error('Das monatliche AI-Credit-Limit ist erreicht.');
       }
-      if (
-        detail === 'food_rule_snapshot_incomplete' ||
-        detail === 'food_rule_snapshot_unavailable'
-      ) {
+      if (detail === 'food_rule_snapshot_unavailable') {
         throw new Error(
           'Der Rezeptimport wurde gestoppt, weil die Lebensmittelregeln aller Mitessenden nicht vollständig geprüft werden konnten.',
         );

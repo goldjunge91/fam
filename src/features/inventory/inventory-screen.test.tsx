@@ -13,8 +13,11 @@ const mockUpdateQtyMutate = jest.fn();
 const mockUpdateExpiryMutate = jest.fn();
 const mockUpdateItemMutateAsync = jest.fn().mockResolvedValue({});
 const mockOpenMutate = jest.fn();
+const mockConsumeMutate = jest.fn();
+const mockDeleteMutate = jest.fn();
 const mockWasteMutate = jest.fn();
 const mockUndoMutate = jest.fn();
+const mockRedoMutate = jest.fn();
 const mockDiscardConflictMutate = jest.fn();
 const mockReconfirmConflictMutate = jest.fn();
 
@@ -106,6 +109,8 @@ jest.mock('@/features/inventory/use-inventory-transactions', () => ({
 }));
 
 jest.mock('@/features/inventory/use-inventory-mutations', () => ({
+  useConsumeInventoryItemMutation: () => ({ mutate: mockConsumeMutate, isPending: false }),
+  useDeleteInventoryItemMutation: () => ({ mutate: mockDeleteMutate, isPending: false }),
   useUpdateInventoryItemQuantityMutation: () => ({ mutate: mockUpdateQtyMutate, isPending: false }),
   useUpdateFridgeItemMutation: () => ({
     mutate: mockUpdateExpiryMutate,
@@ -117,6 +122,10 @@ jest.mock('@/features/inventory/use-inventory-mutations', () => ({
   useUndoInventoryTransactionMutation: () => ({
     mutate: mockUndoMutate,
     isPending: mockUndoPending,
+  }),
+  useRedoInventoryTransactionMutation: () => ({
+    mutate: mockRedoMutate,
+    isPending: false,
   }),
   useDiscardInventoryConflictMutation: () => ({
     mutate: mockDiscardConflictMutate,
@@ -273,8 +282,11 @@ beforeEach(() => {
   mockUpdateExpiryMutate.mockClear();
   mockUpdateItemMutateAsync.mockClear();
   mockOpenMutate.mockClear();
+  mockConsumeMutate.mockClear();
+  mockDeleteMutate.mockClear();
   mockWasteMutate.mockClear();
   mockUndoMutate.mockClear();
+  mockRedoMutate.mockClear();
   mockTransactionsRefetch.mockClear();
 });
 
@@ -375,7 +387,7 @@ it('verbraucht ein Los und kehrt nach Erfolg zur Gruppe mit verbleibenden Losen 
     { ...mockItems[0], id: 'item-1', quantity: 2, expiry_date: '2030-09-03' },
     { ...mockItems[0], id: 'item-2', quantity: 1, expiry_date: '2030-09-12' },
   ];
-  mockUpdateQtyMutate.mockImplementationOnce((_input, callbacks) => callbacks.onSuccess?.());
+  mockConsumeMutate.mockImplementationOnce((_input, callbacks) => callbacks.onSuccess?.());
 
   await renderScreen();
   await openLotActions(
@@ -385,8 +397,8 @@ it('verbraucht ein Los und kehrt nach Erfolg zur Gruppe mit verbleibenden Losen 
   );
   await user.press(screen.getByRole('button', { name: 'Verbrauchen' }));
 
-  expect(mockUpdateQtyMutate).toHaveBeenCalledWith(
-    { id: 'item-1', household_id: 'hh-1', delta: -2 },
+  expect(mockConsumeMutate).toHaveBeenCalledWith(
+    { id: 'item-1', household_id: 'hh-1' },
     expect.any(Object),
   );
   expect(screen.getByRole('button', { name: 'Milch Verlauf öffnen' })).toBeOnTheScreen();
@@ -463,10 +475,10 @@ it.each([
       });
       expect(mockUpdateQtyMutate).not.toHaveBeenCalled();
     } else {
-      expect(mockUpdateQtyMutate).toHaveBeenCalledWith({
+      expect(mockConsumeMutate).toHaveBeenCalledWith({
         id: 'item-1',
         household_id: 'hh-1',
-        delta: -1,
+        quantity: 1,
       });
       expect(mockOpenMutate).not.toHaveBeenCalled();
     }
@@ -600,14 +612,13 @@ it('fragt vor dem Entfernen aus dem Aktions-Sheet nach Bestaetigung', async () =
     ]),
   );
   expect(mockUpdateQtyMutate).not.toHaveBeenCalled();
+  expect(mockDeleteMutate).not.toHaveBeenCalled();
 
   const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
   buttons.find((b) => b.text === 'Löschen')?.onPress?.();
 
-  expect(mockUpdateQtyMutate).toHaveBeenCalledWith({
-    id: 'item-1',
-    household_id: 'hh-1',
-    delta: -2,
+  expect(mockDeleteMutate).toHaveBeenCalledWith({
+    item: expect.objectContaining({ id: 'item-1' }),
   });
 
   alertSpy.mockRestore();

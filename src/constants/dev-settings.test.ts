@@ -49,6 +49,7 @@ describe('dev settings', () => {
         openrouter: 'z-ai/glm-5.3-flash',
         groq: 'qwen/qwen3.8-27b',
       },
+      aiModelOverrideEnabled: false,
     });
   });
 
@@ -172,6 +173,15 @@ describe('dev settings', () => {
         groq: 'openai/gpt-oss-120b',
       }),
     );
+  });
+
+  it('persistiert die explizite Freigabe der KI-Modellauswahl, Standard ist aus', () => {
+    expect(useDevSettingsStore.getState().aiModelOverrideEnabled).toBe(false);
+
+    useDevSettingsStore.getState().setAiModelOverrideEnabled(true);
+
+    expect(useDevSettingsStore.getState().aiModelOverrideEnabled).toBe(true);
+    expect(mockStorageData.get('dev.ai_model_override_enabled.v1')).toBe('true');
   });
 
   it('setzt beim Wechsel zu einem Provider ein dazu passendes Standardmodell', () => {

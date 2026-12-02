@@ -1,6 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { requireSupabaseSecretKey } from '../_shared/env.ts';
-import { isRevenueCatSandboxAllowed } from '../_shared/revenuecat-environment.ts';
 
 import {
   activeAiAssignmentHouseholdId,
@@ -11,7 +10,6 @@ import {
 import { createRevenueCatSubscriberStatusReader } from './subscriber-status.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-const allowRevenueCatSandbox = isRevenueCatSandboxAllowed(supabaseUrl);
 
 function createAdminClient() {
   return createClient(
@@ -111,9 +109,7 @@ Deno.serve(
     readSubscriberStatus: createRevenueCatSubscriberStatusReader(
       Deno.env.get('REVENUECAT_SECRET_API_KEY'),
       fetch,
-      { allowSandbox: allowRevenueCatSandbox },
     ),
-    allowSandbox: allowRevenueCatSandbox,
     resolveLocalProfiles: (subscriberIds) =>
       resolveLocalProfiles(createAdminClient(), subscriberIds),
     applyEntitlementEvent: async (appUserId, change, subscriberAttributes) => {

@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type React from 'react';
-import { celebrate } from '@/features/gamification/celebration';
 import { recordActivity } from '@/features/gamification/streak';
 import { useCompleteShoppingRun } from '@/features/shopping-list/hooks/use-complete-shopping-run';
 import type { LocalShoppingItem } from '@/features/shopping-list/hooks/use-shopping-list';
@@ -51,10 +50,6 @@ jest.mock('@/lib/sync/mirror-write', () => ({
 
 jest.mock('@/features/gamification/streak', () => ({
   recordActivity: jest.fn(() => ({ count: 1, increased: true, milestone: false })),
-}));
-
-jest.mock('@/features/gamification/celebration', () => ({
-  celebrate: jest.fn(),
 }));
 
 jest.mock('@/features/inventory/use-storage-locations', () => ({
@@ -190,7 +185,6 @@ describe('useCompleteShoppingRun', () => {
     mockDbGetAllAsync.mockResolvedValue([]);
     mockQueuedMutations.length = 0;
     jest.mocked(recordActivity).mockReturnValue({ count: 1, increased: true, milestone: false });
-    jest.mocked(celebrate).mockClear();
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
@@ -285,7 +279,7 @@ describe('useCompleteShoppingRun', () => {
     await checkedMutation.applyLocally(mockLocalTxn);
 
     expect(applyLocalMirrorWrite).toHaveBeenCalledTimes(4);
-    expect(recordActivity).toHaveBeenCalledTimes(1);
+    expect(recordActivity).not.toHaveBeenCalled();
   });
 
   it('erzeugt keinen Nullmengen-Zugang beim Einkaufsabschluss', async () => {
@@ -362,46 +356,6 @@ describe('useCompleteShoppingRun', () => {
     ).rejects.toThrow('positive Menge');
     expect(mockEnqueueMutationStepsInExclusiveTransaction).not.toHaveBeenCalled();
     expect(mockDbRunAsync).not.toHaveBeenCalled();
-  });
-
-  it('feiert einen erreichten Streak-Meilenstein beim Einkaufsabschluss', async () => {
-    jest.mocked(recordActivity).mockReturnValue({ count: 7, increased: true, milestone: true });
-    const { result } = await renderHook(() => useCompleteShoppingRun('hh-1'), { wrapper });
-
-    const item = createCheckedItem({ id: 'item-1', name: 'Brot', product_id: null, unit: 'piece' });
-    mockDbGetAllAsync.mockResolvedValue([{ ...item, deleted_at: null }]);
-    await act(async () => {
-      await result.current.mutateAsync({
-        householdId: 'hh-1',
-        userId: 'user-1',
-        checkedItems: [item],
-        transfers: [createTransfer(item)],
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(celebrate).toHaveBeenCalledTimes(1);
-  });
-
-  it('lässt den Einkaufsabschluss erfolgreich bleiben, wenn Haptik nicht verfügbar ist', async () => {
-    jest.mocked(recordActivity).mockReturnValue({ count: 7, increased: true, milestone: true });
-    jest.mocked(celebrate).mockImplementation(() => {
-      throw new Error('Taptic Engine unavailable');
-    });
-    const { result } = await renderHook(() => useCompleteShoppingRun('hh-1'), { wrapper });
-
-    const item = createCheckedItem({ id: 'item-1', name: 'Brot', product_id: null, unit: 'piece' });
-    mockDbGetAllAsync.mockResolvedValue([{ ...item, deleted_at: null }]);
-    await act(async () => {
-      await result.current.mutateAsync({
-        householdId: 'hh-1',
-        userId: 'user-1',
-        checkedItems: [item],
-        transfers: [createTransfer(item)],
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
   it.each(invalidInputCases)('$name', async (testCase) => {

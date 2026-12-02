@@ -1,7 +1,8 @@
 -- check-clean-db.sql — siehe check-clean-db.sh fuer das Warum.
 --
 -- supabase/seed.sql und supabase/seeds/*.sql seedet feste Referenzdaten
--- (Allergen- und Zutatenbasis, Produkte, Rezeptvorlagen) bei jedem
+-- (Allergen- und Zutatenbasis, Produkte, Rezeptvorlagen,
+-- Gamification-Definitionen) bei jedem
 -- `supabase db reset` — diese Tabellen sind danach
 -- nie leer und muessen von der Pruefung ausgenommen werden (Liste unten
 -- synchron zu seed.sql halten). Jede andere public-Tabelle muss direkt nach
@@ -30,7 +31,11 @@ from (
       'recipe_templates',
       'recipe_template_items',
       'recipe_template_steps',
-      'recipe_template_components'
+      'recipe_template_components',
+      'gamification_source_definitions',
+      'gamification_xp_rules',
+      'gamification_achievement_definitions',
+      'gamification_household_challenge_definitions'
     )
 ) counts
 where cnt > 0;

@@ -14,11 +14,12 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 - **Goal:** Schnelle, zuverlässige mobile Workflows für iOS und Android mit robuster Offline-Fähigkeit und synchronisiertem Haushaltszustand.
 
 ---
+
 ## Erklärungs- & Schreibstil (80 % ASD-STE100 Issue 9)
 
-Wende bei allen Erklärungen, Dokumentationen und technischen Beschreibungen folgende Regeln an:
+Das ist absolut wichtig, Wende bei allen Erklärungen, Dokumentationen und technischen Beschreibungen folgende Regeln an:
 
-### 1. Sprachstil (Vereinfachtes Technisches Deutsch nach ASD-STE100)
+### Sprachstil (Vereinfachtes Technisches Deutsch nach ASD-STE100)
 - **Kurze Sätze:** Schreibe maximal 20 Wörter pro Satz.
 - **Ein Gedanke pro Satz:** Vermeide Schachtelsätze und verschachtelte Nebensätze.
 - **Aktiv statt Passiv:** Nutze direkte, aktive Verben. Vermeide Passiv-Konstruktionen („wird gemacht“) und Nominalstil (keine Wortketten auf „-ung“).
@@ -280,6 +281,14 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
   `/hooks` to inspect/toggle. Otherwise run `bd prime` manually.
 
 <!-- END BEADS INTEGRATION -->
+
+## Beads-Namensregel (verbindlich, keine Ausnahme)
+
+Jeder Bead, den ein Agent anlegt oder bearbeitet, muss immer den Namen
+dieses Agents tragen, niemals Marcos Namen. Das gilt für alles und jeden:
+alle Agents, alle Workflows, alle Orchestrierungsaktionen, ohne Ausnahme.
+Beim Anlegen `--assignee <agent-name>` setzen, bei jeder Mutation `--actor
+<agent-name>` verwenden. Wer diese Regel vergisst, bekommt eine Strafe.
 
 ## Verbote commands
 

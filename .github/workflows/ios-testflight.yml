@@ -16,6 +16,10 @@ on:
         required: true
         default: false
         type: boolean
+  pull_request:
+    types: [opened, reopened]  # Kein 'synchronize'!
+    branches:
+      - main
 
 concurrency:
   group: ios-testflight
@@ -33,6 +37,7 @@ jobs:
       POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_CLI_PROJECT_ID }}
       POSTHOG_CLI_HOST: ${{ vars.POSTHOG_CLI_HOST || 'https://eu.posthog.com' }}
       FAM_HARNESS_UI: "0"
+      EAS_PROFILE: ${{ inputs.profile || 'preview-testflight' }}
 
     steps:
       - name: Checkout Repository
@@ -75,8 +80,7 @@ jobs:
           fi
           ditto "$archive_path" "build/local/eas/$EAS_PROFILE/fam.xcarchive"
         env:
-          APPROVE_REBUILD: ${{ inputs.approve_rebuild }}
-          EAS_PROFILE: ${{ inputs.profile }}
+          APPROVE_REBUILD: ${{ inputs.approve_rebuild || github.event_name == 'pull_request' }}
           EAS_LOCAL_BUILD_ROOT: ${{ runner.temp }}/eas-local
           CURL_HOME: ${{ github.workspace }}/build/cache/curl-home
 
@@ -84,17 +88,15 @@ jobs:
         run: >-
           bun x eas-cli submit --platform ios --profile "$EAS_PROFILE"
           --path "build/local/eas/$EAS_PROFILE/fam.ipa" --non-interactive
-        env:
-          EAS_PROFILE: ${{ inputs.profile }}
 
       - name: Archive IPA and Xcode archive
         if: ${{ always() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: ios-build-${{ inputs.profile }}-${{ github.run_number }}
+          name: ios-build-${{ env.EAS_PROFILE }}-${{ github.run_number }}
           path: |
-            build/local/eas/${{ inputs.profile }}/fam.ipa
-            build/local/eas/${{ inputs.profile }}/fam.xcarchive
+            build/local/eas/${{ env.EAS_PROFILE }}/fam.ipa
+            build/local/eas/${{ env.EAS_PROFILE }}/fam.xcarchive
           if-no-files-found: error
           retention-days: 7
 

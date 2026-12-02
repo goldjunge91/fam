@@ -1,7 +1,13 @@
 import { repairFridgeItemForeignKeyViolation } from '@/features/inventory/repair-fridge-item-push';
 import { repairShoppingListItemForeignKeyViolation } from '@/features/shopping-list/repair-shopping-list-item-push';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
-import type { Entity, SqlDatabase } from '@/lib/db/types';
+import type {
+  Entity,
+  EntityScope,
+  RevisionColumn,
+  SqlDatabase,
+  SyncCursorColumn,
+} from '@/lib/db/types';
 
 export type ForeignKeyViolationResolver = (
   ctx: { db: SqlDatabase; supabase: TypedSupabaseClient; signal?: AbortSignal },
@@ -11,12 +17,18 @@ export type ForeignKeyViolationResolver = (
 
 export type EntityMeta = {
   entity: Entity;
-  /** Lokaler und entfernter Tabellenname sind identisch — deshalb derselbe Typ wie `entity`. */
+  /** Lokaler Tabellenname; ohne `remoteTable` auch der entfernte Name. */
   table: Entity;
+  /** Abweichende Pull-Quelle fuer minimierte Safe-Pull-Views (Design 12.2.1). */
+  remoteTable?: string;
   /** false bei 'products' und 'households' — dort gibt es serverseitig kein deleted_at (harte Loeschung). */
   hasServerTombstone: boolean;
-  /** false bei 'products' und 'households' — beide global, kein household_id-Praefix. */
-  householdScoped: boolean;
+  /**
+   * Datenbesitz-Scope (Design 12.1). Ersetzt das fruehere `householdScoped`-Flag.
+   * 'household' wird je autoritativer Mitgliedschaft ueber `household_id` gefiltert;
+   * 'account' und 'account-household' laufen ausschliesslich ueber den Account-Pull.
+   */
+  scope: EntityScope;
   /** Push-only-Entitaeten werden nie gepullt und brauchen keine Server-Spiegelantwort. */
   pushOnly?: boolean;
   /** Normalisiert Mengen-Einheiten aus Nutzereingaben auf den gemeinsamen Inventory-Vertrag. */
@@ -26,8 +38,20 @@ export type EntityMeta = {
   /** Append-only-Tabelle ohne updated_at/deleted_at auf dem Server. */
   appendOnly?: true;
   /** Remote-Pull-Cursor; Transaktionen werden nach der Server-Reihenfolge geladen. */
-  syncCursorColumn?: 'updated_at' | 'created_at' | 'sync_sequence';
-  /** Spalten ohne updated_at/deleted_at/_dirty, id zuerst. 1:1 aus migrations.ts's V1_MIRRORS. */
+  syncCursorColumn?: SyncCursorColumn;
+  /** Serverautoritative Revisionsordnung (Design 13); ohne Feld gilt der updated_at-Pfad. */
+  revisionColumn?: RevisionColumn;
+  /**
+   * Realtime dient nur als Hinweis fuer einen scoped Pull, nie als direkte Wahrheit.
+   * Nur Household-Projektionen duerfen einen Hinweis tragen — private Account-Daten nie.
+   */
+  realtimeHint?: 'household';
+  /**
+   * Spalten der lokalen Spiegeltabelle, id zuerst. Auf dem generischen Mirror-Pfad
+   * ohne updated_at/deleted_at/_dirty (1:1 aus migrations.ts's V1_MIRRORS).
+   * Gamification-Tabellen besitzen keine generischen Sync-Spalten; ihre fachlichen
+   * Zeit- und Revisions-Spalten gehoeren vollstaendig zur Liste.
+   */
   columns: readonly string[];
   /** Optionale Fehlerreparatur-Strategie, siehe `ForeignKeyViolationResolver`. */
   onForeignKeyViolation?: ForeignKeyViolationResolver;
@@ -38,21 +62,21 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'storage_locations',
     table: 'storage_locations',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: ['id', 'household_id', 'name', 'kind', 'sort_order', 'created_at'],
   },
   stores: {
     entity: 'stores',
     table: 'stores',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: ['id', 'household_id', 'name', 'color', 'sort_order', 'category_order', 'created_at'],
   },
   purchase_receipts: {
     entity: 'purchase_receipts',
     table: 'purchase_receipts',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'household_id',
@@ -71,7 +95,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'purchase_receipt_items',
     table: 'purchase_receipt_items',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'receipt_id',
@@ -93,7 +117,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'fridge_items',
     table: 'fridge_items',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     onForeignKeyViolation: repairFridgeItemForeignKeyViolation,
     normalizeQuantityUnits: true,
     columns: [
@@ -118,12 +142,14 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'transactions',
     table: 'transactions',
     hasServerTombstone: false,
-    householdScoped: true,
+    scope: 'household',
     appendOnly: true,
     syncCursorColumn: 'sync_sequence',
     columns: [
       'id',
       'operation_id',
+      'consume_operation_id',
+      'consume_action',
       'reversal_of',
       'household_id',
       'fridge_item_id',
@@ -134,6 +160,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
       'location_id',
       'reason',
       'previous_expiry_date',
+      'consume_expiry_date',
       'origin_item_id',
       'origin_quantity',
       'notes',
@@ -146,7 +173,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'shopping_list_items',
     table: 'shopping_list_items',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     onForeignKeyViolation: repairShoppingListItemForeignKeyViolation,
     normalizeQuantityUnits: true,
     columns: [
@@ -175,7 +202,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'shopping_category_preferences',
     table: 'shopping_category_preferences',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'household_id',
@@ -191,7 +218,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'shopping_category_feedback_events',
     table: 'shopping_category_feedback_events',
     hasServerTombstone: false,
-    householdScoped: true,
+    scope: 'household',
     pushOnly: true,
     columns: [
       'event_id',
@@ -227,7 +254,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'products',
     table: 'products',
     hasServerTombstone: false,
-    householdScoped: false,
+    scope: 'global',
     columns: [
       'id',
       'barcode',
@@ -252,7 +279,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'households',
     table: 'households',
     hasServerTombstone: false,
-    householdScoped: false,
+    scope: 'global',
     columns: [
       'id',
       'name',
@@ -271,7 +298,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'recipes',
     table: 'recipes',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'household_id',
@@ -308,14 +335,14 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'recipe_components',
     table: 'recipe_components',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: ['id', 'recipe_id', 'household_id', 'name', 'serving_grams', 'created_at'],
   },
   recipe_component_items: {
     entity: 'recipe_component_items',
     table: 'recipe_component_items',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     jsonObjectColumns: ['ingredient_mapping'],
     columns: [
       'id',
@@ -343,7 +370,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'recipe_steps',
     table: 'recipe_steps',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'recipe_id',
@@ -359,7 +386,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'recipe_step_images',
     table: 'recipe_step_images',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'step_id',
@@ -374,21 +401,32 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'recipe_step_ingredients',
     table: 'recipe_step_ingredients',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: ['id', 'step_id', 'item_id', 'household_id', 'created_at'],
   },
   meal_plans: {
     entity: 'meal_plans',
     table: 'meal_plans',
     hasServerTombstone: true,
-    householdScoped: true,
-    columns: ['id', 'household_id', 'name', 'week_start_date', 'created_by', 'created_at'],
+    scope: 'household',
+    columns: [
+      'id',
+      'household_id',
+      'name',
+      'week_start_date',
+      'completion_state',
+      'completion_id',
+      'completed_at',
+      'completion_revision',
+      'created_by',
+      'created_at',
+    ],
   },
   meal_plan_entries: {
     entity: 'meal_plan_entries',
     table: 'meal_plan_entries',
     hasServerTombstone: true,
-    householdScoped: true,
+    scope: 'household',
     columns: [
       'id',
       'meal_plan_id',
@@ -409,14 +447,14 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'favorite_brochure_stores',
     table: 'favorite_brochure_stores',
     hasServerTombstone: true,
-    householdScoped: false,
+    scope: 'account',
     columns: ['id', 'user_id', 'store_id', 'created_at'],
   },
   medication_logs: {
     entity: 'medication_logs',
     table: 'medication_logs',
     hasServerTombstone: true,
-    householdScoped: false,
+    scope: 'account',
     columns: [
       'id',
       'user_id',
@@ -434,7 +472,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
     entity: 'symptom_logs',
     table: 'symptom_logs',
     hasServerTombstone: true,
-    householdScoped: false,
+    scope: 'account',
     columns: [
       'id',
       'user_id',
@@ -446,6 +484,697 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
       'side_effects',
       'notes',
       'created_at',
+    ],
+  },
+
+  // ---------------------------------------------------------- Gamification
+  // Registervertrag: design.md Abschnitt 12.2 (Entity-Matrix) und 12.2.1 (Namen).
+  // Keine Gamification-Entity nutzt den generischen updated_at-Mirror-Pfad;
+  // der spezialisierte Apply-Pfad (Design 13) liest `revisionColumn`.
+
+  // Globale, unveraenderliche Definitionen — Versionen bleiben erhalten.
+  gamification_source_definitions: {
+    entity: 'gamification_source_definitions',
+    table: 'gamification_source_definitions',
+    remoteTable: 'gamification_source_definitions_v',
+    hasServerTombstone: false,
+    scope: 'global',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'source_type',
+      'scope_type',
+      'version',
+      'completion_id_kind',
+      'effective_at',
+      'sync_revision',
+    ],
+  },
+  gamification_xp_rules: {
+    entity: 'gamification_xp_rules',
+    table: 'gamification_xp_rules',
+    remoteTable: 'gamification_xp_rules_v',
+    hasServerTombstone: false,
+    scope: 'global',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'rule_id',
+      'rule_version',
+      'awarded_xp',
+      'allowed_source_types',
+      'effective_at',
+      'sync_revision',
+    ],
+  },
+  gamification_achievement_definitions: {
+    entity: 'gamification_achievement_definitions',
+    table: 'gamification_achievement_definitions',
+    remoteTable: 'gamification_achievement_definitions_v',
+    hasServerTombstone: false,
+    scope: 'global',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'definition_id',
+      'definition_version',
+      'threshold',
+      'unit',
+      'allowed_source_types',
+      'effective_at',
+      'sync_revision',
+    ],
+  },
+  gamification_private_challenge_definitions: {
+    entity: 'gamification_private_challenge_definitions',
+    table: 'gamification_private_challenge_definitions',
+    remoteTable: 'gamification_private_challenge_definitions_v',
+    hasServerTombstone: false,
+    scope: 'global',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    jsonObjectColumns: ['rule_payload'],
+    columns: [
+      'id',
+      'definition_id',
+      'definition_version',
+      'allowed_source_types',
+      'target',
+      'unit',
+      'start_at',
+      'end_at',
+      'timezone_basis',
+      'rule_payload',
+      'effective_at',
+      'sync_revision',
+    ],
+  },
+  gamification_household_challenge_definitions: {
+    entity: 'gamification_household_challenge_definitions',
+    table: 'gamification_household_challenge_definitions',
+    remoteTable: 'gamification_household_challenge_definitions_v',
+    hasServerTombstone: false,
+    scope: 'global',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    jsonObjectColumns: ['rule_payload'],
+    columns: [
+      'id',
+      'definition_id',
+      'definition_version',
+      'allowed_source_types',
+      'target',
+      'unit',
+      'start_at',
+      'end_at',
+      'timezone_basis',
+      'rule_payload',
+      'effective_at',
+      'sync_revision',
+    ],
+  },
+
+  // Operations und Evidence des Accounts — nie coalescen, append-only.
+  gamification_command_results: {
+    entity: 'gamification_command_results',
+    table: 'gamification_command_results',
+    hasServerTombstone: false,
+    scope: 'account',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    jsonObjectColumns: ['normalized_command', 'result_payload'],
+    columns: [
+      'id',
+      'actor_account_id',
+      'operation_id',
+      'command_kind',
+      'payload_digest',
+      'normalized_command',
+      'result_payload',
+      'result_code',
+      'accepted_at',
+      'sync_revision',
+    ],
+  },
+  gamification_source_operations: {
+    entity: 'gamification_source_operations',
+    table: 'gamification_source_operations',
+    hasServerTombstone: false,
+    scope: 'account',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'actor_account_id',
+      'operation_id',
+      'scope_type',
+      'scope_id',
+      'source_type',
+      'source_definition_version',
+      'source_completion_id',
+      'action',
+      'occurred_at',
+      'domain_day',
+      'payload_digest',
+      'source_revision',
+      'result_state',
+      'logical_source_key',
+      'accepted_at',
+      'sync_revision',
+    ],
+  },
+  // Owner-lesbare Evidence des privaten Meal-Log-Pfads. Lokal geschrieben und
+  // per Whole-Log-RPC bestaetigt; die Pull-Matrix (Design 12.2.1) zieht sie nicht.
+  gamification_private_evidence: {
+    entity: 'gamification_private_evidence',
+    table: 'gamification_private_evidence',
+    hasServerTombstone: false,
+    scope: 'account',
+    pushOnly: true,
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'source_type',
+      'source_definition_version',
+      'source_completion_id',
+      'operation_id',
+      'action',
+      'occurred_at',
+      'domain_day',
+      'payload',
+      'projection_state',
+      'source_revision',
+      'timezone_revision',
+      'created_at',
+      'sync_revision',
+    ],
+  },
+  gamification_private_source_outcomes: {
+    entity: 'gamification_private_source_outcomes',
+    table: 'gamification_private_source_outcomes',
+    remoteTable: 'gamification_private_source_outcomes_v',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'source_revision',
+    columns: [
+      'id',
+      'scope_type',
+      'scope_id',
+      'source_type',
+      'source_definition_version',
+      'source_completion_id',
+      'logical_source_key',
+      'occurred_at',
+      'domain_day',
+      'timezone_revision',
+      'state',
+      'source_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+
+  // Participation, Intervalle und Zeitzone-Versionen.
+  gamification_personal_participation: {
+    entity: 'gamification_personal_participation',
+    table: 'gamification_personal_participation',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'participation_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'state',
+      'participation_revision',
+      'last_operation_id',
+      'effective_at',
+      'personal_reset_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_household_participation: {
+    entity: 'gamification_household_participation',
+    table: 'gamification_household_participation',
+    hasServerTombstone: false,
+    scope: 'account-household',
+    // Der Cursor laeuft ueber die monotone Sequenz (44): participation_revision
+    // ist ein Zeilenzaehler und kann mehrere Households eines Accounts nicht
+    // ordnen (Grok-Review #3). revisionColumn bleibt die Apply-Ordnung.
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'participation_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'household_id',
+      'state',
+      'participation_revision',
+      'last_operation_id',
+      'effective_at',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_personal_intervals: {
+    entity: 'gamification_personal_intervals',
+    table: 'gamification_personal_intervals',
+    hasServerTombstone: false,
+    scope: 'account',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'start_revision',
+      'started_at',
+      'ended_at',
+      'timezone_revision',
+      'sync_revision',
+    ],
+  },
+  gamification_household_intervals: {
+    entity: 'gamification_household_intervals',
+    table: 'gamification_household_intervals',
+    hasServerTombstone: false,
+    scope: 'account-household',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'household_id',
+      'start_revision',
+      'started_at',
+      'ended_at',
+      'timezone_revision',
+      'sync_revision',
+    ],
+  },
+  gamification_account_timezone_versions: {
+    entity: 'gamification_account_timezone_versions',
+    table: 'gamification_account_timezone_versions',
+    hasServerTombstone: false,
+    scope: 'account',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'timezone_name',
+      'effective_at',
+      'timezone_revision',
+      'sync_revision',
+      'created_at',
+    ],
+  },
+  gamification_household_timezone_versions: {
+    entity: 'gamification_household_timezone_versions',
+    table: 'gamification_household_timezone_versions',
+    hasServerTombstone: false,
+    scope: 'household',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'household_id',
+      'timezone_name',
+      'effective_at',
+      'timezone_revision',
+      'sync_revision',
+      'created_at',
+    ],
+  },
+
+  // Persoenliche Projektionen des Server-Folds — Status statt Tombstone.
+  gamification_personal_contributions: {
+    entity: 'gamification_personal_contributions',
+    table: 'gamification_personal_contributions',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'household_id',
+      'outcome_id',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_xp_grants: {
+    entity: 'gamification_xp_grants',
+    table: 'gamification_xp_grants',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'rule_id',
+      'rule_version',
+      'awarded_xp',
+      'source_outcome_id',
+      'contribution_id',
+      'household_challenge_instance_id',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_achievement_states: {
+    entity: 'gamification_achievement_states',
+    table: 'gamification_achievement_states',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'definition_id',
+      'definition_version',
+      'state',
+      'unlocked_at',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_private_challenge_instances: {
+    entity: 'gamification_private_challenge_instances',
+    table: 'gamification_private_challenge_instances',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    jsonObjectColumns: ['rule_payload'],
+    columns: [
+      'id',
+      'owner_account_id',
+      'definition_id',
+      'definition_version',
+      'allowed_source_types',
+      'target',
+      'unit',
+      'start_at',
+      'end_at',
+      'timezone_basis',
+      'timezone_name',
+      'rule_payload',
+      'state',
+      'progress',
+      'frozen_at',
+      'last_operation_id',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_private_challenge_inputs: {
+    entity: 'gamification_private_challenge_inputs',
+    table: 'gamification_private_challenge_inputs',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'instance_id',
+      'owner_account_id',
+      'source_outcome_id',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_personal_active_days: {
+    entity: 'gamification_personal_active_days',
+    table: 'gamification_personal_active_days',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'domain_day',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_protection_days: {
+    entity: 'gamification_protection_days',
+    table: 'gamification_protection_days',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'domain_day',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_protection_grants: {
+    entity: 'gamification_protection_grants',
+    table: 'gamification_protection_grants',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'household_id',
+      'source_type',
+      'source_key',
+      'source_date',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_personal_streaks: {
+    entity: 'gamification_personal_streaks',
+    table: 'gamification_personal_streaks',
+    hasServerTombstone: false,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'current_streak',
+      'best_streak',
+      'fold_revision',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_legacy_migrations: {
+    entity: 'gamification_legacy_migrations',
+    table: 'gamification_legacy_migrations',
+    hasServerTombstone: false,
+    scope: 'account',
+    appendOnly: true,
+    syncCursorColumn: 'sync_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'decision',
+      'legacy_count',
+      'legacy_best',
+      'legacy_last_date',
+      'decided_at',
+      'sync_revision',
+    ],
+  },
+
+  // Household-Projektionen ohne Mitgliedzuordnung (Scope-Purge statt Tombstone).
+  gamification_household_outcome_events: {
+    entity: 'gamification_household_outcome_events',
+    table: 'gamification_household_outcome_events',
+    remoteTable: 'gamification_household_outcome_events_v',
+    hasServerTombstone: false,
+    scope: 'household',
+    syncCursorColumn: 'sync_revision',
+    realtimeHint: 'household',
+    columns: [
+      'id',
+      'household_id',
+      'event_id',
+      'source_type',
+      'occurred_at',
+      'domain_day',
+      'state',
+      'sync_revision',
+    ],
+  },
+  gamification_household_progress_weeks: {
+    entity: 'gamification_household_progress_weeks',
+    table: 'gamification_household_progress_weeks',
+    hasServerTombstone: false,
+    scope: 'household',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    realtimeHint: 'household',
+    columns: [
+      'id',
+      'household_id',
+      'week_start',
+      'cooking_session_count',
+      'shopping_run_count',
+      'meal_plan_count',
+      'inventory_consume_count',
+      'recipe_contribution_count',
+      'active_days',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_household_challenge_instances: {
+    entity: 'gamification_household_challenge_instances',
+    table: 'gamification_household_challenge_instances',
+    hasServerTombstone: false,
+    scope: 'household',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    realtimeHint: 'household',
+    jsonObjectColumns: ['rule_payload'],
+    columns: [
+      'id',
+      'household_id',
+      'definition_id',
+      'definition_version',
+      'allowed_source_types',
+      'target',
+      'unit',
+      'start_at',
+      'end_at',
+      'timezone_basis',
+      'timezone_name',
+      'rule_payload',
+      'state',
+      'progress',
+      'frozen_at',
+      'last_operation_id',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  gamification_household_challenge_inputs: {
+    entity: 'gamification_household_challenge_inputs',
+    table: 'gamification_household_challenge_inputs',
+    remoteTable: 'gamification_household_challenge_inputs_v',
+    hasServerTombstone: false,
+    scope: 'household',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'projection_revision',
+    realtimeHint: 'household',
+    columns: [
+      'id',
+      'instance_id',
+      'household_id',
+      'event_id',
+      'state',
+      'projection_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+    ],
+  },
+
+  // Private Meal-Log-Quelle: Account-Scope, nie in Household-Kanaelen.
+  private_meal_logs: {
+    entity: 'private_meal_logs',
+    table: 'private_meal_logs',
+    hasServerTombstone: true,
+    scope: 'account',
+    syncCursorColumn: 'sync_revision',
+    revisionColumn: 'source_revision',
+    columns: [
+      'id',
+      'owner_account_id',
+      'state',
+      'occurred_at',
+      'domain_day',
+      'timezone_revision',
+      'position_count',
+      'active_position_count',
+      'last_operation_id',
+      'evidence_id',
+      'source_revision',
+      'sync_revision',
+      'created_at',
+      'updated_at',
+      'deleted_at',
+    ],
+  },
+  // Food Entries reisen als Whole-Log-Payload; der lokale Spiegel folgt mit der
+  // Food-Entry-Paritaet (fam-4w37), die Registrierung sichert Scope und Cursor.
+  food_entries: {
+    entity: 'food_entries',
+    table: 'food_entries',
+    hasServerTombstone: true,
+    scope: 'account',
+    syncCursorColumn: 'updated_at',
+    columns: [
+      'id',
+      'user_id',
+      'child_profile_id',
+      'meal_log_id',
+      'product_id',
+      'logged_on',
+      'logged_at',
+      'meal_type',
+      'quantity',
+      'unit',
+      'name',
+      'kcal',
+      'protein_g',
+      'carbs_g',
+      'fat_g',
+      'fiber_g',
+      'created_at',
+      'updated_at',
+      'deleted_at',
     ],
   },
 };
@@ -478,7 +1207,75 @@ export const ALL_ENTITIES: readonly Entity[] = [
 ];
 
 /** Push-only-Events, die bewusst nicht in ALL_ENTITIES (Pull) stehen. */
-export const PUSH_ONLY_ENTITIES: readonly Entity[] = ['shopping_category_feedback_events'];
+export const PUSH_ONLY_ENTITIES: readonly Entity[] = [
+  'shopping_category_feedback_events',
+  'gamification_private_evidence',
+];
+
+// ------------------------------------------------------------ Gamification-Pull
+// Pull-Reihenfolge des Account-Syncs (Design 11.1 und 12.2). Diese Entities
+// stehen bewusst nicht in ALL_ENTITIES: der bestehende Household-Engine-Pfad
+// bleibt unveraendert, der Account-Engine-Pfad (Task 12) liest diese Listen.
+
+/** Globale Definitionen zuerst — Operationen und Projektionen referenzieren ihre Versionen. */
+export const GAMIFICATION_GLOBAL_PULL_ENTITIES = [
+  'gamification_source_definitions',
+  'gamification_xp_rules',
+  'gamification_achievement_definitions',
+  'gamification_private_challenge_definitions',
+  'gamification_household_challenge_definitions',
+] as const;
+
+/**
+ * Account-Pull (Design 11.1 Schritt 2): Zeitzone und Participation vor
+ * Operations und Evidence, Source-Spiegel vor Outcomes, Projektionen zuletzt.
+ * Private Account-Daten laufen ausschliesslich hier, nie im Household-Pull.
+ */
+export const GAMIFICATION_ACCOUNT_PULL_ENTITIES = [
+  'gamification_account_timezone_versions',
+  'gamification_personal_participation',
+  'gamification_household_participation',
+  'gamification_personal_intervals',
+  'gamification_household_intervals',
+  'gamification_command_results',
+  'gamification_source_operations',
+  'private_meal_logs',
+  // food_entries reisen als Whole-Log-Payload; der lokale Spiegel ist noch
+  // offen (fam-4w37, P-3) — erst mit ihm kommt die Entity in den Pull.
+  'gamification_private_source_outcomes',
+  'gamification_personal_contributions',
+  'gamification_xp_grants',
+  'gamification_achievement_states',
+  'gamification_private_challenge_instances',
+  'gamification_private_challenge_inputs',
+  'gamification_personal_active_days',
+  'gamification_protection_days',
+  'gamification_protection_grants',
+  'gamification_personal_streaks',
+  'gamification_legacy_migrations',
+] as const;
+
+/**
+ * Household-Pull je autorisierter Mitgliedschaft (Design 11.1 Schritt 5):
+ * Zeitzone und Events vor den daraus gefalteten Projektionen.
+ */
+export const GAMIFICATION_HOUSEHOLD_PULL_ENTITIES = [
+  'gamification_household_timezone_versions',
+  'gamification_household_outcome_events',
+  'gamification_household_progress_weeks',
+  'gamification_household_challenge_instances',
+  'gamification_household_challenge_inputs',
+] as const;
+
+/** Alle registrierten Gamification-Entities inklusive Push-only-Evidence. */
+export const GAMIFICATION_ENTITIES = [
+  ...GAMIFICATION_GLOBAL_PULL_ENTITIES,
+  ...GAMIFICATION_ACCOUNT_PULL_ENTITIES,
+  ...GAMIFICATION_HOUSEHOLD_PULL_ENTITIES,
+  'gamification_private_evidence',
+] as const;
+
+export type GamificationEntity = (typeof GAMIFICATION_ENTITIES)[number];
 
 export function hasServerTombstone(entity: Entity): boolean {
   return ENTITIES[entity].hasServerTombstone;

@@ -9,6 +9,8 @@ export type { InventoryTransactionType };
 export type LocalInventoryTransaction = {
   id: string;
   operation_id?: string | null;
+  consume_operation_id?: string | null;
+  consume_action?: 'consume' | 'undo' | 'redo' | null;
   operation_legs?: number;
   reversal_of?: string | null;
   household_id: string;
@@ -18,7 +20,7 @@ export type LocalInventoryTransaction = {
   type: InventoryTransactionType;
   quantity: number;
   location_id: string | null;
-  reason: 'expired' | 'spoiled' | 'other' | null;
+  reason: 'expired' | 'spoiled' | 'other' | 'consume' | 'delete' | 'correction' | null;
   previous_expiry_date: string | null;
   origin_item_id?: string | null;
   origin_quantity?: number | null;
@@ -49,6 +51,7 @@ export function isInventoryTransactionUndoable(
 ): boolean {
   if (
     transaction.undone ||
+    transaction.consume_action === 'undo' ||
     transaction.notes?.includes('[Undone]') ||
     (transaction.reversal_of !== undefined && transaction.reversal_of !== null) ||
     transaction.has_reversal === true ||
@@ -66,7 +69,27 @@ export function isInventoryTransactionUndoable(
   return Number.isFinite(createdAt) && age >= 0 && age <= INVENTORY_UNDO_WINDOW_MS;
 }
 
+export function isInventoryTransactionRedoable(
+  transaction: LocalInventoryTransaction,
+  now = new Date(),
+): boolean {
+  if (
+    transaction.type !== 'in' ||
+    transaction.consume_action !== 'undo' ||
+    transaction.consume_operation_id === undefined ||
+    transaction.consume_operation_id === null ||
+    transaction.has_reversal === true ||
+    transaction.has_reversal === 1
+  ) {
+    return false;
+  }
+  const createdAt = new Date(transaction.created_at).getTime();
+  const age = now.getTime() - createdAt;
+  return Number.isFinite(createdAt) && age >= 0 && age <= INVENTORY_UNDO_WINDOW_MS;
+}
+
 export function transactionUndoLabel(transaction: LocalInventoryTransaction): string {
+  if (transaction.consume_action === 'undo') return 'Verbrauch erneut ausführen';
   if (isInventoryMoveTransaction(transaction)) return 'Verschiebung rückgängig machen';
   if (transaction.type === 'in') return 'Einkauf rückgängig machen';
   if (transaction.type === 'out') return 'Verbrauch rückgängig machen';
@@ -83,7 +106,8 @@ export function useInventoryTransactions(householdId: string | undefined) {
       const db = await getDatabase();
       const rows = await db.getAllAsync<LocalInventoryTransaction>(
         `select t.id, t.household_id, t.fridge_item_id, t.product_id, t.actor, t.type,
-                t.quantity, t.location_id, t.reason, t.previous_expiry_date, t.notes,
+                t.quantity, t.location_id, t.reason, t.consume_operation_id, t.consume_action,
+                t.previous_expiry_date, t.notes,
                 t.origin_item_id, t.origin_quantity,
                 t.undone, t.created_at, t.operation_id, t.reversal_of,
                 case
@@ -214,6 +238,18 @@ export function transactionLabel(
   if (transaction.notes?.includes('[Manual correction]')) {
     return name ? `Manuelle Korrektur: ${name}` : 'Manuelle Korrektur';
   }
+  if (transaction.consume_action === 'undo') {
+    return name ? `${name} Verbrauch rückgängig` : 'Verbrauch rückgängig';
+  }
+  if (transaction.consume_action === 'redo') {
+    return name ? `${name} erneut verbraucht` : 'Erneuter Verbrauch';
+  }
+  if (transaction.reason === 'delete') {
+    return name ? `${name} entfernt` : 'Bestand entfernt';
+  }
+  if (transaction.reason === 'correction') {
+    return name ? `Korrigiert: ${name}` : 'Manuelle Korrektur';
+  }
   if (transaction.type === 'in') return name ? `${name} eingekauft` : 'Eingekauft';
   if (transaction.type === 'out') return name ? `${name} verbraucht` : 'Verbraucht';
   if (transaction.type === 'open') return name ? `${name} geöffnet` : 'Geöffnet';
@@ -226,5 +262,7 @@ export function transactionReasonLabel(reason: LocalInventoryTransaction['reason
   if (reason === 'expired') return 'Abgelaufen';
   if (reason === 'spoiled') return 'Schlecht geworden';
   if (reason === 'other') return 'Sonstiges';
+  if (reason === 'delete') return 'Entfernt';
+  if (reason === 'correction') return 'Korrektur';
   return null;
 }

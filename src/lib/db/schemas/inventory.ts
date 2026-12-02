@@ -60,6 +60,8 @@ export const transactions = sqliteTable(
   {
     id: text('id').notNull(),
     operationId: text('operation_id'),
+    consumeOperationId: text('consume_operation_id'),
+    consumeAction: text('consume_action'),
     reversalOf: text('reversal_of'),
     householdId: text('household_id').notNull(),
     fridgeItemId: text('fridge_item_id'),
@@ -70,6 +72,7 @@ export const transactions = sqliteTable(
     locationId: text('location_id'),
     reason: text('reason'),
     previousExpiryDate: text('previous_expiry_date'),
+    consumeExpiryDate: text('consume_expiry_date'),
     originItemId: text('origin_item_id'),
     originQuantity: integer('origin_quantity'),
     notes: text('notes'),
@@ -83,15 +86,43 @@ export const transactions = sqliteTable(
     check('transactions_quantity_check', sql`${table.quantity} > 0`),
     check(
       'transactions_reason_check',
-      sql`${table.reason} is null or ${table.reason} in ('expired', 'spoiled', 'other')`,
+      sql`${table.reason} is null or ${table.reason} in ('expired', 'spoiled', 'other', 'consume', 'delete', 'correction')`,
     ),
     check(
-      'transactions_reason_matches_waste',
-      sql`(${table.type} = 'waste') = (${table.reason} is not null)`,
+      'transactions_reason_matches_type',
+      sql`(
+        (${table.type} = 'waste' and ${table.reason} is not null and ${table.reason} in ('expired', 'spoiled', 'other'))
+        or (${table.type} = 'out' and (${table.reason} is null or ${table.reason} in ('consume', 'delete')))
+        or (${table.type} = 'in' and (${table.reason} is null or ${table.reason} = 'correction'))
+        or (${table.type} = 'open' and ${table.reason} is null)
+      )`,
+    ),
+    check(
+      'transactions_consume_provenance_complete',
+      sql`(
+        (${table.reason} is null or ${table.reason} <> 'consume' or (${table.operationId} is not null and ${table.consumeOperationId} is not null and ${table.consumeAction} in ('consume', 'redo')))
+        and (
+          (${table.consumeOperationId} is null and ${table.consumeAction} is null)
+          or (
+            ${table.operationId} is not null
+            and ${table.consumeOperationId} is not null
+            and ${table.consumeAction} is not null
+            and ${table.operationId} <> ${table.consumeOperationId}
+            and (
+              (${table.consumeAction} in ('consume', 'redo') and ${table.type} = 'out' and ${table.reason} = 'consume')
+              or (${table.consumeAction} = 'undo' and ${table.type} = 'in' and ${table.reason} is null)
+            )
+          )
+        )
+      )`,
     ),
     check(
       'transactions_previous_expiry_only_for_open',
       sql`${table.previousExpiryDate} is null or ${table.type} = 'open'`,
+    ),
+    check(
+      'transactions_consume_expiry_only_for_consume',
+      sql`${table.consumeExpiryDate} is null or ${table.consumeAction} = 'consume'`,
     ),
     check(
       'transactions_operation_id_move_type',
@@ -105,6 +136,10 @@ export const transactions = sqliteTable(
     index('transactions_fridge_item_idx').on(table.fridgeItemId),
     index('transactions_operation_idx').on(table.operationId),
     index('transactions_reversal_idx').on(table.reversalOf),
+    index('transactions_consume_operation_idx').on(table.householdId, table.consumeOperationId),
+    uniqueIndex('transactions_consume_source_action_idx')
+      .on(table.householdId, table.consumeOperationId, table.consumeAction)
+      .where(sql`${table.consumeOperationId} is not null`),
     uniqueIndex('transactions_single_reversal_idx')
       .on(table.householdId, table.reversalOf)
       .where(sql`${table.reversalOf} is not null and ${table.operationId} is null`),

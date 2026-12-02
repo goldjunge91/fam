@@ -353,6 +353,50 @@ describe('coalesce', () => {
     expect(() => coalesce([broken])).toThrow(/payload/);
   });
 
+  it('stellt den frueheren Timezone-Command vor die Participation', () => {
+    const participation = entry(
+      'gamification_participation',
+      {
+        operationId: 'op-1',
+        rpc: 'apply_gamification_command',
+        args: {
+          p_operation_id: 'op-1',
+          p_command: { kind: 'household_participation.enable', householdId: 'hh-1' },
+        },
+      },
+      'participation-1',
+      'gamification_household_participation',
+    );
+    const timezone = entry(
+      'gamification_command',
+      {
+        operationId: 'tz-1',
+        rpc: 'set_gamification_timezone',
+        args: {
+          p_scope_type: 'household',
+          p_scope_id: 'hh-1',
+          p_timezone_name: 'UTC',
+        },
+      },
+      'hh-1',
+      'gamification_household_timezone_versions',
+    );
+    const commandId = participation.id;
+    const participationId = timezone.id;
+
+    const result = coalesce([
+      { ...participation, id: participationId },
+      { ...timezone, id: commandId },
+    ]);
+
+    expect(result.discardable).toEqual([]);
+    expect(result.pushes.map(({ op, sequence }) => ({ op, sequence }))).toEqual([
+      { op: 'gamification_command', sequence: commandId },
+      { op: 'gamification_participation', sequence: participationId },
+    ]);
+    expect(commandId).toBeLessThan(participationId);
+  });
+
   describe('restore (#69)', () => {
     it('macht aus insert, delete, restore einen einzelnen insert mit den urspruenglichen Daten', () => {
       // insert+delete waeren fuer sich discardable (Server hat nie davon

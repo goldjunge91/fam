@@ -182,7 +182,7 @@ select is(
     where subject ->> 'subject_id' = '33333333-3333-4333-8333-333333333333'
   ),
   'null'::jsonb,
-  'eine fehlende Erwachsenenregel bleibt als unvollstaendig sichtbar'
+  'eine fehlende Erwachsenenregel erscheint als null und gilt als keine Regeln'
 );
 
 set local role service_role;
@@ -197,7 +197,7 @@ reset role;
 select is(
   :'missing_child_rules'::jsonb -> 'children' -> 0 -> 'rules',
   'null'::jsonb,
-  'eine fehlende Kinderregel bleibt als unvollstaendig sichtbar'
+  'eine fehlende Kinderregel erscheint als null und gilt als keine Regeln'
 );
 
 set local role service_role;

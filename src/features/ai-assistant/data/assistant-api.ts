@@ -161,6 +161,45 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
       ['clear', 'unknown'].includes(String(value.foodRuleStatus))
     );
   }
+  if (value.kind === 'recipe_proposal.v1') {
+    return (
+      typeof value.title === 'string' &&
+      value.title.trim().length > 0 &&
+      value.title.length <= 160 &&
+      (value.servings === null ||
+        (typeof value.servings === 'number' &&
+          Number.isInteger(value.servings) &&
+          value.servings > 0)) &&
+      Array.isArray(value.ingredients) &&
+      value.ingredients.length > 0 &&
+      value.ingredients.length <= 60 &&
+      value.ingredients.every(
+        (ingredient) =>
+          isRecord(ingredient) &&
+          Object.keys(ingredient).length === 4 &&
+          typeof ingredient.name === 'string' &&
+          ingredient.name.trim().length > 0 &&
+          ingredient.name.length <= 300 &&
+          (ingredient.quantity === null ||
+            (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity))) &&
+          (ingredient.unit === null ||
+            (typeof ingredient.unit === 'string' &&
+              ingredient.unit.trim().length > 0 &&
+              ingredient.unit.length <= 20)) &&
+          ['high', 'medium', 'low'].includes(String(ingredient.confidence)),
+      ) &&
+      Array.isArray(value.steps) &&
+      value.steps.length > 0 &&
+      value.steps.length <= 40 &&
+      value.steps.every(
+        (step) => typeof step === 'string' && step.trim().length > 0 && step.length <= 2_000,
+      ) &&
+      (value.notes === null || (typeof value.notes === 'string' && value.notes.length <= 2_000)) &&
+      Array.isArray(value.warnings) &&
+      value.warnings.length <= 20 &&
+      value.warnings.every((warning) => typeof warning === 'string')
+    );
+  }
   const coverage = value.foodRuleCoverage;
   return (
     value.kind === 'ingredient_swap_proposal.v1' &&
@@ -190,13 +229,29 @@ const ASSISTANT_TOOL_NAMES: AssistantToolName[] = [
   'suggest_ingredient_swap',
   'propose_shopping_list_item',
   'propose_shopping_list_items',
+  'propose_recipe',
 ];
+
+type ResponseLikeContext = {
+  json: () => Promise<unknown>;
+  clone?: () => ResponseLikeContext;
+};
+
+// expo/fetch liefert eine eigene FetchResponse-Klasse (plus Timeout-Proxy),
+// deshalb greift `instanceof Response` im echten Client nie. Nur FunctionsHttpError
+// trägt eine Response-artige context mit json(); Fetch-/Relay-Error-Contexts sind
+// schlichte Objekte ohne json().
+function isResponseLikeContext(value: unknown): value is ResponseLikeContext {
+  return isRecord(value) && typeof value.json === 'function';
+}
 
 async function getGatewayErrorCode(error: unknown, data: unknown): Promise<string | null> {
   if (isRecord(data) && typeof data.error === 'string') return data.error;
-  if (!isRecord(error) || !(error.context instanceof Response)) return null;
+  if (!isRecord(error) || !isResponseLikeContext(error.context)) return null;
   try {
-    const body: unknown = await error.context.clone().json();
+    const context = error.context;
+    const readable = typeof context.clone === 'function' ? context.clone() : context;
+    const body: unknown = await readable.json();
     return isRecord(body) && typeof body.error === 'string' ? body.error : null;
   } catch {
     return null;
@@ -285,7 +340,7 @@ export async function sendAssistantMessage(
     if (code === 'ai_credit_limit_exceeded') {
       throw gatewayError('Das monatliche AI-Credit-Limit ist erreicht.');
     }
-    if (code === 'food_rule_snapshot_incomplete' || code === 'food_rule_snapshot_unavailable') {
+    if (code === 'food_rule_snapshot_unavailable') {
       throw gatewayError(
         'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
       );

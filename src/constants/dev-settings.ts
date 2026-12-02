@@ -41,6 +41,7 @@ const RECEIPT_OCR_PROVIDER_STORAGE_KEY = 'dev.receipt_ocr_provider.v1';
 const AI_PROVIDER_STORAGE_KEY = 'dev.ai_provider.v1';
 const AI_MODEL_STORAGE_KEY = 'dev.ai_model.v1';
 const AI_MODELS_STORAGE_KEY = 'dev.ai_models.v1';
+const AI_MODEL_OVERRIDE_ENABLED_STORAGE_KEY = 'dev.ai_model_override_enabled.v1';
 const MODULE_FEATURE_KEYS = getSettingsModules().map(({ key }) => key);
 const FEATURE_FLAG_OVERRIDE_KEYS: readonly FeatureFlagKey[] = ['shopping-stt'];
 
@@ -177,6 +178,19 @@ function persistReceiptOcrProvider(provider: ReceiptOcrProvider): void {
   }
 }
 
+/**
+ * Explizite Freigabe der Dev-Modellauswahl. Standard ist aus: Dann sendet der
+ * Dev-Client keinen provider/model-Override und die AI-Gateway nutzt ihr
+ * Server-Standardmodell aus den Supabase-Secrets (AI_GATEWAY_MODEL).
+ */
+function readAiModelOverrideEnabled(): boolean {
+  try {
+    return getDeviceStorage().getString(AI_MODEL_OVERRIDE_ENABLED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function readAiProvider(): AiProvider {
   try {
     const value = getDeviceStorage().getString(AI_PROVIDER_STORAGE_KEY);
@@ -209,6 +223,17 @@ function readAiModels(provider: AiProvider): AiModelsByProvider {
     return models;
   }
   return models;
+}
+
+function persistAiModelOverrideEnabled(enabled: boolean): void {
+  try {
+    getDeviceStorage().set(AI_MODEL_OVERRIDE_ENABLED_STORAGE_KEY, String(enabled));
+  } catch (error) {
+    debugWarn(
+      '[DevSettings] Freigabe der KI-Modellauswahl konnte nicht gespeichert werden:',
+      error,
+    );
+  }
 }
 
 function persistAiProvider(provider: AiProvider): void {
@@ -280,6 +305,7 @@ export type DevSettings = {
   aiProvider: AiProvider;
   aiModel: string;
   aiModels: AiModelsByProvider;
+  aiModelOverrideEnabled: boolean;
 };
 
 type DevSettingsStore = DevSettings & {
@@ -294,6 +320,7 @@ type DevSettingsStore = DevSettings & {
   setReceiptOcrProvider: (provider: ReceiptOcrProvider) => void;
   setAiProvider: (provider: AiProvider) => void;
   setAiModel: (model: string) => void;
+  setAiModelOverrideEnabled: (enabled: boolean) => void;
 };
 
 export const useDevSettingsStore = create<DevSettingsStore>((set) => ({
@@ -306,6 +333,7 @@ export const useDevSettingsStore = create<DevSettingsStore>((set) => ({
   aiProvider: initialAiProvider,
   aiModel: initialAiModels[initialAiProvider],
   aiModels: initialAiModels,
+  aiModelOverrideEnabled: readAiModelOverrideEnabled(),
   setTrackingMethodOverride: (method, value) =>
     set((state) => {
       const trackingMethodOverrides = { ...state.trackingMethodOverrides };
@@ -367,4 +395,8 @@ export const useDevSettingsStore = create<DevSettingsStore>((set) => ({
       persistAiModels(aiModels);
       return { aiModel: model, aiModels };
     }),
+  setAiModelOverrideEnabled: (enabled) => {
+    persistAiModelOverrideEnabled(enabled);
+    set({ aiModelOverrideEnabled: enabled });
+  },
 }));

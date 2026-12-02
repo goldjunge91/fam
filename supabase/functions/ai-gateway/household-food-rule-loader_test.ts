@@ -66,22 +66,10 @@ Deno.test('loads and minimizes the authorized household food-rule snapshot', asy
   assertEquals(JSON.stringify(result.foodRules).includes(CHILD_ID), false);
 });
 
-Deno.test('maps unauthorized, incomplete, malformed, and failed snapshot reads to closed errors', async () => {
+Deno.test('maps unauthorized, malformed, and failed snapshot reads to closed errors', async () => {
   const { loadHouseholdFoodRules } = await loadModule();
   const responses = [
     { data: { authorized: false, adults: [], children: [] }, error: null },
-    {
-      data: {
-        authorized: true,
-        adults: [{
-          subject_id: USER_ID,
-          membership_updated_at: UPDATED_AT,
-          rules: null,
-        }],
-        children: [],
-      },
-      error: null,
-    },
     { data: { unsafe: true }, error: null },
     { data: null, error: { message: 'private database detail' } },
   ];
@@ -98,11 +86,6 @@ Deno.test('maps unauthorized, incomplete, malformed, and failed snapshot reads t
   });
   assertEquals(await loadHouseholdFoodRules(USER_ID, HOUSEHOLD_ID, client), {
     ok: false,
-    status: 409,
-    error: 'food_rule_snapshot_incomplete',
-  });
-  assertEquals(await loadHouseholdFoodRules(USER_ID, HOUSEHOLD_ID, client), {
-    ok: false,
     status: 503,
     error: 'food_rule_snapshot_unavailable',
   });
@@ -111,4 +94,40 @@ Deno.test('maps unauthorized, incomplete, malformed, and failed snapshot reads t
     status: 503,
     error: 'food_rule_snapshot_unavailable',
   });
+});
+
+Deno.test('loads a missing rule row as an empty rule set', async () => {
+  const { loadHouseholdFoodRules } = await loadModule();
+  const client = {
+    rpc() {
+      return Promise.resolve({
+        data: {
+          authorized: true,
+          adults: [{
+            subject_id: USER_ID,
+            membership_updated_at: UPDATED_AT,
+            rules: null,
+          }],
+          children: [{
+            subject_id: CHILD_ID,
+            profile_updated_at: UPDATED_AT,
+            manager_authorized: true,
+            rules: null,
+          }],
+        },
+        error: null,
+      });
+    },
+  };
+
+  const result = await loadHouseholdFoodRules(USER_ID, HOUSEHOLD_ID, client);
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected a complete household rule snapshot');
+  assertEquals(result.foodRules.allergyCodes, []);
+  assertEquals(result.foodRules.customAllergies, []);
+  assertEquals(result.foodRules.intoleranceCodes, []);
+  assertEquals(result.foodRules.customIntolerances, []);
+  assertEquals(result.foodRules.dislikedFoods, []);
+  assertMatch(result.foodRules.updatedAt ?? '', /^hmac-sha256:[0-9a-f]{64}$/);
 });

@@ -12,7 +12,7 @@ import { CookingModeShell } from './cooking-mode-shell';
 
 type CookingModeFinishedProps = {
   recipe: RecipeDetail['recipe'];
-  onBack: () => void;
+  onBack: () => void | Promise<void>;
   isCatalog?: boolean;
 };
 

@@ -178,7 +178,7 @@ echo ""
 if [ "${#test_files[@]}" -gt 0 ]; then
   current_check="Jest --findRelatedTests"
   echo "--> Betroffene Jest-Tests (${#test_files[@]} Dateien)"
-  bun run test -- --runInBand --findRelatedTests "${test_files[@]}"
+  bun scripts/pre-commit-related-tests.ts "${test_files[@]}"
   test_result="Jest --findRelatedTests bestanden"
 else
   echo "--> Keine gestagten Jest-Quellen -- Tests uebersprungen."

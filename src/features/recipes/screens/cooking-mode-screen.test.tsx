@@ -3,8 +3,6 @@ import { act, fireEvent, render, screen, userEvent } from '@testing-library/reac
 import * as Speech from 'expo-speech';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { celebrate } from '@/features/gamification/celebration';
-import { recordActivity } from '@/features/gamification/streak';
 import type { CatalogDetail } from '../catalog/use-recipe-catalog';
 import type { RecipeDetail } from '../hooks/use-recipes';
 import { CookingModeScreen } from './cooking-mode-screen';
@@ -12,6 +10,21 @@ import { CookingModeScreen } from './cooking-mode-screen';
 const mockNavigation = { canGoBack: () => true, addListener: () => () => {} };
 
 let mockRouteParams: { id?: string; slug?: string } = { id: 'recipe-1' };
+
+const mockCookingSessionDomain = {
+  startSession: jest.fn(),
+  completeSession: jest.fn(),
+  reopenSession: jest.fn(),
+  recompleteSession: jest.fn(),
+};
+
+jest.mock('../domain/cooking-session', () => ({
+  createCookingSessionDomain: jest.fn(() => mockCookingSessionDomain),
+}));
+
+jest.mock('@/features/auth/session-provider', () => ({
+  useSession: () => ({ session: { user: { id: 'account-1' } } }),
+}));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true },
@@ -80,14 +93,6 @@ let mockIsPremium = false;
 
 jest.mock('@/features/premium/premium-provider', () => ({
   usePremium: () => ({ hasPlus: mockIsPremium }),
-}));
-
-jest.mock('@/features/gamification/streak', () => ({
-  recordActivity: jest.fn(() => ({ count: 1, increased: true, milestone: false })),
-}));
-
-jest.mock('@/features/gamification/celebration', () => ({
-  celebrate: jest.fn(),
 }));
 
 function renderScreen() {
@@ -236,6 +241,21 @@ function makeDetailWithoutGroupWeights(): RecipeDetail {
   };
 }
 
+function makeCookingSessionRecord() {
+  return {
+    sessionId: 'session-1',
+    householdId: 'hh-1',
+    recipeId: 'recipe-1',
+    startedAt: '2026-09-04T10:00:00.000Z',
+    state: 'active' as const,
+    completionEvidence: null,
+    completionOperation: null,
+    reversalOperation: null,
+    restorationOperation: null,
+    commands: [],
+  };
+}
+
 beforeEach(() => {
   mockRouteParams = { id: 'recipe-1' };
   mockDetail = null;
@@ -243,6 +263,25 @@ beforeEach(() => {
   mockCatalogDetail = null;
   mockCatalogLoading = false;
   mockIsPremium = false;
+  const activeSession = makeCookingSessionRecord();
+  const completedSession = {
+    ...activeSession,
+    state: 'completed' as const,
+    completionEvidence: {
+      evidenceId: 'evidence-1',
+      sessionId: activeSession.sessionId,
+      householdId: activeSession.householdId,
+      recipeId: activeSession.recipeId,
+      startedAt: activeSession.startedAt,
+      completedAt: '2026-09-04T10:30:00.000Z',
+      domainDay: '2026-09-04',
+    },
+  };
+  const reopenedSession = { ...completedSession, state: 'reopened' as const };
+  mockCookingSessionDomain.startSession.mockReset().mockResolvedValue(activeSession);
+  mockCookingSessionDomain.completeSession.mockReset().mockResolvedValue(completedSession);
+  mockCookingSessionDomain.reopenSession.mockReset().mockResolvedValue(reopenedSession);
+  mockCookingSessionDomain.recompleteSession.mockReset().mockResolvedValue(completedSession);
   getNativeSpeechRecognitionStart().mockClear();
   getSpeechSpies().speak.mockClear();
   getSpeechSpies().stop.mockClear();
@@ -250,8 +289,6 @@ beforeEach(() => {
   const permissionSpies = getSpeechPermissionSpies();
   permissionSpies.requestMicrophonePermissionsAsync.mockClear();
   permissionSpies.requestSpeechRecognizerPermissionsAsync.mockClear();
-  jest.mocked(recordActivity).mockReturnValue({ count: 1, increased: true, milestone: false });
-  jest.mocked(celebrate).mockClear();
 });
 
 afterEach(() => {
@@ -402,16 +439,59 @@ describe('CookingModeScreen', () => {
     expect(screen.getByRole('button', { name: 'Timer fortsetzen' })).toBeOnTheScreen();
   });
 
-  it('zeichnet ein Rezept beim Abschluss des Kochmodus als gekocht auf', async () => {
+  it('erzeugt erst beim expliziten finalen Schritt ein Cooking-Outcome', async () => {
     mockDetail = makeDetail();
     mockIsPremium = true;
     await renderScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Nächster Schritt' }));
+    expect(mockCookingSessionDomain.completeSession).not.toHaveBeenCalled();
+
     await fireEvent.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
 
     expect(await screen.findByText('Guten Appetit!')).toBeOnTheScreen();
-    expect(recordActivity).toHaveBeenCalledTimes(1);
+    expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledTimes(1);
+    expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledWith({
+      sessionId: 'session-1',
+    });
+  });
+
+  it('erzeugt bei Öffnen, Remount und Schrittwechsel kein Outcome', async () => {
+    const user = userEvent.setup();
+    mockDetail = makeDetail();
+    mockIsPremium = true;
+    const view = await renderScreen();
+
+    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Nächster Schritt' }));
+    await user.press(screen.getByRole('button', { name: 'Vorheriger Schritt' }));
+    await view.unmount();
+    await renderScreen();
+
+    expect(mockCookingSessionDomain.startSession).toHaveBeenCalledTimes(2);
+    expect(mockCookingSessionDomain.completeSession).not.toHaveBeenCalled();
+    expect(mockCookingSessionDomain.reopenSession).not.toHaveBeenCalled();
+    expect(mockCookingSessionDomain.recompleteSession).not.toHaveBeenCalled();
+    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+  });
+
+  it('zeigt ohne persistierte Completion-Evidence keinen Finished Screen', async () => {
+    const user = userEvent.setup();
+    mockDetail = makeDetail();
+    mockIsPremium = true;
+    mockCookingSessionDomain.completeSession.mockRejectedValueOnce(
+      new Error('Completion-Evidence konnte nicht gespeichert werden.'),
+    );
+    await renderScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Nächster Schritt' }));
+    await user.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
+
+    expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledWith({
+      sessionId: 'session-1',
+    });
+    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+    expect(mockCookingSessionDomain.reopenSession).not.toHaveBeenCalled();
   });
 
   it('kehrt nach dem Abschluss zum zuletzt angezeigten Schritt zurück', async () => {
@@ -426,7 +506,15 @@ describe('CookingModeScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
     await user.press(screen.getByRole('button', { name: 'Zurück zum letzten Schritt' }));
 
+    expect(mockCookingSessionDomain.reopenSession).toHaveBeenCalledWith({
+      sessionId: 'session-1',
+    });
     expect(screen.getByText('SCHRITT 2 VON 2')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
+
+    expect(mockCookingSessionDomain.recompleteSession).toHaveBeenCalledWith({
+      sessionId: 'session-1',
+    });
   });
 
   it('geht im Premium-Kochmodus zum vorherigen Schritt zurück', async () => {

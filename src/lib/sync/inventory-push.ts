@@ -4,9 +4,12 @@
 // ueber completeInventoryPush(). Fachliche Parser und konkrete RPC-Aufrufe
 // bleiben je Operation explizit.
 
+import { completionFeedbackKeyForInventoryConsume } from '@/features/gamification/api/completion-feedback';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
+import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
+import { activeAccountId } from '@/lib/sync/active-account';
 import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
@@ -14,7 +17,9 @@ import {
   parseInventoryMergeUndoPayload,
   parseInventoryMovePayload,
   parseInventoryQuantityCorrectionPayload,
+  parseInventoryQuantityDeletePayload,
   parseInventoryQuantityPayload,
+  parseInventoryQuantityRestorePayload,
   parseInventoryQuantityReversalPayload,
   parseInventorySplitPayload,
 } from '@/lib/sync/inventory-quantity';
@@ -327,17 +332,54 @@ async function attemptInventoryMergeUndo(
 
 type InventoryQuantityOperation =
   | { kind: 'adjustment'; payload: ReturnType<typeof parseInventoryQuantityPayload> }
+  | { kind: 'consume'; payload: ReturnType<typeof parseInventoryQuantityPayload> }
+  | { kind: 'deletion'; payload: ReturnType<typeof parseInventoryQuantityDeletePayload> }
   | { kind: 'correction'; payload: ReturnType<typeof parseInventoryQuantityCorrectionPayload> }
-  | { kind: 'reversal'; payload: ReturnType<typeof parseInventoryQuantityReversalPayload> };
+  | {
+      kind: 'reversal';
+      payload: ReturnType<typeof parseInventoryQuantityReversalPayload> & {
+        operation_id?: string;
+        consume_operation_id?: string;
+      };
+    }
+  | { kind: 'restoration'; payload: ReturnType<typeof parseInventoryQuantityRestorePayload> };
 
 function parseInventoryQuantityOperation(entry: CoalescedEntry): InventoryQuantityOperation {
+  if (entry.op === 'delete_quantity') {
+    return { kind: 'deletion', payload: parseInventoryQuantityDeletePayload(entry.payload) };
+  }
+  if (entry.op === 'restore_quantity') {
+    return { kind: 'restoration', payload: parseInventoryQuantityRestorePayload(entry.payload) };
+  }
   if (entry.op === 'reverse_quantity') {
-    return { kind: 'reversal', payload: parseInventoryQuantityReversalPayload(entry.payload) };
+    const payload = parseInventoryQuantityReversalPayload(entry.payload);
+    if (typeof entry.payload.consume_operation_id === 'string') {
+      return {
+        kind: 'reversal',
+        payload: {
+          ...payload,
+          operation_id: requiredPayloadString(entry.payload, 'operation_id'),
+          consume_operation_id: entry.payload.consume_operation_id,
+        },
+      };
+    }
+    return { kind: 'reversal', payload };
   }
   if (entry.op === 'correct_quantity') {
     return { kind: 'correction', payload: parseInventoryQuantityCorrectionPayload(entry.payload) };
   }
-  return { kind: 'adjustment', payload: parseInventoryQuantityPayload(entry.payload) };
+  const payload = parseInventoryQuantityPayload(entry.payload);
+  return payload.reason === 'consume'
+    ? { kind: 'consume', payload }
+    : { kind: 'adjustment', payload };
+}
+
+function requiredPayloadString(payload: Record<string, unknown>, key: string): string {
+  const value = payload[key];
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`Mengen-Payload enthaelt kein gueltiges Feld ${key}.`);
+  }
+  return value;
 }
 
 async function attemptInventoryQuantity(
@@ -345,36 +387,81 @@ async function attemptInventoryQuantity(
   operation: InventoryQuantityOperation,
   signal?: AbortSignal,
 ): Promise<AttemptResult> {
-  // Anders als move_fridge_item haben diese drei RPCs keine nullbaren
-  // Argumente — der generierte Vertrag aus database.types.ts passt hier
-  // direkt, ohne die Typumgehung, die move_fridge_item weiterhin braucht.
-  const rpcRequest = (operation.kind === 'reversal'
-    ? supabase.rpc('reverse_inventory_quantity_transaction', {
-        p_reversal_transaction_id: operation.payload.reversal_transaction_id,
-        p_reversal_of: operation.payload.reversal_of,
-        p_item_id: operation.payload.item_id,
-        p_household_id: operation.payload.household_id,
-        p_created_at: operation.payload.created_at,
-        p_notes: operation.payload.notes,
-      })
-    : operation.kind === 'correction'
-      ? supabase.rpc('correct_fridge_item_quantity', {
-          p_operation_id: operation.payload.operation_id,
-          p_transaction_id: operation.payload.transaction_id,
-          p_item_id: operation.payload.item_id,
-          p_household_id: operation.payload.household_id,
-          p_expected_quantity: operation.payload.expected_quantity,
-          p_new_quantity: operation.payload.new_quantity,
-          p_created_at: operation.payload.created_at,
-        })
-      : supabase.rpc('adjust_fridge_item_quantity', {
-          p_operation_id: operation.payload.operation_id,
-          p_transaction_id: operation.payload.transaction_id,
-          p_item_id: operation.payload.item_id,
-          p_household_id: operation.payload.household_id,
-          p_delta: operation.payload.delta,
-          p_created_at: operation.payload.created_at,
-        })) as unknown as AbortableRemoteRequest<MoveRpcResponse>;
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    functionName: string,
+    args: Record<string, unknown>,
+  ) => AbortableRemoteRequest<MoveRpcResponse>;
+  let rpcRequest: AbortableRemoteRequest<MoveRpcResponse>;
+
+  if (operation.kind === 'reversal' && 'operation_id' in operation.payload) {
+    rpcRequest = rpc('reverse_inventory_consume_transaction', {
+      p_operation_id: operation.payload.operation_id,
+      p_reversal_transaction_id: operation.payload.reversal_transaction_id,
+      p_reversal_of: operation.payload.reversal_of,
+      p_consume_operation_id: operation.payload.consume_operation_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_created_at: operation.payload.created_at,
+    });
+  } else if (operation.kind === 'reversal') {
+    rpcRequest = rpc('reverse_inventory_quantity_transaction', {
+      p_reversal_transaction_id: operation.payload.reversal_transaction_id,
+      p_reversal_of: operation.payload.reversal_of,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_created_at: operation.payload.created_at,
+      p_notes: operation.payload.notes,
+    });
+  } else if (operation.kind === 'restoration') {
+    rpcRequest = rpc('restore_inventory_consume_transaction', {
+      p_operation_id: operation.payload.operation_id,
+      p_transaction_id: operation.payload.transaction_id,
+      p_reversal_of: operation.payload.reversal_of,
+      p_consume_operation_id: operation.payload.consume_operation_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_created_at: operation.payload.created_at,
+    });
+  } else if (operation.kind === 'deletion') {
+    rpcRequest = rpc('delete_fridge_item_quantity', {
+      p_operation_id: operation.payload.operation_id,
+      p_transaction_id: operation.payload.transaction_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_created_at: operation.payload.created_at,
+    });
+  } else if (operation.kind === 'correction') {
+    rpcRequest = rpc('correct_fridge_item_quantity', {
+      p_operation_id: operation.payload.operation_id,
+      p_transaction_id: operation.payload.transaction_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_expected_quantity: operation.payload.expected_quantity,
+      p_new_quantity: operation.payload.new_quantity,
+      p_created_at: operation.payload.created_at,
+    });
+  } else if (operation.kind === 'consume') {
+    rpcRequest = rpc('consume_fridge_item_quantity', {
+      p_operation_id: operation.payload.operation_id,
+      p_consume_operation_id: operation.payload.consume_operation_id,
+      p_transaction_id: operation.payload.transaction_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_delta: operation.payload.delta,
+      p_created_at: operation.payload.created_at,
+      p_expiry_date: operation.payload.expiry_date ?? null,
+    });
+  } else {
+    rpcRequest = rpc('adjust_fridge_item_quantity', {
+      p_operation_id: operation.payload.operation_id,
+      p_transaction_id: operation.payload.transaction_id,
+      p_item_id: operation.payload.item_id,
+      p_household_id: operation.payload.household_id,
+      p_delta: operation.payload.delta,
+      p_created_at: operation.payload.created_at,
+    });
+  }
+
   const rpcResponse = await awaitRemoteRequest(rpcRequest, signal);
   if (rpcResponse.error) {
     return {
@@ -641,7 +728,7 @@ export async function applyInventoryQuantityPush(
     );
   }
 
-  return completeInventoryPush({
+  const result = await completeInventoryPush({
     db,
     entry,
     nowMs,
@@ -662,6 +749,31 @@ export async function applyInventoryQuantityPush(
       await txn.runAsync('update transactions set _dirty = 0 where id = ?', [transactionId]);
     },
   });
+
+  // Feedback-Kandidat (N-3, Design 14 Schritt 6): Consume (complete) und Redo
+  // (restoration) sind aktivierende Aktionen — ein Undo erzeugt nie Feedback.
+  // Feedback-Fehler veraendern den Push-Erfolg nicht (Design 18.2).
+  if (
+    result.outcome.kind === 'pushed' &&
+    (operation.kind === 'consume' || operation.kind === 'restoration') &&
+    typeof operation.payload.consume_operation_id === 'string'
+  ) {
+    try {
+      const accountId = activeAccountId();
+      if (accountId !== null) {
+        await rememberCompletionFeedbackCandidate(
+          completionFeedbackKeyForInventoryConsume({
+            accountId,
+            householdId: operation.payload.household_id,
+            consumeOperationId: operation.payload.consume_operation_id,
+          }),
+        );
+      }
+    } catch {
+      /* Feedback ist niemals ein Push-Fehler (Design 18.2). */
+    }
+  }
+  return result;
 }
 
 export async function applyInventoryMovePush(

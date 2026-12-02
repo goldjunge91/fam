@@ -8,9 +8,11 @@ import { Screen } from '@/components/layout/screen';
 import { ContentCard } from '@/components/ui/content-card';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
+import { useSession } from '@/features/auth/session-provider';
 import { signOutAndClearLocalData } from '@/features/auth/sign-out';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { disablePostHogCapture } from '@/lib/observability/providers/posthog';
+import { removeAccountFeedbackBucket } from '@/lib/storage/installation-feedback-store';
 
 const styles = StyleSheet.create((theme) => ({
   deleteButtonContainer: {
@@ -21,6 +23,7 @@ const styles = StyleSheet.create((theme) => ({
 export function DeleteAccountScreen() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { session } = useSession();
   const setPostHogConsent = useAnalyticsSettingsStore((state) => state.setPostHogConsent);
   const [deleting, setDeleting] = useState(false);
 
@@ -69,6 +72,13 @@ export function DeleteAccountScreen() {
           t('settings.groups.data.deleteAccount.unknownError'),
         );
         return;
+      }
+
+      // Grok-Review #8: die Account-Loeschung entfernt auch die
+      // installationsbezogenen Feedback-Marker und -Kandidaten des Accounts.
+      // Sign-out behaelt sie (Installationseigenschaft) — nur hier aufrufen.
+      if (session?.user.id) {
+        await removeAccountFeedbackBucket(session.user.id);
       }
 
       const { error: signOutError } = await signOutAndClearLocalData(queryClient);

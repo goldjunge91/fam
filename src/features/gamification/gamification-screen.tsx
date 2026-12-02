@@ -1,165 +1,120 @@
-import { View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { Screen } from '@/components/layout/screen';
-import { radius, space } from '@/components/theme';
-import { useTheme } from '@/components/theme/ThemeProvider';
-import { Button, Card, Txt } from '@/constants/ui';
+import { HubScreen } from '@/components/layout/hub-screen';
+import { space } from '@/components/theme';
+import { MenuButton } from '@/components/ui/menu-button';
+import { Txt } from '@/constants/ui';
+import { useSession } from '@/features/auth/session-provider';
+import { useGamificationHousehold } from '@/features/gamification/hooks/use-gamification-household';
+import { useGamificationPersonal } from '@/features/gamification/hooks/use-gamification-personal';
+import { GamificationProgressHub } from '@/features/gamification/screens/gamification-progress-hub';
+import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
+import { useNavigationChrome } from '@/features/navigation/navigation-chrome-provider';
+import {
+  claimCompletionFeedbackByDigest,
+  listCompletionFeedbackCandidates,
+} from '@/lib/storage/installation-feedback-store';
 import { celebrate } from './celebration';
-import { useStreak } from './streak';
 
-const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 365] as const;
-
-const styles = StyleSheet.create({
-  hero: {
-    gap: space.md,
-    borderRadius: radius.xl,
-  },
-  heroHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: space.md,
-  },
-  heroMetric: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space.sm,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: space.md,
-  },
-  statCard: {
+const styles = StyleSheet.create((theme) => ({
+  root: {
     flex: 1,
-    gap: space.xs,
+    backgroundColor: theme.background,
   },
-  sectionCard: {
-    gap: space.sm,
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  devCard: {
-    gap: space.md,
+  message: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
   },
-  buttonStack: {
-    gap: space.sm,
-  },
-});
-
-function getNextMilestone(count: number): number {
-  return STREAK_MILESTONES.find((milestone) => milestone > count) ?? count + 1;
-}
+}));
 
 export function GamificationScreen() {
-  const { colors } = useTheme();
-  const streak = useStreak();
-  const hasStreak = streak.count > 0;
-  const status = hasStreak
-    ? streak.activeToday
-      ? 'Heute aktiv'
-      : 'Gestern aktiv'
-    : streak.best > 0
-      ? 'Neue Serie starten'
-      : 'Starte deine erste Serie';
-  const nextMilestone = getNextMilestone(streak.count);
+  const { session } = useSession();
+  const accountId = session?.user.id;
+  const householdId = useOptionalActiveHousehold()?.activeHousehold?.id;
+  const personal = useGamificationPersonal(accountId);
+  const household = useGamificationHousehold(accountId, householdId);
+  const { openDrawer } = useNavigationChrome();
+
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    void (async () => {
+      const candidates = await listCompletionFeedbackCandidates(accountId);
+      let claimedAny = false;
+      for (const digest of candidates) {
+        if (cancelled) return;
+        const claimed = await claimCompletionFeedbackByDigest(digest, accountId);
+        claimedAny ||= claimed;
+      }
+      if (!cancelled && claimedAny) celebrate('✓ Fortschritt verbucht');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId]);
+
+  if (!accountId) {
+    return (
+      <View style={styles.root}>
+        <HubScreen header={{ title: 'Fortschritt', titleVariant: 'brand' }}>
+          <View style={styles.message}>
+            <Txt variant="body" tone="secondary">
+              Kein aktiver Account.
+            </Txt>
+          </View>
+        </HubScreen>
+      </View>
+    );
+  }
+
+  if (personal.isPending || (householdId && household.isPending)) {
+    return (
+      <View style={styles.root}>
+        <HubScreen
+          header={{
+            title: 'Fortschritt',
+            titleVariant: 'brand',
+            align: 'center',
+            leading: <MenuButton onPress={openDrawer} />,
+          }}>
+          <View style={styles.loading}>
+            <ActivityIndicator />
+          </View>
+        </HubScreen>
+      </View>
+    );
+  }
+
+  if (personal.isError || household.isError) {
+    return (
+      <View style={styles.root}>
+        <HubScreen header={{ title: 'Fortschritt', titleVariant: 'brand' }}>
+          <View style={styles.message}>
+            <Txt variant="body" tone="secondary">
+              Fortschritt konnte nicht geladen werden.
+            </Txt>
+          </View>
+        </HubScreen>
+      </View>
+    );
+  }
 
   return (
-    <Screen
-      title="Gamification"
-      subtitle="Kleine Schritte, die sich summieren"
-      back={{ label: 'Einstellungen', href: '/settings' }}
-      backStyle="icon">
-      <Card style={[styles.hero, { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-        <View style={styles.heroHeader}>
-          <View style={{ flex: 1, gap: space.sm }}>
-            <Txt variant="caption" tone="onAccent" weight="700">
-              DEIN STREAK
-            </Txt>
-            <View style={styles.heroMetric}>
-              <Txt variant="display" tone="onAccent" selectable>
-                {streak.count}
-              </Txt>
-              <Txt variant="body" tone="onAccent">
-                {streak.count === 1 ? 'Tag am Stück' : 'Tage am Stück'}
-              </Txt>
-            </View>
-          </View>
-          <Txt variant="display" selectable>
-            🔥
-          </Txt>
-        </View>
-        <Txt variant="body" tone="onAccent" weight="700">
-          {status}
-        </Txt>
-      </Card>
-
-      <View style={styles.statsRow}>
-        <Card style={styles.statCard}>
-          <Txt variant="caption" tone="secondary" weight="700">
-            BESTER WERT
-          </Txt>
-          <Txt variant="title" selectable>
-            {streak.best} Tage
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            dein persönlicher Rekord
-          </Txt>
-        </Card>
-        <Card style={styles.statCard}>
-          <Txt variant="caption" tone="secondary" weight="700">
-            NÄCHSTES ZIEL
-          </Txt>
-          <Txt variant="title" selectable>
-            {nextMilestone} Tage
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            einfach weiter dranbleiben
-          </Txt>
-        </Card>
-      </View>
-
-      <Card style={styles.sectionCard}>
-        <Txt variant="heading">So funktioniert dein Streak</Txt>
-        <Txt variant="body" tone="secondary">
-          Koche ein Rezept oder schließe einen Einkaufsrun ab, um den heutigen Tag zu zählen. Bleib
-          bis morgen dran, damit deine Serie weiter wächst.
-        </Txt>
-      </Card>
-
-      {__DEV__ ? (
-        <Card style={styles.devCard}>
-          <View style={{ gap: space.xs }}>
-            <Txt variant="caption" tone="accent" weight="700">
-              __DEV__
-            </Txt>
-            <Txt variant="heading">Celebrations testen</Txt>
-            <Txt variant="body" tone="secondary">
-              Löst die globale Celebration direkt aus. Der Bereich ist in Production Builds nicht
-              sichtbar.
-            </Txt>
-          </View>
-          <View style={styles.buttonStack}>
-            <Button
-              title="Celebration ohne Nachricht"
-              variant="secondary"
-              full
-              onPress={() => celebrate()}
-            />
-            <Button
-              title="Celebration mit Nachricht"
-              variant="primary"
-              full
-              onPress={() => celebrate('🎉 Celebration getestet')}
-            />
-            <Button
-              title="Streak-Badge testen"
-              variant="accent"
-              accentKey="nourish"
-              full
-              onPress={() => celebrate('🔥 7 Tage Streak!')}
-            />
-          </View>
-        </Card>
-      ) : null}
-    </Screen>
+    <View style={styles.root}>
+      <GamificationProgressHub
+        householdId={householdId}
+        personal={personal.data}
+        household={household.data}
+        onOpenDrawer={openDrawer}
+      />
+    </View>
   );
 }

@@ -15,6 +15,7 @@
       "!scripts/dump_data/category-calibration-report.*",
       "!.claude/",
       "!.codex/",
+      "!.worktrees",
       "!temp"
     ]
   },

@@ -6,7 +6,12 @@ import {
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
 import { toEpochMs } from '@/lib/sync/cursor';
+import {
+  GAMIFICATION_DEPLOYED_PULL_ENTITIES,
+  GAMIFICATION_HOUSEHOLD_REALTIME_ENTITIES,
+} from '@/lib/sync/gamification-sync-metadata';
 import { applyRemoteRow, deleteMirrorRow } from '@/lib/sync/mirror-write';
+import { pullHousehold } from '@/lib/sync/pull';
 import { clockCeiling, type ServerClock } from '@/lib/sync/server-clock';
 import { reportError, reportWarning } from '@/lib/telemetry';
 
@@ -30,6 +35,13 @@ type SubscribeHouseholdRealtimeDeps = {
   db: SqlDatabase;
   supabase: TypedSupabaseClient;
   householdIds: readonly string[];
+  /**
+   * Households mit aktiver lokaler Household Participation. Nur fuer sie
+   * werden Gamification-Realtime-Hinweise abonniert (Requirement 13.10 und
+   * 19.27): die Server-RLS laesst die Tabellen sonst nicht lesen, und ein
+   * nicht lesbarer Abo-Tisch blockiert die Event-Zustellung des Channels.
+   */
+  gamificationHouseholdIds?: readonly string[];
   serverClock: ServerClock;
   /** Query-Cache-Invalidierung o.ae. — Sache des Aufrufers (Epic 4/5), hier nur ein Hook. */
   onRowApplied?: (event: RealtimeRowEvent) => void;
@@ -99,6 +111,33 @@ export function subscribeHouseholdRealtime(
       );
     }
 
+    // Gamification-Household-Projektionen: Realtime bleibt nur ein Hinweis
+    // (Design 2 und 11.3). Er loest einen scoped Pull aus — nie ein direktes
+    // Mirror-Apply — und danach die Query-Invalidierung ueber denselben Hook.
+    // Private Account-Entities erscheinen niemals in Household-Kanaelen.
+    // Abonniert wird nur die deployte Flaeche und nur bei aktiver lokaler
+    // Participation (Req. 13.10/19.27).
+    const gamificationRealtimeEnabled =
+      deps.gamificationHouseholdIds?.includes(householdId) === true;
+    for (const entity of GAMIFICATION_HOUSEHOLD_REALTIME_ENTITIES.filter(
+      (entity) =>
+        gamificationRealtimeEnabled && GAMIFICATION_DEPLOYED_PULL_ENTITIES.includes(entity),
+    )) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: entity, filter: `household_id=eq.${householdId}` },
+        (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+          void handleGamificationHint(deps, householdId, entity, payload).catch((error) => {
+            reportError(error, {
+              operation: 'realtime.gamification_hint',
+              entity,
+              error_code: 'realtime_gamification_hint_failed',
+            });
+          });
+        },
+      );
+    }
+
     channel.subscribe((status) => {
       deps.onStatusChange?.(householdId, status);
 
@@ -131,6 +170,50 @@ export function subscribeHouseholdRealtime(
       await deps.supabase.removeChannel(channel);
     }
   };
+}
+
+/**
+ * Gamification-Realtime-Hinweis: scoped Pull der betroffenen Projektion,
+ * danach Invalidierung ueber den gemeinsamen `onRowApplied`-Hook. Household-
+ * Views bleiben ohne aktive Membership und Participation leer (RLS); der
+ * Pull ist damit nie ein Datenleck, sondern hoert auf die Servergrenze.
+ */
+async function handleGamificationHint(
+  deps: SubscribeHouseholdRealtimeDeps,
+  householdId: string,
+  entity: Entity,
+  payload: RealtimePostgresChangesPayload<Record<string, unknown>>,
+): Promise<void> {
+  if (payload.errors && payload.errors.length > 0) {
+    reportWarning('Gamification-Realtime-Payload enthielt Fehler.', {
+      operation: 'realtime.payload',
+      entity,
+      error_code: 'realtime_payload_error',
+    });
+    await deps.onReconnectResyncNeeded();
+    return;
+  }
+
+  const nowMs = deps.now?.() ?? Date.now();
+  await pullHousehold({
+    db: deps.db,
+    supabase: deps.supabase,
+    householdIds: [householdId],
+    clockCeilingMs: clockCeiling(deps.serverClock, nowMs),
+    serverNowMs: deps.serverClock.serverNowMs,
+    entities: [entity],
+  });
+
+  const id =
+    payload.eventType === 'DELETE'
+      ? (payload.old as { id?: string }).id
+      : (payload.new as { id?: string }).id;
+  deps.onRowApplied?.({
+    entity,
+    op: eventTypeToOp(payload.eventType),
+    id: typeof id === 'string' ? id : '',
+    latencyMs: null,
+  });
 }
 
 async function handlePayload(

@@ -1,5 +1,8 @@
 import { enqueueMutation, loadDueOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
-import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
+import {
+  retryFailedOutboxEntries,
+  retryObsoleteHouseholdChallengeCancels,
+} from '@/lib/db/outbox-retry';
 import type { SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import {
@@ -127,5 +130,60 @@ describe('retryFailedOutboxEntries', () => {
 
   it('gibt 0 zurueck, wenn keine Eintraege terminal gescheitert sind', async () => {
     expect(await retryFailedOutboxEntries(db)).toBe(0);
+  });
+
+  it('setzt nur bekannte abgelehnte Challenge-Abbruchbefehle automatisch wieder faellig', async () => {
+    const instanceId = '72cedd06-0c6d-4446-a8a3-3974147067d2';
+    const payload = JSON.stringify({
+      operationId: '02077a06-867a-4a24-826c-2d7667f35b9d',
+      rpc: 'apply_gamification_command',
+      args: {
+        p_operation_id: '02077a06-867a-4a24-826c-2d7667f35b9d',
+        p_command: { kind: 'household_challenge.cancel', instanceId },
+      },
+    });
+    await db.runAsync(
+      `insert into outbox (entity, entity_id, op, payload, created_at, attempts, last_error, next_attempt_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'gamification_household_challenge_instances',
+        instanceId,
+        'gamification_command',
+        payload,
+        1,
+        MAX_ATTEMPTS,
+        '22023: gamification_challenge_invalid_transition',
+        Number.MAX_SAFE_INTEGER,
+      ],
+    );
+    await db.runAsync(
+      `insert into outbox (entity, entity_id, op, payload, created_at, attempts, last_error, next_attempt_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'gamification_household_challenge_instances',
+        instanceId,
+        'gamification_command',
+        payload.replace('household_challenge.cancel', 'household_challenge.reset'),
+        2,
+        MAX_ATTEMPTS,
+        '22023: gamification_challenge_invalid_transition',
+        Number.MAX_SAFE_INTEGER,
+      ],
+    );
+
+    expect(await retryObsoleteHouseholdChallengeCancels(db, 500)).toBe(1);
+    const rows = await db.getAllAsync<{
+      entity_id: string;
+      attempts: number;
+      next_attempt_at: number;
+    }>('select entity_id, attempts, next_attempt_at from outbox order by id');
+    expect(rows).toEqual([
+      { entity_id: instanceId, attempts: 0, next_attempt_at: 500 },
+      {
+        entity_id: instanceId,
+        attempts: MAX_ATTEMPTS,
+        next_attempt_at: Number.MAX_SAFE_INTEGER,
+      },
+    ]);
   });
 });

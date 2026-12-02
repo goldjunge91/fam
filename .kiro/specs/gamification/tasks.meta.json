@@ -1,0 +1,1388 @@
+{
+  "pbtResults": {
+  "1": {
+    "task": "1.2",
+    "file": "src/features/gamification/domain/source-identity-property.test.ts",
+    "runner": "jest",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "2": {
+    "task": "11.3",
+    "file": "supabase/tests/gamification-property-02-source-revision.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "3": {
+    "task": "11.4",
+    "file": "supabase/tests/gamification-property-03-participation-isolation.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "4": {
+    "task": "11.5",
+    "file": "supabase/tests/gamification-property-04-evidence-boundary.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "5": {
+    "task": "11.6",
+    "file": "supabase/tests/gamification-property-05-source-counteractions.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "6": {
+    "task": "13.2",
+    "file": "supabase/tests/gamification-property-06-contribution-privacy.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "7": {
+    "task": "13.3",
+    "file": "supabase/tests/gamification-property-07-xp-ledger.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "8": {
+    "task": "13.4",
+    "file": "supabase/tests/gamification-property-08-achievement-thresholds.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "9": {
+    "task": "15.3",
+    "file": "supabase/tests/gamification-property-09-private-challenge.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "10": {
+    "task": "15.4",
+    "file": "supabase/tests/gamification-property-10-household-challenge.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "11": {
+    "task": "15.5",
+    "file": "supabase/tests/gamification-property-11-household-progress.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "12": {
+    "task": "14.2",
+    "file": "supabase/tests/gamification-property-12-active-days-dedupe.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "13": {
+    "task": "14.3",
+    "file": "supabase/tests/gamification-property-13-protection.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "14": {
+    "task": "16.3",
+    "file": "supabase/tests/gamification-property-14-legacy-migration.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "15": {
+    "task": "16.4",
+    "file": "src/lib/storage/installation-feedback-store.test.ts",
+    "runner": "jest",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "16": {
+    "task": "8.3",
+    "file": "supabase/tests/gamification-source-rls.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "17": {
+    "task": "17.3",
+    "file": "supabase/tests/gamification-property-17-lifecycle-retention.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "18": {
+    "task": "12.3",
+    "file": "src/lib/sync/gamification-convergence.integration.test.ts",
+    "runner": "jest-integration",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "19": {
+    "task": "11.7",
+    "file": "supabase/tests/gamification-property-19-timezone-versions.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "20": {
+    "task": "18.3",
+    "file": "supabase/tests/gamification-property-20-excluded-sources.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  },
+  "21": {
+    "task": "12.4",
+    "file": "supabase/tests/gamification-property-21-reconciliation.test.sql",
+    "runner": "pgtap",
+    "status": "pass",
+    "iterations": ">=100"
+  }
+},
+  "executionHistory": {
+    "1.1 Source Types, Logical Source Keys und Operationen als TypeScript-Vertrag anlegen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509281148
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509342008
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510152884
+      }
+    ],
+    "1.2 **Property 1: Source-Identität und Operation-Idempotenz** als reinen Domain-Test implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509282249
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510160439
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512028902
+      }
+    ],
+    "2.1 Cooking Session, Completion Evidence, Reopen und Re-complete verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509283369
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510161685
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512032784
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587508
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685603516
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685805809
+      }
+    ],
+    "2.2 Cooking-Session-Beispiele und Gegenweg testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509284568
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515389514
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516866514
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587583
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685812201
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686135759
+      }
+    ],
+    "3.1 Shopping Run ID, Transfer-Evidence und Korrekturpfad implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509285750
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510162780
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512035048
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587629
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686139897
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686474462
+      }
+    ],
+    "3.2 Shopping-Run-Beispiele und Gegenweg testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509286834
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515389792
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516869914
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587677
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686478246
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686773079
+      }
+    ],
+    "4.1 Completion-ID, Complete, Reopen und Re-complete in den Meal-Plan-Vertrag integrieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509288070
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510163862
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512036774
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587758
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686776265
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795695434355
+      }
+    ],
+    "4.2 Meal-Plan-Abschluss und Telemetrie-Ausschluss testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509289260
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515390178
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516881406
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587799
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795695437742
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795699486710
+      }
+    ],
+    "5.1 `consume`-Reason, Consume Operation ID, Undo und Redo verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509290439
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795510164951
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512039005
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587846
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795699494629
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795703257280
+      }
+    ],
+    "5.2 Inventory-Consume-Beispiele und negative Ausschlüsse testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509291630
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515390481
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516872822
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587914
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795703260663
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795708940796
+      }
+    ],
+    "6.1 Publication ID, vollständige Evidence, Withdraw und Restore verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509293097
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512045943
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515382377
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685587961
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795708945544
+      }
+    ],
+    "6.2 Recipe-Publication-Beispiele und Teil-Save-Ausschlüsse testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509294536
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515390772
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516875438
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588008
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795711871148
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795717181025
+      }
+    ],
+    "7.1 Meal-Log-Aggregat, Child-Ausschluss und Whole-Log-Command einführen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509295749
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512047856
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515382688
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588051
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795717207619
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795720536216
+      }
+    ],
+    "7.2 Private-Meal-Log-Beispiele und Child-Ausschlüsse testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509296875
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516890074
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795517590378
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588095
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795720543069
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795721133771
+      }
+    ],
+    "8.1 Alle logischen Tabellenfamilien mit Constraints und Seeds deklarieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509297963
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512049865
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795515383110
+      }
+    ],
+    "8.2 Backend-Schema über die projektkonformen Generatoren abnehmen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509299051
+      },
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516891386
+      }
+    ],
+    "8.3 **Property 16: RLS folgt Datenbesitz und Schreibgrenzen** mit pgTAP prüfen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509300159
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588144
+      },
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721162216
+      },
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721872890
+      }
+    ],
+    "9.1 Drizzle-Schemas und lokale Migration für Gamification anlegen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509301261
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588229
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795721901393
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795722705143
+      }
+    ],
+    "9.2 Entity-Union, Scope-Metadaten und Query-Invalidation registrieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509302362
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588284
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795722708426
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795725276440
+      }
+    ],
+    "9.3 Lokalen Spiegel und Schema-Registry testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509303464
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588329
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795725279664
+      },
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795726147152
+      }
+    ],
+    "10. Checkpoint: Source-, Backend- und Local-first-Grundlagen prüfen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509304546
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588377
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079087
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727092657
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795730089032
+      }
+    ],
+    "11.1 Server Command Boundary und Source-Revisionen implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509305645
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588418
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079371
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795730101625
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795736629702
+      }
+    ],
+    "11.2 Participation States, Intervals und Timezone-Versionen implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509306742
+      }
+    ],
+    "11.3 **Property 2: Serverrevision bestimmt den Outcome-Zustand** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509307845
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588462
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079483
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795736638715
+      }
+    ],
+    "11.4 **Property 3: Participation bleibt pro Schlüssel getrennt** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509308944
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588509
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079570
+      }
+    ],
+    "11.5 **Property 4: Evidence und Participation begrenzen Projektionen** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509310039
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588561
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079639
+      }
+    ],
+    "11.6 **Property 5: Source-Gegenwege behalten die logische Quelle** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509311140
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588624
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079731
+      }
+    ],
+    "11.7 **Property 19: Zeitversionen halten historische Tage stabil** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509312232
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588667
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079851
+      }
+    ],
+    "12.1 Atomare Outbox-Mutationen, Push, Pull-Cursor und Realtime-Invalidation verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509313363
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588712
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727079973
+      }
+    ],
+    "12.2 Provisional-, Rejected- und Reconciliation-Fold implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509314465
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588794
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080093
+      }
+    ],
+    "12.3 **Property 18: Local-first-Operationen konvergieren** als Integrationsproperty testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509315577
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588837
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080172
+      }
+    ],
+    "12.4 **Property 21: Reconciliation ist wiederholbar und fehlertolerant** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509316663
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588883
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080248
+      }
+    ],
+    "13.1 Contribution-, XP- und Achievement-Folds mit unveränderlichen Regeln implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509317780
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588928
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080316
+      }
+    ],
+    "13.2 **Property 6: Personal Contributions bleiben accountweit privat** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509318896
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685588974
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080548
+      }
+    ],
+    "13.3 **Property 7: XP-Ledger bleibt versioniert und summierbar** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509320018
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589017
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080632
+      }
+    ],
+    "13.4 **Property 8: Achievement-State folgt aktiven Schwellen** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509321268
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589075
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080722
+      }
+    ],
+    "14.1 Active-Day-, Streak- und Protection-Fold implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509322532
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589118
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080853
+      }
+    ],
+    "14.2 **Property 12: Personal Active Days deduplizieren Outcomes** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509323662
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589161
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727080970
+      }
+    ],
+    "14.3 **Property 13: Protection bewahrt Folgen ohne Aktivität zu erzeugen** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509324776
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589210
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081109
+      }
+    ],
+    "15.1 Immutable Definition Snapshots und beide Challenge-State-Machines implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509325884
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589258
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081251
+      }
+    ],
+    "15.2 Privacy-minimierte Household-Progress-Wochenprojektion implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509327119
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589300
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081319
+      }
+    ],
+    "15.3 **Property 9: Private Challenge zählt nur das eigene Zeitfenster** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509328441
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589344
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081387
+      }
+    ],
+    "15.4 **Property 10: Household Challenge bleibt aggregiert und eingefroren** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509329676
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589390
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081469
+      }
+    ],
+    "15.5 **Property 11: Household Progress zeigt nur Wochenaggregate** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509330881
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589437
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081545
+      }
+    ],
+    "16.1 Legacy-Parser, Migration Decision, Snapshot und Cleanup implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509332007
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589484
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081609
+      }
+    ],
+    "16.2 Lokalen Feedback-Marker und einmaliges Completion Feedback verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509333148
+      }
+    ],
+    "16.3 **Property 14: Legacy Migration bleibt einmalig und privat** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509334464
+      }
+    ],
+    "16.4 **Property 15: Lokales Feedback bleibt installationsbezogen idempotent** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509335681
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589528
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081686
+      }
+    ],
+    "17.1 Membership-, Delete-, Reset- und Account-Lifecycle-Commands implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509335767
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589574
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081755
+      }
+    ],
+    "17.2 Persönlichen Export um Gamification-Daten erweitern": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509335861
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589617
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081846
+      }
+    ],
+    "17.3 **Property 17: Lifecycle-Aktionen respektieren Eigentümer** testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509335940
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589661
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081906
+      }
+    ],
+    "17.4 Lifecycle- und Export-Integrationstests ergänzen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509336046
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589710
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727081969
+      }
+    ],
+    "18.1 Opt-in-Setup, Personal Views und Household Views mit Zuständen implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509336286
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589757
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082053
+      }
+    ],
+    "18.2 Sichtbare Aktionen, Gegenaktionen und Source Commands verdrahten": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509336358
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589798
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082118
+      }
+    ],
+    "18.3 **Property 20: Ausgeschlossene Quellen bleiben wirkungslos** als Adapter- und UI-Property testen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509336444
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589844
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082186
+      }
+    ],
+    "19. Finaler Checkpoint: Release-Gates und gezielte Verifikation abschließen": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795509336675
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795685589891
+      },
+      {
+        "executionId": "f8b0d9fc-df9e-49ae-b4dd-439883bfa03f",
+        "chatSessionId": "sess_9745fcd5-d601-4a43-a5e4-4c0e346f129f",
+        "timestamp": 1795727082264
+      }
+    ],
+    "1. Gemeinsame Source- und Operation-Verträge implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795512031347
+      },
+      {
+        "executionId": "4108cd10-3529-4f8e-a446-89aa11c0004a",
+        "chatSessionId": "sess_c81ed9c2-3d35-4545-9484-2e5ac09b91bb",
+        "timestamp": 1795685529404
+      }
+    ],
+    "2. Durable Cooking Sessions und ihren Gegenweg implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516868198
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686135819
+      }
+    ],
+    "3. Durable Shopping Runs und ihren Gegenweg implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516871567
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795686773131
+      }
+    ],
+    "5. Fachlichen Inventory-Consume-Vertrag implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516874090
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795708941325
+      }
+    ],
+    "6. Atomare Recipe Publications implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516876570
+      },
+      {
+        "executionId": "62ad785f-4d24-4d64-a26c-b59d9a10d170",
+        "chatSessionId": "sess_c57f5349-1b79-40ba-85dd-169d5dae5eb8",
+        "timestamp": 1795717181085
+      }
+    ],
+    "4. Autoritative Meal-Plan-Abschlüsse implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795516883066
+      },
+      {
+        "executionId": "b191f1a3-1116-4ce9-b362-55648db8fef2",
+        "chatSessionId": "sess_89ad49ac-8ebd-443d-946e-411a64ebeac4",
+        "timestamp": 1795699486764
+      }
+    ],
+    "7. Private Meal Logs als Aggregate mit stabiler Identität implementieren": [
+      {
+        "executionId": "e11496d7-1852-4ec8-a1f8-09ba15538ff7",
+        "chatSessionId": "sess_4d9fbd79-d703-49ed-8c34-84da66b6f4b0",
+        "timestamp": 1795517590456
+      },
+      {
+        "executionId": "1e34bea1-ddd6-4a37-ac01-d806af5748ed",
+        "chatSessionId": "sess_2f830eb5-1413-4573-9c27-a0ccb746463a",
+        "timestamp": 1795721133821
+      }
+    ],
+    "8. Deklaratives Gamification-Schema, RLS und Privileges implementieren": [
+      {
+        "executionId": "b73a9d85-1b15-4e9f-8106-552b0633da0d",
+        "chatSessionId": "sess_5d782b7c-7f6b-4eda-a785-fe148aaec5f9",
+        "timestamp": 1795721873010
+      }
+    ],
+    "9. Lokalen Drizzle-Spiegel und Entity-Metadaten implementieren": [
+      {
+        "executionId": "1a1df55c-6d9e-4ae3-8f32-be76669d8f4c",
+        "chatSessionId": "sess_8ac35a23-8e46-44e9-98d5-c6c993b58db7",
+        "timestamp": 1795726147226
+      }
+    ]
+  }
+}

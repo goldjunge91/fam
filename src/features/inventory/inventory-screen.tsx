@@ -43,9 +43,12 @@ import { groupInventoryItems, type InventoryItemGroup } from './grouped-items';
 import { useInventoryConflicts } from './use-inventory-conflicts';
 import { type LocalInventoryItem, useInventoryItems } from './use-inventory-items';
 import {
+  useConsumeInventoryItemMutation,
+  useDeleteInventoryItemMutation,
   useDiscardInventoryConflictMutation,
   useOpenInventoryItemMutation,
   useReconfirmInventoryConflictMutation,
+  useRedoInventoryTransactionMutation,
   useUndoInventoryTransactionMutation,
   useUpdateFridgeItemMutation,
   useUpdateInventoryItemQuantityMutation,
@@ -158,9 +161,12 @@ export function InventoryScreen() {
       ? (reconfirmConflict.variables?.itemId ?? null)
       : null;
   const updateQty = useUpdateInventoryItemQuantityMutation();
+  const consumeMutation = useConsumeInventoryItemMutation();
+  const deleteMutation = useDeleteInventoryItemMutation();
   const updateItem = useUpdateFridgeItemMutation();
   const openMutation = useOpenInventoryItemMutation();
   const undoMutation = useUndoInventoryTransactionMutation();
+  const redoMutation = useRedoInventoryTransactionMutation();
   const wasteMutation = useWasteInventoryItemMutation();
 
   const today = new Date();
@@ -279,8 +285,8 @@ export function InventoryScreen() {
     const returnGroupId = actionReturnGroupId;
     setActionItem(null);
     setActionReturnGroupId(null);
-    updateQty.mutate(
-      { id: item.id, household_id: householdId, delta: -item.quantity },
+    consumeMutation.mutate(
+      { id: item.id, household_id: householdId },
       {
         onSuccess: () => {
           if (returnGroupId) {
@@ -367,7 +373,7 @@ export function InventoryScreen() {
 
   function quickConsume(item: LocalInventoryItem) {
     if (!householdId) return;
-    updateQty.mutate({ id: item.id, household_id: householdId, delta: -1 });
+    consumeMutation.mutate({ id: item.id, household_id: householdId, quantity: 1 });
   }
 
   function undoTransaction(transaction: LocalInventoryTransaction) {
@@ -383,6 +389,19 @@ export function InventoryScreen() {
     );
   }
 
+  function redoTransaction(transaction: LocalInventoryTransaction) {
+    redoMutation.mutate(
+      { transaction },
+      {
+        onError: (error) =>
+          Alert.alert(
+            'Erneuter Verbrauch nicht möglich',
+            error instanceof Error ? error.message : 'Bitte später erneut versuchen.',
+          ),
+      },
+    );
+  }
+
   const handleDeletePress = useCallback(
     (item: LocalInventoryItem) => {
       if (!householdId) return;
@@ -392,12 +411,11 @@ export function InventoryScreen() {
         {
           text: 'Löschen',
           style: 'destructive',
-          onPress: () =>
-            updateQty.mutate({ id: item.id, household_id: householdId, delta: -item.quantity }),
+          onPress: () => deleteMutation.mutate({ item }),
         },
       ]);
     },
-    [householdId, updateQty],
+    [deleteMutation, householdId],
   );
 
   const handleGroupRemove = useCallback(
@@ -549,7 +567,12 @@ export function InventoryScreen() {
         group={detailGroup}
         onClose={() => setDetailGroupId(null)}
         onDismissFinished={handleGroupSheetDismissed}
-        quickActionLoading={openMutation.isPending || updateQty.isPending}
+        quickActionLoading={
+          openMutation.isPending ||
+          updateQty.isPending ||
+          consumeMutation.isPending ||
+          deleteMutation.isPending
+        }
         onQuickOpen={quickOpen}
         onQuickConsume={quickConsume}
         onHistory={() => {
@@ -657,7 +680,9 @@ export function InventoryScreen() {
         offline={syncStatus.kind === 'offline'}
         onRetry={() => void refetchTransactions()}
         onUndo={undoTransaction}
+        onRedo={redoTransaction}
         undoPending={undoMutation.isPending}
+        redoPending={redoMutation.isPending}
       />
 
       <InventoryHistorySheet
@@ -701,6 +726,8 @@ export function InventoryScreen() {
         offline={syncStatus.kind === 'offline'}
         onRetry={() => void refetchTransactions()}
         undoPending={undoMutation.isPending}
+        redoPending={redoMutation.isPending}
+        onRedo={redoTransaction}
         onBack={() => {
           setProductHistoryGroup(null);
           if (productHistoryReturnGroupId) setDetailGroupId(productHistoryReturnGroupId);

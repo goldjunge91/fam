@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { useSession } from '@/features/auth/session-provider';
+import { GamificationParticipationBootstrap } from '@/features/gamification/gamification-participation-bootstrap';
 import { ActiveHouseholdProvider } from '@/features/household/active-household-provider';
 import { PremiumProvider } from '@/features/premium/premium-provider';
 
@@ -12,6 +13,7 @@ export function AccountProviderGate({ children }: { children: ReactNode }): Reac
 
   return (
     <ActiveHouseholdProvider>
+      <GamificationParticipationBootstrap />
       <PremiumProvider>{children}</PremiumProvider>
     </ActiveHouseholdProvider>
   );

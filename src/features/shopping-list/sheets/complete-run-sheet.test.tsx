@@ -136,6 +136,59 @@ describe('CompleteRunSheet', () => {
     expect(screen.getByText('Hafermilch')).toBeTruthy();
   });
 
+  it('erzeugt beim Öffnen des Sheets keinen Outcome', async () => {
+    await render(
+      <CompleteRunSheet
+        isOpen={true}
+        checkedItems={mockCheckedItems}
+        onConfirm={mockOnConfirm}
+        onClose={mockOnClose}
+      />,
+    );
+
+    // Das Öffnen ist lokaler UI-Zustand und darf keinen Transfer starten.
+    expect(screen.getByTestId('complete-run-bottom-sheet')).toBeTruthy();
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+    expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
+  it('erzeugt beim Abbrechen des Sheets keinen Outcome', async () => {
+    await render(
+      <CompleteRunSheet
+        isOpen={true}
+        checkedItems={mockCheckedItems}
+        onConfirm={mockOnConfirm}
+        onClose={mockOnClose}
+      />,
+    );
+
+    await fireEvent.press(screen.getByLabelText('Schließen'));
+    await fireEvent.press(screen.getByText('Abbrechen'));
+
+    expect(mockOnClose).toHaveBeenCalledTimes(2);
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+  });
+
+  it('erzeugt lokale Bearbeitungen ohne Bestätigung keinen Outcome', async () => {
+    await render(
+      <CompleteRunSheet
+        isOpen={true}
+        checkedItems={mockCheckedItems}
+        onConfirm={mockOnConfirm}
+        onClose={mockOnClose}
+      />,
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Frost' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Menge für Hafermilch/i }));
+    const input = screen.getByLabelText('Menge für Hafermilch eingeben');
+    await fireEvent.changeText(input, '1,5');
+    await fireEvent(input, 'submitEditing');
+
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+    expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
   it('deaktiviert die Vorratsübernahme, wenn keine Artikel abgehakt sind', async () => {
     await render(
       <CompleteRunSheet

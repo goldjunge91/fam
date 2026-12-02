@@ -387,7 +387,6 @@ describe('SettingsScreen', () => {
       ['Gamification', '/gamification'],
       ['Spracheingabe', '/settings/speech-to-text'],
       ['Feedback geben', '/settings/feedback'],
-      ['Export', '/settings/export'],
       ['Datenschutz', '/settings/privacy'],
       ['Konto löschen', '/settings/delete-account'],
       ['Entwickler-Werkzeuge: Lokal', '/settings/dev'],

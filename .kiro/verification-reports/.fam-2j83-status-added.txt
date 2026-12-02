@@ -1,0 +1,8 @@
+?? .kiro/verification-reports/.fam-2j83-baseline-status.txt
+?? .kiro/verification-reports/.fam-2j83-current-status.txt
+?? .kiro/verification-reports/.fam-2j83-final-manifest.sh
+?? .kiro/verification-reports/.fam-2j83-status-added.txt
+?? .kiro/verification-reports/.fam-2j83-status-removed.txt
+?? .kiro/verification-reports/gamification-fam-2j83-repair-completion.md
+?? .kiro/verification-reports/gamification-fam-2j83-repair-final-manifest.txt
+?? supabase/migrations/20261124165636_declarative_sync.sql

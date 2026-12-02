@@ -290,9 +290,9 @@ describe('database client lifecycle', () => {
       });
 
     try {
-      await expect(getDatabase()).rejects.toThrow(
-        'Die fehlgeschlagene Datenbanköffnung konnte nicht geschlossen werden.',
-      );
+      // fam-i7yf: die eigentliche Migrationsursache schlaegt durch, kein
+      // maskierender Close-Fehler.
+      await expect(getDatabase()).rejects.toThrow('migration rollback failed');
       expect(migrationLeaseEnd).toBeDefined();
       expect(migrationLeaseEnd).not.toHaveBeenCalled();
 
@@ -301,6 +301,119 @@ describe('database client lifecycle', () => {
       expect(mockRawDatabase.closeAsync).toHaveBeenCalledTimes(3);
     } finally {
       mockRawDatabase.closeAsync.mockReset().mockResolvedValue(undefined);
+      await closeDatabaseForLifecycle().catch(() => undefined);
+      setActiveUserId(null);
+    }
+  });
+
+  it('migriert bei bereits vorhandenen Tabellen tolerant weiter und journalisiert nur Ausstehende', async () => {
+    await closeDatabaseForLifecycle();
+    setActiveUserId('tolerant-migration-user');
+    const { migrate } = jest.requireMock('drizzle-orm/expo-sqlite/migrator') as {
+      migrate: jest.Mock;
+    };
+    // fam-i7yf: Geraet mit ersetzter, uncommitteter Generation — der
+    // Standard-Migrator scheitert an bereits vorhandenen Tabellen. drizzle
+    // verpackt den SQLite-Fehler: der Marker steht in `cause`, nicht in der
+    // obersten Message.
+    migrate.mockRejectedValueOnce(
+      new Error('Failed query: ALTER TABLE `recipe_publications` ADD `source_revision`', {
+        cause: new Error(
+          'SQLiteErrorException: Error code 1: duplicate column name: source_revision',
+        ),
+      }),
+    );
+    const recordedName = '20260826200344_worthless_celestials';
+    mockRawDatabase.getAllAsync.mockResolvedValueOnce([{ name: recordedName }]);
+    mockRawDatabase.execAsync.mockClear();
+    mockRawDatabase.runAsync.mockClear();
+
+    try {
+      await getDatabase();
+
+      const migrations: Record<string, string> = localMigrations.migrations;
+      const pendingNames = Object.keys(migrations)
+        .sort()
+        .filter((name) => name !== recordedName);
+      const statementCount = (name: string) =>
+        migrations[name]
+          .split('--> statement-breakpoint')
+          .map((statement) => statement.trim())
+          .filter((statement) => statement.length > 0).length;
+      const expectedStatements = pendingNames.reduce((sum, name) => sum + statementCount(name), 0);
+
+      // Nur Migrations-Statements zaehlen; Startup-PRAGMAs und das
+      // Journal-CREATE bleiben aussen vor. Migrationen enthalten eigene
+      // PRAGMAs (z. B. foreign_keys=OFF/ON), die mitgezaehlt werden muessen.
+      const allMigrationStatements = new Set(
+        Object.values(migrations).flatMap((source) =>
+          source
+            .split('--> statement-breakpoint')
+            .map((statement) => statement.trim())
+            .filter((statement) => statement.length > 0),
+        ),
+      );
+      const executedStatements = mockRawDatabase.execAsync.mock.calls
+        .map(([sql]) => sql as string)
+        .filter((sql) => allMigrationStatements.has(sql));
+      expect(executedStatements).toHaveLength(expectedStatements);
+
+      // Die bereits journalisierte Migration wurde nicht erneut angewendet:
+      // die Ausfuehrung beginnt mit dem ersten Statement der ersten
+      // ausstehenden Migration. (Statement-Texte duerfen sich ueber
+      // Migrationen hinweg wiederholen, deshalb zaehlt die Position.)
+      const firstPendingStatements = migrations['20260826200418_living_talon']
+        .split('--> statement-breakpoint')
+        .map((statement) => statement.trim())
+        .filter((statement) => statement.length > 0);
+      expect(executedStatements[0]).toBe(firstPendingStatements[0]);
+
+      // Journal-Markierung mit drizzles Schema: leerer Hash, created_at aus
+      // dem Ordnernamen (folderMillis), nur ausstehende Namen.
+      const journalInserts = mockRawDatabase.runAsync.mock.calls.filter(([sql]) =>
+        (sql as string).includes('__drizzle_migrations'),
+      );
+      expect(journalInserts).toHaveLength(pendingNames.length);
+      expect(journalInserts[0][1]).toEqual([
+        '',
+        Date.UTC(2026, 7, 26, 20, 4, 18),
+        '20260826200418_living_talon',
+        expect.any(String),
+      ]);
+      expect(journalInserts.every(([, params]) => (params as unknown[])[2] !== recordedName)).toBe(
+        true,
+      );
+    } finally {
+      await closeDatabaseForLifecycle().catch(() => undefined);
+      setActiveUserId(null);
+    }
+  });
+
+  it('bricht den toleranten Migrations-Nachlauf bei anderen Statement-Fehlern fatal ab', async () => {
+    await closeDatabaseForLifecycle();
+    setActiveUserId('tolerant-migration-fatal-user');
+    const { migrate } = jest.requireMock('drizzle-orm/expo-sqlite/migrator') as {
+      migrate: jest.Mock;
+    };
+    migrate.mockRejectedValueOnce(
+      new Error('Failed query: CREATE TABLE `private_meal_logs`', {
+        cause: new Error('SQLiteErrorException: table private_meal_logs already exists'),
+      }),
+    );
+    mockRawDatabase.getAllAsync.mockResolvedValueOnce([]);
+    mockRawDatabase.execAsync.mockImplementation(async (sql: string) => {
+      if (sql.startsWith('CREATE TABLE')) {
+        throw new Error('UNIQUE constraint failed: items.id');
+      }
+      return undefined;
+    });
+
+    try {
+      // 'UNIQUE constraint failed' ist kein tolerierbarer Zielzustand und
+      // muss unmaskiert durchschlagen (fam-i7yf).
+      await expect(getDatabase()).rejects.toThrow('UNIQUE constraint failed: items.id');
+    } finally {
+      mockRawDatabase.execAsync.mockImplementation(() => Promise.resolve(undefined));
       await closeDatabaseForLifecycle().catch(() => undefined);
       setActiveUserId(null);
     }

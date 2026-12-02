@@ -614,3 +614,80 @@ describe('subscribeHouseholdRealtime — bestätigte Remote-Aktualität', () => 
     await unsubscribe();
   });
 });
+
+describe('subscribeHouseholdRealtime — Gamification-Realtime-Hint', () => {
+  it('registriert Gamification-Realtime-Handler wenn gamificationHouseholdIds gesetzt', async () => {
+    const supabase = fakeSupabase();
+    const onReconnectResyncNeeded = jest.fn().mockResolvedValue(undefined);
+
+    const unsubscribe = subscribeHouseholdRealtime({
+      db: {} as never,
+      supabase: supabase.client,
+      householdIds: ['household-1'],
+      gamificationHouseholdIds: ['household-1'],
+      serverClock: serverClock(),
+      onReconnectResyncNeeded,
+    });
+
+    const registeredTables = supabase.created[0]?.registrations.map((r) => r.config.table) ?? [];
+    expect(registeredTables.some((t) => t.includes('gamification'))).toBe(true);
+
+    await unsubscribe();
+  });
+
+  it('registriert keine Gamification-Handler wenn gamificationHouseholdIds leer', async () => {
+    const supabase = fakeSupabase();
+    const onReconnectResyncNeeded = jest.fn().mockResolvedValue(undefined);
+
+    const unsubscribe = subscribeHouseholdRealtime({
+      db: {} as never,
+      supabase: supabase.client,
+      householdIds: ['household-1'],
+      gamificationHouseholdIds: [],
+      serverClock: serverClock(),
+      onReconnectResyncNeeded,
+    });
+
+    const registeredTables = supabase.created[0]?.registrations.map((r) => r.config.table) ?? [];
+    expect(registeredTables.some((t) => t.includes('gamification'))).toBe(false);
+
+    await unsubscribe();
+  });
+
+  it('loest onReconnectResyncNeeded bei Gamification-Payload mit Fehlern aus', async () => {
+    const db = createTestDatabase();
+    await applyLocalSchema(db);
+    const supabase = fakeSupabase();
+    const onReconnectResyncNeeded = jest.fn().mockResolvedValue(undefined);
+
+    const unsubscribe = subscribeHouseholdRealtime({
+      db,
+      supabase: supabase.client,
+      householdIds: ['household-1'],
+      gamificationHouseholdIds: ['household-1'],
+      serverClock: serverClock(),
+      onReconnectResyncNeeded,
+    });
+
+    const channel = supabase.created[0];
+    const gamificationReg = channel?.registrations.find((r) =>
+      r.config.table.includes('gamification'),
+    );
+    if (gamificationReg) {
+      gamificationReg.callback({
+        schema: 'public',
+        table: gamificationReg.config.table,
+        commit_timestamp: '2026-01-01T00:00:00.000Z',
+        eventType: 'UPDATE',
+        errors: ['payload_error'],
+        new: {},
+        old: {},
+      } as never);
+      await flushRealtimeWork();
+      expect(onReconnectResyncNeeded).toHaveBeenCalledTimes(1);
+    }
+
+    await unsubscribe();
+    db.close();
+  });
+});

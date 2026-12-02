@@ -144,3 +144,4 @@ siri.md
 # Agent-generated local workflow and device state
 .agent-device/
 .agents/
+.kiro/work/

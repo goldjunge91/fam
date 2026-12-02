@@ -34,28 +34,39 @@ Haushaltsstatus ändern kann. `TRANSFER` ist die Ausnahme: Dieses Event kann ohn
 `app_user_id` eintreffen und enthält die beteiligten IDs stattdessen in
 `transferred_from` und `transferred_to`.
 
-## Produktions- und Sandbox-Grenze
+## Produktions- und Test-Store-Parität
 
-Der hier beschriebene Endpoint ist ausschließlich für Production-Ereignisse.
-Reguläre Lifecycle-Events verändern den Haushaltsstatus nur mit
-`environment: "PRODUCTION"`. `SANDBOX`, ein fehlendes oder unbekanntes
-`environment` und Dashboard-Events vom Typ `TEST` werden quittiert, ohne eine
-Berechtigung zu verändern.
+Dieser Endpoint verarbeitet Production- und Sandbox-Ereignisse gleich.
+Reguläre Lifecycle-Events verändern den Haushaltsstatus mit
+`environment: "PRODUCTION"` und mit `environment: "SANDBOX"`. Ein fehlendes
+oder unbekanntes `environment` und Dashboard-Events vom Typ `TEST` werden
+quittiert, ohne eine Berechtigung zu verändern.
 
-RevenueCat führt Sandbox- und Production-Daten innerhalb eines Projekts. Für
-Sandbox-Tests wird deshalb ein isolierter Backend-Stack mit eigener
-Endpoint-URL, eigenen Secrets und eigener Datenbank verwendet. Der produktive
-Endpoint wird im RevenueCat-Dashboard nur für Production aktiviert. Sandbox-
-Ereignisse dürfen nicht zu Testzwecken an die produktive Datenbank gesendet
-werden.
+RevenueCat entscheidet über die Zugangsberechtigung. Sandbox Testing Access
+steuert, welche App User IDs Test-Berechtigungen erhalten. Die Anwendung
+besitzt keinen eigenen Sandbox-Filter. Was RevenueCat als aktiv meldet, gilt.
 
-`TRANSFER` besitzt laut RevenueCat ein optionales `environment`. Ein explizit
-nicht produktives oder unbekanntes Environment wird ignoriert. Bei
-`PRODUCTION` oder fehlendem Environment liest die Function den aktuellen
-Status aller eindeutigen `transferred_from`- und `transferred_to`-IDs über die
-RevenueCat REST API. Nur dort bestätigte, nicht als Sandbox markierte Käufe
-werden als aktiv projiziert. UUID-förmige IDs werden zusätzlich gegen wirklich
-vorhandene lokale Profile aufgelöst, bevor ein Datenbankzugriff erfolgt.
+`TRANSFER` besitzt laut RevenueCat ein optionales `environment`. Akzeptiert
+werden `PRODUCTION`, `SANDBOX` und ein fehlendes Environment. Andere explizite
+Werte werden ignoriert. Die Function liest dann den aktuellen Status aller
+eindeutigen `transferred_from`- und `transferred_to`-IDs über die RevenueCat
+REST API. UUID-förmige IDs werden zusätzlich gegen wirklich vorhandene lokale
+Profile aufgelöst, bevor ein Datenbankzugriff erfolgt.
+
+### Risiko und Kontrolle
+
+- Test-Store-Käufe sind kostenlos. Jeder mit dem öffentlichen `test_`-Key kann
+  sie ausführen.
+- Mit Parität gewähren sie echten KI-Zugang auf Produktion. Das gilt auch für
+  StoreKit-Sandbox-Käufe aus TestFlight.
+- Die Zugangskontrolle liegt bei RevenueCat Sandbox Testing Access
+  (Allowlist-Modus).
+- Die Kosten bleiben durch die KI-Kreditlimits pro Haushalt und die
+  Rate-Limits begrenzt.
+- Die Sperrung erfolgt über die RevenueCat-Allowlist oder die Rotation des
+  Test-Keys. Kein App-Release nötig.
+- Vor dem öffentlichen Release: Den Allowlist-Modus in RevenueCat prüfen und
+  auf bekannte Tester beschränken.
 
 ## Komplett neu aufsetzen
 
@@ -103,9 +114,10 @@ Die Reihenfolge für ein neues RevenueCat-/Supabase-Setup ist:
    Function-URL und dem HMAC-Secret einrichten. Die Details stehen in den
    folgenden Abschnitten.
 6. Mit dem Test Store einen erfolgreichen, abgebrochenen und fehlgeschlagenen
-   Kauf gegen den isolierten Sandbox-Backend-Stack durchspielen. Vor einem
-   Release zusätzlich mindestens einen Sandbox-Kauf über den echten Store
-   testen, ebenfalls ohne den produktiven Endpoint zu verwenden.
+   Kauf gegen das gehostete Backend durchspielen. Test-Store-Käufe wirken dort
+   produktiv (siehe „Produktions- und Test-Store-Parität"). Vor einem Release
+   zusätzlich mindestens einen Sandbox-Kauf über den echten Store testen und
+   den Allowlist-Modus von Sandbox Testing Access prüfen.
 
 ## Endpoint und Authentifizierung
 
@@ -168,8 +180,8 @@ Unter **Integrations → Webhooks → Add new configuration**:
 3. Das dabei angezeigte Signing-Secret als `REVENUECAT_WEBHOOK_SECRET` in
    Supabase hinterlegen. RevenueCat zeigt das Secret nur bei Erstellung oder
    Rotation an.
-4. Für diese Konfiguration ausschließlich Production aktivieren. Sandbox wird
-   nur an die isolierte Sandbox-Endpoint-Konfiguration gesendet.
+4. Production und Sandbox aktivieren. Beide Umgebungen gehen an denselben
+   Endpoint (Test-Store-Parität).
 5. Die Function auf die betroffene App beschränken, falls das Projekt mehrere
    Apps enthält.
 6. Mindestens diese Eventtypen aktivieren:
@@ -187,16 +199,17 @@ beruht auf HMAC. Der Header allein ersetzt die HMAC-Signatur nicht.
 
 ## Verarbeitete Events
 
-Nur bestätigte Production-Zustände dürfen die Projektion verändern.
+Nur bestätigte Zustände aus Production oder Sandbox dürfen die Projektion
+verändern.
 
 | Event | Wirkung |
 | --- | --- |
-| `INITIAL_PURCHASE` | Entitlement bei `environment: "PRODUCTION"` aktivieren |
-| `RENEWAL` | Production-Entitlement aktiv halten und Ablaufzeit aktualisieren |
-| `UNCANCELLATION` | Production-Entitlement wieder aktivieren |
-| `PRODUCT_CHANGE` | Production-Entitlement aktiv halten und Ablaufzeit aktualisieren |
-| `EXPIRATION` | Production-Entitlement deaktivieren |
-| `TRANSFER` | Alle beteiligten IDs über den aktuellen RevenueCat-Produktionsstatus abgleichen |
+| `INITIAL_PURCHASE` | Entitlement bei `environment: "PRODUCTION"` oder `"SANDBOX"` aktivieren |
+| `RENEWAL` | Entitlement aktiv halten und Ablaufzeit aktualisieren |
+| `UNCANCELLATION` | Entitlement wieder aktivieren |
+| `PRODUCT_CHANGE` | Entitlement aktiv halten und Ablaufzeit aktualisieren |
+| `EXPIRATION` | Entitlement deaktivieren |
+| `TRANSFER` | Alle beteiligten IDs über den aktuellen RevenueCat-Status abgleichen |
 | `CANCELLATION` | Wird quittiert, ändert den Zugriff nicht |
 | `BILLING_ISSUE` | Wird quittiert, ändert den Zugriff nicht |
 | `TEST` | Wird quittiert, ändert den Zugriff nicht |
@@ -233,9 +246,8 @@ Nach jedem Deployment:
 
 1. Im RevenueCat-Dashboard einen `TEST`-Webhook senden. Er prüft Transport und
    HMAC, muss `200` liefern und darf keine Projektion ändern.
-2. Sandbox-Lifecycle- und Transfer-Fälle ausschließlich am isolierten
-   Sandbox-Backend prüfen. Dort dürfen keine Daten der produktiven Datenbank
-   sichtbar oder veränderbar sein.
+2. Sandbox-Lifecycle- und Transfer-Fälle über einen Test-Store-Kauf am
+   produktiven Endpoint prüfen. Sie wirken dort wie echte Käufe (Parität).
 3. Einen produktiven Lifecycle- oder Transfer-Vorgang nur im freigegebenen
    Betriebsablauf prüfen. Ein tatsächlich neuer Zustand liefert `updated`
    größer null; Replay oder veraltete Zustände liefern `updated: 0`.
@@ -260,10 +272,11 @@ Transfer-Replay, veraltete Transfers und API-Fehler ab.
   der nicht produktive `test_`-Key liegen. `REVENUECAT_SECRET_API_KEY` und
   `REVENUECAT_WEBHOOK_SECRET` gehören ausschließlich in Server-Secrets. Beide
   dürfen nicht in Git oder `EXPO_PUBLIC_*`-Variablen auftauchen.
-- **Umgebung:** Der produktive Dashboard-Webhook empfängt nur Production.
-  Sandbox besitzt einen isolierten Endpoint und Backend-Stack. Ein fehlendes
-  Transfer-Environment ist nur zusammen mit dem bestätigten Produktionsstatus
-  aller beteiligten IDs sicher.
+- **Umgebung:** Der produktive Dashboard-Webhook empfängt Production und
+  Sandbox. Sandbox Testing Access in RevenueCat muss auf dem Allowlist-Modus
+  stehen und auf bekannte Tester beschränkt sein. StoreKit-Sandbox-Käufe aus
+  TestFlight gelten ebenfalls als aktiv. Ein fehlendes Transfer-Environment
+  ist nur zusammen mit dem bestätigten Status aller beteiligten IDs sicher.
 - **Identität:** In RevenueCat muss `app_user_id` für Lifecycle-Events die
   Supabase-User-UUID sein. Der Haushalt kommt nur aus
   `subscriber_attributes.household_id` und wird serverseitig gegen
@@ -305,11 +318,12 @@ git grep -nE 'sk_[A-Za-z0-9]{20,}|REVENUECAT_WEBHOOK_SECRET=[^$[:space:]]+|REVEN
 | `502 subscriber_status_lookup_failed` | RevenueCat API nicht erreichbar, geheimer API-Key ungültig oder Customer-Antwort ungültig |
 | `503 subscriber_status_unavailable` | `REVENUECAT_SECRET_API_KEY` ist nicht als Function-Secret gesetzt |
 | `500 update_failed` | Supabase-RPC, Membership-Prüfung oder Service-Role-Konfiguration fehlgeschlagen |
-| `200 {"ignored":"non_production"}` | Sandbox, unbekanntes oder unzulässig fehlendes Environment wurde sicher ignoriert |
+| `200 {"ignored":"non_production"}` | Fehlendes oder unbekanntes Environment wurde sicher ignoriert |
 | `200 {"updated":0}` | Event wurde bereits verarbeitet, war veraltet oder es gab keine tatsächliche Zustandsänderung |
 | Offerings laden, aber `ui_config` warnt | Separate RevenueCat-Remote-UI-/Workflow-Konfiguration; kein Beleg für einen Fehler beim Laden der Produkte oder beim Webhook |
 
 Referenzen: [RevenueCat Webhooks](https://www.revenuecat.com/docs/integrations/webhooks),
 [Eventtypen und Felder](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields),
-[Umgebungsstrategien](https://www.revenuecat.com/docs/guides/environment-strategies)
+[Umgebungsstrategien](https://www.revenuecat.com/docs/guides/environment-strategies),
+[Sandbox Testing Access](https://www.revenuecat.com/docs/projects/sandbox-access)
 und [Customer API v1](https://www.revenuecat.com/docs/api-v1/customers).

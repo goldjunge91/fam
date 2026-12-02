@@ -61,6 +61,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { registerActiveAccountResolver } from '@/lib/sync/active-account';
 import type { RealtimeRowEvent, RealtimeSubscribeState } from '@/lib/sync/realtime';
 import type { SyncRunResult } from '@/lib/sync/remote-sync-engine';
 import {
@@ -131,7 +132,6 @@ describe('triggerHouseholdSync — Query-Invalidierung (#115-Befund)', () => {
 
     // biome-ignore lint/suspicious/noExplicitAny: Test-Double, keine echte QueryClient-Instanz noetig
     await triggerHouseholdSync(['household-1'], false, queryClient as any);
-
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ['fridge_items', 'household-1'],
     });
@@ -683,6 +683,35 @@ describe('useRealtimeSync — App-Lifecycle', () => {
     });
     expect(mockSyncHousehold).toHaveBeenCalledTimes(1);
 
+    await unmount();
+  });
+
+  it('baut den Gamification-Channel nach einem normalen Sync neu', async () => {
+    let participation: { state: string; participation_revision: number } | null = null;
+    mockGetDatabase.mockResolvedValue({
+      getFirstAsync: async () => participation,
+    });
+    registerActiveAccountResolver(() => null);
+
+    const { unmount } = await renderHook(() => useRealtimeSync('household-1'), { wrapper });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSubscribeHouseholdRealtime).toHaveBeenCalledTimes(1);
+
+    participation = { state: 'enabled', participation_revision: 1 };
+    registerActiveAccountResolver(() => 'account-1');
+    await act(async () => {
+      await triggerHouseholdSync(['household-1']);
+      for (let step = 0; step < 8; step += 1) await Promise.resolve();
+    });
+
+    expect(mockSubscribeHouseholdRealtime).toHaveBeenCalledTimes(2);
+    expect(mockSubscribeHouseholdRealtime.mock.calls[1]?.[0]).toMatchObject({
+      gamificationHouseholdIds: ['household-1'],
+    });
+
+    registerActiveAccountResolver(() => null);
     await unmount();
   });
 });

@@ -378,4 +378,124 @@ describe('applyPatch', () => {
     ]);
     expect(await readDataVersion()).toBe('2026-08-01T00:00:00.000Z');
   });
+
+  it('wendet einen grossen Patch in kurzen Chunks an und setzt data_version erst am Ende', async () => {
+    const patchPath = join(dir, 'patch-chunked.db');
+    const patchDb = new DatabaseSync(patchPath);
+    seedPatchDb(patchDb, {
+      fromVersion: '2026-08-01T00:00:00.000Z',
+      toVersion: '2026-08-02T00:00:00.000Z',
+      upserts: [
+        { code: '1', name: 'Apfel Bio' },
+        { code: '3', name: 'Käse' },
+        { code: '4', name: 'Brot' },
+        { code: '5', name: 'Milch' },
+      ],
+      deletes: ['2'],
+    });
+    patchDb.close();
+
+    let transactionCount = 0;
+    const countingDb: TestDatabase = {
+      ...db,
+      withExclusiveTransactionAsync: (
+        task: (txn: SqlDatabase) => Promise<void>,
+        options?: { signal?: AbortSignal },
+      ) => {
+        transactionCount += 1;
+        return db.withExclusiveTransactionAsync(task, options);
+      },
+    };
+
+    const result = await applyPatch(countingDb, {
+      patchDbPath: patchPath,
+      expectedFromVersion: '2026-08-01T00:00:00.000Z',
+      expectedSchemaVersion: 2,
+      toVersion: '2026-08-02T00:00:00.000Z',
+      attachmentMode: 'sqlite',
+      chunkSize: 2,
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await readOffDumpProducts()).toEqual([
+      { code: '1', product_name: 'Apfel Bio' },
+      { code: '3', product_name: 'Käse' },
+      { code: '4', product_name: 'Brot' },
+      { code: '5', product_name: 'Milch' },
+    ]);
+    expect(await readDataVersion()).toBe('2026-08-02T00:00:00.000Z');
+    // 2 Upsert-Chunks + 1 Delete-Chunk + 1 Versionsmarke — niemals eine einzige
+    // lange Transaktion, die fam-v2.db ueber den ganzen Patch sperrt.
+    expect(transactionCount).toBe(4);
+  });
+
+  it('laesst bei Abbruch nach einem Chunk die alte data_version und setzt idempotent fort', async () => {
+    const patchPath = join(dir, 'patch-chunk-abort.db');
+    const patchDb = new DatabaseSync(patchPath);
+    seedPatchDb(patchDb, {
+      fromVersion: '2026-08-01T00:00:00.000Z',
+      toVersion: '2026-08-02T00:00:00.000Z',
+      upserts: [
+        { code: '3', name: 'Käse' },
+        { code: '4', name: 'Brot' },
+        { code: '5', name: 'Milch' },
+      ],
+    });
+    patchDb.close();
+
+    const controller = new AbortController();
+    let committedChunks = 0;
+    const abortingDb: TestDatabase = {
+      ...db,
+      withExclusiveTransactionAsync: (
+        task: (txn: SqlDatabase) => Promise<void>,
+        options?: { signal?: AbortSignal },
+      ) =>
+        db.withExclusiveTransactionAsync(async (txn) => {
+          await task(txn);
+          committedChunks += 1;
+          if (committedChunks === 1) controller.abort('suspended');
+        }, options),
+    };
+
+    await expect(
+      applyPatch(abortingDb, {
+        patchDbPath: patchPath,
+        expectedFromVersion: '2026-08-01T00:00:00.000Z',
+        expectedSchemaVersion: 2,
+        toVersion: '2026-08-02T00:00:00.000Z',
+        attachmentMode: 'sqlite',
+        chunkSize: 1,
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    // Chunk 1 ('3') ist committed, der Rest fehlt; die Versionsmarke bleibt alt
+    // und loest beim naechsten Check den Baseline-/Retry-Pfad aus.
+    expect(await readOffDumpProducts()).toEqual([
+      { code: '1', product_name: 'Apfel' },
+      { code: '2', product_name: 'Wein' },
+      { code: '3', product_name: 'Käse' },
+    ]);
+    expect(await readDataVersion()).toBe('2026-08-01T00:00:00.000Z');
+
+    // Erneuter Anlauf ohne Abbruch: Upserts sind idempotent, der Patch wird vollständig.
+    const retry = await applyPatch(db, {
+      patchDbPath: patchPath,
+      expectedFromVersion: '2026-08-01T00:00:00.000Z',
+      expectedSchemaVersion: 2,
+      toVersion: '2026-08-02T00:00:00.000Z',
+      attachmentMode: 'sqlite',
+      chunkSize: 1,
+    });
+    expect(retry).toEqual({ ok: true });
+    expect(await readOffDumpProducts()).toEqual([
+      { code: '1', product_name: 'Apfel' },
+      { code: '2', product_name: 'Wein' },
+      { code: '3', product_name: 'Käse' },
+      { code: '4', product_name: 'Brot' },
+      { code: '5', product_name: 'Milch' },
+    ]);
+    expect(await readDataVersion()).toBe('2026-08-02T00:00:00.000Z');
+  });
 });

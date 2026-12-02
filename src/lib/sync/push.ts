@@ -5,10 +5,12 @@ import {
   loadPendingOutboxEntries,
   recordOutboxOutcome,
 } from '@/lib/db/outbox';
+import { retryObsoleteHouseholdChallengeCancels } from '@/lib/db/outbox-retry';
 import type { Entity, OutboxEntry, SqlDatabase, SqlParam } from '@/lib/db/types';
 import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import { type CoalescedEntry, coalesce } from '@/lib/sync/coalesce';
+import { applyGamificationPush } from '@/lib/sync/gamification-push';
 import {
   applyInventoryMergeUndoPush,
   applyInventoryMovePush,
@@ -441,13 +443,18 @@ async function applyOnePush(
   signal?: AbortSignal,
 ): Promise<{ outcome: PushOutcome; stop: boolean }> {
   throwIfSyncAborted(signal);
+  if (entry.op === 'gamification_command' || entry.op === 'gamification_participation') {
+    return applyGamificationPush(db, supabase, entry, nowMs, currentAttempts, signal);
+  }
   if (entry.op === 'move') {
     return applyInventoryMovePush(db, supabase, entry, nowMs, currentAttempts, signal);
   }
   if (
     entry.op === 'adjust_quantity' ||
+    entry.op === 'delete_quantity' ||
     entry.op === 'correct_quantity' ||
-    entry.op === 'reverse_quantity'
+    entry.op === 'reverse_quantity' ||
+    entry.op === 'restore_quantity'
   ) {
     return applyInventoryQuantityPush(db, supabase, entry, nowMs, currentAttempts, signal);
   }
@@ -690,6 +697,18 @@ function fridgeItemIdsReferencedBy(push: CoalescedEntry): string[] {
       (itemId): itemId is string => typeof itemId === 'string',
     );
   }
+  // Gamification-Source-Commands referenzieren ihre Transfer-Items ueber die
+  // RPC-Argumente (args.p_inventory_item_ids) — die Evidence darf den Server
+  // erst nach den Items erreichen.
+  if (push.op === 'gamification_command') {
+    const args = push.payload.args;
+    if (args !== null && typeof args === 'object' && !Array.isArray(args)) {
+      const itemIds = (args as Record<string, unknown>).p_inventory_item_ids;
+      if (Array.isArray(itemIds)) {
+        return itemIds.filter((itemId): itemId is string => typeof itemId === 'string');
+      }
+    }
+  }
   return [];
 }
 
@@ -753,6 +772,7 @@ export async function pushOutbox(deps: {
   const nowMs = deps.now ? deps.now() : Date.now();
   const db = createAbortAwareDatabase(deps.db, deps.signal);
 
+  await retryObsoleteHouseholdChallengeCancels(db, nowMs, deps.signal);
   const pendingEntries = await loadPendingOutboxEntries(db);
   const blockedKeys = new Set<string>();
   const entries: OutboxEntry[] = [];
@@ -807,7 +827,7 @@ export async function pushOutbox(deps: {
     if (itemIds.some((itemId) => blockedItemIds.has(itemId))) continue;
 
     if (
-      push.entity === 'transactions' &&
+      (push.entity === 'transactions' || push.op === 'gamification_command') &&
       itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))
     ) {
       continue;

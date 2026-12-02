@@ -147,6 +147,7 @@ describe('AiModelTestScreen', () => {
         openrouter: 'z-ai/glm-5.3-flash',
         groq: 'qwen/qwen3.8-27b',
       },
+      aiModelOverrideEnabled: false,
     });
     jest.mocked(testAiModel).mockReset();
   });
@@ -181,6 +182,19 @@ describe('AiModelTestScreen', () => {
     });
     expect(await screen.findByText('Linsen-Kartoffel-Eintopf')).toBeOnTheScreen();
     expect(screen.getByText(/320 ms · 42 Tokens/u)).toBeOnTheScreen();
+  });
+
+  it('sends the selection to assistant and import only after explicit opt-in', async () => {
+    await render(<AiModelTestScreen />);
+    const user = userEvent.setup();
+
+    expect(useDevSettingsStore.getState().aiModelOverrideEnabled).toBe(false);
+
+    await user.press(screen.getByRole('radio', { name: 'An' }));
+    expect(useDevSettingsStore.getState().aiModelOverrideEnabled).toBe(true);
+
+    await user.press(screen.getByRole('radio', { name: 'Aus' }));
+    expect(useDevSettingsStore.getState().aiModelOverrideEnabled).toBe(false);
   });
 
   it('hides the screen when developer access is unavailable', async () => {

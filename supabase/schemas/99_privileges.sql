@@ -76,6 +76,15 @@ revoke all on public.shopping_category_preferences from anon;
 revoke all on public.shopping_category_feedback_events from anon, authenticated, service_role;
 grant insert on public.shopping_category_feedback_events to authenticated;
 grant select on public.shopping_category_feedback_events to service_role;
+revoke all on public.private_meal_logs from public, anon, authenticated, service_role;
+grant select on public.private_meal_logs to authenticated, service_role;
+revoke all on public.private_meal_log_operations from public, anon, authenticated, service_role;
+revoke execute on function public.save_private_meal_log(
+  uuid, uuid, text, timestamptz, date, bigint, date, jsonb
+) from public, anon;
+grant execute on function public.save_private_meal_log(
+  uuid, uuid, text, timestamptz, date, bigint, date, jsonb
+) to authenticated, service_role;
 grant delete, insert, select, update on public.food_entries to anon, authenticated, service_role;
 grant delete, insert, select, update on public.weight_entries to anon, authenticated, service_role;
 grant delete, insert, select, update on public.user_goals to anon, authenticated, service_role;
@@ -86,7 +95,22 @@ grant delete, insert, select, update on public.recipe_steps to anon, authenticat
 grant delete, insert, select, update on public.recipe_step_images to anon, authenticated, service_role;
 grant delete, insert, select, update on public.recipe_step_ingredients to anon, authenticated, service_role;
 grant delete, insert, select, update on public.meal_plans to anon, authenticated, service_role;
+-- Der Completion-Zustand und seine ID sind ausschliesslich ueber den
+-- serverautoritatieven Command schreibbar. Normale Plan-Edits bleiben moeglich.
+revoke insert, update on public.meal_plans from authenticated;
+grant insert (id, household_id, name, week_start_date, created_by, created_at, deleted_at)
+  on public.meal_plans to authenticated;
+grant update (name, deleted_at) on public.meal_plans to authenticated;
 grant delete, insert, select, update on public.meal_plan_entries to anon, authenticated, service_role;
+
+revoke all on public.meal_plan_completion_operations
+  from public, anon, authenticated, service_role;
+revoke execute on function public.set_meal_plan_completion(
+  uuid, uuid, uuid, date, text, timestamptz
+) from public, anon;
+grant execute on function public.set_meal_plan_completion(
+  uuid, uuid, uuid, date, text, timestamptz
+) to authenticated, service_role;
 grant delete, insert, select, update on public.recipe_templates to anon, authenticated, service_role;
 grant delete, insert, select, update on public.recipe_template_components to anon, authenticated, service_role;
 grant delete, insert, select, update on public.recipe_template_items to anon, authenticated, service_role;
@@ -227,6 +251,34 @@ grant execute on function public.adjust_fridge_item_quantity(
   uuid, uuid, uuid, uuid, bigint, timestamptz
 ) to authenticated, service_role;
 
+revoke execute on function public.consume_fridge_item_quantity(
+  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz, date
+) from public, anon;
+grant execute on function public.consume_fridge_item_quantity(
+  uuid, uuid, uuid, uuid, uuid, bigint, timestamptz, date
+) to authenticated, service_role;
+
+revoke execute on function public.delete_fridge_item_quantity(
+  uuid, uuid, uuid, uuid, timestamptz
+) from public, anon;
+grant execute on function public.delete_fridge_item_quantity(
+  uuid, uuid, uuid, uuid, timestamptz
+) to authenticated, service_role;
+
+revoke execute on function public.reverse_inventory_consume_transaction(
+  uuid, uuid, uuid, uuid, uuid, uuid, timestamptz
+) from public, anon;
+grant execute on function public.reverse_inventory_consume_transaction(
+  uuid, uuid, uuid, uuid, uuid, uuid, timestamptz
+) to authenticated, service_role;
+
+revoke execute on function public.restore_inventory_consume_transaction(
+  uuid, uuid, uuid, uuid, uuid, uuid, timestamptz
+) from public, anon;
+grant execute on function public.restore_inventory_consume_transaction(
+  uuid, uuid, uuid, uuid, uuid, uuid, timestamptz
+) to authenticated, service_role;
+
 revoke execute on function public.correct_fridge_item_quantity(
   uuid, uuid, uuid, uuid, bigint, bigint, timestamptz
 ) from public, anon;
@@ -349,3 +401,68 @@ grant execute on function public.get_ai_household_food_rule_snapshot(uuid, uuid)
 -- Rechtevergabe kein Ort fuer Implizites.
 revoke execute on function public.household_member_profiles(uuid) from public, anon;
 grant execute on function public.household_member_profiles(uuid) to authenticated;
+
+-- --------------------------------------------------------- Gamification
+-- fam-huka owns only general definitions, Safe-Pull views, RLS, and minimum
+-- client privileges. Other Gamification tables are granted by their owners.
+revoke all on
+  public.gamification_source_definitions,
+  public.gamification_xp_rules,
+  public.gamification_achievement_definitions,
+  public.gamification_private_challenge_definitions,
+  public.gamification_household_challenge_definitions
+from public, anon, authenticated, service_role;
+
+-- Server seed and controlled definition publication may insert new versions.
+-- No role receives UPDATE or DELETE because definitions are immutable.
+grant select, insert on
+  public.gamification_source_definitions,
+  public.gamification_xp_rules,
+  public.gamification_achievement_definitions,
+  public.gamification_private_challenge_definitions,
+  public.gamification_household_challenge_definitions
+to service_role;
+
+-- Authenticated clients read only the columns required by the general pulls.
+-- Security-invoker views require these base-column grants while RLS still
+-- applies. Audit timestamps remain unavailable to clients.
+grant select (
+  id, source_type, scope_type, version, completion_id_kind,
+  effective_at, sync_revision
+) on public.gamification_source_definitions to authenticated;
+grant select (
+  id, rule_id, rule_version, awarded_xp, allowed_source_types,
+  effective_at, sync_revision
+) on public.gamification_xp_rules to authenticated;
+grant select (
+  id, definition_id, definition_version, threshold, unit,
+  allowed_source_types, effective_at, sync_revision
+) on public.gamification_achievement_definitions to authenticated;
+grant select (
+  id, definition_id, definition_version, allowed_source_types, target,
+  unit, start_at, end_at, timezone_basis, rule_payload,
+  effective_at, sync_revision
+) on public.gamification_private_challenge_definitions to authenticated;
+grant select (
+  id, definition_id, definition_version, allowed_source_types, target,
+  unit, start_at, end_at, timezone_basis, rule_payload,
+  effective_at, sync_revision
+) on public.gamification_household_challenge_definitions to authenticated;
+
+revoke all on
+  public.gamification_source_definitions_v,
+  public.gamification_xp_rules_v,
+  public.gamification_achievement_definitions_v,
+  public.gamification_private_challenge_definitions_v,
+  public.gamification_household_challenge_definitions_v
+from public, anon, authenticated, service_role;
+grant select on
+  public.gamification_source_definitions_v,
+  public.gamification_xp_rules_v,
+  public.gamification_achievement_definitions_v,
+  public.gamification_private_challenge_definitions_v,
+  public.gamification_household_challenge_definitions_v
+to authenticated, service_role;
+
+revoke execute on function private.prevent_gamification_definition_mutation()
+from public, anon, authenticated, service_role;

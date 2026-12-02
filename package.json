@@ -174,7 +174,7 @@
     "test:functions": "deno task --config supabase/functions/deno.json test",
     "db:diff": "bun scripts/db-diff.ts",
     "db:dec": "supabase db schema declarative sync",
-    "db:local:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:local:generate": "bun scripts/db-local-generate.ts",
     "db:reset": "supabase db reset",
     "db:advisors": "supabase db advisors --local --type security && supabase db advisors --local --type performance",
     "db:types": "bash scripts/db-types.sh",

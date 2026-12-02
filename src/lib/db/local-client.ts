@@ -21,7 +21,9 @@ import {
   type SqlStatementDriver,
   serializeDatabase,
 } from '@/lib/db/serialize';
+import type { SqlDatabase } from '@/lib/db/types';
 import { resetOffDumpAttachment } from '@/lib/off-dump/off-dump-state';
+import { registerActiveAccountResolver } from '@/lib/sync/active-account';
 import { measureOperation } from '@/lib/telemetry';
 import localMigrations from '../../../drizzle/local/migrations';
 import { debugLog, debugWarn } from '../observability/debug-log';
@@ -190,21 +192,138 @@ async function ensureForeignKeys(db: SerializedSqlDatabase): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON');
 }
 
+/**
+ * Eine bereits vorhandene Tabelle oder Spalte (ersetzte, uncommittete
+ * Migration-Generation auf einem Geraet, fam-i7yf) ist der Zielzustand des
+ * jeweiligen Statements und kein Fehler. Alles andere bleibt ein Fehler.
+ */
+function isAlreadyExistingSchemaError(error: unknown): boolean {
+  return errorMessages(error).some(
+    (message) => message.includes('already exists') || message.includes('duplicate column name'),
+  );
+}
+
+/**
+ * Sammelt die Messages der gesamten Cause-Kette. drizzle verpackt den
+ * nativen SQLite-Fehler in einer `DrizzleQueryError` ("Failed query: …"),
+ * der eigentliche Grund steht erst in `error.cause`.
+ */
+function errorMessages(error: unknown): string[] {
+  const messages: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current != null; depth += 1) {
+    messages.push(errorMessage(current));
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return messages;
+}
+
+/**
+ * Gleiche Semantik wie drizzles `formatToMillis`: die ersten 14 Zeichen des
+ * Migrationsnamens (YYYYMMDDHHMMSS) als UTC-Zeitstempel, damit die
+ * Journal-Eintraege des Fallbacks exakt wie die des Standard-Migrators
+ * aussehen.
+ */
+function folderMillis(name: string): number {
+  const year = Number.parseInt(name.slice(0, 4), 10);
+  const month = Number.parseInt(name.slice(4, 6), 10) - 1;
+  const day = Number.parseInt(name.slice(6, 8), 10);
+  const hour = Number.parseInt(name.slice(8, 10), 10);
+  const minute = Number.parseInt(name.slice(10, 12), 10);
+  const second = Number.parseInt(name.slice(12, 14), 10);
+  return Date.UTC(year, month, day, hour, minute, second);
+}
+
+/**
+ * Liest die bereits im Journal vermerkten Migrationsnamen. Fehlt die
+ * Journal-Tabelle (der Standard-Migrator lief nie bis zur ersten
+ * Markierung), gilt jede lokale Migration als ausstehend.
+ */
+async function readRecordedMigrationNames(db: SqlDatabase): Promise<Set<string>> {
+  try {
+    const rows = await db.getAllAsync<{ name: string | null }>(
+      'SELECT "name" FROM "__drizzle_migrations"',
+    );
+    return new Set(rows.map((row) => row.name).filter((name): name is string => name !== null));
+  } catch (error) {
+    if (errorMessages(error).some((message) => message.includes('no such table'))) {
+      return new Set();
+    }
+    throw error;
+  }
+}
+
+/**
+ * Wendet ausstehende Migrationen statementweise an und ueberspringt
+ * Statements, deren Zielzustand (Tabelle/Spalte/Index) bereits vorhanden
+ * ist. Bereits journalisierte Migrationen werden vorab herausgefiltert —
+ * dieselbe Auswahl wie drizzles `getMigrationsToRun`.
+ */
+async function applyMigrationsTolerantly(
+  db: SqlDatabase,
+  migrations: Record<string, string>,
+): Promise<string[]> {
+  const recorded = await readRecordedMigrationNames(db);
+  const pending = Object.entries(migrations)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .filter(([name]) => !recorded.has(name));
+  const applied: string[] = [];
+  for (const [name, source] of pending) {
+    for (const statement of source.split('--> statement-breakpoint')) {
+      const trimmed = statement.trim();
+      if (trimmed.length === 0) continue;
+      try {
+        await db.execAsync(trimmed);
+      } catch (error) {
+        if (!isAlreadyExistingSchemaError(error)) throw error;
+      }
+    }
+    applied.push(name);
+  }
+  return applied;
+}
+
+/**
+ * Markiert Migrationen mit demselben Journal-Schema wie der
+ * Standard-Migrator (leerer Hash, `created_at` aus dem Ordnernamen).
+ */
+async function markMigrationsApplied(db: SqlDatabase, names: readonly string[]): Promise<void> {
+  await db.execAsync(
+    'CREATE TABLE IF NOT EXISTS "__drizzle_migrations" ("id" INTEGER PRIMARY KEY, "hash" text NOT NULL, "created_at" numeric, "name" text, "applied_at" TEXT)',
+  );
+  for (const name of names) {
+    await db.runAsync(
+      'insert into "__drizzle_migrations" ("hash", "created_at", "name", "applied_at") values (?, ?, ?, ?)',
+      ['', folderMillis(name), name, new Date().toISOString()],
+    );
+  }
+}
+
 async function runLocalDrizzleMigrations(
   raw: import('expo-sqlite').SQLiteDatabase,
   db: SerializedSqlDatabase,
 ): Promise<void> {
-  await db.withWriterLeaseAsync('db.migrations', async ({ markConnectionCleanupUnresolved }) => {
-    try {
-      await migrateExpoDatabase(createExpoDrizzleDatabase(raw), localMigrations);
-    } catch (error) {
-      // Drizzle runs its own synchronous BEGIN/ROLLBACK against the raw
-      // handle. Any migration rejection may therefore leave that handle in
-      // an unresolved transaction if its internal ROLLBACK also failed.
-      markConnectionCleanupUnresolved(error);
-      throw error;
-    }
-  });
+  await db.withWriterLeaseAsync(
+    'db.migrations',
+    async ({ db: leaseDb, markConnectionCleanupUnresolved }) => {
+      try {
+        await migrateExpoDatabase(createExpoDrizzleDatabase(raw), localMigrations);
+      } catch (error) {
+        // Geraete mit einer ersetzten, uncommitteten Generation (fam-i7yf):
+        // der Migrator filtert nur ueber Ordnernamen und scheitert sonst an
+        // bereits vorhandenen Tabellen. Statementweise toleranter Nachlauf
+        // migriert den Rest datenerhaltend durch — andere Fehler bleiben
+        // fatal. Alle Statements laufen ueber die Lease-Scope: der aeussere
+        // Port wuerde sich hinter der eigenen Lease einreihen und blockieren.
+        if (!isAlreadyExistingSchemaError(error)) {
+          markConnectionCleanupUnresolved(error);
+          throw error;
+        }
+        const applied = await applyMigrationsTolerantly(leaseDb, localMigrations.migrations);
+        await markMigrationsApplied(leaseDb, applied);
+      }
+    },
+  );
 }
 
 let rawDatabase: import('expo-sqlite').SQLiteDatabase | null = null;
@@ -253,6 +372,9 @@ async function runStartupStep(
 
 /** Der zuletzt gemeldete angemeldete Nutzer. `null` = noch unbekannt oder abgemeldet. */
 let activeUserId: string | null = null;
+// Der Sync-Pfad liest die Account-ID ohne statischen Import dieses Moduls
+// (native/ESM-Kette, siehe src/lib/sync/active-account.ts).
+registerActiveAccountResolver(() => activeUserId);
 /** Für welche Nutzer-Id die geöffnete Datei bereits geprüft wurde. */
 let checkedUserId: string | null = null;
 
@@ -341,12 +463,29 @@ function setDatabaseHandleCleanup(
   if (state) pending.state = state;
 }
 
+/** expo-sqlite meldet einen bereits geschlossenen Handle so. */
+function isClosedResourceError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (((error as { code?: unknown }).code as string) === 'ERR_ACCESS_CLOSED_RESOURCE' ||
+      errorMessage(error).includes('closed resource'))
+  );
+}
+
 async function closeRegisteredDatabaseHandle(
   raw: import('expo-sqlite').SQLiteDatabase,
 ): Promise<void> {
   const pending = pendingDatabaseCleanups.get(raw);
   if (!pending) {
-    await raw.closeAsync();
+    try {
+      await raw.closeAsync();
+    } catch (error) {
+      // Bereits geschlossen ist der Zielzustand: ein Handle, das ueber
+      // recoverAfterCleanupFailure und die Deregistrierung doppelt geschlossen
+      // wird, darf die eigentliche Ursache nicht verdecken (fam-i7yf).
+      if (!isClosedResourceError(error)) throw error;
+    }
     return;
   }
 
@@ -569,9 +708,12 @@ async function open(
     try {
       await closeRegisteredDatabaseHandle(openedDatabase);
     } catch (closeError) {
-      throw new Error('Die fehlgeschlagene Datenbanköffnung konnte nicht geschlossen werden.', {
-        cause: closeError,
-      });
+      // Die Bereinigung nach einem Init-Fehler darf die eigentliche Ursache
+      // nie ersetzen (fam-i7yf: der Init-Fehler ist die meldbare Ursache).
+      debugWarn(
+        '[db] Bereinigung nach fehlgeschlagener Initialisierung fehlgeschlagen:',
+        closeError,
+      );
     }
     throw error;
   }

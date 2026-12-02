@@ -1,17 +1,22 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Txt } from '@/constants/ui';
-import { celebrate } from '@/features/gamification/celebration';
-import { recordActivity } from '@/features/gamification/streak';
+import { useSession } from '@/features/auth/session-provider';
+import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
 import { usePremium } from '@/features/premium/premium-provider';
 import { toCookingRecipeDetail, useCatalogRecipe } from '../catalog/use-recipe-catalog';
 import { CookingModeFinished } from '../components/cooking-mode/cooking-mode-finished';
 import { CookingModePlusFlow } from '../components/cooking-mode/cooking-mode-plus-flow';
 import { CookingModeShell } from '../components/cooking-mode/cooking-mode-shell';
 import { FreeCookingMode } from '../components/cooking-mode/free-cooking-mode';
+import {
+  type CookingSessionDomain,
+  type CookingSessionRecord,
+  createCookingSessionDomain,
+} from '../domain/cooking-session';
 import { flattenRecipeItems } from '../domain/ingredient-mentions';
 import {
   replaceIngredientInText,
@@ -73,14 +78,24 @@ export function CookingModeScreen() {
   const isCatalog = !id && Boolean(slug);
   const isLoading = isCatalog ? catalogQuery.isLoading : recipeQuery.isLoading;
   const { hasPlus } = usePremium();
+  const { session } = useSession();
+  const activeHousehold = useOptionalActiveHousehold();
+  const accountId = session?.user.id ?? null;
+  const householdId = activeHousehold?.activeHouseholdId ?? data?.recipe.household_id ?? null;
+  const recipeId = data?.recipe.id ?? null;
+  const cookingSessionDomain = useMemo<CookingSessionDomain | null>(
+    () => (accountId ? createCookingSessionDomain({ accountId }) : null),
+    [accountId],
+  );
   const [finished, setFinished] = useState(false);
   const [lastPlusStepIndex, setLastPlusStepIndex] = useState(0);
+  const [cookingSession, setCookingSession] = useState<CookingSessionRecord | null>(null);
   const [handsFreeChoice, setHandsFreeChoice] = useState<{
     key: string;
     enabled: boolean;
   } | null>(null);
   const handsFreePromptedRef = useRef<string | null>(null);
-  const completedRecipeIdRef = useRef<string | null>(null);
+  const finishingRef = useRef(false);
   const handsFreePromptKey =
     data && data.steps.length > 0
       ? `${isCatalog ? 'catalog' : 'recipe'}:${isCatalog ? (slug ?? data.recipe.id) : data.recipe.id}`
@@ -129,19 +144,78 @@ export function CookingModeScreen() {
   }, [handsFreePromptKey, hasPlus]);
 
   useEffect(() => {
-    const recipeId = data?.recipe.id;
-    if (!finished || !recipeId || completedRecipeIdRef.current === recipeId) return;
+    if (!hasPlus || !cookingSessionDomain || !householdId || !recipeId) return;
 
-    completedRecipeIdRef.current = recipeId;
-    const result = recordActivity();
-    if (result.milestone) {
-      try {
-        celebrate(`🔥 ${result.count} Tage Streak!`);
-      } catch {
-        // Optionale Celebration darf den erfolgreichen Kochabschluss nicht blockieren.
-      }
+    let cancelled = false;
+    void cookingSessionDomain
+      .startSession({ householdId, recipeId })
+      .then((record) => {
+        if (!cancelled) setCookingSession(record);
+      })
+      .catch(() => {
+        // Der Kochmodus bleibt sichtbar. Ohne dauerhafte Session gibt es keinen Abschluss.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cookingSessionDomain, hasPlus, householdId, recipeId]);
+
+  const ensureCookingSession = useCallback(async (): Promise<CookingSessionRecord | null> => {
+    if (!cookingSessionDomain || !recipeId || !householdId) return null;
+    if (cookingSession?.recipeId === recipeId && cookingSession.householdId === householdId) {
+      return cookingSession;
     }
-  }, [data?.recipe.id, finished]);
+
+    const started = await cookingSessionDomain.startSession({ householdId, recipeId });
+    setCookingSession(started);
+    return started;
+  }, [cookingSession, cookingSessionDomain, householdId, recipeId]);
+
+  const finishCookingSession = useCallback(
+    async (stepIndex?: number) => {
+      if (finishingRef.current) return;
+      finishingRef.current = true;
+
+      try {
+        if (stepIndex !== undefined) setLastPlusStepIndex(stepIndex);
+        setHandsFreeChoice((current) =>
+          current?.key === handsFreePromptKey ? { ...current, enabled: false } : current,
+        );
+        const session = await ensureCookingSession();
+        if (!session || !cookingSessionDomain) return;
+
+        const completed =
+          session.state === 'reopened'
+            ? await cookingSessionDomain.recompleteSession({ sessionId: session.sessionId })
+            : await cookingSessionDomain.completeSession({ sessionId: session.sessionId });
+        setCookingSession(completed);
+        setFinished(true);
+      } catch {
+        // Ohne persistierte Evidence bleibt der Finished Screen geschlossen.
+      } finally {
+        finishingRef.current = false;
+      }
+    },
+    [cookingSessionDomain, ensureCookingSession, handsFreePromptKey],
+  );
+
+  const reopenCookingSession = useCallback(async () => {
+    if (!cookingSessionDomain || !cookingSession?.completionEvidence) {
+      setFinished(false);
+      return;
+    }
+
+    try {
+      const reopened = await cookingSessionDomain.reopenSession({
+        sessionId: cookingSession.sessionId,
+      });
+      setCookingSession(reopened);
+      setFinished(false);
+    } catch {
+      // Ein fehlender Reopen-Command darf den bestätigten Abschluss nicht löschen.
+    }
+  }, [cookingSession, cookingSessionDomain]);
 
   if (isLoading || !data) return <CookingModeLoading />;
   if (!hasPlus) return <FreeCookingMode data={data} temporarySwap={temporarySwap} />;
@@ -149,7 +223,7 @@ export function CookingModeScreen() {
     return (
       <CookingModeFinished
         recipe={data.recipe}
-        onBack={() => setFinished(false)}
+        onBack={reopenCookingSession}
         isCatalog={isCatalog}
       />
     );
@@ -169,13 +243,7 @@ export function CookingModeScreen() {
         catalogStepImages={catalogData?.stepImages}
         initialStepIndex={lastPlusStepIndex}
         handsFreeEnabled={handsFreeEnabled}
-        onFinish={(stepIndex) => {
-          if (stepIndex !== undefined) setLastPlusStepIndex(stepIndex);
-          setHandsFreeChoice((current) =>
-            current?.key === handsFreePromptKey ? { ...current, enabled: false } : current,
-          );
-          setFinished(true);
-        }}
+        onFinish={finishCookingSession}
       />
     </CookingModeShell>
   );

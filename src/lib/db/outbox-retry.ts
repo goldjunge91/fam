@@ -72,3 +72,55 @@ export async function retryFailedOutboxEntries(
 
   return result.changes;
 }
+
+/** Makes the obsolete, already rejected cancel command due after its server handler became a no-op. */
+export async function retryObsoleteHouseholdChallengeCancels(
+  db: SqlDatabase,
+  nowMs = Date.now(),
+  signal?: AbortSignal,
+): Promise<number> {
+  throwIfSyncAborted(signal);
+  const entries = await db.getAllAsync<{
+    id: number;
+    entity_id: string;
+    payload: string;
+  }>(
+    `select id, entity_id, payload
+       from outbox
+      where entity = 'gamification_household_challenge_instances'
+        and op = 'gamification_command'
+        and attempts >= ?
+        and last_error like '%gamification_challenge_invalid_transition%'`,
+    [MAX_ATTEMPTS],
+  );
+  throwIfSyncAborted(signal);
+
+  let changes = 0;
+  for (const entry of entries) {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(entry.payload);
+    } catch {
+      continue;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) continue;
+    const envelope = payload as Record<string, unknown>;
+    const args = envelope.args;
+    if (envelope.rpc !== 'apply_gamification_command' || !args || typeof args !== 'object')
+      continue;
+    const command = (args as Record<string, unknown>).p_command;
+    if (!command || typeof command !== 'object' || Array.isArray(command)) continue;
+    const fields = command as Record<string, unknown>;
+    if (fields.kind !== 'household_challenge.cancel' || fields.instanceId !== entry.entity_id)
+      continue;
+
+    throwIfSyncAborted(signal);
+    const result = await db.runAsync(
+      'update outbox set attempts = 0, next_attempt_at = ? where id = ? and attempts >= ?',
+      [nowMs, entry.id, MAX_ATTEMPTS],
+    );
+    changes += result.changes;
+    throwIfSyncAborted(signal);
+  }
+  return changes;
+}

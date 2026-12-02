@@ -61,6 +61,8 @@ describe('lokale Inventory-Move-Mutation', () => {
       reason: null,
       previous_expiry_date: null,
       notes: null,
+      consume_action: null,
+      consume_operation_id: null,
       undone: false,
       created_at: payload.created_at,
     });
@@ -161,6 +163,8 @@ describe('lokale Inventory-Move-Mutation', () => {
       reason: null,
       previous_expiry_date: null,
       notes: null,
+      consume_action: null,
+      consume_operation_id: null,
       undone: false,
       created_at: payload.created_at,
     };

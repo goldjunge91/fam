@@ -9,8 +9,10 @@ import type { OutboxOp, SqlDatabase } from './types';
 /** Mengenoperationen auf `fridge_items` — koennen serverseitig dauerhaft abgelehnt werden (siehe push.ts). */
 const QUANTITY_OPS: readonly OutboxOp[] = [
   'adjust_quantity',
+  'delete_quantity',
   'correct_quantity',
   'reverse_quantity',
+  'restore_quantity',
   'move',
 ];
 

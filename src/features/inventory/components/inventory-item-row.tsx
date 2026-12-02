@@ -9,7 +9,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { Press, Txt } from '@/constants/ui';
 import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
 
-import type { ExpiryBucket } from '../expiry';
+import { EXPIRY_BAR_TONE } from '../expiry';
 import { groupInventoryItems, type InventoryItemGroup } from '../grouped-items';
 import type { LocalInventoryItem } from '../use-inventory-items';
 
@@ -53,17 +53,6 @@ const styles = StyleSheet.create((theme) => ({
 
 // MHD-Ampel als linker Streifen an der Zeile — Farbe kommt aus dem Theme,
 // damit sie mit dem Rest der Statusfarben (Badge, Dark Mode) mitzieht.
-const EXPIRY_LEFT_BORDER_KEY: Record<
-  ExpiryBucket,
-  'danger' | 'warning' | 'success' | 'transparent'
-> = {
-  expired: 'danger',
-  critical: 'danger',
-  soon: 'warning',
-  ok: 'success',
-  none: 'transparent',
-};
-
 interface InventoryItemRowProps {
   item: LocalInventoryItem | InventoryItemGroup;
   onPress: () => void;
@@ -84,7 +73,7 @@ export const InventoryItemRow = memo(function InventoryItemRow({
   const { colors } = useTheme();
   const group = toGroup(item);
   const expiry = group.expiry;
-  const borderColorKey = EXPIRY_LEFT_BORDER_KEY[expiry.bucket];
+  const borderColorKey = EXPIRY_BAR_TONE[expiry.bucket];
   const borderColor =
     borderColorKey === 'transparent'
       ? 'transparent'

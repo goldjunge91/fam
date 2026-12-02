@@ -14,6 +14,9 @@ jest.mock('@/lib/sync/push', () => ({
 jest.mock('@/lib/sync/pull', () => ({
   pullHousehold: (...args: unknown[]) => mockPullHousehold(...args),
 }));
+jest.mock('@/lib/sync/gamification-reconcile', () => ({
+  reconcileGamificationProvisional: jest.fn().mockResolvedValue(undefined),
+}));
 
 const db = {} as SqlDatabase;
 const supabase = {} as TypedSupabaseClient;

@@ -1174,9 +1174,12 @@ describe('pullHousehold – lokale Wins und Reconciliation', () => {
 
     const pull = responseQuery({ data: [], error: null });
     const reconcile = responseQuery({ data: [{ id: 'keep-household' }], error: null });
+    // R2: Verwaiste Haushalte loesen eine Lesbarkeitspruefung der Contributions
+    // aus. Leere Antwort = Server-Loeschung, der Purge laeuft (hier no-op).
+    const contributionsCheck = responseQuery({ data: [], error: null });
     await pullHousehold({
       db,
-      supabase: fakeSupabase([pull, reconcile]).client,
+      supabase: fakeSupabase([pull, reconcile, contributionsCheck]).client,
       householdIds: [],
       clockCeilingMs: 10_000,
       entities: ['households'],
@@ -1184,6 +1187,9 @@ describe('pullHousehold – lokale Wins und Reconciliation', () => {
 
     expect(await db.getAllAsync<{ id: string }>('select id from households')).toEqual([
       { id: 'keep-household' },
+    ]);
+    expect(contributionsCheck.call.inFilters).toEqual([
+      { column: 'household_id', values: ['orphan-household'] },
     ]);
   });
 });

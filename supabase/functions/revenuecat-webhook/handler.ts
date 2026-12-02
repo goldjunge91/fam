@@ -85,7 +85,6 @@ type Dependencies = {
   ) => Promise<UpdateResult>;
   readSubscriberStatus?: (appUserId: string) => Promise<RevenueCatSubscriberStatus>;
   resolveLocalProfiles?: (subscriberIds: string[]) => Promise<LocalProfileMappings>;
-  allowSandbox?: boolean;
   now?: () => Date;
   signatureToleranceSeconds?: number;
 };
@@ -233,7 +232,6 @@ export function createRevenueCatWebhookHandler({
   applyEntitlementEvent,
   readSubscriberStatus,
   resolveLocalProfiles,
-  allowSandbox = false,
   now = () => new Date(),
   signatureToleranceSeconds = DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
 }: Dependencies) {
@@ -274,10 +272,12 @@ export function createRevenueCatWebhookHandler({
     }
 
     if (isRevenueCatTransferEvent(event)) {
+      // Sandbox gilt wie Production (Test-Store-Paritaet). Fehlendes Environment
+      // bleibt beim REST-Nachweis zulaessig, unbekannte Werte werden ignoriert.
       if (
         event.environment != null &&
         event.environment !== 'PRODUCTION' &&
-        !(allowSandbox && event.environment === 'SANDBOX')
+        event.environment !== 'SANDBOX'
       ) {
         return json({ ignored: 'non_production' });
       }
@@ -373,10 +373,9 @@ export function createRevenueCatWebhookHandler({
       return json({ ignored: event.type });
     }
 
-    if (
-      event.environment !== 'PRODUCTION' &&
-      !(allowSandbox && event.environment === 'SANDBOX')
-    ) {
+    // Sandbox gilt wie Production (Test-Store-Paritaet). Fehlende oder
+    // unbekannte Environments bleiben fail-closed ignoriert.
+    if (event.environment !== 'PRODUCTION' && event.environment !== 'SANDBOX') {
       return json({ ignored: 'non_production' });
     }
 
