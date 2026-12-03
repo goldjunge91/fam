@@ -25,6 +25,7 @@ const mockDebugLog = jest.mocked(debugLog);
 const mockReportError = jest.mocked(reportError);
 const mockMapRegionalAvailabilityRows = jest.mocked(mapRegionalAvailabilityRows);
 const mockWriteBrochureDump = jest.mocked(writeBrochureDump);
+const mockInvoke = jest.fn();
 const mockRpc = jest.fn();
 const mockChannel = {
   on: jest.fn(),
@@ -78,6 +79,7 @@ beforeEach(() => {
   mockEq.mockResolvedValue({ data: [], error: null });
   mockGetSupabase.mockReset();
   mockGetSupabase.mockReturnValue({
+    functions: { invoke: mockInvoke },
     rpc: mockRpc,
     channel: mockCreateChannel,
     removeChannel: mockRemoveChannel,
@@ -85,6 +87,19 @@ beforeEach(() => {
       select: jest.fn(() => ({ eq: mockEq })),
     })),
   } as never);
+  mockInvoke.mockReset();
+  mockInvoke.mockResolvedValue({
+    data: {
+      status: {
+        requested_at: '2026-10-26T10:00:00.000Z',
+        last_successful_at: '2026-10-26T10:00:00.000Z',
+        next_attempt_at: '2026-10-26T10:00:00.000Z',
+        last_error: null,
+      },
+      dispatched: false,
+    },
+    error: null,
+  });
   mockRpc.mockReset();
   mockRpc.mockResolvedValue({
     data: [
@@ -151,7 +166,7 @@ for (const [platform, useHook] of hookVariants) {
 
     it('reports a scan request failure while still completing the catalog sync', async () => {
       const scanRequestFailure = new Error('scan request unavailable');
-      mockRpc.mockResolvedValue({ data: null, error: scanRequestFailure });
+      mockInvoke.mockResolvedValue({ data: null, error: scanRequestFailure });
 
       const { result } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
@@ -179,16 +194,18 @@ for (const [platform, useHook] of hookVariants) {
         ...pendingScan,
         last_error: 'provider unavailable',
       };
-      mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
-        .mockResolvedValueOnce({ data: [pendingScan], error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
+      mockRpc.mockResolvedValueOnce({ data: [pendingScan], error: null });
 
       const { result } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
       });
 
       await waitFor(() => expect(result.current.isScanPending).toBe(true));
-      await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
       mockRpc.mockResolvedValueOnce({ data: [failedScan], error: null });
       mockBroadcastHandler?.({
         payload: { zip_code: '12345', result: 'failed' },
@@ -209,16 +226,18 @@ for (const [platform, useHook] of hookVariants) {
         last_error: null,
       };
       const statusFailure = new Error('status unavailable');
-      mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
-        .mockResolvedValueOnce({ data: [pendingScan], error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
+      mockRpc.mockResolvedValueOnce({ data: [pendingScan], error: null });
 
       const { result } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
       });
 
       await waitFor(() => expect(result.current.isScanPending).toBe(true));
-      await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
       mockRpc.mockResolvedValueOnce({ data: null, error: statusFailure });
       mockBroadcastHandler?.({
         payload: { zip_code: '12345', result: 'succeeded' },
@@ -239,7 +258,10 @@ for (const [platform, useHook] of hookVariants) {
         next_attempt_at: '2026-10-26T10:00:00.000Z',
         last_error: 'provider unavailable',
       };
-      mockRpc.mockResolvedValueOnce({ data: [failedScan], error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: failedScan, dispatched: false },
+        error: null,
+      });
 
       const { result } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
@@ -249,7 +271,8 @@ for (const [platform, useHook] of hookVariants) {
 
       expect(result.current.hasScanError).toBe(true);
       expect(result.current.isScanPending).toBe(false);
-      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockInvoke).toHaveBeenCalledTimes(1);
+      expect(mockRpc).not.toHaveBeenCalled();
       expect(mockReportError).not.toHaveBeenCalled();
     });
 
@@ -269,8 +292,11 @@ for (const [platform, useHook] of hookVariants) {
         callback('CHANNEL_ERROR');
         return mockChannel;
       });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
       mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
         .mockResolvedValueOnce({ data: [pendingScan], error: null })
         .mockResolvedValueOnce({ data: [completedScan], error: null });
 
@@ -279,7 +305,7 @@ for (const [platform, useHook] of hookVariants) {
       });
 
       await waitFor(() => expect(result.current.isScanPending).toBe(true));
-      expect(mockRpc).toHaveBeenCalledTimes(2);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         await jest.advanceTimersByTimeAsync(30_000);
@@ -287,7 +313,7 @@ for (const [platform, useHook] of hookVariants) {
       await waitFor(() => expect(result.current.isScanPending).toBe(false));
 
       expect(result.current.hasScanError).toBe(false);
-      expect(mockRpc).toHaveBeenNthCalledWith(3, 'get_brochure_zip_scan_status', {
+      expect(mockRpc).toHaveBeenNthCalledWith(2, 'get_brochure_zip_scan_status', {
         p_zip_code: '12345',
       });
       await unmount();
@@ -300,9 +326,11 @@ for (const [platform, useHook] of hookVariants) {
         next_attempt_at: '2026-10-26T10:01:00.000Z',
         last_error: null,
       };
-      mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
-        .mockResolvedValueOnce({ data: [pendingScan], error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
+      mockRpc.mockResolvedValueOnce({ data: [pendingScan], error: null });
 
       const { result, unmount } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
@@ -321,7 +349,7 @@ for (const [platform, useHook] of hookVariants) {
         await Promise.resolve();
       });
 
-      expect(mockRpc).toHaveBeenCalledTimes(2);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
       expect(result.current.isScanPending).toBe(true);
       await unmount();
     });
@@ -376,8 +404,8 @@ for (const [platform, useHook] of hookVariants) {
         brochures: [activeBrochure],
       });
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['brochures'] });
-      expect(mockRpc).toHaveBeenCalledWith('request_brochure_zip_scan', {
-        p_zip_code: '12345',
+      expect(mockInvoke).toHaveBeenCalledWith('dispatch-brochure-scan', {
+        body: { zipCode: '12345' },
       });
       expect(mockCreateChannel).toHaveBeenCalledWith('brochure-scan:12345', {
         config: { private: true },
@@ -388,7 +416,7 @@ for (const [platform, useHook] of hookVariants) {
         expect.any(Function),
       );
       expect(mockChannel.subscribe.mock.invocationCallOrder[0]).toBeLessThan(
-        mockRpc.mock.invocationCallOrder[0],
+        mockInvoke.mock.invocationCallOrder[0],
       );
     });
 
@@ -403,8 +431,11 @@ for (const [platform, useHook] of hookVariants) {
         ...pendingScan,
         last_successful_at: '2026-10-26T10:02:00.000Z',
       };
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
       mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
         .mockResolvedValueOnce({ data: [pendingScan], error: null })
         .mockResolvedValueOnce({ data: [completedScan], error: null });
 
@@ -413,7 +444,7 @@ for (const [platform, useHook] of hookVariants) {
       });
 
       await waitFor(() => expect(result.current.isScanPending).toBe(true));
-      expect(mockRpc).toHaveBeenNthCalledWith(2, 'get_brochure_zip_scan_status', {
+      expect(mockRpc).toHaveBeenNthCalledWith(1, 'get_brochure_zip_scan_status', {
         p_zip_code: '12345',
       });
 
@@ -423,7 +454,7 @@ for (const [platform, useHook] of hookVariants) {
 
       await waitFor(() => expect(result.current.isScanPending).toBe(false));
       expect(result.current.hasScanError).toBe(false);
-      expect(mockRpc).toHaveBeenNthCalledWith(3, 'get_brochure_zip_scan_status', {
+      expect(mockRpc).toHaveBeenNthCalledWith(2, 'get_brochure_zip_scan_status', {
         p_zip_code: '12345',
       });
       expect(mockEq).toHaveBeenCalledTimes(2);
@@ -437,22 +468,24 @@ for (const [platform, useHook] of hookVariants) {
         next_attempt_at: '2026-10-26T10:01:00.000Z',
         last_error: null,
       };
-      mockRpc
-        .mockResolvedValueOnce({ data: [pendingScan], error: null })
-        .mockResolvedValueOnce({ data: [pendingScan], error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { status: pendingScan, dispatched: true },
+        error: null,
+      });
+      mockRpc.mockResolvedValueOnce({ data: [pendingScan], error: null });
 
       const { result, unmount } = await renderHook(() => useHook('12345'), {
         wrapper: queryClientWrapper(new QueryClient()),
       });
 
       await waitFor(() => expect(result.current.isScanPending).toBe(true));
-      expect(mockRpc).toHaveBeenCalledTimes(2);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         await jest.advanceTimersByTimeAsync(60_000);
       });
 
-      expect(mockRpc).toHaveBeenCalledTimes(2);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
       await unmount();
     });
 

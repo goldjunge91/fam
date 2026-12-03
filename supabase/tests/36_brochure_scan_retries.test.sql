@@ -1,15 +1,9 @@
 begin;
 \ir helpers.sql
 
-select plan(10);
+select plan(9);
 
 select tests.create_user('5f5d6f83-2a53-4243-b3dc-219f15d91234', 'brochure-retries@example.com');
-select tests.as_postgres();
-select vault.create_secret(
-  'https://example.supabase.co/functions/v1/dispatch-brochure-scan',
-  'brochure_dispatch_function_url'
-);
-select vault.create_secret('test-webhook-secret', 'brochure_dispatch_webhook_secret');
 
 select tests.authenticate_as('5f5d6f83-2a53-4243-b3dc-219f15d91234');
 select lives_ok(
@@ -78,11 +72,6 @@ select tests.as_postgres();
 select ok(
   (select attempt_count = 0 and last_error is null from public.brochure_zip_scans where zip_code = '30159'),
   'a user retry clears exhausted retry state'
-);
-select is(
-  (select count(*) from net.http_request_queue where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' = '30159'),
-  2::bigint,
-  'the fresh user retry creates one additional dispatch'
 );
 
 select * from finish();

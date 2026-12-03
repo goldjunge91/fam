@@ -80,10 +80,8 @@ User-Agent: Mozilla/5.0 ...
 ```mermaid
 flowchart TD
     subgraph Trigger ["Trigger-Ebene"]
-        AppRequest["App: aktive PLZ neu oder mindestens fünf Tage alt"]
-        DbWebhook["Supabase: neuer PLZ-Eintrag löst Webhook aus"]
-        Dispatch["Edge Function: workflow_dispatch mit genau dieser PLZ"]
-        QueuePoll["GitHub Actions: 15-Minuten-Wiederherstellungslauf"]
+        AppRequest["App: aktive PLZ neu oder fällig"]
+        Dispatch["Edge Function: User-JWT prüfen, RPC request_brochure_zip_scan und workflow_dispatch"]
         Manual["Manuell: genau eine PLZ oder fällige Anfragen"]
     end
 
@@ -111,12 +109,9 @@ flowchart TD
         ScreenViewer["BrochureViewerScreen (/brochures/id)"]
     end
 
-    AppRequest --> TableQueue
-    TableQueue --> DbWebhook
-    DbWebhook --> Dispatch
-    Dispatch -->|"workflow_dispatch(zip)"| ResolveLocation
-    QueuePoll -->|"Fallback: fällige PLZ"| TableQueue
-    TableQueue -->|"Fallback-Matrix"| ResolveLocation
+    AppRequest --> Dispatch
+    Dispatch -->|"User-JWT"| TableQueue
+    Dispatch -->|"workflow_dispatch(zip) wenn fällig"| ResolveLocation
     Manual --> ResolveLocation
     ResolveLocation --> VerifyLocation
     VerifyLocation --> FetchMeta
@@ -222,11 +217,15 @@ In der mobilen App bleiben Prospektdaten und Hotspots lokal nutzbar; die
 Prospektbilder werden weiter vom Bonial-CDN geladen:
 
 1. **PLZ-Auflösung:** `useBrochurePostalCode` liefert die aktuelle PLZ (per GPS oder manuelle Nutzereingabe).
-2. **Bedarf und Synchronisation:** `useBrochureSync(postalCode)` stellt zuerst
-   einen Scanwunsch für die aktive PLZ ein. Supabase stellt ihn nur ein, wenn
-   es noch keinen erfolgreichen Scan gibt oder dieser mindestens fünf Tage
-   zurückliegt. Ein neuer PLZ-Eintrag löst sofort den Datenbank-Webhook und
-   einen Runner-Aufruf nur für diese PLZ aus. Danach fragt die App
+2. **Bedarf und Synchronisation:** `useBrochureSync(postalCode)` ruft die
+   authentifizierte Edge Function `dispatch-brochure-scan` für die aktive PLZ
+   auf. Diese prüft die Nutzersitzung per JWT (`verify_jwt = true`) und ruft
+   `request_brochure_zip_scan` auf. Supabase stellt einen Scan nur ein, wenn es
+   noch keinen erfolgreichen Scan gibt, dieser mindestens fünf Tage zurückliegt
+   oder ein Händler nach einem Tag keine gültigen Ausgaben mehr hat (maximal
+   10 neue PLZ je Konto und 100 global je 24 Stunden). Nur bei ausstehendem Scan
+   startet die Edge Function `.github/workflows/scrape-brochures.yml` per
+   `workflow_dispatch` für diese PLZ. Danach fragt die App
    `brochure_availability` ab:
    ```ts
    const { data: rows } = await supabase
@@ -247,13 +246,12 @@ Prospektbilder werden weiter vom Bonial-CDN geladen:
 
 ## 6. Automatisierung via GitHub Actions
 
-Ein neuer oder nach fünf Tagen erneuerter Eintrag in `brochure_zip_scans`
-löst nach dem Commit einen asynchronen Supabase-Datenbank-Webhook aus. Er sendet
-nur die betroffene PLZ an `dispatch-brochure-scan`. Die Edge Function prüft
-das Webhook-Secret und startet `.github/workflows/scrape-brochures.yml` mit
-`workflow_dispatch` und genau dieser PLZ. Sie kann keine anderen PLZ aus der
-Datenbank auswählen. Ein erneuter App-Aufruf während eines laufenden Scans
-ändert den Eintrag nicht und startet keinen zweiten Lauf.
+Die App ruft `dispatch-brochure-scan` direkt mit dem User-JWT (`verify_jwt = true`)
+auf. Die Edge Function verifiziert den angemeldeten Nutzer, prüft über
+`request_brochure_zip_scan` Budget und Frischefenster und startet nur bei
+ausstehendem Scan `.github/workflows/scrape-brochures.yml` per `workflow_dispatch`
+mit genau dieser PLZ. Ein erneuter App-Aufruf während eines laufenden oder
+frischen Scans ändert den Eintrag nicht und startet keinen zweiten Lauf.
 Der Runner sperrt Läufe je PLZ: Ein Scan für eine andere PLZ muss nicht hinter
 einem langen laufenden Scan warten.
 
@@ -264,21 +262,14 @@ Veröffentlichung ist je PLZ gesperrt; dadurch können parallele Scans weder die
 Anfrage noch Prospektdaten einer anderen PLZ überschreiben. Unterschiedliche
 PLZ können parallel laufen, abhängig von der verfügbaren GitHub-Runner-Kapazität.
 
-Der 15-Minuten-Workflow bleibt als Wiederherstellungsweg aktiv, falls der
-asynchrone Webhook oder der GitHub-Aufruf ausfällt. Sein leichter Prüfjob fragt
-nur fällige, bereits von der App angefragte PLZ ab; bei leerer Warteschlange
-startet kein Scraper-Job und KaufDA wird nicht aufgerufen. Ein manueller Lauf
-kann eine einzelne PLZ direkt prüfen.
-
-Für die sofortige Auslösung benötigt Supabase das serverseitige Secret
+Für den Start benötigt Supabase lediglich das serverseitige Secret
 `GITHUB_WORKFLOW_DISPATCH_TOKEN` mit Schreibrecht für GitHub-Actions-Workflows
-im Repository `goldjunge91/fam`. Die Datenbank liest die Function-URL und das
-eigene Webhook-Secret aus Supabase Vault; dasselbe Webhook-Secret wird als
-`BROCHURE_DISPATCH_WEBHOOK_SECRET` in den Edge-Function-Secrets hinterlegt.
-Der GitHub-Workflow erhält zusätzlich `GOOGLE_PLACES_API_KEY` als
-Repository-Secret. Dieser Key ist ausschließlich für Places API (New)
-freigeschaltet, wird als HTTP-Header gesendet und weder protokolliert noch in
-der App gebündelt. Keines dieser Secrets liegt in der Expo-App oder im Git.
+im Repository `goldjunge91/fam`. Es werden keine Datenbank-Vault-Secrets und
+kein `BROCHURE_DISPATCH_WEBHOOK_SECRET` benötigt. Der GitHub-Workflow erhält
+zusätzlich `GOOGLE_PLACES_API_KEY` als Repository-Secret. Dieser Key ist
+ausschließlich für Places API (New) freigeschaltet, wird als HTTP-Header
+gesendet und weder protokolliert noch in der App gebündelt. Keines dieser
+Secrets liegt in der Expo-App oder im Git.
 
 Für jede PLZ löst der Runner den Standort zuerst mit Google Places Autocomplete
 und Place Details auf. Er akzeptiert nur einen eindeutigen deutschen

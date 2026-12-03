@@ -1,7 +1,7 @@
 begin;
 \ir helpers.sql
 
-select plan(12);
+select plan(11);
 
 -- The first remote transaction must commit so the waiting request can observe
 -- its budget event. Fixed fixture IDs make the committed rows removable after
@@ -56,16 +56,6 @@ select extensions.dblink_exec(
   $remote$
     do $block$
     begin
-      if exists (
-        select 1
-        from vault.decrypted_secrets
-        where name in (
-          'brochure_dispatch_function_url',
-          'brochure_dispatch_webhook_secret'
-        )
-      ) then
-        raise exception 'h2_concurrency_test_requires_unconfigured_dispatch';
-      end if;
       if exists (select 1 from private.brochure_scan_budget_events) then
         raise exception 'h2_concurrency_test_requires_empty_budget_events';
       end if;
@@ -81,11 +71,6 @@ select extensions.dblink_exec(
         select 1
         from public.brochure_zip_scans
         where zip_code in ('01307', '01309')
-      ) or exists (
-        select 1
-        from net.http_request_queue
-        where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code'
-          in ('01307', '01309')
       ) then
         raise exception 'h2_concurrency_test_fixtures_already_exist';
       end if;
@@ -124,7 +109,7 @@ select extensions.dblink_exec(
     select
       '94000000-0000-4000-8000-000000000001',
       pg_catalog.clock_timestamp()
-    from pg_catalog.generate_series(1, 24);
+    from pg_catalog.generate_series(1, 99);
     create function pg_temp.h2_admit_first_scan()
     returns timestamptz
     language plpgsql
@@ -230,8 +215,8 @@ select is(
       '94000000-0000-4000-8000-000000000003'
     )
   ),
-  25::bigint,
-  'parallel requests cannot commit a twenty-sixth global budget event'
+  100::bigint,
+  'parallel requests cannot commit a 101st global budget event'
 );
 select is(
   (
@@ -261,21 +246,10 @@ select is(
   0::bigint,
   'the rejected parallel request creates no queue row'
 );
-select is(
-  (
-    select count(*)
-    from net.http_request_queue
-    where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' = '01309'
-  ),
-  0::bigint,
-  'the rejected parallel request creates no webhook request'
-);
 
 select extensions.dblink_exec(
   'h2_budget_first',
   $cleanup$
-    delete from net.http_request_queue
-    where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' in ('01307', '01309');
     delete from public.brochure_zip_scans where zip_code in ('01307', '01309');
     delete from auth.users
     where id in (
@@ -309,14 +283,9 @@ select is(
       select count(*)
       from public.brochure_zip_scans
       where zip_code in ('01307', '01309')
-    ),
-    'http_requests', (
-      select count(*)
-      from net.http_request_queue
-      where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' in ('01307', '01309')
     )
   ),
-  '{"users": 0, "events": 0, "scans": 0, "http_requests": 0}'::jsonb,
+  '{"users": 0, "events": 0, "scans": 0}'::jsonb,
   'parallel test fixtures are removed from the shared local database'
 );
 select extensions.dblink_disconnect('h2_budget_second');

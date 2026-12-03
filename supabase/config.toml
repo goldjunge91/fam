@@ -362,10 +362,9 @@ verify_jwt = false
 [functions.revenuecat-webhook]
 verify_jwt = false
 
-# The brochure database webhook authenticates with a dedicated shared secret
-# from Vault and verifies it in the function handler.
+# App clients invoke brochure scan dispatch directly with a verified user JWT.
 [functions.dispatch-brochure-scan]
-verify_jwt = false
+verify_jwt = true
 
 # Der AI-Gateway ist ausschließlich für eingeloggte App-Nutzer erreichbar.
 # Der Handler prüft zusätzlich den Haushaltsscope, bevor er Inventar liest.

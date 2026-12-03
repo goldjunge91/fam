@@ -1,7 +1,7 @@
 begin;
 \ir helpers.sql
 
-select plan(23);
+select plan(20);
 
 select is(
   pg_catalog.array_length(private.brochure_supported_zip_codes(), 1),
@@ -36,12 +36,6 @@ select ok(
 select tests.create_user('2c5166d0-daa4-47bf-a8d9-bf616346c999', 'brochure-budget-one@example.com');
 select tests.create_user('3a6770b0-2ac1-4ace-930b-75088c951234', 'brochure-budget-two@example.com');
 select tests.create_user('40b103f1-5a4b-4b8b-a1c0-31ab31de1111', 'brochure-budget-global@example.com');
-select tests.as_postgres();
-select vault.create_secret(
-  'https://example.supabase.co/functions/v1/dispatch-brochure-scan',
-  'brochure_dispatch_function_url'
-);
-select vault.create_secret('test-webhook-secret', 'brochure_dispatch_webhook_secret');
 
 select tests.authenticate_as('2c5166d0-daa4-47bf-a8d9-bf616346c999');
 select lives_ok(
@@ -52,36 +46,34 @@ select lives_ok(
   $$select * from public.request_brochure_zip_scan('22043')$$,
   'a duplicate pending request does not use another enqueue budget'
 );
+
+select tests.as_postgres();
+insert into private.brochure_scan_budget_events (user_id, created_at)
+select '2c5166d0-daa4-47bf-a8d9-bf616346c999', pg_catalog.clock_timestamp()
+from pg_catalog.generate_series(1, 8);
+
+select tests.authenticate_as('2c5166d0-daa4-47bf-a8d9-bf616346c999');
 select lives_ok(
   $$select * from public.request_brochure_zip_scan('20095')$$,
-  'the same account may request a second new postal code'
-);
-select lives_ok(
-  $$select * from public.request_brochure_zip_scan('01067')$$,
-  'the same account may request a third new postal code'
+  'the same account may request a tenth new postal code'
 );
 select throws_ok(
   $$select * from public.request_brochure_zip_scan('01069')$$,
   'P0001',
   'brochure_scan_account_budget_exceeded',
-  'the fourth new postal code exceeds the account budget'
+  'the eleventh new postal code exceeds the account budget'
 );
 
 select tests.as_postgres();
 select is(
   (select count(*) from private.brochure_scan_budget_events where user_id = '2c5166d0-daa4-47bf-a8d9-bf616346c999'),
-  3::bigint,
+  10::bigint,
   'duplicate requests do not add account budget events'
 );
 select is(
   (select count(*) from public.brochure_zip_scans where zip_code = '01069'),
   0::bigint,
   'account budget rejection creates no queue row'
-);
-select is(
-  (select count(*) from net.http_request_queue where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' = '01069'),
-  0::bigint,
-  'account budget rejection creates no webhook request'
 );
 select is(
   (select count(*) from public.brochure_zip_scans where zip_code = '22043'),
@@ -103,12 +95,12 @@ select is(
 
 insert into private.brochure_scan_budget_events (user_id, created_at)
 select '40b103f1-5a4b-4b8b-a1c0-31ab31de1111', pg_catalog.clock_timestamp()
-from pg_catalog.generate_series(1, 20);
+from pg_catalog.generate_series(1, 88);
 
 select tests.authenticate_as('3a6770b0-2ac1-4ace-930b-75088c951234');
 select lives_ok(
   $$select * from public.request_brochure_zip_scan('01108')$$,
-  'the twenty-fifth global scan is admitted'
+  'the 100th global scan is admitted'
 );
 select throws_ok(
   $$select * from public.request_brochure_zip_scan('01219')$$,
@@ -127,11 +119,6 @@ select is(
   (select count(*) from public.brochure_zip_scans where zip_code = '01219'),
   0::bigint,
   'global budget rejection creates no queue row'
-);
-select is(
-  (select count(*) from net.http_request_queue where convert_from(body, 'UTF8')::jsonb -> 'record' ->> 'zip_code' = '01219'),
-  0::bigint,
-  'global budget rejection creates no webhook request'
 );
 
 insert into public.brochure_zip_scans (zip_code)
