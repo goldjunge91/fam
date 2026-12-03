@@ -11,6 +11,20 @@
     "supabase": {
       "type": "http",
       "url": "https://mcp.supabase.com/mcp?project_ref=ivvebtqasotqpikuydov&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching"
+    },
+    "expo": {
+      "type": "http",
+      "url": "https://mcp.expo.dev/mcp",
+      "tools": [
+        "*"
+      ]
+    },
+    "Sentry": {
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp/tozzi/mobil-app",
+      "tools": [
+        "*"
+      ]
     }
   }
 }

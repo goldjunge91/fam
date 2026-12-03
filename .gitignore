@@ -145,5 +145,7 @@ siri.md
 *.backup
 # Agent-generated local workflow and device state
 .agent-device/
-.agents/
+.agents/*
+!.agents/skills/
+!.agents/rules/
 .kiro/work/
