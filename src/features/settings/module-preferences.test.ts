@@ -96,6 +96,15 @@ describe('useModulePreferences', () => {
       recipes: true,
       mealPlanner: false,
     };
+    let resolveFetch:
+      | ((value: { data: typeof remotePreferences; error: null }) => void)
+      | undefined;
+    mockMaybeSingle.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
     queryClient.setQueryData(modulePreferencesQueryKey('user-1'), snapshot);
 
     const { result, unmount } = await renderHook(() => useModulePreferences('user-1'), {
@@ -107,6 +116,7 @@ describe('useModulePreferences', () => {
     await unmount();
     await queryClient.cancelQueries();
     queryClient.clear();
+    resolveFetch?.({ data: remotePreferences, error: null });
   });
 
   it('behaelt einen Snapshot bei fehlgeschlagenem Refresh', async () => {
