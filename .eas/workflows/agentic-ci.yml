@@ -6,6 +6,10 @@ on:
     types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
     if: ${{ !github.event.pull_request.draft }}
 
+concurrency:
+  group: agentic-ci-${{ github.ref }}
+  cancel_in_progress: true
+
 jobs:
   fingerprint:
     type: fingerprint
@@ -95,7 +99,7 @@ jobs:
 
   result:
     after: [check]
-    if: ${{ !startsWith(after.check.outputs.verdict, 'PASS') }}
+    if: ${{ !startsWith(after.check.outputs.verdict || '', 'PASS') }}
     steps:
       - run: |
           echo "The verdict of the agent is not PASS. See the comment on the pull request."
