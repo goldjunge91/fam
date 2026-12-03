@@ -75,7 +75,7 @@ jobs:
           } > agent-output/prompt.md
 
           env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
-            timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
+            timeout 10m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
           set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
           set-output session_url "$(node -p 'require("/tmp/session.json").deviceRunSessionUrl')"
