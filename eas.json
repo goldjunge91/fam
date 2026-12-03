@@ -50,9 +50,6 @@
       "android": {
         "buildType": "apk"
       },
-      "ios": {
-        "simulator": true
-      },
       "channel": "preview"
     },
     "preview-simulator": {
@@ -62,6 +59,9 @@
         "FAM_IOS_MLKIT_OCR": "0",
         "FAM_UPDATE_CHANNEL": "preview",
         "USE_CCACHE": "0"
+      },
+      "ios": {
+        "simulator": true
       }
     },
     "preview-testflight": {

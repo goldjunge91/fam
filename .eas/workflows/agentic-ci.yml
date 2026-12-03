@@ -14,13 +14,18 @@ jobs:
   fingerprint:
     type: fingerprint
     environment: preview
+    env:
+      FAM_HARNESS_UI: '0'
+      FAM_IOS_MLKIT_OCR: '0'
+      FAM_UPDATE_CHANNEL: preview
+      EXPO_PUBLIC_USE_RN_FETCH: '1'
 
   get_build:
     type: get-build
     needs: [fingerprint]
     params:
       platform: ios
-      profile: preview
+      profile: preview-simulator
       simulator: true
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       wait_for_in_progress: true
@@ -31,7 +36,7 @@ jobs:
     if: ${{ !needs.get_build.outputs.build_id }}
     params:
       platform: ios
-      profile: preview
+      profile: preview-simulator
 
   repack:
     type: repack
@@ -39,11 +44,12 @@ jobs:
     if: ${{ needs.get_build.outputs.build_id }}
     params:
       build_id: ${{ needs.get_build.outputs.build_id }}
-      profile: preview
+      profile: preview-simulator
 
   check:
     needs: [get_build]
     after: [build, repack]
+    if: ${{ after.build.status == 'success' || after.repack.status == 'success' }}
     environment: preview
     env:
       BUILD_ID: ${{ after.build.outputs.build_id || after.repack.outputs.build_id }}
