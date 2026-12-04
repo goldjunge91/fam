@@ -5,16 +5,24 @@ import { initReactI18next } from 'react-i18next';
 import { getDeviceStorage } from '@/lib/storage/local-device-storage';
 import authDe from './features/auth.de.json';
 import authEn from './features/auth.en.json';
+import calorieTrackingDe from './features/calorie-tracking.de.json';
+import calorieTrackingEn from './features/calorie-tracking.en.json';
 import commonDe from './features/common.de.json';
 import commonEn from './features/common.en.json';
 import dashboardDe from './features/dashboard.de.json';
 import dashboardEn from './features/dashboard.en.json';
+import feedbackDe from './features/feedback.de.json';
+import feedbackEn from './features/feedback.en.json';
 import gamificationDe from './features/gamification.de.json';
 import gamificationEn from './features/gamification.en.json';
+import glp1De from './features/glp1.de.json';
+import glp1En from './features/glp1.en.json';
 import navigationDe from './features/navigation.de.json';
 import navigationEn from './features/navigation.en.json';
 import ocrDe from './features/ocr.de.json';
 import ocrEn from './features/ocr.en.json';
+import productSearchDe from './features/product-search.de.json';
+import productSearchEn from './features/product-search.en.json';
 import settingsDe from './features/settings.de.json';
 import settingsEn from './features/settings.en.json';
 import shoppingListDe from './features/shopping-list.de.json';
@@ -30,11 +38,15 @@ const resources = {
   de: {
     translation: {
       auth: authDe,
+      calorieTracking: calorieTrackingDe,
       common: commonDe,
       dashboard: dashboardDe,
+      feedback: feedbackDe,
       gamification: gamificationDe,
+      glp1: glp1De,
       navigation: navigationDe,
       ocr: ocrDe,
+      productSearch: productSearchDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
     },
@@ -42,11 +54,15 @@ const resources = {
   en: {
     translation: {
       auth: authEn,
+      calorieTracking: calorieTrackingEn,
       common: commonEn,
       dashboard: dashboardEn,
+      feedback: feedbackEn,
       gamification: gamificationEn,
+      glp1: glp1En,
       navigation: navigationEn,
       ocr: ocrEn,
+      productSearch: productSearchEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,
     },

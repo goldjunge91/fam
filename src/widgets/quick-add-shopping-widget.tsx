@@ -6,6 +6,7 @@ import { getWidgetTheme } from '@/components/theme';
 
 export type QuickAddShoppingWidgetProps = {
   articleName: string;
+  title: string;
 };
 
 const QuickAddShoppingWidgetLayout = (
@@ -15,6 +16,7 @@ const QuickAddShoppingWidgetLayout = (
   'widget';
 
   const { colors, spacing, typography } = getWidgetTheme(environment.colorScheme);
+  const { title } = props;
 
   return (
     <VStack modifiers={[padding({ all: spacing.inset }), background(colors.background)]}>
@@ -23,7 +25,7 @@ const QuickAddShoppingWidgetLayout = (
           font({ weight: 'bold', size: typography.title }),
           foregroundStyle(colors.title),
         ]}>
-        Schnell hinzufügen
+        {title}
       </Text>
       <Link label={props.articleName} destination="fam:///shopping-list-add-item" />
     </VStack>
