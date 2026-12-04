@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { signInWithOAuthProvider } from '@/features/auth/oauth-provider-actions';
 import { i18n } from '@/i18n';
 import { AccountStepForm } from './account-step';
 
@@ -140,6 +141,12 @@ describe('AccountStepForm', () => {
   it('wechselt nach Google-Login zum regulären App-Einstieg', async () => {
     const user = userEvent.setup();
     const onNext = jest.fn();
+    (signInWithOAuthProvider as jest.Mock).mockImplementationOnce(
+      async (_provider: string, options?: { onSuccess?: () => void }) => {
+        options?.onSuccess?.();
+        return { error: null };
+      },
+    );
     const view = await render(<AccountStepForm onNext={onNext} />);
 
     await user.press(screen.getByRole('button', { name: 'Mit Google anmelden' }));
@@ -151,6 +158,21 @@ describe('AccountStepForm', () => {
     await view.rerender(<AccountStepForm onNext={onNext} />);
 
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it('bleibt im Onboarding-Schritt, wenn Google-OAuth abgebrochen wird oder fehlschlägt', async () => {
+    const user = userEvent.setup();
+    const onNext = jest.fn();
+    (signInWithOAuthProvider as jest.Mock).mockResolvedValueOnce({
+      error: { message: 'OAuth fehlgeschlagen' },
+    });
+
+    await render(<AccountStepForm onNext={onNext} />);
+    await user.press(screen.getByRole('button', { name: 'Mit Google anmelden' }));
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(onNext).not.toHaveBeenCalled();
+    expect(screen.getByText('OAuth fehlgeschlagen')).toBeOnTheScreen();
   });
 
   it('zeigt ein bereits angemeldetes Konto und kann direkt fortfahren', async () => {

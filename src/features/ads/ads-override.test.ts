@@ -50,4 +50,22 @@ describe('ads override', () => {
 
     expect(getAdsEnabled()).toBe(false);
   });
+
+  it('ignoriert gespeicherte und gesetzte Overrides im Release-Modus (__DEV__ = false)', () => {
+    const devGlobal = globalThis as unknown as { __DEV__: boolean };
+    const previousDev = devGlobal.__DEV__;
+    process.env.EXPO_PUBLIC_ADS_ENABLED = 'true';
+    mockStorageData.set('dev.ads_enabled_override', 'false');
+    devGlobal.__DEV__ = false;
+    try {
+      jest.isolateModules(() => {
+        const mod = require('./ads-override') as typeof import('./ads-override');
+        expect(mod.getAdsEnabled()).toBe(true);
+        mod.useAdsOverrideStore.getState().setOverride(false);
+        expect(mod.getAdsEnabled()).toBe(true);
+      });
+    } finally {
+      devGlobal.__DEV__ = previousDev;
+    }
+  });
 });

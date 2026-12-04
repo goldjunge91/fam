@@ -312,9 +312,11 @@ export function SettingsScreen() {
 
           {/* Datenverwaltung & Datenschutz (Export, DSGVO, Löschen) */}
           <SettingsGroup title={t('settings.groups.data.title')}>
-            {/* Der Export bleibt vorerst verborgen (Grok-Review #11: die
-                Funktion paginiert private Outcomes noch nicht vollstaendig);
-                Screen und Funktion bleiben erhalten. */}
+            <SettingsRow
+              icon="📦"
+              label={t('settings.groups.data.export.label')}
+              onPress={() => router.push('/settings/export')}
+            />
             <SettingsRow
               icon="🔒"
               label={t('settings.groups.data.privacy.label')}

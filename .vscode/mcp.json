@@ -1,13 +1,5 @@
 {
 	"inputs": [],
 	"servers": {
-		"expo": {
-			"url": "https://mcp.expo.dev/mcp",
-			"type": "http"
-		},
-		"Sentry": {
-			"url": "https://mcp.sentry.dev/mcp/tozzi/mobil-app",
-			"type": "http"
-		}
 	}
 }

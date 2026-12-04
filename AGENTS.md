@@ -59,6 +59,7 @@ werden. Bestehende Formulierungen werden bei Berührung durch „verbindlich“,
 ## Multi-Surface Layer
 
 - **Mobile (iOS):** Hauptzielplattform mit Expo SDK 57, React Native 0.86 und React 19.2. Erfordert für native Module (Kamera, Barcode-Scanner, SQLite, SecureStore, Notifications) einen Dev Client; läuft nicht in Standard Expo Go.
+- **Expo Simulators:** Starte jede Sitzung mit `--max-idle-time-minutes 2`. Geräteaktionen und Eingaben in der Browser-Vorschau setzen den Timer zurück. Bloßes Zuschauen setzt ihn nicht zurück.
 - **Web / Edge Functions / Services:** Supabase Edge Functions (z. B. `auth-confirmed`), es gibt keine Web-Vorschau.
 - **Backend & Auth:** Supabase (Postgres, GoTrue Auth, Realtime, Storage) via Docker (`supabase start`); RevenueCat für In-App-Käufe und Abonnements.
 

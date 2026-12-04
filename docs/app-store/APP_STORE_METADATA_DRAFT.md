@@ -13,9 +13,10 @@
 | App-Version im Projekt | `0.0.5` |
 | Zielplattform | iPhone; iPad-Unterstützung vor dem Upload bestätigen |
 | Kostenmodell | Kostenlose Version mit Werbung; Premium werbefrei |
-| Datenschutz-URL | Noch einzutragen |
-| Support-URL | Noch einzutragen |
-| Marketing-URL | Optional; noch einzutragen |
+| Datenschutz-URL | `https://scrappy.tozzi-test.de/datenschutz` |
+| Support-URL | `https://scrappy.tozzi-test.de/support` |
+| Marketing-URL | `https://scrappy.tozzi-test.de` |
+| AGB / EULA-URL | `https://scrappy.tozzi-test.de/agb` (oder Apple Standard-EULA) |
 
 ## Deutsch
 
@@ -81,14 +82,12 @@ fam is made for everyday life together: a clearer grocery routine, an organized 
 
 `household,shopping list,pantry,meal planner,recipes,calories,nutrition,barcode`
 
-## URLs
+## URLs (vorläufig auf scrappy.tozzi-test.de gesetzt)
 
-Diese URLs dürfen nicht erfunden oder auf eine interne Dokumentationsdatei gesetzt werden.
-
-- [ ] Öffentliche Datenschutz-URL festlegen und testen
-- [ ] Öffentliche Support-URL festlegen und testen
-- [ ] Optional: öffentliche Marketing-URL festlegen
-- [ ] Links aus jedem geplanten Storefront und ohne Anmeldung erreichbar
+- [x] Öffentliche Datenschutz-URL festgelegt: `https://scrappy.tozzi-test.de/datenschutz`
+- [x] Öffentliche Support-URL festgelegt: `https://scrappy.tozzi-test.de/support`
+- [x] Öffentliche Marketing-URL festgelegt: `https://scrappy.tozzi-test.de`
+- [ ] Nach Deployment prüfen, ob alle Links aus jedem Storefront ohne Anmeldung erreichbar sind (inkl. echte Betreiberdaten im Impressum)
 
 ## Screenshot-Arbeitsentwurf
 
@@ -110,7 +109,7 @@ visuell nicht zur aktuellen App-Oberfläche passt.
 
 - Icon-Vektorquelle: `assets/images/icon-fam-v4-pantry.svg`
 - Raster-Icon: `assets/images/icon-fam-v4-pantry.png`
-- Splash-Asset: `assets/splash/fam-splash-icon.png`
+- Splash-Asset: `assets/splash/fam_splash_icon.png`
 - Screenshot-Arbeitsmaterial: `screenshots/`
 - iPhone-6.5-Screenshotmaterial mit passender Rohgröße: `screenshots/tagebuch/`
 - Vor dem Upload: neue Screenshots mit dem finalen `fam1`-TestFlight-Build erzeugen
@@ -119,7 +118,7 @@ visuell nicht zur aktuellen App-Oberfläche passt.
 
 - [ ] Name, Untertitel, Beschreibung und Keywords freigegeben
 - [ ] Deutsche und englische Fassung geprüft
-- [ ] Datenschutz- und Support-URL öffentlich erreichbar
+- [x] Datenschutz- und Support-URL festgelegt (`https://scrappy.tozzi-test.de/...`; Erreichbarkeit nach Website-Deploy prüfen)
 - [ ] Altersfreigabe-Fragebogen beantwortet
 - [ ] Screenshots aus dem finalen Build erstellt
 - [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen

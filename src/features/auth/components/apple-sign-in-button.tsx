@@ -7,9 +7,10 @@ import { signInWithApple } from '@/features/auth/oauth-provider-actions';
 type AppleSignInButtonProps = {
   onError?: (errorMessage: string | null) => void;
   onAuthStart?: () => void;
+  onAuthSuccess?: () => void;
 };
 
-export function AppleSignInButton({ onError, onAuthStart }: AppleSignInButtonProps) {
+export function AppleSignInButton({ onError, onAuthStart, onAuthSuccess }: AppleSignInButtonProps) {
   const { t } = useTranslation();
 
   return (
@@ -18,9 +19,17 @@ export function AppleSignInButton({ onError, onAuthStart }: AppleSignInButtonPro
       onPress={async () => {
         onError?.(null);
         onAuthStart?.();
-        const { error } = await signInWithApple();
-        if (error && onError) {
-          onError(authErrorMessage(error, t));
+        const { data, error } = await signInWithApple();
+        if (error) {
+          onError?.(authErrorMessage(error, t));
+          return;
+        }
+        const hasSession =
+          data !== null &&
+          typeof data === 'object' &&
+          (('user' in data && Boolean(data.user)) || ('session' in data && Boolean(data.session)));
+        if (hasSession) {
+          onAuthSuccess?.();
         }
       }}
       provider="apple"

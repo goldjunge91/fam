@@ -202,10 +202,11 @@ export function useBrochureSync(zipCode: string | null) {
           debugLog('[brochures] realtime subscription could not start', error);
         }
 
-        const { data: scanRows, error: scanError } = await supabase.rpc(
-          'request_brochure_zip_scan',
-          { p_zip_code: currentZip },
-        );
+        const { data: dispatchResult, error: scanError } = await supabase.functions.invoke<{
+          status?: BrochureZipScanStatus | null;
+        }>('dispatch-brochure-scan', {
+          body: { zipCode: currentZip },
+        });
         if (scanError) {
           setHasScanError(true);
           reportError(scanError, {
@@ -213,7 +214,7 @@ export function useBrochureSync(zipCode: string | null) {
             error_code: 'brochure_scan_request_failed',
           });
         }
-        const scanStatus = (scanRows?.[0] ?? null) as BrochureZipScanStatus | null;
+        const scanStatus = (dispatchResult?.status ?? null) as BrochureZipScanStatus | null;
         await syncCatalogSnapshot(supabase);
         if (!isMounted) return;
 

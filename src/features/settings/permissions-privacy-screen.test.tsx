@@ -1,5 +1,5 @@
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 
@@ -206,5 +206,36 @@ describe('PrivacyScreen', () => {
 
     resolveOptions(true);
     await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  it('opens the public privacy policy, terms and support links', async () => {
+    const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await render(<PrivacyScreen />);
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'settings.groups.data.privacy.legalLinks.privacyButton',
+      }),
+    );
+    expect(openUrlSpy).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^https:\/\/.+\/datenschutz$/),
+    );
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'settings.groups.data.privacy.legalLinks.termsButton',
+      }),
+    );
+    expect(openUrlSpy).toHaveBeenLastCalledWith(expect.stringMatching(/^https:\/\/.+\/agb$/));
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'settings.groups.data.privacy.legalLinks.supportButton',
+      }),
+    );
+    expect(openUrlSpy).toHaveBeenLastCalledWith(expect.stringMatching(/^https:\/\/.+\/support$/));
+
+    openUrlSpy.mockRestore();
   });
 });

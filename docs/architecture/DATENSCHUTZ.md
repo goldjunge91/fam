@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> Stand: 2026-11-10. Diese Erklärung beschreibt, was in der App tatsächlich
+> Stand: 2026-12-03. Diese Erklärung beschreibt, was in der App tatsächlich
 > passiert — nicht mehr und nicht weniger. Sie ist die Quelle für die
 > App-Store-Privacy-Labels ([#99](https://github.com/goldjunge91/fam/issues/99))
 > und ersetzt die frühere, technisch nicht haltbare Zusage einer
@@ -67,7 +67,8 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
   wird ein `household_id`-Subscriber-Attribut verwendet;
   eine RevenueCat-PostHog-Integration darf dieses Attribut nicht weitergeben.
 - **Sentry** (sentry.io): Empfängt Fehler-, Absturz- und technische
-  Diagnosedaten zur Stabilitätsanalyse.
+  Diagnosedaten zur Stabilitätsanalyse mit deaktivierter Standard-PII-Erfassung
+  (`sendDefaultPii: false`).
 - **PostHog** (posthog.com): Wird erst nach einer ausdrücklichen
   Nutzerentscheidung aktiviert. Die App sendet eine technische Konto-ID,
   kuratierte Nutzungsereignisse und bereinigte Diagnoseereignisse. Zusätzlich
@@ -97,25 +98,28 @@ Werbung wird durch Google UMP und auf iOS zusätzlich durch ATT gesteuert.
 
 | Berechtigung | Wofür | Optional? |
 |---|---|---|
-| Kamera | Barcode-Scan für Produkte, QR-Code-Scan für Haushaltsbeitritt | Ja — manuelle Eingabe geht immer |
+| Kamera | Barcode-Scan für Produkte, QR-Code-Scan für Haushaltsbeitritt, Rezept- und Kassenbonfotos | Ja - manuelle Eingabe geht immer |
+| Mikrofon & Spracherkennung | Spracheingabe für Einkaufslisten | Ja - Roh-Audio wird nicht dauerhaft gespeichert |
 | Benachrichtigungen | Lokale Erinnerung, wenn ein Kühlschrank-Artikel bald abläuft | Ja |
 | Standort | Prospekte und Märkte in der Nähe | Ja |
-| Fotomediathek | Rezept-Titelbild auswählen | Ja |
-| App-Tracking (iOS) | Personalisierte Werbung in der kostenlosen Version | Ja — ATT- und UMP-Auswahl |
+| Fotomediathek | Rezept-Titelbild und Kassenbonbilder auswählen | Ja |
+| App-Tracking (iOS) | Personalisierte Werbung in der kostenlosen Version | Ja - ATT- und UMP-Auswahl |
 
-Mikrofon und Kontakte werden nicht als eigenständige Funktionen genutzt.
+Kontakte, Kalender und Bewegungsdaten werden nicht angefordert.
 
 ## Deine Rechte (DSGVO)
 
 - **Auskunft/Export:** Vollständiger Export aller eigenen Daten als JSON über
   Einstellungen → Export (siehe [#97](https://github.com/goldjunge91/fam/issues/97)).
-- **Löschung:** Account- und Datenlöschung über Einstellungen → Konto löschen
-  (siehe [#98](https://github.com/goldjunge91/fam/issues/98)). Geteilte
-  Haushaltsdaten (z. B. Kühlschrank-Bestand) bleiben für verbleibende
-  Haushaltsmitglieder bestehen; ausschließlich private Daten des gelöschten
-  Accounts werden entfernt. Fehlen die serverseitigen PostHog-Variablen oder
-  schlägt die externe Löschung fehl, wird die Account-Löschung abgebrochen, bis
-  der Löschpfad erfolgreich ausgeführt werden kann.
+- **Löschung:** Account- und Datenlöschung über Einstellungen -> Konto löschen
+  (siehe [#98](https://github.com/goldjunge91/fam/issues/98)). Bei Sign in with
+  Apple widerruft das Backend zusätzlich den gespeicherten Apple-Refresh-Token
+  direkt bei Apple (`/auth/revoke`). Geteilte Haushaltsdaten (z. B.
+  Kühlschrank-Bestand) bleiben für verbleibende Haushaltsmitglieder bestehen;
+  ausschließlich private Daten des gelöschten Accounts werden entfernt. Fehlen
+  erforderliche Server-Variablen oder schlägt eine externe Löschung (PostHog
+  oder Apple-Widerruf) fehl, bricht die Account-Löschung ab, bis der Löschpfad
+  vollständig ausgeführt werden kann.
 - **Berichtigung:** Profil- und Tagebuchdaten sind in der App direkt editierbar.
 
 ## Kontakt

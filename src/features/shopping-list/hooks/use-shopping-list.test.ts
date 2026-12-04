@@ -10,6 +10,14 @@ import {
 } from '@/features/shopping-list/hooks/use-shopping-list';
 
 const mockDbGetAllAsync = jest.fn();
+const mockUpdateWidgetSnapshot = jest.fn();
+
+jest.mock('@/widgets/shopping-list-widget', () => ({
+  __esModule: true,
+  default: {
+    updateSnapshot: (...args: unknown[]) => mockUpdateWidgetSnapshot(...args),
+  },
+}));
 
 function shoppingRow(name: string, checkedAt: string | null = null) {
   return {
@@ -51,6 +59,7 @@ describe('use-shopping-list', () => {
   beforeEach(() => {
     onlineManager.setOnline(true);
     mockDbGetAllAsync.mockReset();
+    mockUpdateWidgetSnapshot.mockReset();
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
@@ -107,6 +116,43 @@ describe('use-shopping-list', () => {
 
     await waitFor(() => expect(result.current.data?.[0]?.items[0]?.name).toBe('Brot'));
     expect(mockDbGetAllAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it('aktualisiert den Widget-Snapshot mit der offenen Artikelzahl und dem nächsten offenen Artikel', async () => {
+    mockDbGetAllAsync
+      .mockResolvedValueOnce([
+        shoppingRow('Milch'),
+        shoppingRow('Brot', '2026-10-28T09:00:00Z'),
+        shoppingRow('Eier'),
+      ])
+      .mockResolvedValueOnce([shoppingRow('Milch', '2026-10-28T09:00:00Z')]);
+
+    const { result } = await renderHook(() => useShoppingList('hh-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(mockUpdateWidgetSnapshot).toHaveBeenCalledWith({
+      openCount: 2,
+      nextItem: 'Milch',
+    });
+
+    await queryClient.invalidateQueries({ queryKey: ['shopping_list_items', 'hh-1'] });
+    await waitFor(() =>
+      expect(mockUpdateWidgetSnapshot).toHaveBeenLastCalledWith({
+        openCount: 0,
+        nextItem: undefined,
+      }),
+    );
+  });
+
+  it('lädt Artikel auch dann weiter, wenn das Widget-Update einen Fehler wirft', async () => {
+    mockDbGetAllAsync.mockResolvedValueOnce([shoppingRow('Milch')]);
+    mockUpdateWidgetSnapshot.mockImplementationOnce(() => {
+      throw new Error('widget unavailable');
+    });
+
+    const { result } = await renderHook(() => useShoppingList('hh-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.[0]?.items[0]?.name).toBe('Milch'));
   });
 
   describe('groupByCategory', () => {

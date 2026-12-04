@@ -8,21 +8,46 @@ type TableName =
   | 'household_members'
   | 'user_goals'
   | 'food_entries'
-  | 'weight_entries';
+  | 'weight_entries'
+  | 'gamification_private_source_outcomes_v'
+  | string;
 
-let mockResults: Record<TableName, QueryResult>;
-let mockPages: Record<'user_goals' | 'food_entries' | 'weight_entries', QueryResult[]>;
+type PagedTable =
+  | 'user_goals'
+  | 'food_entries'
+  | 'weight_entries'
+  | 'gamification_private_source_outcomes_v';
+
+let mockResults: Record<string, QueryResult>;
+let mockPages: Record<PagedTable, QueryResult[]>;
 let mockRanges: { table: string; from: number; to: number }[];
 
 jest.mock('@/lib/backend/supabase/remote-client', () => ({
   getSupabase: jest.fn(),
 }));
 
+function createPagedRangeChain(table: string) {
+  return {
+    order() {
+      return {
+        async range(from: number, to: number) {
+          mockRanges.push({ table, from, to });
+          const pageIndex = Math.floor(from / 1000);
+          return mockPages[table as PagedTable]?.[pageIndex] ?? { data: [], error: null };
+        },
+      };
+    },
+  };
+}
+
 function createSupabaseMock() {
   return {
     from(table: TableName) {
       return {
         select() {
+          if (table === 'gamification_private_source_outcomes_v') {
+            return createPagedRangeChain(table);
+          }
           return {
             eq() {
               if (table === 'profiles') {
@@ -31,17 +56,7 @@ function createSupabaseMock() {
               if (table === 'child_profiles' || table === 'household_members') {
                 return Promise.resolve(mockResults[table]);
               }
-              return {
-                order() {
-                  return {
-                    async range(from: number, to: number) {
-                      mockRanges.push({ table, from, to });
-                      const pageIndex = from === 0 ? 0 : 1;
-                      return mockPages[table]?.[pageIndex] ?? { data: [], error: null };
-                    },
-                  };
-                },
-              };
+              return createPagedRangeChain(table);
             },
           };
         },
@@ -52,7 +67,7 @@ function createSupabaseMock() {
 
 function configureSupabaseMock(
   overrides: Partial<Record<TableName, QueryResult>> = {},
-  pages: Partial<Record<'user_goals' | 'food_entries' | 'weight_entries', QueryResult[]>> = {},
+  pages: Partial<Record<PagedTable, QueryResult[]>> = {},
 ) {
   mockResults = {
     profiles: { data: { id: 'user-1' }, error: null },
@@ -61,14 +76,24 @@ function configureSupabaseMock(
     user_goals: { data: [], error: null },
     food_entries: { data: [], error: null },
     weight_entries: { data: [], error: null },
+    gamification_private_source_outcomes_v: { data: [], error: null },
     ...overrides,
   };
   mockPages = {
     user_goals: [pages.user_goals?.[0] ?? mockResults.user_goals],
     food_entries: [pages.food_entries?.[0] ?? mockResults.food_entries],
     weight_entries: [pages.weight_entries?.[0] ?? mockResults.weight_entries],
+    gamification_private_source_outcomes_v: [
+      pages.gamification_private_source_outcomes_v?.[0] ??
+        mockResults.gamification_private_source_outcomes_v,
+    ],
   };
-  for (const table of ['user_goals', 'food_entries', 'weight_entries'] as const) {
+  for (const table of [
+    'user_goals',
+    'food_entries',
+    'weight_entries',
+    'gamification_private_source_outcomes_v',
+  ] as const) {
     const extraPages = pages[table]?.slice(1) ?? [];
     mockPages[table].push(...extraPages);
   }
@@ -146,5 +171,34 @@ describe('buildUserDataExport', () => {
     expect(result.profile).toBeNull();
     expect(result.goals).toEqual([]);
     expect(mockRanges.filter((range) => range.table === 'user_goals')).toHaveLength(1);
+  });
+
+  it('paginates gamification_private_source_outcomes_v across multiple pages', async () => {
+    const firstPage = Array.from({ length: 1000 }, (_, index) => ({ id: `outcome-${index}` }));
+    const lastPage = [{ id: 'outcome-1000' }];
+    configureSupabaseMock(
+      {},
+      {
+        gamification_private_source_outcomes_v: [
+          { data: firstPage, error: null },
+          { data: lastPage, error: null },
+        ],
+      },
+    );
+
+    const result = await buildUserDataExport('user-1');
+
+    expect(result.gamification.privateSourceOutcomes).toHaveLength(1001);
+    expect(result.gamification.privateSourceOutcomes.at(-1)).toEqual({ id: 'outcome-1000' });
+    expect(mockRanges).toContainEqual({
+      table: 'gamification_private_source_outcomes_v',
+      from: 0,
+      to: 999,
+    });
+    expect(mockRanges).toContainEqual({
+      table: 'gamification_private_source_outcomes_v',
+      from: 1000,
+      to: 1999,
+    });
   });
 });

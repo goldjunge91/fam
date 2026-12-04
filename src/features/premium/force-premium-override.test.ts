@@ -23,4 +23,25 @@ describe('development override stores', () => {
     useForceAiOverrideStore.getState().setOverride(null);
     expect(useForceAiOverrideStore.getState().override).toBeNull();
   });
+
+  it('ignores stored and runtime overrides in release builds when __DEV__ is false', () => {
+    const devGlobal = globalThis as unknown as { __DEV__: boolean };
+    const previousDev = devGlobal.__DEV__;
+    devGlobal.__DEV__ = false;
+    try {
+      jest.isolateModules(() => {
+        const mod =
+          require('./force-premium-override') as typeof import('./force-premium-override');
+        expect(mod.useForcePremiumOverrideStore.getState().override).toBeNull();
+        expect(mod.useForceAiOverrideStore.getState().override).toBeNull();
+
+        mod.useForcePremiumOverrideStore.getState().setOverride(true);
+        mod.useForceAiOverrideStore.getState().setOverride(true);
+        expect(mod.useForcePremiumOverrideStore.getState().override).toBeNull();
+        expect(mod.useForceAiOverrideStore.getState().override).toBeNull();
+      });
+    } finally {
+      devGlobal.__DEV__ = previousDev;
+    }
+  });
 });

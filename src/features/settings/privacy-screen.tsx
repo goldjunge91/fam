@@ -7,10 +7,14 @@ import { ContentCard } from '@/components/ui/content-card';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
 import { showAdsPrivacyOptions } from '@/features/ads';
+import { getLegalUrls, openExternalUrl } from '@/lib/config/legal-urls';
 
 const styles = StyleSheet.create((theme) => ({
   sectionList: {
     gap: theme.space.lg,
+  },
+  legalButtonGroup: {
+    gap: theme.space.sm,
   },
 }));
 
@@ -32,6 +36,7 @@ export function PrivacyScreen() {
   const [privacyOptionsLoading, setPrivacyOptionsLoading] = useState(false);
   const posthogConsent = useAnalyticsSettingsStore((state) => state.posthogConsent);
   const setPostHogConsent = useAnalyticsSettingsStore((state) => state.setPostHogConsent);
+  const legalUrls = getLegalUrls();
 
   async function handleAdsPrivacyOptions() {
     if (privacyOptionsLoading) return;
@@ -112,6 +117,34 @@ export function PrivacyScreen() {
             loading={privacyOptionsLoading}
             onPress={handleAdsPrivacyOptions}
           />
+        </ContentCard>
+        <ContentCard>
+          <Txt variant="body" weight="700">
+            {t('settings.groups.data.privacy.legalLinks.title')}
+          </Txt>
+          <Txt variant="body" tone="secondary">
+            {t('settings.groups.data.privacy.legalLinks.description')}
+          </Txt>
+          <View style={styles.legalButtonGroup}>
+            <Button
+              title={t('settings.groups.data.privacy.legalLinks.privacyButton')}
+              variant="secondary"
+              size="sm"
+              onPress={() => void openExternalUrl(legalUrls.privacyUrl)}
+            />
+            <Button
+              title={t('settings.groups.data.privacy.legalLinks.termsButton')}
+              variant="secondary"
+              size="sm"
+              onPress={() => void openExternalUrl(legalUrls.termsUrl)}
+            />
+            <Button
+              title={t('settings.groups.data.privacy.legalLinks.supportButton')}
+              variant="secondary"
+              size="sm"
+              onPress={() => void openExternalUrl(legalUrls.supportUrl)}
+            />
+          </View>
         </ContentCard>
       </View>
     </Screen>

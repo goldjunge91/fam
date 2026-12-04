@@ -74,6 +74,20 @@ export { MIN_TOUCH_SIZE };
 
 /** Provider identity colors used by branded authentication icons. */
 export const providerColors = {
+  apple: {
+    light: {
+      background: '#000000',
+      foreground: '#FFFFFF',
+      border: '#000000',
+      depth: '#1F1F1F',
+    },
+    dark: {
+      background: '#FFFFFF',
+      foreground: '#000000',
+      border: '#D1D1D6',
+      depth: '#D1D1D6',
+    },
+  },
   google: {
     blue: '#4285F4',
     green: '#34A853',

@@ -6,6 +6,7 @@
   },
   "build": {
     "base": {
+      "bun": "1.4.2",
       "prebuildCommand": "prebuild --no-clean",
       "env": {
         "EXPO_PUBLIC_USE_RN_FETCH": "1"
@@ -43,12 +44,25 @@
       "env": {
         "FAM_HARNESS_UI": "0",
         "FAM_IOS_MLKIT_OCR": "1",
-        "FAM_UPDATE_CHANNEL": "preview"
+        "FAM_UPDATE_CHANNEL": "preview",
+        "USE_CCACHE": "0"
       },
       "android": {
         "buildType": "apk"
       },
       "channel": "preview"
+    },
+    "preview-simulator": {
+      "extends": "preview",
+      "env": {
+        "FAM_HARNESS_UI": "0",
+        "FAM_IOS_MLKIT_OCR": "0",
+        "FAM_UPDATE_CHANNEL": "preview",
+        "USE_CCACHE": "0"
+      },
+      "ios": {
+        "simulator": true
+      }
     },
     "preview-testflight": {
       "extends": "base",
@@ -57,7 +71,8 @@
         "FAM_HARNESS_UI": "0",
         "FAM_IOS_MLKIT_OCR": "1",
         "FAM_UPDATE_CHANNEL": "preview-testflight",
-        "EXPO_PUBLIC_USE_RN_FETCH": "1"
+        "EXPO_PUBLIC_USE_RN_FETCH": "1",
+        "USE_CCACHE": "0"
       },
       "distribution": "store",
       "autoIncrement": true,
@@ -95,6 +110,28 @@
     "production-local": {
       "extends": "production",
       "autoIncrement": true
+    },
+    "development-ios-simulator": {
+      "extends": "base",
+      "bun": "1.4.2",
+      "developmentClient": true,
+      "env": {
+        "USE_CCACHE": "0"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "agentic-ci": {
+      "extends": "preview",
+      "environment": "agentic-ci",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
@@ -106,7 +143,8 @@
     },
     "production": {
       "ios": {
-        "appleTeamId": "SW8RP7PA3W"
+        "appleTeamId": "SW8RP7PA3W",
+        "ascAppId": "6803078545"
       }
     }
   }

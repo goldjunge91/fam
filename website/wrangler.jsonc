@@ -10,6 +10,20 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/admin/*"]
+    "run_worker_first": [
+      "/api/admin/*",
+      "/impressum",
+      "/impressum/",
+      "/impressum.html",
+      "/datenschutz",
+      "/datenschutz/",
+      "/datenschutz.html",
+      "/agb",
+      "/agb/",
+      "/agb.html",
+      "/support",
+      "/support/",
+      "/support.html"
+    ]
   }
 }

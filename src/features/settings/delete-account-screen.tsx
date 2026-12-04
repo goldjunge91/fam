@@ -57,6 +57,13 @@ export function DeleteAccountScreen() {
         analyticsDeletion?: string;
       } | null;
       if (response?.error) {
+        if (response.error === 'analytics_delete_pending') {
+          Alert.alert(
+            t('settings.groups.data.deleteAccount.analyticsPendingTitle'),
+            t('settings.groups.data.deleteAccount.analyticsPendingBody'),
+          );
+          return;
+        }
         Alert.alert(
           t('settings.groups.data.deleteAccount.failedTitle'),
           response.message ?? t('settings.groups.data.deleteAccount.unknownError'),

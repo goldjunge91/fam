@@ -7,12 +7,12 @@ Statische, responsive Website ohne Build-Schritt oder Framework. Die Inhaltsseit
 | `index.html` | Produkt und Funktionen |
 | `faq.html` | Häufige Fragen mit nativen, per Tastatur bedienbaren Aufklappelementen |
 | `support.html` | Kontakt, Fehlerberichte, Kontolöschung und Kaufhilfe |
-| `impressum.html` | Anbieterkennzeichnung, derzeit ausdrücklich mit Musterangaben |
-| `datenschutz.html` | Datenschutzerklärung für App, Website und Kontakt |
-| `agb.html` | Nutzungsbedingungen, keine als Apple-EULA ausgegebene Vereinbarung |
+| `impressum.html` | Anbieterkennzeichnung, befüllt durch Worker-Variablen (`LEGAL_*`) |
+| `datenschutz.html` | Datenschutzerklärung für App, Website und Kontakt (`LEGAL_*`) |
+| `agb.html` | Nutzungsbedingungen (`LEGAL_*`), keine als Apple-EULA ausgegebene Vereinbarung |
 | `styles.css` | Gemeinsames Layout, Hell-/Dunkelmodus, Druckdarstellung |
 | `admin/` | Geschützter Adminbereich mit Nutzer- und KI-Creditübersicht |
-| `worker.ts` | Serverendpunkte für Admin-Anmeldung, Rollenprüfung und Nutzungsdaten |
+| `worker.ts` | Worker-Endpunkte für Adminbereich sowie Pflichtseiten (`LEGAL_*` Injection) |
 | `favicon.svg` | Lokales Website-Icon |
 | `wrangler.jsonc` | Cloudflare-Worker- und Asset-Konfiguration für Workers Builds |
 | `RELEASE-CHECK.md` | Geprüfte Apple-Webanforderungen und offene Veröffentlichungsnachweise |
@@ -45,6 +45,15 @@ Cloudflare Worker Variables und Secrets für den Service `fam`:
 | `SUPABASE_URL` | Variable | Supabase-Projekt-URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Variable | Auth-Anfragen des Workers |
 | `SUPABASE_SECRET_KEY` | Secret | Admin API und Datenbankabfragen; nur serverseitig |
+| `LEGAL_NAME` | Variable | Betreibername (Impressum, Datenschutz, AGB) |
+| `LEGAL_STREET` | Variable | Straße und Hausnummer |
+| `LEGAL_POSTAL_CITY` | Variable | PLZ und Ort |
+| `LEGAL_COUNTRY` | Variable | Land (Default: `Deutschland`) |
+| `LEGAL_EMAIL` | Variable | Support- und Kontakt-E-Mail |
+| `LEGAL_WEBSITE_URL` | Variable | Produktions-Basis-URL (Default: `https://scrappy.tozzi-test.de`) |
+| `LEGAL_VAT_ID` | Variable (optional) | Umsatzsteuer-ID gemäß § 27 a UStG (wird bei leerem Wert ausgeblendet) |
+
+Fehlt eine Pflichtvariable (`LEGAL_NAME`, `LEGAL_STREET`, `LEGAL_POSTAL_CITY`, `LEGAL_EMAIL`), antwortet der Worker auf `/impressum`, `/datenschutz`, `/agb` und `/support` fail-closed mit HTTP `503`.
 
 `keep_vars` bewahrt die im Cloudflare-Dashboard gesetzten Variablen bei einem Wrangler-Deployment. Der Secret API Key muss als Worker Secret gesetzt sein. Er darf nicht in HTML, Browser-JavaScript, `wrangler.jsonc` oder Git liegen. Die Nutzungsansicht zeigt monatliche Credits nach UTC, keine tatsächlichen Modell-Tokens.
 
@@ -54,10 +63,11 @@ Der Worker liest Profile sowie Buchungen und Erstattungen des ausgewählten Mona
 
 Erst nach Bestätigung der Produktionsdomain und erfolgreicher öffentlicher HTTPS-Prüfung diese Seiten eintragen:
 
-| Feld | Pfad auf der bestätigten Domain |
+| Feld | Pfad auf `https://scrappy.tozzi-test.de` |
 | --- | --- |
 | Marketing URL | `/` |
-| Support URL | `/support.html` |
-| Privacy Policy URL | `/datenschutz.html` |
+| Support URL | `/support` |
+| Privacy Policy URL | `/datenschutz` |
+| Nutzungsbedingungen / AGB | `/agb` |
 
-Die bisher verwendete Domain `scrappy-app.de` und die Support-Adresse `support@scrappy-app.de` sind noch nicht als betriebsbereit bestätigt. Mustermann-Anbieterangaben müssen vor Veröffentlichung ersetzt werden. Die Website ist deshalb noch nicht zur Store-Einreichung freigegeben. Weitere Nachweise stehen im Prüfbericht.
+Die vorläufige Domain `https://scrappy.tozzi-test.de` ist in Website, App (`legal-urls.ts`) und Store-Entwürfen eingetragen. Die echten Betreiberdaten werden ohne Git-Commit über die Cloudflare Worker Variablen (`LEGAL_*`) eingespielt. Weitere Nachweise stehen im Prüfbericht.

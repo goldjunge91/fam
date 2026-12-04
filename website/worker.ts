@@ -3,6 +3,13 @@ type Env = {
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
+  LEGAL_NAME?: string;
+  LEGAL_STREET?: string;
+  LEGAL_POSTAL_CITY?: string;
+  LEGAL_COUNTRY?: string;
+  LEGAL_EMAIL?: string;
+  LEGAL_VAT_ID?: string;
+  LEGAL_WEBSITE_URL?: string;
 };
 
 type JsonRecord = Record<string, unknown>;
@@ -592,11 +599,146 @@ async function handleAdminApi(request: Request, env: Env, path: string): Promise
   return responseJson({ error: 'not_found' }, 404);
 }
 
+const DEFAULT_LEGAL_COUNTRY = 'Deutschland';
+const DEFAULT_LEGAL_WEBSITE_URL = 'https://scrappy.tozzi-test.de';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const LEGAL_ASSET_PATHS: Record<string, string> = {
+  '/impressum': '/impressum.html',
+  '/impressum.html': '/impressum.html',
+  '/datenschutz': '/datenschutz.html',
+  '/datenschutz.html': '/datenschutz.html',
+  '/agb': '/agb.html',
+  '/agb.html': '/agb.html',
+  '/support': '/support.html',
+  '/support.html': '/support.html',
+};
+
+interface LegalConfig {
+  name: string;
+  street: string;
+  postalCity: string;
+  country: string;
+  email: string;
+  vatId: string | null;
+  websiteUrl: string;
+  websiteHost: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function normalizeWebsiteUrl(rawUrl: string | undefined): { url: string; host: string } {
+  const candidate = rawUrl?.trim().replace(/\/+$/, '');
+  const fallback = new URL(DEFAULT_LEGAL_WEBSITE_URL);
+  if (!candidate || !candidate.startsWith('https://')) {
+    return { url: fallback.origin, host: fallback.host };
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:') {
+      return { url: fallback.origin, host: fallback.host };
+    }
+    return { url: candidate, host: parsed.host };
+  } catch {
+    return { url: fallback.origin, host: fallback.host };
+  }
+}
+
+function legalConfigFrom(env: Env): LegalConfig | null {
+  const name = env.LEGAL_NAME?.trim() ?? '';
+  const street = env.LEGAL_STREET?.trim() ?? '';
+  const postalCity = env.LEGAL_POSTAL_CITY?.trim() ?? '';
+  const country = env.LEGAL_COUNTRY?.trim() || DEFAULT_LEGAL_COUNTRY;
+  const email = env.LEGAL_EMAIL?.trim() ?? '';
+  const vatId = env.LEGAL_VAT_ID?.trim() || null;
+
+  if (!name || !street || !postalCity || !EMAIL_PATTERN.test(email)) {
+    return null;
+  }
+
+  const website = normalizeWebsiteUrl(env.LEGAL_WEBSITE_URL);
+  return {
+    name,
+    street,
+    postalCity,
+    country,
+    email,
+    vatId,
+    websiteUrl: website.url,
+    websiteHost: website.host,
+  };
+}
+
+function renderLegalTemplate(html: string, config: LegalConfig): string {
+  const vatBlock = config.vatId
+    ? `<h2>Umsatzsteuer-ID</h2>\n        <p>\n          Umsatzsteuer-Identifikationsnummer gemäß § 27 a Umsatzsteuergesetz:<br>\n          <strong>${escapeHtml(config.vatId)}</strong>\n        </p>`
+    : '';
+
+  return html
+    .replaceAll('{{LEGAL_NAME}}', escapeHtml(config.name))
+    .replaceAll('{{LEGAL_STREET}}', escapeHtml(config.street))
+    .replaceAll('{{LEGAL_POSTAL_CITY}}', escapeHtml(config.postalCity))
+    .replaceAll('{{LEGAL_COUNTRY}}', escapeHtml(config.country))
+    .replaceAll('{{LEGAL_EMAIL}}', escapeHtml(config.email))
+    .replaceAll('{{LEGAL_EMAIL_ENCODED}}', encodeURIComponent(config.email))
+    .replaceAll('{{LEGAL_WEBSITE_URL}}', escapeHtml(config.websiteUrl))
+    .replaceAll('{{LEGAL_WEBSITE_HOST}}', escapeHtml(config.websiteHost))
+    .replaceAll('{{LEGAL_VAT_BLOCK}}', vatBlock);
+}
+
+async function handleLegalPage(request: Request, env: Env, assetPath: string): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405 });
+  }
+
+  const config = legalConfigFrom(env);
+  if (!config) {
+    return new Response('Legal operator variables are not configured.', {
+      status: 503,
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+        'Content-Type': 'text/plain; charset=utf-8',
+      },
+    });
+  }
+
+  const assetUrl = new URL(assetPath, request.url);
+  const assetResponse = await env.ASSETS.fetch(
+    new Request(assetUrl.toString(), { method: 'GET', headers: request.headers }),
+  );
+  if (!assetResponse.ok) {
+    return assetResponse;
+  }
+
+  const template = await assetResponse.text();
+  const rendered = renderLegalTemplate(template, config);
+  return new Response(request.method === 'HEAD' ? null : rendered, {
+    status: 200,
+    headers: {
+      'Cache-Control': 'no-store, max-age=0',
+      'Content-Type': 'text/html; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/admin/')) {
       return handleAdminApi(request, env, url.pathname);
+    }
+    const normalizedPath = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    const legalAssetPath = LEGAL_ASSET_PATHS[normalizedPath];
+    if (legalAssetPath) {
+      return handleLegalPage(request, env, legalAssetPath);
     }
     return env.ASSETS.fetch(request);
   },

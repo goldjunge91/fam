@@ -10,6 +10,7 @@ let mockSyncStatus: {
   failedCount?: number;
 };
 let mockActiveHousehold: { id: string } | null;
+let mockDevToolsAccess = true;
 const mockGetDatabase = jest.fn();
 const mockTrackAnalyticsEvent = jest.fn();
 const mockTriggerHouseholdSync = jest.fn();
@@ -77,6 +78,9 @@ jest.mock('@/constants/ui', () => {
 jest.mock('@/features/household/active-household-provider', () => ({
   useActiveHousehold: () => ({ activeHousehold: mockActiveHousehold }),
 }));
+jest.mock('@/hooks/use-dev-tools-access', () => ({
+  useDevToolsAccess: () => mockDevToolsAccess,
+}));
 jest.mock('@/hooks/use-sync-status', () => ({ useSyncStatus: () => mockSyncStatus }));
 jest.mock('@/lib/analytics', () => ({
   trackAnalyticsEvent: (...args: unknown[]) => mockTrackAnalyticsEvent(...args),
@@ -100,6 +104,7 @@ async function renderSyncSettings() {
 beforeEach(() => {
   mockSyncStatus = { kind: 'hidden' };
   mockActiveHousehold = { id: 'household-1' };
+  mockDevToolsAccess = true;
   mockGetDatabase.mockReset().mockResolvedValue({
     getFirstAsync: jest.fn().mockResolvedValue(null),
   });
@@ -186,4 +191,13 @@ test('does not display an error when the outbox has no error detail', async () =
 
   await waitFor(() => expect(mockGetDatabase).toHaveBeenCalled());
   expect(screen.queryByText(/^settings\.sync\.errorPrefix/)).not.toBeOnTheScreen();
+});
+
+test('hides the sync diagnostics button when dev tools access is disabled', async () => {
+  mockDevToolsAccess = false;
+  await renderSyncSettings();
+
+  expect(
+    screen.queryByRole('button', { name: 'settings.sync.diagnosticsButton' }),
+  ).not.toBeOnTheScreen();
 });

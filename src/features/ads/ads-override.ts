@@ -5,7 +5,12 @@ import { getDeviceStorage } from '@/lib/storage/local-device-storage';
 
 const STORAGE_KEY = 'dev.ads_enabled_override';
 
+function isRuntimeOverrideAllowed(): boolean {
+  return typeof __DEV__ !== 'undefined' && __DEV__;
+}
+
 function readStoredOverride(): boolean | null {
+  if (!isRuntimeOverrideAllowed()) return null;
   try {
     const raw = getDeviceStorage().getString(STORAGE_KEY);
     if (raw === 'true') return true;
@@ -21,10 +26,14 @@ interface AdsOverrideStore {
   setOverride: (value: boolean | null) => void;
 }
 
-/** Laufzeit-Override fuer Werbung, primaer fuer Dev-Builds und TestFlight. */
+/** Laufzeit-Override fuer Werbung, ausschliesslich fuer Dev-Builds. */
 export const useAdsOverrideStore = create<AdsOverrideStore>((set) => ({
   override: readStoredOverride(),
   setOverride: (value) => {
+    if (!isRuntimeOverrideAllowed()) {
+      set({ override: null });
+      return;
+    }
     try {
       const storage = getDeviceStorage();
       if (value === null) {
@@ -41,11 +50,13 @@ export const useAdsOverrideStore = create<AdsOverrideStore>((set) => ({
 
 /** Liefert den aktuell wirksamen Werbezustand fuer Nicht-React-Code. */
 export function getAdsEnabled(): boolean {
+  if (!isRuntimeOverrideAllowed()) return env.adsEnabled;
   return useAdsOverrideStore.getState().override ?? env.adsEnabled;
 }
 
 /** Reaktiver Werbezustand fuer Komponenten und Hooks. */
 export function useAdsEnabled(): boolean {
   const override = useAdsOverrideStore((state) => state.override);
+  if (!isRuntimeOverrideAllowed()) return env.adsEnabled;
   return override ?? env.adsEnabled;
 }
