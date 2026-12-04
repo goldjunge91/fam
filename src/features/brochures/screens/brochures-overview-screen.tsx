@@ -11,6 +11,7 @@ import { MIN_TOUCH_SIZE, Press, SegmentedControl, Txt } from '@/constants/ui';
 import { useNavigationChrome } from '@/features/navigation/navigation-chrome-provider';
 import { useProfileAvatar } from '@/features/navigation/use-profile-initials';
 import { BrochureFilterSheet } from '../components/brochure-filter-sheet';
+import { BrochuresLoadingSkeleton } from '../components/brochures-loading-skeleton';
 import { PostalCodeEditor } from '../components/postal-code-editor';
 import { useBrochureImagePrefetch } from '../hooks/use-brochure-image-prefetch';
 import { useBrochurePostalCode } from '../hooks/use-brochure-postal-code';
@@ -153,13 +154,12 @@ export default function BrochuresOverviewScreen() {
   const hasCurrentBrochures = data?.cacheZip === postalCode && data.brochures.length > 0;
   if (isLoading || isSyncing || !hasSynced || (isScanPending && !hasCurrentBrochures)) {
     return (
-      <Screen title="Prospekte" chrome={chrome}>
-        <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-          <Txt variant="body" tone="secondary">
-            Prospekte für {postalCode} werden geladen...
-          </Txt>
-          {postalCodeSettings}
-        </View>
+      <Screen title="Prospekte" chrome={chrome} scroll={false} applyBottomPadding={false}>
+        <BrochuresLoadingSkeleton
+          postalCode={location.postalCode}
+          isScanPending={isScanPending}
+          postalCodeControl={postalCodeSettings}
+        />
       </Screen>
     );
   }

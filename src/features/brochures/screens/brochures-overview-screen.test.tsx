@@ -213,7 +213,10 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
       hasScanError: false,
     };
     const loading = await render(<ScreenComponent />);
-    expect(screen.getByText('Prospekte für 10115 werden geladen...')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('progressbar', { name: 'Prospekte für 10115 werden geladen...' }),
+    ).toBeBusy();
+    expect(screen.getByRole('button', { name: 'PLZ ändern' })).toBeOnTheScreen();
     await loading.unmount();
 
     mockSync = {
@@ -227,7 +230,8 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
       isLoading: false,
     };
     const pending = await render(<ScreenComponent />);
-    expect(screen.getByText('Prospekte für 10115 werden geladen...')).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar', { name: 'Erstscan für 10115 läuft' })).toBeBusy();
+    expect(screen.getByText('Wenige Min.')).toBeOnTheScreen();
     await pending.unmount();
 
     mockSync = {
