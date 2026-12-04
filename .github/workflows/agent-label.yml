@@ -1,8 +1,10 @@
 name: Start the agent
 
+# Disabled until OpenAI Codex quota is available again; restore issues trigger to re-enable.
 on:
-  issues:
-    types: [labeled]
+  workflow_dispatch:
+#   issues:
+#     types: [labeled]
 jobs:
   start:
     if: github.event.label.name == 'agent'
