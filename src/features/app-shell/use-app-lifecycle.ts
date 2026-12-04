@@ -20,6 +20,39 @@ import { startSessionDiagnostics } from '@/lib/telemetry/session-diagnostics';
 
 type LifecycleProperties = NonNullable<Parameters<typeof trackEvent>[1]>;
 
+const LIFECYCLE_CLOSE_RETRY_DELAYS_MS = [20, 40, 80, 160] as const;
+
+function createCloseRetryWait(
+  delayMs: number,
+  signal: AbortSignal | undefined,
+  isSuperseded: () => boolean,
+): { promise: Promise<void>; cancel: () => void } {
+  if (signal?.aborted || isSuperseded()) {
+    return { promise: Promise.resolve(), cancel: () => {} };
+  }
+
+  let settled = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let finish = () => {};
+
+  const promise = new Promise<void>((resolve) => {
+    finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    timer = setTimeout(finish, delayMs);
+    signal?.addEventListener('abort', finish, { once: true });
+  });
+
+  return { promise, cancel: finish };
+}
+
 /** Kurze, nicht sensible Beschreibung fuer den Lifecycle-Log-Eintrag. */
 function describeLifecycleProperties(properties: LifecycleProperties): string {
   const parts: string[] = [];
@@ -46,8 +79,58 @@ export function useAppLifecycle(): void {
   useEffect(() => startQueryEnvironmentSync(), []);
 
   useEffect(() => {
+    let closeGeneration = 0;
+    let cancelPendingRetry: (() => void) | null = null;
+    let activeCloseContext: ReturnType<typeof beginBackgroundContext> = null;
+
+    const clearPendingRetry = () => {
+      const cancel = cancelPendingRetry;
+      cancelPendingRetry = null;
+      cancel?.();
+    };
+
+    const closeWithRetries = async (
+      generation: number,
+      closeContext: ReturnType<typeof beginBackgroundContext>,
+    ): Promise<void> => {
+      const isSuperseded = () => generation !== closeGeneration;
+      let lastError: unknown;
+
+      for (let attempt = 0; attempt <= LIFECYCLE_CLOSE_RETRY_DELAYS_MS.length; attempt += 1) {
+        if (isSuperseded()) return;
+        try {
+          await closeDatabaseForLifecycle();
+          return;
+        } catch (error) {
+          lastError = error;
+          const retryDelayMs = LIFECYCLE_CLOSE_RETRY_DELAYS_MS[attempt];
+          if (retryDelayMs === undefined || closeContext?.signal.aborted || isSuperseded()) {
+            break;
+          }
+          const wait = createCloseRetryWait(retryDelayMs, closeContext?.signal, isSuperseded);
+          cancelPendingRetry = wait.cancel;
+          await wait.promise;
+          if (cancelPendingRetry === wait.cancel) cancelPendingRetry = null;
+        }
+      }
+
+      if (isSuperseded()) return;
+      debugWarn('[AppLifecycle] Datenbank-Close fehlgeschlagen:', lastError);
+      reportError(lastError, {
+        operation: 'app.lifecycle.close_database',
+        error_code: 'lifecycle_db_close_failed',
+      });
+    };
+
     const subscription = AppState.addEventListener('change', (state) => {
+      closeGeneration += 1;
+      const generation = closeGeneration;
+      clearPendingRetry();
+      const previousCloseContext = activeCloseContext;
+      activeCloseContext = null;
+
       if (state === 'active') {
+        previousCloseContext?.end();
         resumeOffDumpOperations();
         resumeForegroundSync();
         return;
@@ -59,14 +142,23 @@ export function useAppLifecycle(): void {
       suspendForegroundSync();
       suspendOffDumpOperations();
       const closeContext = beginBackgroundContext('db.lifecycle.close');
-      void closeDatabaseForLifecycle()
-        .catch((error) => {
-          debugWarn('[AppLifecycle] Datenbank-Close fehlgeschlagen:', error);
-        })
-        .finally(() => closeContext?.end());
+      activeCloseContext = closeContext;
+      previousCloseContext?.end();
+
+      void closeWithRetries(generation, closeContext).finally(() => {
+        if (activeCloseContext === closeContext) activeCloseContext = null;
+        closeContext?.end();
+      });
     });
 
-    return () => subscription.remove();
+    return () => {
+      closeGeneration += 1;
+      clearPendingRetry();
+      const pendingCloseContext = activeCloseContext;
+      activeCloseContext = null;
+      pendingCloseContext?.end();
+      subscription.remove();
+    };
   }, []);
 
   useEffect(() => {

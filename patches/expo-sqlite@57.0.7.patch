@@ -1,0 +1,76 @@
+diff --git a/ios/SQLiteModule.swift b/ios/SQLiteModule.swift
+index 855d772f06cbc27ec8a0826c09200baf0bd3f055..6de0dcd86f337297455ed4a1a39fc771047d1870 100644
+--- a/ios/SQLiteModule.swift
++++ b/ios/SQLiteModule.swift
+@@ -139,15 +139,11 @@ public final class SQLiteModule: Module {
+
+       AsyncFunction("closeAsync") { (database: NativeDatabase) in
+         try maybeThrowForClosedDatabase(database)
+-        if let db = removeCachedDatabase(of: database) {
+-          try closeDatabase(db)
+-        }
++        try closeCachedDatabase(database)
+       }.runOnQueue(moduleQueue)
+       Function("closeSync") { (database: NativeDatabase) in
+         try maybeThrowForClosedDatabase(database)
+-        if let db = removeCachedDatabase(of: database) {
+-          try closeDatabase(db)
+-        }
++        try closeCachedDatabase(database)
+       }
+
+       AsyncFunction("execAsync") { (database: NativeDatabase, source: String) in
+@@ -519,10 +515,26 @@ public final class SQLiteModule: Module {
+     return convertSqlLiteErrorToString(db.pointer)
+   }
+
++  private func closeCachedDatabase(_ database: NativeDatabase) throws {
++    guard let db = removeCachedDatabase(of: database) else {
++      return
++    }
++    do {
++      try closeDatabase(db)
++    } catch {
++      restoreCachedDatabase(db)
++      throw error
++    }
++  }
++
+   private func closeDatabase(_ db: NativeDatabase) throws {
+     try maybeFinalizeAllStatements(db)
+
+     let ret = exsqlite3_close(db.pointer)
++    if ret != SQLITE_OK {
++      throw SQLiteErrorException(convertSqlLiteErrorToString(db))
++    }
++
+     db.isClosed = true
+
+     if let index = contextPairs.firstIndex(where: {
+@@ -537,10 +549,6 @@ public final class SQLiteModule: Module {
+     }) {
+       contextPairs.remove(at: index)
+     }
+-
+-    if ret != SQLITE_OK {
+-      throw SQLiteErrorException(convertSqlLiteErrorToString(db))
+-    }
+   }
+
+   private func deleteDatabase(databasePath: String) throws {
+@@ -734,6 +742,15 @@ public final class SQLiteModule: Module {
+     }
+   }
+
++  private func restoreCachedDatabase(_ database: NativeDatabase) {
++    Self.lockQueue.sync {
++      database.addRef()
++      if !cachedDatabases.contains(where: { $0 === database }) {
++        cachedDatabases.append(database)
++      }
++    }
++  }
++
+   private func findCachedDatabase(where predicate: (NativeDatabase) -> Bool) -> NativeDatabase? {
+     return Self.lockQueue.sync {
+       if let database = cachedDatabases.first(where: predicate) {

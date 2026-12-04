@@ -117,6 +117,35 @@ describe('shared store lifecycle native module contract', () => {
     expect(swiftSource).toContain('allowedStates: [.resigning, .background]');
   });
 
+  it('starts a synchronous native suspend guard in background and retires it on handoff or active resume', () => {
+    expect(swiftSource).toContain(
+      'private var suspendGuardTaskIdentifier: UIBackgroundTaskIdentifier',
+    );
+    expect(swiftSource).toContain('beginSuspendGuardIfNeeded()');
+    expect(swiftSource).toContain('endSuspendGuard()');
+    expect(swiftSource).toContain(
+      'beginBackgroundTask(withName: "fam.shared-store.suspend-guard")',
+    );
+    expect(swiftSource).toContain('let shouldEndSuspendGuard = lease.kind == .background');
+  });
+
+  it('keeps failed SQLite closes retryable by preserving cache and isClosed on SQLITE_BUSY', () => {
+    const sqliteModule = readFileSync(
+      resolve(projectRoot, 'node_modules/expo-sqlite/ios/SQLiteModule.swift'),
+      'utf8',
+    );
+    const closeSection = sqliteModule.slice(
+      sqliteModule.indexOf('private func closeDatabase'),
+      sqliteModule.indexOf('private func deleteDatabase'),
+    );
+
+    expect(sqliteModule).toContain('try closeCachedDatabase(database)');
+    expect(sqliteModule).toContain('restoreCachedDatabase(db)');
+    expect(closeSection.indexOf('if ret != SQLITE_OK')).toBeLessThan(
+      closeSection.indexOf('db.isClosed = true'),
+    );
+  });
+
   it('keeps UIKit lifecycle assertions out of Siri and Android surfaces', () => {
     expect(config.platforms).not.toContain('android');
     expect(swiftSource).not.toContain('Siri');

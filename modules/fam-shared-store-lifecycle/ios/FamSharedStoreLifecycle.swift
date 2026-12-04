@@ -33,6 +33,7 @@ public final class FamSharedStoreLifecycleOwner {
   private var requestedState: FamSharedStoreLifecycleState
   private var state: FamSharedStoreLifecycleState
   private var leases: [String: Lease] = [:]
+  private var suspendGuardTaskIdentifier: UIBackgroundTaskIdentifier = .invalid
   private var stateObservers: [UUID: StateObserver] = [:]
   private var expirationObservers: [UUID: LeaseExpirationObserver] = [:]
   private var tokenSequence = 0
@@ -56,16 +57,25 @@ public final class FamSharedStoreLifecycleOwner {
     lock.lock()
     requestedState = nextState
     let effectiveState = effectiveStateLocked(nextState)
-    guard state != effectiveState else {
-      lock.unlock()
-      return false
+    let stateChanged = state != effectiveState
+    if stateChanged {
+      state = effectiveState
+      observers = Array(stateObservers.values)
+    } else {
+      observers = []
     }
-    state = effectiveState
-    observers = Array(stateObservers.values)
     lock.unlock()
 
+    // Start a native UIBackgroundTask synchronously in didEnterBackground so iOS
+    // cannot suspend the process while React Native delivers AppState to JS.
+    if nextState == .active || nextState == .suspended {
+      endSuspendGuard()
+    } else if nextState == .background {
+      beginSuspendGuardIfNeeded()
+    }
+
     observers.forEach { $0(effectiveState) }
-    return true
+    return stateChanged
   }
 
   public func beginWriterLease(name: String) -> String? {
@@ -187,7 +197,12 @@ public final class FamSharedStoreLifecycleOwner {
 
     lease.taskIdentifier = taskIdentifier
     leases[token] = lease
+    let shouldEndSuspendGuard = lease.kind == .background
     lock.unlock()
+
+    if shouldEndSuspendGuard {
+      endSuspendGuard()
+    }
     return token
   }
 
@@ -278,6 +293,48 @@ public final class FamSharedStoreLifecycleOwner {
     performOnMain {
       UIApplication.shared.endBackgroundTask(taskIdentifier)
     }
+  }
+
+  private func beginSuspendGuardIfNeeded() {
+    lock.lock()
+    let shouldStart =
+      requestedState == .background &&
+      suspendGuardTaskIdentifier == .invalid &&
+      !hasBackgroundContextLocked()
+    lock.unlock()
+    guard shouldStart else { return }
+
+    let taskIdentifier = performOnMain {
+      UIApplication.shared.beginBackgroundTask(withName: "fam.shared-store.suspend-guard") {
+        [weak self] in
+        self?.endSuspendGuard()
+      }
+    }
+    guard taskIdentifier != .invalid else { return }
+
+    var obsoleteTaskIdentifier = UIBackgroundTaskIdentifier.invalid
+    lock.lock()
+    if requestedState == .background &&
+      suspendGuardTaskIdentifier == .invalid &&
+      !hasBackgroundContextLocked() {
+      suspendGuardTaskIdentifier = taskIdentifier
+    } else {
+      obsoleteTaskIdentifier = taskIdentifier
+    }
+    lock.unlock()
+
+    if obsoleteTaskIdentifier != .invalid {
+      endBackgroundTask(obsoleteTaskIdentifier)
+    }
+  }
+
+  private func endSuspendGuard() {
+    lock.lock()
+    let taskIdentifier = suspendGuardTaskIdentifier
+    suspendGuardTaskIdentifier = .invalid
+    lock.unlock()
+
+    endBackgroundTask(taskIdentifier)
   }
 
   private func performOnMain<T>(_ work: () -> T) -> T {

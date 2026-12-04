@@ -182,6 +182,70 @@ describe('useAppLifecycle', () => {
     await unmount();
   });
 
+  it('retries transient close errors and ends the close context once closed', async () => {
+    const events: string[] = [];
+    mockBeginBackgroundContext.mockImplementationOnce((name) => {
+      events.push('context-admitted');
+      return {
+        kind: 'background' as const,
+        name,
+        token: 'background-token-1',
+        signal: new AbortController().signal,
+        ended: false,
+        end: mockEndBackgroundContext,
+      };
+    });
+    mockEndBackgroundContext.mockImplementationOnce(() => {
+      events.push('context-ended');
+    });
+
+    mockCloseDatabaseForLifecycle
+      .mockImplementationOnce(() => {
+        events.push('close-attempt-1-busy');
+        return Promise.reject(new Error('SQLITE_BUSY'));
+      })
+      .mockImplementationOnce(() => {
+        events.push('close-attempt-2-ok');
+        return Promise.resolve();
+      });
+
+    const { unmount } = await renderHook(() => useAppLifecycle());
+
+    appStateListener?.('background');
+
+    await waitFor(() => expect(mockEndBackgroundContext).toHaveBeenCalledTimes(1));
+    expect(mockCloseDatabaseForLifecycle).toHaveBeenCalledTimes(2);
+    expect(events).toEqual([
+      'context-admitted',
+      'close-attempt-1-busy',
+      'close-attempt-2-ok',
+      'context-ended',
+    ]);
+    expect(mockDebugWarn).not.toHaveBeenCalled();
+    expect(mockReportError).not.toHaveBeenCalled();
+
+    await unmount();
+  });
+
+  it('cancels pending close retries when returning to the active foreground', async () => {
+    const closeError = new Error('SQLITE_BUSY');
+    mockCloseDatabaseForLifecycle.mockRejectedValueOnce(closeError);
+
+    const { unmount } = await renderHook(() => useAppLifecycle());
+
+    appStateListener?.('background');
+    await waitFor(() => expect(mockCloseDatabaseForLifecycle).toHaveBeenCalledTimes(1));
+
+    appStateListener?.('active');
+    expect(mockEndBackgroundContext).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(mockCloseDatabaseForLifecycle).toHaveBeenCalledTimes(1);
+    expect(mockReportError).not.toHaveBeenCalled();
+
+    await unmount();
+  });
+
   it('admits the close context before closing SQLite and ends it after rejection', async () => {
     const events: string[] = [];
     mockBeginBackgroundContext.mockImplementationOnce((name) => {
@@ -200,7 +264,7 @@ describe('useAppLifecycle', () => {
     });
 
     const error = new Error('close failed');
-    mockCloseDatabaseForLifecycle.mockImplementationOnce(() => {
+    mockCloseDatabaseForLifecycle.mockImplementation(() => {
       events.push('close-started');
       return Promise.reject(error);
     });
@@ -210,11 +274,24 @@ describe('useAppLifecycle', () => {
     appStateListener?.('inactive');
 
     await waitFor(() => expect(mockEndBackgroundContext).toHaveBeenCalledTimes(1));
-    expect(events).toEqual(['context-admitted', 'close-started', 'context-ended']);
+    expect(mockCloseDatabaseForLifecycle).toHaveBeenCalledTimes(5);
+    expect(events).toEqual([
+      'context-admitted',
+      'close-started',
+      'close-started',
+      'close-started',
+      'close-started',
+      'close-started',
+      'context-ended',
+    ]);
     expect(mockDebugWarn).toHaveBeenCalledWith(
       '[AppLifecycle] Datenbank-Close fehlgeschlagen:',
       error,
     );
+    expect(mockReportError).toHaveBeenCalledWith(error, {
+      operation: 'app.lifecycle.close_database',
+      error_code: 'lifecycle_db_close_failed',
+    });
 
     await unmount();
   });
