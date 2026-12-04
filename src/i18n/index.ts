@@ -11,6 +11,8 @@ import dashboardDe from './features/dashboard.de.json';
 import dashboardEn from './features/dashboard.en.json';
 import gamificationDe from './features/gamification.de.json';
 import gamificationEn from './features/gamification.en.json';
+import navigationDe from './features/navigation.de.json';
+import navigationEn from './features/navigation.en.json';
 import ocrDe from './features/ocr.de.json';
 import ocrEn from './features/ocr.en.json';
 import settingsDe from './features/settings.de.json';
@@ -31,6 +33,7 @@ const resources = {
       common: commonDe,
       dashboard: dashboardDe,
       gamification: gamificationDe,
+      navigation: navigationDe,
       ocr: ocrDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
@@ -42,6 +45,7 @@ const resources = {
       common: commonEn,
       dashboard: dashboardEn,
       gamification: gamificationEn,
+      navigation: navigationEn,
       ocr: ocrEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,

@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { ContentCard } from '@/components/ui/content-card';
 import { useDevSettingsStore } from '@/constants/dev-settings';
@@ -19,6 +20,7 @@ function describeFlag(value: boolean | string | undefined): string {
 
 /** Lokale Entwickler-Overrides für Remote-Feature-Flags und Top-Level-Module. */
 export function FeatureFlagControls() {
+  const { t } = useTranslation();
   const flags = useFeatureFlags();
   const { getFeatureFlagState } = useFeatureAccess();
   const overrides = useDevSettingsStore((state) => state.moduleFeatureFlagOverrides);
@@ -44,7 +46,7 @@ export function FeatureFlagControls() {
         const override = overrides[row.key];
         const enabled =
           override ?? (row.featureFlag ? getFeatureFlagState(row.featureFlag) === true : true);
-        const label = row.key === 'calories' ? 'Kalorien Tracking' : row.title;
+        const label = row.key === 'calories' ? 'Kalorien Tracking' : t(row.title);
 
         return (
           <Fragment key={row.key}>

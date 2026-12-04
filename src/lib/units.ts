@@ -1,4 +1,15 @@
-/** Die vom Schema zugelassenen Einheiten mit deutscher Anzeige-Beschriftung. */
+import type { TFunction } from 'i18next';
+
+/** Canonical unit values stored in local and remote data. */
+export const UNIT_VALUES = ['piece', 'g', 'kg', 'ml', 'l', 'package', 'portion'] as const;
+export type UnitValue = (typeof UNIT_VALUES)[number];
+
+export type UnitOption = {
+  value: UnitValue;
+  label: string;
+};
+
+/** @deprecated Temporäre Rückwärtskompatibilität bis alle Aufrufer auf `getUnitOptions(t)` umgestellt sind. */
 export const UNIT_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'piece', label: 'Stück' },
   { value: 'g', label: 'Gramm (g)' },
@@ -9,8 +20,23 @@ export const UNIT_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'portion', label: 'Portion' },
 ];
 
-export function normalizeUnit(rawUnit: string | undefined | null): string {
-  if (!rawUnit) return 'piece';
+/**
+ * Builds display options from the active translation function. Values stay
+ * canonical so callers can persist and normalize them without locale data.
+ */
+export function getUnitOptions(t: TFunction): readonly UnitOption[] {
+  return UNIT_VALUES.map((value) => ({
+    value,
+    label: t(`common.units.${value}`),
+  }));
+}
+
+function isUnitValue(value: string): value is UnitValue {
+  return UNIT_VALUES.includes(value as UnitValue);
+}
+
+function resolveKnownUnit(rawUnit: string | undefined | null): UnitValue | null {
+  if (!rawUnit) return null;
   const u = rawUnit.toLowerCase().trim();
   if (u === 'l' || u === 'liter' || u === 'litre') return 'l';
   if (u === 'g' || u === 'gramm' || u === 'gram') return 'g';
@@ -20,8 +46,17 @@ export function normalizeUnit(rawUnit: string | undefined | null): string {
     return 'piece';
   if (u === 'package' || u === 'packung' || u === 'pkg') return 'package';
   if (u === 'portion' || u === 'pck') return 'portion';
-  if (['g', 'kg', 'ml', 'l', 'piece', 'package', 'portion'].includes(u)) return u;
-  return 'piece';
+  return isUnitValue(u) ? u : null;
+}
+
+export function getUnitLabel(rawUnit: string, t: TFunction): string {
+  const trimmed = rawUnit.trim();
+  const normalized = resolveKnownUnit(trimmed);
+  return normalized ? t(`common.units.${normalized}`) : trimmed || t('common.units.piece');
+}
+
+export function normalizeUnit(rawUnit: string | undefined | null): UnitValue {
+  return resolveKnownUnit(rawUnit) ?? 'piece';
 }
 
 export type GramsEquivalentOptions = { servingWeightG?: number };
