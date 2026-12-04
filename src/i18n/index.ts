@@ -17,12 +17,16 @@ import gamificationDe from './features/gamification.de.json';
 import gamificationEn from './features/gamification.en.json';
 import glp1De from './features/glp1.de.json';
 import glp1En from './features/glp1.en.json';
+import mealPlannerDe from './features/meal-planner.de.json';
+import mealPlannerEn from './features/meal-planner.en.json';
 import navigationDe from './features/navigation.de.json';
 import navigationEn from './features/navigation.en.json';
 import ocrDe from './features/ocr.de.json';
 import ocrEn from './features/ocr.en.json';
 import productSearchDe from './features/product-search.de.json';
 import productSearchEn from './features/product-search.en.json';
+import profileDe from './features/profile.de.json';
+import profileEn from './features/profile.en.json';
 import settingsDe from './features/settings.de.json';
 import settingsEn from './features/settings.en.json';
 import shoppingListDe from './features/shopping-list.de.json';
@@ -44,9 +48,11 @@ const resources = {
       feedback: feedbackDe,
       gamification: gamificationDe,
       glp1: glp1De,
+      mealPlanner: mealPlannerDe,
       navigation: navigationDe,
       ocr: ocrDe,
       productSearch: productSearchDe,
+      profile: profileDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
     },
@@ -60,9 +66,11 @@ const resources = {
       feedback: feedbackEn,
       gamification: gamificationEn,
       glp1: glp1En,
+      mealPlanner: mealPlannerEn,
       navigation: navigationEn,
       ocr: ocrEn,
       productSearch: productSearchEn,
+      profile: profileEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,
     },

@@ -1,11 +1,17 @@
+import { useTranslation } from 'react-i18next';
 import { ContentCard } from '@/components/ui/content-card';
 import { useDevSettingsStore } from '@/constants/dev-settings';
 import { Button, Txt } from '@/constants/ui';
-import { getTrackingMethodSettings, TRACKING_METHODS } from '@/features/profile/tracking-methods';
+import {
+  getTrackingMethodLabel,
+  getTrackingMethodSettings,
+  TRACKING_METHODS,
+} from '@/features/profile/tracking-methods';
 import { useFeatureFlags } from '@/lib/observability/providers/posthog';
 
 /** Lokale Freischaltung von Tracking-Methoden für Dev-Builds und TestFlight. */
 export function TrackingMethodControls() {
+  const { t } = useTranslation();
   const featureFlags = useFeatureFlags();
   const overrides = useDevSettingsStore((state) => state.trackingMethodOverrides);
   const setOverride = useDevSettingsStore((state) => state.setTrackingMethodOverride);
@@ -20,12 +26,13 @@ export function TrackingMethodControls() {
       </Txt>
       {TRACKING_METHODS.map((method) => {
         const enabled = settings[method.id];
+        const label = getTrackingMethodLabel(t, method.id);
         return (
           <Button
             key={method.id}
-            title={`${method.label}: ${enabled ? 'AN' : 'AUS'}`}
+            title={`${label}: ${enabled ? 'AN' : 'AUS'}`}
             variant={enabled ? 'primary' : 'secondary'}
-            accessibilityLabel={`${method.label} ${enabled ? 'ausschalten' : 'einschalten'}`}
+            accessibilityLabel={`${label} ${enabled ? 'ausschalten' : 'einschalten'}`}
             onPress={() => setOverride(method.id, !enabled)}
           />
         );
