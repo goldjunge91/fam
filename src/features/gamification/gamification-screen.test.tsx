@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { i18n } from '@/i18n';
 
 import { GamificationScreen } from './gamification-screen';
 
@@ -138,8 +139,9 @@ function mockDatabaseFor(role: 'setup' | 'hub' | 'error' | 'household' | 'person
 }
 
 describe('GamificationScreen (Hub)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await i18n.changeLanguage('de');
     mockSession = { user: { id: 'account-1' } };
     mockHouseholdId = null;
     mockChallengeRows = [];
@@ -274,5 +276,38 @@ describe('GamificationScreen (Hub)', () => {
       expect(mockCelebrate).toHaveBeenCalledTimes(1);
       expect(mockCelebrate).toHaveBeenCalledWith('✓ Fortschritt verbucht');
     });
+  });
+
+  it('rendert Starter-Challenges und den Hub vollständig auf Englisch', async () => {
+    await i18n.changeLanguage('en');
+    mockHouseholdId = 'household-1';
+    mockChallengeRows = [
+      {
+        id: 'starter-1',
+        definition_id: 'household-starter-first-shopping',
+        state: 'active',
+        progress: 0,
+        target: 1,
+        frozen_at: null,
+      },
+      {
+        id: 'starter-2',
+        definition_id: 'household-starter-first-ten-outcomes',
+        state: 'active',
+        progress: 4,
+        target: 10,
+        frozen_at: null,
+      },
+    ];
+    mockDatabaseFor('household');
+    await renderScreen(createQueryClient());
+
+    expect(await screen.findByText('days in a row')).toBeOnTheScreen();
+    expect(screen.getByText('Next level')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
+    expect(await screen.findByText('Complete first shopping run')).toBeOnTheScreen();
+    expect(screen.getByText('First 10 household actions')).toBeOnTheScreen();
+    expect(screen.getByText('4 of 10')).toBeOnTheScreen();
   });
 });

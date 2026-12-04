@@ -1,4 +1,6 @@
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -7,27 +9,12 @@ import { space } from '@/components/theme';
 import { MenuButton } from '@/components/ui/menu-button';
 import { IconButton, Press, Txt } from '@/constants/ui';
 import { HubBar } from '@/features/gamification/components/hub';
+import { getAchievementMeta, getChallengeLabel } from '@/features/gamification/domain/labels';
 import type { GamificationHouseholdView } from '@/features/gamification/hooks/use-gamification-household';
 import type { GamificationPersonalView } from '@/features/gamification/hooks/use-gamification-personal';
 
 type Panel = 'achievements' | 'records' | 'challenges' | 'household';
 
-const ACHIEVEMENTS = {
-  'first-outcome': { label: 'Erster Vorgang', icon: '🎉', target: 1 },
-  'household-helper-10': { label: 'Haushaltshelfer', icon: '🏠', target: 10 },
-  'meal-logger-7': { label: 'Meal Logger', icon: '🍽️', target: 7 },
-} as const;
-
-const CHALLENGE_LABELS: Record<string, string> = {
-  'household-week-rescue': 'Vorräte rechtzeitig retten',
-  'household-week-cooking': 'Gemeinsam kochen',
-  'household-week-consumption': 'Vorräte verbrauchen',
-  'household-week-plan': 'Wochenplan erstellen',
-  'household-week-shopping': 'Einkäufe abschließen',
-  'household-week-zero-waste': 'Weniger verschwenden',
-};
-
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;
 const PIP_KEYS = ['first', 'second', 'third'] as const;
 
 const styles = StyleSheet.create((theme) => ({
@@ -195,7 +182,12 @@ export function GamificationProgressHub({
   household: GamificationHouseholdView | undefined;
   onOpenDrawer: () => void;
 }) {
+  const { t } = useTranslation();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const currentStreak = personal?.currentStreak ?? 0;
+  const bestStreak = personal?.bestStreak ?? 0;
+  const xp = personal?.xp ?? 0;
+  const achievementCount = personal?.achievements.length ?? 0;
   const activeChallenges =
     household?.challenges.filter((item) => item.state === 'active' || item.state === 'available')
       .length ?? 0;
@@ -211,12 +203,12 @@ export function GamificationProgressHub({
 
   const header = panel
     ? {
-        title: panelTitle(panel),
+        title: panelTitle(t, panel),
         leading: (
           <IconButton
             icon="arrow-left"
             onPress={() => setPanel(null)}
-            accessibilityLabel="Zurück zu Fortschritt"
+            accessibilityLabel={t('gamification.backToHub')}
             size={44}
             iconSize={20}
           />
@@ -224,7 +216,7 @@ export function GamificationProgressHub({
         align: 'start' as const,
       }
     : {
-        title: 'Fortschritt',
+        title: t('gamification.title'),
         titleVariant: 'brand' as const,
         leading: <MenuButton onPress={onOpenDrawer} />,
         align: 'center' as const,
@@ -236,37 +228,43 @@ export function GamificationProgressHub({
         {panel === null ? (
           <>
             <View style={styles.hero}>
-              <Txt variant="glyphLarge" style={styles.heroFlame} accessibilityLabel="Streak">
+              <Txt
+                variant="glyphLarge"
+                style={styles.heroFlame}
+                accessibilityLabel={t('gamification.streak.iconLabel')}>
                 🔥
               </Txt>
               <View>
                 <Txt variant="display" weight="800" style={styles.heroNumber}>
-                  {personal?.currentStreak ?? 0}
+                  {currentStreak}
                 </Txt>
                 <Txt variant="body" tone="secondary" style={styles.heroCaption}>
-                  Tage in Folge
+                  {t('gamification.streak.daysInARow', { count: currentStreak })}
                 </Txt>
               </View>
             </View>
-            <WeekDots todayIndex={todayIndex} streak={personal?.currentStreak ?? 0} />
+            <WeekDots todayIndex={todayIndex} streak={currentStreak} />
             <View style={styles.strip}>
-              <StripCell value={personal?.xp ?? 0} label="XP" />
-              <StripCell value={personal?.bestStreak ?? 0} label="Beste Streak" />
+              <StripCell value={xp} label={t('gamification.strip.xp')} />
+              <StripCell value={bestStreak} label={t('gamification.strip.bestStreak')} />
               <StripCell
-                value={`${unlocked} / ${personal?.achievements.length ?? 0}`}
-                label="Stufen"
+                value={t('gamification.achievements.progress', {
+                  current: unlocked,
+                  target: achievementCount,
+                })}
+                label={t('gamification.strip.levels')}
                 last
               />
             </View>
 
             <View style={styles.section}>
               <Txt variant="body" weight="700">
-                Nächste Stufe
+                {t('gamification.achievements.nextLevel')}
               </Txt>
             </View>
             <Press
               accessibilityRole="button"
-              accessibilityLabel="Achievements öffnen"
+              accessibilityLabel={t('gamification.achievements.openAccessibility')}
               onPress={() => setPanel('achievements')}
               style={styles.tiles}>
               {(personal?.achievements ?? [])
@@ -277,30 +275,36 @@ export function GamificationProgressHub({
                 ))}
               {personal?.achievements.every((item) => item.state === 'unlocked') ? (
                 <Txt variant="body" tone="secondary" style={styles.empty}>
-                  Alle Stufen erreicht.
+                  {t('gamification.achievements.allReached')}
                 </Txt>
               ) : null}
             </Press>
 
             <MenuRow
-              label="Achievements"
-              value={`${unlocked} / ${personal?.achievements.length ?? 0}`}
+              label={t('gamification.menu.achievements')}
+              value={t('gamification.achievements.progress', {
+                current: unlocked,
+                target: achievementCount,
+              })}
               onPress={() => setPanel('achievements')}
             />
             <MenuRow
-              label="Rekorde"
-              value={`${personal?.bestStreak ?? 0} Tage`}
+              label={t('gamification.menu.records')}
+              value={t('gamification.streak.daysCount', { count: bestStreak })}
               onPress={() => setPanel('records')}
             />
             <MenuRow
-              label="Challenges"
-              value={`${activeChallenges}/${activeChallenges} aktiv`}
+              label={t('gamification.menu.challenges')}
+              value={t('gamification.menu.activeChallenges', {
+                active: activeChallenges,
+                total: activeChallenges,
+              })}
               largeValue
               onPress={() => setPanel('challenges')}
             />
             <MenuRow
-              label="Haushalt"
-              value={`${totalHouseholdActions} Vorgänge`}
+              label={t('gamification.menu.household')}
+              value={t('gamification.menu.actionsCount', { count: totalHouseholdActions })}
               onPress={() => setPanel('household')}
               last
               disabled={householdId === undefined}
@@ -320,13 +324,24 @@ export function GamificationProgressHub({
 }
 
 function WeekDots({ todayIndex, streak }: { todayIndex: number; streak: number }) {
+  const { t } = useTranslation();
+  const weekdays = [
+    { key: 'mon', label: t('gamification.weekdays.mon') },
+    { key: 'tue', label: t('gamification.weekdays.tue') },
+    { key: 'wed', label: t('gamification.weekdays.wed') },
+    { key: 'thu', label: t('gamification.weekdays.thu') },
+    { key: 'fri', label: t('gamification.weekdays.fri') },
+    { key: 'sat', label: t('gamification.weekdays.sat') },
+    { key: 'sun', label: t('gamification.weekdays.sun') },
+  ] as const;
+
   return (
     <View style={styles.week}>
-      {WEEKDAYS.map((label, index) => {
+      {weekdays.map(({ key, label }, index) => {
         const distance = (todayIndex - index + 7) % 7;
         const active = streak > 0 && distance < Math.min(streak, 7);
         return (
-          <View key={label} style={styles.day}>
+          <View key={key} style={styles.day}>
             <View
               style={[
                 styles.dot,
@@ -375,7 +390,8 @@ function AchievementTile({
 }: {
   achievement: GamificationPersonalView['achievements'][number];
 }) {
-  const meta = ACHIEVEMENTS[achievement.definitionId as keyof typeof ACHIEVEMENTS];
+  const { t } = useTranslation();
+  const meta = getAchievementMeta(t, achievement.definitionId);
   const target = achievement.threshold || meta?.target || 1;
   const current = Math.min(achievement.current, target);
   const progress = target > 0 ? current / target : 0;
@@ -391,7 +407,9 @@ function AchievementTile({
           {meta?.label ?? achievement.definitionId}
         </Txt>
         <Txt variant="body" tone="secondary">
-          {current >= target ? 'komplett' : `${current} / ${target}`}
+          {current >= target
+            ? t('gamification.achievements.completed')
+            : t('gamification.achievements.progress', { current, target })}
         </Txt>
         <View style={styles.tileProgress}>
           <HubBar progress={progress} />
@@ -457,14 +475,23 @@ function DetailPanel({
   household: GamificationHouseholdView | undefined;
   householdId?: string;
 }) {
+  const { t } = useTranslation();
+
   if (panel === 'achievements') {
+    const unlockedCount =
+      personal?.achievements.filter((item) => item.state === 'unlocked').length ?? 0;
+    const totalCount = personal?.achievements.length ?? 0;
+
     return (
       <>
         <DetailHeading
-          value={`${personal?.achievements.filter((item) => item.state === 'unlocked').length ?? 0} / ${personal?.achievements.length ?? 0}`}
-          sub="Stufen frei"
+          value={t('gamification.achievements.progress', {
+            current: unlockedCount,
+            target: totalCount,
+          })}
+          sub={t('gamification.achievements.unlockedSub')}
         />
-        <SectionTitle title="Zu erreichen" />
+        <SectionTitle title={t('gamification.achievements.toUnlock')} />
         <View style={styles.detailGrid}>
           {(personal?.achievements ?? []).map((achievement) => (
             <AchievementTile key={achievement.definitionId} achievement={achievement} />
@@ -475,12 +502,25 @@ function DetailPanel({
   }
 
   if (panel === 'records') {
+    const bestStreak = personal?.bestStreak ?? 0;
+    const xp = personal?.xp ?? 0;
+
     return (
       <>
-        <DetailHeading value={`${personal?.bestStreak ?? 0} Tage`} sub="deine längste Streak" />
-        <SectionTitle title="Rekorde" />
-        <ValueRow label="Längste Streak" value={`${personal?.bestStreak ?? 0} Tage`} />
-        <ValueRow label="XP insgesamt" value={`${personal?.xp ?? 0} XP`} last />
+        <DetailHeading
+          value={t('gamification.streak.daysCount', { count: bestStreak })}
+          sub={t('gamification.streak.longestStreakSub')}
+        />
+        <SectionTitle title={t('gamification.records.title')} />
+        <ValueRow
+          label={t('gamification.records.longestStreak')}
+          value={t('gamification.streak.daysCount', { count: bestStreak })}
+        />
+        <ValueRow
+          label={t('gamification.records.totalXp')}
+          value={t('gamification.records.xpValue', { count: xp })}
+          last
+        />
       </>
     );
   }
@@ -488,7 +528,7 @@ function DetailPanel({
   if (!householdId) {
     return (
       <Txt variant="body" tone="secondary" style={styles.empty}>
-        Noch kein Haushalt verbunden.
+        {t('gamification.household.notConnected')}
       </Txt>
     );
   }
@@ -498,35 +538,56 @@ function DetailPanel({
   const total = week
     ? week.cooking + week.shopping + week.mealPlan + week.consume + week.recipes
     : 0;
+  const activeChallengeCount = challenges.filter(
+    (item) => item.state === 'active' || item.state === 'available',
+  ).length;
 
   return (
     <>
       <DetailHeading
         value={
           panel === 'household'
-            ? `Woche ${week?.weekStart.slice(5) ?? '–'}`
-            : `${challenges.filter((item) => item.state === 'active' || item.state === 'available').length} aktiv`
+            ? week
+              ? t('gamification.household.weekTitle', { week: week.weekStart.slice(5) })
+              : t('gamification.household.weekEmpty')
+            : t('gamification.challenges.activeHeading', { count: activeChallengeCount })
         }
       />
       {panel === 'household' ? (
         <>
           <View style={styles.strip}>
-            <StripCell value={total} label="Vorgänge" />
-            <StripCell value={week?.activeDays ?? 0} label="Tage aktiv" />
-            <StripCell value={challenges.length} label="Challenges" last />
+            <StripCell value={total} label={t('gamification.strip.actions')} />
+            <StripCell value={week?.activeDays ?? 0} label={t('gamification.strip.daysActive')} />
+            <StripCell value={challenges.length} label={t('gamification.strip.challenges')} last />
           </View>
-          <SectionTitle title="Vorgänge" />
-          <ValueRow label="Kochen" value={`${week?.cooking ?? 0}`} />
-          <ValueRow label="Einkaufen" value={`${week?.shopping ?? 0}`} />
-          <ValueRow label="Wochenplan" value={`${week?.mealPlan ?? 0}`} />
-          <ValueRow label="Verbrauch" value={`${week?.consume ?? 0}`} />
-          <ValueRow label="Rezepte" value={`${week?.recipes ?? 0}`} last />
+          <SectionTitle title={t('gamification.household.actionsSection')} />
+          <ValueRow
+            label={t('gamification.household.categories.cooking')}
+            value={`${week?.cooking ?? 0}`}
+          />
+          <ValueRow
+            label={t('gamification.household.categories.shopping')}
+            value={`${week?.shopping ?? 0}`}
+          />
+          <ValueRow
+            label={t('gamification.household.categories.mealPlan')}
+            value={`${week?.mealPlan ?? 0}`}
+          />
+          <ValueRow
+            label={t('gamification.household.categories.consume')}
+            value={`${week?.consume ?? 0}`}
+          />
+          <ValueRow
+            label={t('gamification.household.categories.recipes')}
+            value={`${week?.recipes ?? 0}`}
+            last
+          />
         </>
       ) : null}
-      <SectionTitle title="Challenges" />
+      <SectionTitle title={t('gamification.challenges.sectionTitle')} />
       {challenges.length === 0 ? (
         <Txt variant="body" tone="secondary" style={styles.empty}>
-          Keine aktiven Challenges.
+          {t('gamification.challenges.empty')}
         </Txt>
       ) : (
         challenges.map((challenge) => {
@@ -534,15 +595,18 @@ function DetailPanel({
             challenge.state === 'active' ||
             challenge.state === 'available' ||
             challenge.state === 'completed';
-          const label = CHALLENGE_LABELS[challenge.definitionId] ?? challenge.definitionId;
+          const label = getChallengeLabel(t, challenge.definitionId);
           return (
             <View key={challenge.id} style={[styles.row, styles.challengeRow]}>
               <View style={styles.rowLabel}>
                 <Txt variant="body">{label}</Txt>
                 <Txt variant="body" tone="secondary">
                   {active
-                    ? `${challenge.progress} von ${challenge.target}`
-                    : `Ziel: ${challenge.target}`}
+                    ? t('gamification.challenges.progressOf', {
+                        progress: challenge.progress,
+                        target: challenge.target,
+                      })
+                    : t('gamification.challenges.goal', { target: challenge.target })}
                 </Txt>
                 {active ? (
                   <HubBar
@@ -604,15 +668,15 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-function panelTitle(panel: Panel) {
+function panelTitle(t: TFunction, panel: Panel) {
   switch (panel) {
     case 'achievements':
-      return 'Achievements';
+      return t('gamification.panels.achievements');
     case 'records':
-      return 'Rekorde';
+      return t('gamification.panels.records');
     case 'challenges':
-      return 'Challenges';
+      return t('gamification.panels.challenges');
     case 'household':
-      return 'Haushalt';
+      return t('gamification.panels.household');
   }
 }

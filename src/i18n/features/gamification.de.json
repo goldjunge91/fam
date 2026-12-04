@@ -1,0 +1,108 @@
+{
+  "title": "Fortschritt",
+  "backToHub": "Zurück zu Fortschritt",
+  "noAccount": "Kein aktiver Account.",
+  "loadError": "Fortschritt konnte nicht geladen werden.",
+  "feedback": {
+    "recorded": "✓ Fortschritt verbucht"
+  },
+  "streak": {
+    "iconLabel": "Streak",
+    "daysInARow_one": "Tag in Folge",
+    "daysInARow_other": "Tage in Folge",
+    "longestStreakSub": "deine längste Streak",
+    "daysCount_one": "{{count}} Tag",
+    "daysCount_other": "{{count}} Tage"
+  },
+  "weekdays": {
+    "mon": "Mo",
+    "tue": "Di",
+    "wed": "Mi",
+    "thu": "Do",
+    "fri": "Fr",
+    "sat": "Sa",
+    "sun": "So"
+  },
+  "strip": {
+    "xp": "XP",
+    "bestStreak": "Beste Streak",
+    "levels": "Stufen",
+    "actions": "Vorgänge",
+    "daysActive": "Tage aktiv",
+    "challenges": "Challenges"
+  },
+  "panels": {
+    "achievements": "Achievements",
+    "records": "Rekorde",
+    "challenges": "Challenges",
+    "household": "Haushalt"
+  },
+  "menu": {
+    "achievements": "Achievements",
+    "records": "Rekorde",
+    "challenges": "Challenges",
+    "household": "Haushalt",
+    "activeChallenges": "{{active}}/{{total}} aktiv",
+    "actionsCount_one": "{{count}} Vorgang",
+    "actionsCount_other": "{{count}} Vorgänge"
+  },
+  "achievements": {
+    "nextLevel": "Nächste Stufe",
+    "openAccessibility": "Achievements öffnen",
+    "allReached": "Alle Stufen erreicht.",
+    "unlockedSub": "Stufen frei",
+    "toUnlock": "Zu erreichen",
+    "completed": "komplett",
+    "progress": "{{current}} / {{target}}",
+    "items": {
+      "firstOutcome": "Erster Vorgang",
+      "householdHelper10": "Haushaltshelfer",
+      "mealLogger7": "Meal Logger"
+    }
+  },
+  "records": {
+    "title": "Rekorde",
+    "longestStreak": "Längste Streak",
+    "totalXp": "XP insgesamt",
+    "xpValue": "{{count}} XP"
+  },
+  "household": {
+    "notConnected": "Noch kein Haushalt verbunden.",
+    "weekTitle": "Woche {{week}}",
+    "weekFallback": "Woche",
+    "weekEmpty": "Woche –",
+    "actionsSection": "Vorgänge",
+    "provisionalSync": "Synchronisation läuft. Werte sind provisorisch.",
+    "categories": {
+      "cooking": "Kochen",
+      "shopping": "Einkaufen",
+      "mealPlan": "Wochenplan",
+      "consume": "Verbrauch",
+      "recipes": "Rezepte"
+    }
+  },
+  "challenges": {
+    "sectionTitle": "Challenges",
+    "activeHeading": "{{count}} aktiv",
+    "empty": "Keine aktiven Challenges.",
+    "emptyHousehold": "Keine aktiven Haushalts-Challenges.",
+    "progressOf": "{{progress}} von {{target}}",
+    "goal": "Ziel: {{target}}",
+    "ratio": "{{progress}} / {{target}}",
+    "states": {
+      "completed": "geschafft",
+      "frozen": "eingefroren"
+    },
+    "items": {
+      "householdWeekRescue": "Vorräte rechtzeitig retten",
+      "householdWeekCooking": "Gemeinsam kochen",
+      "householdWeekConsumption": "Vorräte verbrauchen",
+      "householdWeekPlan": "Wochenplan erstellen",
+      "householdWeekShopping": "Einkäufe abschließen",
+      "householdWeekZeroWaste": "Weniger verschwenden",
+      "householdStarterFirstShopping": "Ersten Einkauf abschließen",
+      "householdStarterFirstPlan": "Ersten Essensplan abschließen",
+      "householdStarterFirstTenOutcomes": "Erste 10 Haushaltsaktionen"
+    }
+  }
+}

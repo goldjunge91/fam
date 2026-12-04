@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -36,6 +37,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export function GamificationScreen() {
+  const { t } = useTranslation();
   const { session } = useSession();
   const accountId = session?.user.id;
   const householdId = useOptionalActiveHousehold()?.activeHousehold?.id;
@@ -54,20 +56,20 @@ export function GamificationScreen() {
         const claimed = await claimCompletionFeedbackByDigest(digest, accountId);
         claimedAny ||= claimed;
       }
-      if (!cancelled && claimedAny) celebrate('✓ Fortschritt verbucht');
+      if (!cancelled && claimedAny) celebrate(t('gamification.feedback.recorded'));
     })();
     return () => {
       cancelled = true;
     };
-  }, [accountId]);
+  }, [accountId, t]);
 
   if (!accountId) {
     return (
       <View style={styles.root}>
-        <HubScreen header={{ title: 'Fortschritt', titleVariant: 'brand' }}>
+        <HubScreen header={{ title: t('gamification.title'), titleVariant: 'brand' }}>
           <View style={styles.message}>
             <Txt variant="body" tone="secondary">
-              Kein aktiver Account.
+              {t('gamification.noAccount')}
             </Txt>
           </View>
         </HubScreen>
@@ -80,7 +82,7 @@ export function GamificationScreen() {
       <View style={styles.root}>
         <HubScreen
           header={{
-            title: 'Fortschritt',
+            title: t('gamification.title'),
             titleVariant: 'brand',
             align: 'center',
             leading: <MenuButton onPress={openDrawer} />,
@@ -96,10 +98,10 @@ export function GamificationScreen() {
   if (personal.isError || household.isError) {
     return (
       <View style={styles.root}>
-        <HubScreen header={{ title: 'Fortschritt', titleVariant: 'brand' }}>
+        <HubScreen header={{ title: t('gamification.title'), titleVariant: 'brand' }}>
           <View style={styles.message}>
             <Txt variant="body" tone="secondary">
-              Fortschritt konnte nicht geladen werden.
+              {t('gamification.loadError')}
             </Txt>
           </View>
         </HubScreen>

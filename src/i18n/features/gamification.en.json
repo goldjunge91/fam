@@ -1,0 +1,108 @@
+{
+  "title": "Progress",
+  "backToHub": "Back to progress",
+  "noAccount": "No active account.",
+  "loadError": "Could not load progress.",
+  "feedback": {
+    "recorded": "✓ Progress recorded"
+  },
+  "streak": {
+    "iconLabel": "Streak",
+    "daysInARow_one": "day in a row",
+    "daysInARow_other": "days in a row",
+    "longestStreakSub": "your longest streak",
+    "daysCount_one": "{{count}} day",
+    "daysCount_other": "{{count}} days"
+  },
+  "weekdays": {
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat",
+    "sun": "Sun"
+  },
+  "strip": {
+    "xp": "XP",
+    "bestStreak": "Best streak",
+    "levels": "Levels",
+    "actions": "Actions",
+    "daysActive": "Days active",
+    "challenges": "Challenges"
+  },
+  "panels": {
+    "achievements": "Achievements",
+    "records": "Records",
+    "challenges": "Challenges",
+    "household": "Household"
+  },
+  "menu": {
+    "achievements": "Achievements",
+    "records": "Records",
+    "challenges": "Challenges",
+    "household": "Household",
+    "activeChallenges": "{{active}}/{{total}} active",
+    "actionsCount_one": "{{count}} action",
+    "actionsCount_other": "{{count}} actions"
+  },
+  "achievements": {
+    "nextLevel": "Next level",
+    "openAccessibility": "Open achievements",
+    "allReached": "All levels reached.",
+    "unlockedSub": "levels unlocked",
+    "toUnlock": "To unlock",
+    "completed": "completed",
+    "progress": "{{current}} / {{target}}",
+    "items": {
+      "firstOutcome": "First action",
+      "householdHelper10": "Household helper",
+      "mealLogger7": "Meal logger"
+    }
+  },
+  "records": {
+    "title": "Records",
+    "longestStreak": "Longest streak",
+    "totalXp": "Total XP",
+    "xpValue": "{{count}} XP"
+  },
+  "household": {
+    "notConnected": "No household connected yet.",
+    "weekTitle": "Week {{week}}",
+    "weekFallback": "Week",
+    "weekEmpty": "Week –",
+    "actionsSection": "Actions",
+    "provisionalSync": "Syncing in progress. Values are provisional.",
+    "categories": {
+      "cooking": "Cooking",
+      "shopping": "Shopping",
+      "mealPlan": "Meal plan",
+      "consume": "Consumed",
+      "recipes": "Recipes"
+    }
+  },
+  "challenges": {
+    "sectionTitle": "Challenges",
+    "activeHeading": "{{count}} active",
+    "empty": "No active challenges.",
+    "emptyHousehold": "No active household challenges.",
+    "progressOf": "{{progress}} of {{target}}",
+    "goal": "Goal: {{target}}",
+    "ratio": "{{progress}} / {{target}}",
+    "states": {
+      "completed": "completed",
+      "frozen": "frozen"
+    },
+    "items": {
+      "householdWeekRescue": "Rescue expiring items",
+      "householdWeekCooking": "Cook together",
+      "householdWeekConsumption": "Use up pantry items",
+      "householdWeekPlan": "Plan weekly meals",
+      "householdWeekShopping": "Complete shopping runs",
+      "householdWeekZeroWaste": "Reduce food waste",
+      "householdStarterFirstShopping": "Complete first shopping run",
+      "householdStarterFirstPlan": "Complete first meal plan",
+      "householdStarterFirstTenOutcomes": "First 10 household actions"
+    }
+  }
+}

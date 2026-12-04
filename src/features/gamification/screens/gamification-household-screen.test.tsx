@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import type { GamificationHouseholdView } from '@/features/gamification/hooks/use-gamification-household';
+import { i18n } from '@/i18n';
 import { GamificationHouseholdScreen } from './gamification-household-screen';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -31,6 +32,10 @@ function baseView(overrides: Partial<GamificationHouseholdView> = {}): Gamificat
 }
 
 describe('GamificationHouseholdScreen', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('de');
+  });
+
   it('zeigt nur Wochensummen und den leeren Challenge-Zustand', async () => {
     await render(<GamificationHouseholdScreen view={baseView()} provisional={false} />, {
       wrapper,
@@ -129,5 +134,43 @@ describe('GamificationHouseholdScreen', () => {
     expect(screen.getByText('Woche')).toBeOnTheScreen();
     expect(screen.queryByText('Aktivieren')).toBeNull();
     expect(screen.queryByText('Beenden')).toBeNull();
+  });
+
+  it('übersetzt Challenge-Definitionen und Oberfläche auf Deutsch und Englisch', async () => {
+    const view = baseView({
+      challenges: [
+        {
+          id: 'rescue',
+          definitionId: 'household-week-rescue',
+          state: 'active',
+          progress: 1,
+          target: 3,
+          frozen: false,
+        },
+        {
+          id: 'starter-plan',
+          definitionId: 'household-starter-first-plan',
+          state: 'completed',
+          progress: 1,
+          target: 1,
+          frozen: false,
+        },
+      ],
+    });
+
+    await render(<GamificationHouseholdScreen view={view} provisional={false} />, { wrapper });
+    expect(screen.getByText('Vorräte rechtzeitig retten')).toBeOnTheScreen();
+    expect(screen.getByText('Ersten Essensplan abschließen')).toBeOnTheScreen();
+    expect(screen.getByText('geschafft')).toBeOnTheScreen();
+
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await render(<GamificationHouseholdScreen view={view} provisional />, { wrapper });
+    expect(screen.getByText('Week 11-30')).toBeOnTheScreen();
+    expect(screen.getByText('Rescue expiring items')).toBeOnTheScreen();
+    expect(screen.getByText('Complete first meal plan')).toBeOnTheScreen();
+    expect(screen.getByText('completed')).toBeOnTheScreen();
+    expect(screen.getByText('Syncing in progress. Values are provisional.')).toBeOnTheScreen();
   });
 });
