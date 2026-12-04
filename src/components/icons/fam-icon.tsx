@@ -162,3 +162,26 @@ export function FilterIcon({ size = space.xl, color }: { size?: number; color?: 
     </Svg>
   );
 }
+
+export function FavoriteHeartIcon({
+  size = space.lg,
+  color,
+  filled = false,
+}: {
+  size?: number;
+  color?: string;
+  filled?: boolean;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 20.5s-7-4.5-9.2-8.7C1.1 8.5 2.9 4.5 6.8 4.5c2.2 0 3.9 1.2 5.2 2.9 1.3-1.7 3-2.9 5.2-2.9 3.9 0 5.7 4 4 7.3C19 16 12 20.5 12 20.5Z"
+        fill={filled ? color : 'none'}
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, TextInput, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { FilterIcon, SearchIcon } from '@/components/icons/fam-icon';
+import { FavoriteHeartIcon, FilterIcon, SearchIcon } from '@/components/icons/fam-icon';
 import { Screen } from '@/components/layout/screen';
 import { borderWidth, radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -17,6 +17,7 @@ import { useBrochureImagePrefetch } from '../hooks/use-brochure-image-prefetch';
 import { useBrochurePostalCode } from '../hooks/use-brochure-postal-code';
 import { useBrochureSync } from '../hooks/use-brochure-sync';
 import { useBrochures } from '../hooks/use-brochures';
+import { useToggleFavoriteBrochureStore } from '../hooks/use-toggle-favorite-brochure-store';
 import { groupBrochureStores } from '../market-groups';
 
 const EMPTY_IMAGE_REFERENCES: [] = [];
@@ -39,6 +40,7 @@ export default function BrochuresOverviewScreen() {
   const postalCode = location.status === 'ready' ? location.postalCode : null;
   const { isSyncing, hasSynced, isScanPending, hasScanError } = useBrochureSync(postalCode);
   const { data, isLoading } = useBrochures();
+  const toggleFavorite = useToggleFavoriteBrochureStore();
   const imageReferences =
     data?.cacheZip === postalCode ? data.imageReferences : EMPTY_IMAGE_REFERENCES;
   useBrochureImagePrefetch(imageReferences, data?.cacheZip === postalCode ? postalCode : null);
@@ -278,10 +280,17 @@ export default function BrochuresOverviewScreen() {
               size="compact"
               options={[
                 { value: 'all', label: 'Alle Märkte' },
-                ...(favorites.length > 0 ? [{ value: 'favorites', label: 'Favoriten' }] : []),
+                { value: 'favorites', label: 'Favoriten' },
               ]}
               selected={showFavoritesOnly ? 'favorites' : 'all'}
-              onSelect={(scope) => setShowFavoritesOnly(scope === 'favorites')}
+              onSelect={(scope) => {
+                if (scope === 'all') {
+                  setShowFavoritesOnly(false);
+                  setSelectedStoreIds(null);
+                  return;
+                }
+                setShowFavoritesOnly(true);
+              }}
             />
           </View>
           <Press
@@ -324,24 +333,47 @@ export default function BrochuresOverviewScreen() {
             </Txt>
             {group.stores.map(({ store, brochures: storeBrochures }) => (
               <View key={store.id} style={styles.marketSection}>
-                <Press
-                  accessibilityRole="button"
-                  accessibilityLabel={store.name}
-                  accessibilityState={{
-                    selected: visibleStoreIds.size === 1 && visibleStoreIds.has(store.id),
-                  }}
-                  onPress={() => {
-                    setShowFavoritesOnly(false);
-                    setSelectedStoreIds(new Set([store.id]));
-                  }}
-                  style={styles.marketHeading}>
-                  <Txt variant="body" weight="600" style={styles.marketName} numberOfLines={1}>
-                    {store.name}
-                  </Txt>
-                  <Txt variant="caption" tone="secondary">
-                    {storeBrochures.length} Prospekte
-                  </Txt>
-                </Press>
+                <View style={styles.marketHeaderRow}>
+                  <Press
+                    accessibilityRole="button"
+                    accessibilityLabel={store.name}
+                    accessibilityState={{
+                      selected: visibleStoreIds.size === 1 && visibleStoreIds.has(store.id),
+                    }}
+                    onPress={() => {
+                      setShowFavoritesOnly(false);
+                      setSelectedStoreIds(new Set([store.id]));
+                    }}
+                    containerStyle={styles.marketHeadingContainer}
+                    style={styles.marketHeading}>
+                    <Txt variant="body" weight="600" style={styles.marketName} numberOfLines={1}>
+                      {store.name}
+                    </Txt>
+                    <Txt variant="caption" tone="secondary">
+                      {storeBrochures.length} Prospekte
+                    </Txt>
+                  </Press>
+                  <Press
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      store.isFavorite
+                        ? `${store.name} aus Favoriten entfernen`
+                        : `${store.name} zu Favoriten hinzufügen`
+                    }
+                    accessibilityState={{ selected: Boolean(store.isFavorite) }}
+                    disabled={toggleFavorite.isPending}
+                    haptic="selection"
+                    onPress={() => {
+                      void toggleFavorite.mutateAsync(store.id).catch(() => undefined);
+                    }}
+                    style={styles.favoriteButton}>
+                    <FavoriteHeartIcon
+                      size={space.lg}
+                      color={store.isFavorite ? colors.accent : colors.textSecondary}
+                      filled={Boolean(store.isFavorite)}
+                    />
+                  </Press>
+                </View>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -383,7 +415,9 @@ export default function BrochuresOverviewScreen() {
             {normalizedQuery.length > 0
               ? 'Keine passenden Prospekte gefunden.'
               : showFavoritesOnly
-                ? 'Keine Prospekte in deinen Favoriten.'
+                ? favorites.length === 0
+                  ? 'Noch keine Favoriten. Tippe auf das Herz neben einem Markt.'
+                  : 'Keine Prospekte in deinen Favoriten.'
                 : 'Keine Prospekte.'}
           </Txt>
         ) : null}
@@ -522,12 +556,27 @@ const styles = StyleSheet.create({
   marketSection: {
     marginBottom: space.md,
   },
+  marketHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  marketHeadingContainer: {
+    flex: 1,
+    minWidth: 0,
+  },
   marketHeading: {
     minHeight: MIN_TOUCH_SIZE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
+  },
+  favoriteButton: {
+    minWidth: MIN_TOUCH_SIZE,
+    minHeight: MIN_TOUCH_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   marketName: {
     flex: 1,

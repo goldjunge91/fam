@@ -8,6 +8,7 @@ const mockSetManualPostalCode = jest.fn().mockResolvedValue(undefined);
 const mockUseDeviceLocation = jest.fn();
 const mockOpenDrawer = jest.fn();
 const mockOpenProfile = jest.fn();
+const mockToggleFavorite = jest.fn().mockResolvedValue(true);
 let mockLocation: BrochurePostalCodeState;
 let mockSync = {
   isSyncing: false,
@@ -82,6 +83,12 @@ jest.mock('../hooks/use-brochure-postal-code', () => ({
 }));
 jest.mock('../hooks/use-brochure-sync', () => ({ useBrochureSync: () => mockSync }));
 jest.mock('../hooks/use-brochures', () => ({ useBrochures: () => mockBrochureQuery }));
+jest.mock('../hooks/use-toggle-favorite-brochure-store', () => ({
+  useToggleFavoriteBrochureStore: () => ({
+    mutateAsync: mockToggleFavorite,
+    isPending: false,
+  }),
+}));
 
 const { default: SharedBrochuresOverviewScreen } = jest.requireActual(
   './brochures-overview-screen.tsx',
@@ -203,6 +210,35 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
 
     expect(screen.getByRole('tab', { name: 'Favoriten', selected: true })).toBeSelected();
     expect(screen.getByRole('tab', { name: 'Alle Märkte', selected: false })).not.toBeSelected();
+  });
+
+  it('toggles store favorites, keeps the favorites tab visible, and resets market filter via Alle Märkte', async () => {
+    const user = userEvent.setup();
+    mockBrochureQuery = {
+      data: {
+        ...brochureData,
+        stores: brochureData.stores.map((store) => ({ ...store, isFavorite: false })),
+        favorites: [],
+      },
+      isLoading: false,
+    };
+    await render(<ScreenComponent />);
+
+    await user.press(screen.getByRole('button', { name: 'REWE zu Favoriten hinzufügen' }));
+    expect(mockToggleFavorite).toHaveBeenCalledWith('rewe');
+
+    await user.press(screen.getByRole('tab', { name: 'Favoriten' }));
+    expect(
+      screen.getByText('Noch keine Favoriten. Tippe auf das Herz neben einem Markt.'),
+    ).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('tab', { name: 'Alle Märkte' }));
+    await user.press(screen.getByRole('button', { name: 'Aldi' }));
+    expect(screen.queryByText('REWE Angebote')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('tab', { name: 'Alle Märkte' }));
+    expect(screen.getByText('REWE Angebote')).toBeOnTheScreen();
+    expect(screen.getByText('Aldi Angebote')).toBeOnTheScreen();
   });
 
   it('shows loading, an empty catalog and the manual-location switch', async () => {
