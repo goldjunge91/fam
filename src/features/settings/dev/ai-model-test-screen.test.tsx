@@ -1,6 +1,7 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { useDevSettingsStore } from '@/constants/dev-settings';
 import { testAiModel } from '@/features/ai-assistant/data/assistant-api';
+import { i18n } from '@/i18n';
 import { AiModelTestScreen } from './ai-model-test-screen';
 
 const mockStorageData = new Map<string, string>();
@@ -215,7 +216,7 @@ describe('AiModelTestScreen', () => {
     await render(<AiModelTestScreen />);
     const user = userEvent.setup();
 
-    const modelIdInput = screen.getByLabelText('OpenRouter Modell-ID');
+    const modelIdInput = screen.getByLabelText('OpenRouter-Modell-ID');
     await user.clear(modelIdInput);
     await user.type(modelIdInput, 'anthropic/claude-sonnet-4');
     await user.press(screen.getByRole('button', { name: 'Modell-ID übernehmen' }));
@@ -231,5 +232,26 @@ describe('AiModelTestScreen', () => {
       model: 'anthropic/claude-sonnet-4',
       prompt: 'Schlage ein schnelles Abendessen mit Kartoffeln und Linsen vor.',
     });
+  });
+
+  it('localizes model descriptions, labels, and the initial prompt', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await render(<AiModelTestScreen />);
+
+      expect(screen.getByText('Test AI model')).toBeOnTheScreen();
+      expect(screen.getByText(/Fast and approved for all fam AI workflows/u)).toBeOnTheScreen();
+      expect(screen.getByLabelText('Test prompt')).toHaveDisplayValue(
+        'Suggest a quick dinner with potatoes and lentils.',
+      );
+      expect(screen.getByRole('radio', { name: 'Off' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Apply model ID' })).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
   });
 });
