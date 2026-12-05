@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ExpoNotifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { i18n } from '@/i18n';
 import {
   cancelLocalReminder,
   cancelUserNotificationReminders,
@@ -280,6 +281,26 @@ it('sends the immediate test notification and reports provider failures', async 
     success: false,
     message: 'scheduler offline',
   });
+});
+
+it('localizes the test notification for the active app language', async () => {
+  await i18n.changeLanguage('en');
+  try {
+    await expect(sendTestNotification()).resolves.toEqual({
+      success: true,
+      message: 'Test notification sent successfully!',
+    });
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.objectContaining({
+          title: '🔔 Test notification (Fam App)',
+          body: 'Local push notifications are working.',
+        }),
+      }),
+    );
+  } finally {
+    await i18n.changeLanguage('de');
+  }
 });
 
 it('returns false when scheduling or cancelling a local reminder fails', async () => {

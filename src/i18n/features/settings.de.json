@@ -26,6 +26,15 @@
     }
   },
   "developer": {
+    "notificationTest": {
+      "title": "🔔 Test-Benachrichtigung (Fam App)",
+      "body": "Lokale Push-Benachrichtigungen funktionieren.",
+      "sent": "Test-Benachrichtigung wurde erfolgreich gesendet!",
+      "webUnsupported": "Benachrichtigungen werden im Web-Browser nicht unterstützt.",
+      "nativeModuleUnavailable": "Das expo-notifications-Modul ist in diesem Build nicht verfügbar. Erstelle einen nativen Dev-Build.",
+      "permissionDenied": "Die Berechtigung für Push-Mitteilungen wurde verweigert oder in den Systemeinstellungen deaktiviert.",
+      "sendFailed": "Benachrichtigung konnte nicht gesendet werden."
+    },
     "syncDebug": {
       "success": "Erfolg",
       "notice": "Hinweis",
@@ -271,6 +280,38 @@
       "integrityCheck": "Integritätsprüfung",
       "integrityValid": "Der OpenFoodFacts-Dump ist intakt.",
       "integrityInvalid": "Der OpenFoodFacts-Dump ist beschädigt."
+    },
+    "telemetry": {
+      "testSignals": "Testsignale",
+      "posthogConnection": "PostHog-Verbindung",
+      "notChecked": "noch nicht geprüft",
+      "loadedFlags": "Geladene Flags",
+      "noFlags": "noch keine",
+      "sendSentryTestError": "Sentry-Testfehler senden",
+      "telemetryTitle": "Telemetrie",
+      "sentryTestSent": "Der Testfehler wurde an Sentry, PostHog und Aptabase gesendet.",
+      "sendTestNotification": "Test-Benachrichtigung senden",
+      "sendObserveTestEvent": "EAS-Observe-Testevent senden",
+      "observeTitle": "EAS Observe",
+      "observeTestSent": "Das Testevent dev_tools.test_event wurde protokolliert. Es erscheint nach dem nächsten Flush im Observe-Dashboard. Debug-Builds senden es nur mit dispatchInDebug.",
+      "checkPosthogConnection": "PostHog-Verbindung prüfen",
+      "clientErrorTitle": "PostHog-Clientfehler",
+      "clientCouldNotStart": "Client konnte nicht gestartet werden: {{error}}",
+      "notActiveTitle": "PostHog nicht aktiv",
+      "notActive": "nicht aktiv: API-Key ist in diesem Build nicht vorhanden",
+      "apiKeyMissingHelp": "PostHog ist nicht aktiv. Diesem Build fehlt ein API-Key. Starte Metro und erstelle den Dev-Build neu, wenn du die .env-Datei änderst.",
+      "reachable": "erreichbar, {{count}} Flag(s) geladen",
+      "unknownUser": "unbekannt",
+      "posthogWorks": "PostHog funktioniert",
+      "posthogDetails": "Host: {{host}}\nNutzer: {{user}}\ntest-feature: {{feature}}\nFlags: {{count}}",
+      "featureNotCreated": "nicht angelegt",
+      "unreachableTitle": "PostHog nicht erreichbar",
+      "connectionFailed": "Fehler: {{error}}",
+      "connectionFailedHelp": "{{error}}\n\nHost: {{host}}\nPrüfe API-Key, Host und Netzwerk.",
+      "sendTelemetryTestEvent": "Telemetrie-Testevent senden",
+      "analyticsNotActiveTitle": "Telemetrie nicht aktiv",
+      "analyticsKeysMissing": "nicht aktiv: Telemetrie-API-Keys sind in diesem Build nicht vorhanden",
+      "telemetryTestSent": "Das Testevent dev_tools.telemetry_test.completed wurde an PostHog und Aptabase gesendet."
     },
     "overrides": {
       "title": "Overrides & Feature-Konfiguration",

@@ -1,6 +1,7 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Observe } from 'expo-observe';
 import { Alert, Platform } from 'react-native';
+import { i18n } from '@/i18n';
 import { getAptabaseInitializationError, isAptabaseConfigured } from '@/lib/analytics/aptabase';
 import { trackAnalyticsEvent } from '@/lib/analytics/events';
 import {
@@ -148,6 +149,23 @@ describe('DevTelemetryScreen', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it('uses the selected language for telemetry controls and statuses', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await render(<DevTelemetryScreen />);
+
+      expect(screen.getByText('Telemetry & platform tests')).toBeOnTheScreen();
+      expect(screen.getByText('PostHog connection: Not checked yet')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Send telemetry test event' })).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
+  });
+
   it('shows empty and loaded flag states and redirects without developer access', async () => {
     await render(<DevTelemetryScreen />);
     expect(screen.getByText('Geladene Flags: noch keine')).toBeOnTheScreen();
@@ -174,7 +192,7 @@ describe('DevTelemetryScreen', () => {
     });
     expect(alert).toHaveBeenLastCalledWith(
       'Telemetrie',
-      'Testfehler ("First error") wurde an Sentry, PostHog und Aptabase gesendet.',
+      'Der Testfehler wurde an Sentry, PostHog und Aptabase gesendet.',
     );
 
     await user.press(screen.getByRole('button', { name: 'EAS-Observe-Testevent senden' }));
@@ -296,7 +314,7 @@ describe('DevTelemetryScreen', () => {
     );
     expect(alert).toHaveBeenLastCalledWith(
       'Telemetrie',
-      'Test-Event ("dev_tools.telemetry_test.completed") wurde an PostHog und Aptabase gesendet.',
+      'Das Testevent dev_tools.telemetry_test.completed wurde an PostHog und Aptabase gesendet.',
     );
     expect(isAptabaseConfigured).toHaveBeenCalled();
     expect(getAptabaseInitializationError).toHaveBeenCalled();

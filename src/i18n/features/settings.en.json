@@ -26,6 +26,15 @@
     }
   },
   "developer": {
+    "notificationTest": {
+      "title": "🔔 Test notification (Fam App)",
+      "body": "Local push notifications are working.",
+      "sent": "Test notification sent successfully!",
+      "webUnsupported": "Notifications are not supported in the web browser.",
+      "nativeModuleUnavailable": "The expo-notifications module is not available in this build. Create a native development build.",
+      "permissionDenied": "Push notification permission was denied or disabled in system settings.",
+      "sendFailed": "The notification could not be sent."
+    },
     "syncDebug": {
       "success": "Success",
       "notice": "Notice",
@@ -271,6 +280,38 @@
       "integrityCheck": "Integrity check",
       "integrityValid": "The OpenFoodFacts dump is intact.",
       "integrityInvalid": "The OpenFoodFacts dump is damaged."
+    },
+    "telemetry": {
+      "testSignals": "Test signals",
+      "posthogConnection": "PostHog connection",
+      "notChecked": "Not checked yet",
+      "loadedFlags": "Loaded flags",
+      "noFlags": "None yet",
+      "sendSentryTestError": "Send Sentry test error",
+      "telemetryTitle": "Telemetry",
+      "sentryTestSent": "The test error was sent to Sentry, PostHog, and Aptabase.",
+      "sendTestNotification": "Send test notification",
+      "sendObserveTestEvent": "Send EAS Observe test event",
+      "observeTitle": "EAS Observe",
+      "observeTestSent": "The dev_tools.test_event event was logged. It appears in the Observe dashboard after the next flush. Debug builds send it only with dispatchInDebug.",
+      "checkPosthogConnection": "Check PostHog connection",
+      "clientErrorTitle": "PostHog client error",
+      "clientCouldNotStart": "The client could not start: {{error}}",
+      "notActiveTitle": "PostHog is not active",
+      "notActive": "Not active: this build has no API key",
+      "apiKeyMissingHelp": "PostHog is inactive. This build has no API key. Restart Metro and rebuild the development client after changing .env.",
+      "reachable": "Reachable, loaded {{count}} flag(s)",
+      "unknownUser": "Unknown",
+      "posthogWorks": "PostHog is working",
+      "posthogDetails": "Host: {{host}}\nUser: {{user}}\ntest-feature: {{feature}}\nFlags: {{count}}",
+      "featureNotCreated": "Not created",
+      "unreachableTitle": "PostHog is not reachable",
+      "connectionFailed": "Error: {{error}}",
+      "connectionFailedHelp": "{{error}}\n\nHost: {{host}}\nCheck the API key, host, and network.",
+      "sendTelemetryTestEvent": "Send telemetry test event",
+      "analyticsNotActiveTitle": "Telemetry is not active",
+      "analyticsKeysMissing": "Not active: this build has no telemetry API keys",
+      "telemetryTestSent": "The dev_tools.telemetry_test.completed event was sent to PostHog and Aptabase."
     },
     "overrides": {
       "title": "Overrides & feature configuration",
