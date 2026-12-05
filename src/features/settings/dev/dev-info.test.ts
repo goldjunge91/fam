@@ -75,7 +75,7 @@ describe('formatTokenExpiry', () => {
 describe('describeDatabaseOwnership', () => {
   it('bestaetigt den Normalfall', () => {
     expect(describeDatabaseOwnership('user-a', 'user-a')).toEqual({
-      label: 'stimmt überein',
+      state: 'matched',
       tone: 'accent',
     });
   });
@@ -84,8 +84,8 @@ describe('describeDatabaseOwnership', () => {
     // Genau diese Abweichung war das Cross-Account-Datenleck.
     const result = describeDatabaseOwnership('11111111-2222-3333', 'user-b');
     expect(result.tone).toBe('danger');
-    expect(result.label).toContain('FREMD');
-    expect(result.label).toContain('11111111');
+    expect(result.state).toBe('foreign');
+    expect(result.userFragment).toBe('11111111');
   });
 
   it('unterscheidet "noch nicht zugeordnet" von einem Fremdbesitz', () => {

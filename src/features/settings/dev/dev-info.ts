@@ -56,7 +56,8 @@ export function formatTokenExpiry(
 }
 
 export type DatabaseOwnership = {
-  label: string;
+  state: 'signedOut' | 'unassigned' | 'matched' | 'foreign';
+  userFragment?: string;
   tone: 'accent' | 'warning' | 'danger';
 };
 
@@ -64,9 +65,9 @@ export function describeDatabaseOwnership(
   storedUserId: string | null,
   sessionUserId: string | null,
 ): DatabaseOwnership {
-  if (sessionUserId === null) return { label: 'nicht angemeldet', tone: 'warning' };
-  if (storedUserId === null) return { label: 'noch nicht zugeordnet', tone: 'warning' };
-  if (storedUserId === sessionUserId) return { label: 'stimmt überein', tone: 'accent' };
+  if (sessionUserId === null) return { state: 'signedOut', tone: 'warning' };
+  if (storedUserId === null) return { state: 'unassigned', tone: 'warning' };
+  if (storedUserId === sessionUserId) return { state: 'matched', tone: 'accent' };
 
-  return { label: `FREMD (${storedUserId.slice(0, 8)}…)`, tone: 'danger' };
+  return { state: 'foreign', userFragment: storedUserId.slice(0, 8), tone: 'danger' };
 }

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -30,7 +31,26 @@ import {
 } from '@/lib/observability/providers/posthog';
 import { devStyles, Zeile } from './dev-screen-shared';
 
+const ANALYTICS_LABEL_KEYS = {
+  enabled: 'settings.developer.overrides.analytics.global',
+  'providers.aptabase': 'settings.developer.overrides.analytics.aptabase',
+  'providers.posthog': 'settings.developer.overrides.analytics.posthog',
+  'channels.productEvents': 'settings.developer.overrides.analytics.productEvents',
+  'channels.errorReports': 'settings.developer.overrides.analytics.errorReports',
+  'channels.diagnostics': 'settings.developer.overrides.analytics.diagnostics',
+  'features.onboarding': 'settings.developer.overrides.analytics.onboarding',
+  'features.household': 'settings.developer.overrides.analytics.household',
+  'features.inventory': 'settings.developer.overrides.analytics.inventory',
+  'features.shoppingList': 'settings.developer.overrides.analytics.shoppingList',
+  'features.recipes': 'settings.developer.overrides.analytics.recipes',
+  'features.mealPlanner': 'settings.developer.overrides.analytics.mealPlanner',
+  'features.productSearch': 'settings.developer.overrides.analytics.productSearch',
+  'features.premium': 'settings.developer.overrides.analytics.premium',
+  'features.sync': 'settings.developer.overrides.analytics.sync',
+} as const;
+
 export function DevOverridesScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const queryClient = useQueryClient();
   const { session } = useSession();
@@ -58,7 +78,10 @@ export function DevOverridesScreen() {
     try {
       await action();
     } catch (error) {
-      Alert.alert('Fehlgeschlagen', error instanceof Error ? error.message : String(error));
+      Alert.alert(
+        t('settings.developer.data.failed'),
+        error instanceof Error ? error.message : String(error),
+      );
     } finally {
       setBusy(null);
     }
@@ -66,17 +89,23 @@ export function DevOverridesScreen() {
 
   async function handleResetPremium() {
     if (!activeHousehold?.id) {
-      Alert.alert('Kein aktiver Haushalt', 'Es wurde kein aktiver Haushalt gefunden.');
+      Alert.alert(
+        t('settings.developer.overrides.noHouseholdTitle'),
+        t('settings.developer.overrides.noHouseholdMessage'),
+      );
       return;
     }
-    await mitBusy('Plus & KI zurücksetzen', async () => {
+    await mitBusy('reset-premium', async () => {
       await devResetHouseholdPremium({
         householdId: activeHousehold.id,
         userId: session?.user?.id,
         queryClient,
       });
       await refreshPremium();
-      Alert.alert('Erfolgreich', 'Plus und KI wurden für diesen Haushalt zurückgesetzt.');
+      Alert.alert(
+        t('settings.developer.overrides.success'),
+        t('settings.developer.overrides.resetDone'),
+      );
     });
   }
 
@@ -104,74 +133,102 @@ export function DevOverridesScreen() {
 
   return (
     <Screen
-      title="Overrides & Feature-Konfiguration"
-      subtitle="Lokale Laufzeit- und Feature-Steuerung"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.overrides.title')}
+      subtitle={t('settings.developer.overrides.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="App-Sprache">
+      <ContentCard title={t('common.appLanguage')}>
         <Txt variant="caption" tone="secondary">
-          Standardmäßig wird die erste unterstützte Gerätesprache verwendet.
+          {t('settings.developer.overrides.languageDescription')}
         </Txt>
         <LanguageOverrideControl />
       </ContentCard>
 
-      <ContentCard title="Plus, KI & Werbung">
+      <ContentCard title={t('settings.developer.overrides.premiumAndAds')}>
         <Button
-          title="Plus & KI für Haushalt zurücksetzen"
+          title={t('settings.developer.overrides.resetHousehold')}
           variant="secondary"
-          loading={busy === 'Plus & KI zurücksetzen'}
-          accessibilityLabel="Plus und KI für aktuellen Haushalt zurücksetzen"
+          loading={busy === 'reset-premium'}
+          accessibilityLabel={t('settings.developer.overrides.resetHouseholdAccessibility')}
           onPress={handleResetPremium}
         />
         <View style={devStyles.devRow}>
           <Txt variant="caption" tone="secondary">
-            Plus erzwingen (Override, überlebt Neustart)
+            {t('settings.developer.overrides.forcePlusDescription')}
           </Txt>
         </View>
         <Button
-          title={`Plus erzwingen: ${premiumOverrideEnabled ? 'AN' : 'AUS'}`}
+          title={t('settings.developer.overrides.toggleTitle', {
+            label: t('settings.developer.overrides.plus'),
+            state: t(
+              premiumOverrideEnabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff',
+            ),
+          })}
           variant={premiumOverrideEnabled ? 'primary' : 'secondary'}
-          accessibilityLabel={
-            premiumOverrideEnabled ? 'Plus-Override ausschalten' : 'Plus-Override einschalten'
-          }
+          accessibilityLabel={t(
+            premiumOverrideEnabled
+              ? 'settings.developer.overrides.disablePlus'
+              : 'settings.developer.overrides.enablePlus',
+          )}
           onPress={() => setForcePremiumOverride(!premiumOverrideEnabled)}
         />
         {forcePremiumOverride !== null ? (
           <Button
-            title={`Plus-Override zurücksetzen (Build-Wert: ${env.forcePremium ? 'an' : 'aus'})`}
+            title={t('settings.developer.overrides.resetWithBuildValue', {
+              label: t('settings.developer.overrides.plus'),
+              state: t(
+                env.forcePremium
+                  ? 'settings.developer.flagEnabled'
+                  : 'settings.developer.flagDisabled',
+              ),
+            })}
             variant="secondary"
             onPress={() => setForcePremiumOverride(null)}
           />
         ) : null}
         <View style={devStyles.devRow}>
           <Txt variant="caption" tone="secondary">
-            KI erzwingen (Override, überlebt Neustart)
+            {t('settings.developer.overrides.forceAiDescription')}
           </Txt>
         </View>
         <Button
-          title={`KI erzwingen: ${aiOverrideEnabled ? 'AN' : 'AUS'}`}
+          title={t('settings.developer.overrides.toggleTitle', {
+            label: t('settings.developer.environment.ai'),
+            state: t(
+              aiOverrideEnabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff',
+            ),
+          })}
           variant={aiOverrideEnabled ? 'primary' : 'secondary'}
-          accessibilityLabel={
-            aiOverrideEnabled ? 'KI-Override ausschalten' : 'KI-Override einschalten'
-          }
+          accessibilityLabel={t(
+            aiOverrideEnabled
+              ? 'settings.developer.overrides.disableAi'
+              : 'settings.developer.overrides.enableAi',
+          )}
           onPress={() => setForceAiOverride(!aiOverrideEnabled)}
         />
         {forceAiOverride !== null ? (
           <Button
-            title="KI-Override zurücksetzen"
+            title={t('settings.developer.overrides.resetAi')}
             variant="secondary"
             onPress={() => setForceAiOverride(null)}
           />
         ) : null}
         <View style={devStyles.devRow}>
           <Txt variant="caption" tone="secondary">
-            Werbung umschalten (Override, überlebt Neustart)
+            {t('settings.developer.overrides.toggleAdsDescription')}
           </Txt>
         </View>
         <Button
-          title={`Werbung: ${adsEnabled ? 'AN' : 'AUS'}`}
+          title={t('settings.developer.overrides.toggleTitle', {
+            label: t('settings.developer.environment.ads'),
+            state: t(adsEnabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff'),
+          })}
           variant={adsEnabled ? 'primary' : 'secondary'}
-          accessibilityLabel={adsEnabled ? 'Werbung ausschalten' : 'Werbung einschalten'}
+          accessibilityLabel={t(
+            adsEnabled
+              ? 'settings.developer.overrides.disableAds'
+              : 'settings.developer.overrides.enableAds',
+          )}
           onPress={() => {
             const nextEnabled = !adsEnabled;
             setAdsOverride(nextEnabled);
@@ -180,43 +237,62 @@ export function DevOverridesScreen() {
         />
         {adsOverride !== null ? (
           <Button
-            title={`Override zurücksetzen (Build-Wert: ${env.adsEnabled ? 'an' : 'aus'})`}
+            title={t('settings.developer.overrides.resetWithBuildValue', {
+              label: t('settings.developer.environment.ads'),
+              state: t(
+                env.adsEnabled
+                  ? 'settings.developer.flagEnabled'
+                  : 'settings.developer.flagDisabled',
+              ),
+            })}
             variant="secondary"
             onPress={() => setAdsOverride(null)}
           />
         ) : null}
       </ContentCard>
 
-      <ContentCard title="Feature-Status">
+      <ContentCard title={t('settings.developer.overrides.featureStatus')}>
         <Zeile
-          label="Flag „test-feature“"
-          wert={testFeatureFlag ? 'an' : 'aus'}
+          label={t('settings.developer.overrides.testFeature')}
+          wert={t(
+            testFeatureFlag ? 'settings.developer.flagEnabled' : 'settings.developer.flagDisabled',
+          )}
           tone={testFeatureFlag ? undefined : 'warning'}
         />
       </ContentCard>
 
       <FeatureFlagControls />
 
-      <ContentCard title="Analytics-Steuerung">
-        <Zeile label="Standardwerte" wert="alle an" tone="accent" />
+      <ContentCard title={t('settings.developer.overrides.analytics.title')}>
+        <Zeile
+          label={t('settings.developer.overrides.analytics.defaults')}
+          wert={t('settings.developer.overrides.analytics.allOn')}
+          tone="accent"
+        />
         <Txt variant="caption" tone="secondary">
-          Lokale Overrides gelten sofort und überleben einen Neustart.
+          {t('settings.developer.overrides.analytics.description')}
         </Txt>
         {analyticsToggles.map((toggle) => {
           const enabled = toggle.getValue(analyticsSettings);
           return (
             <Button
               key={toggle.path}
-              title={`${toggle.label}: ${enabled ? 'AN' : 'AUS'}`}
+              title={t('settings.developer.overrides.toggleTitle', {
+                label: t(ANALYTICS_LABEL_KEYS[toggle.path]),
+                state: t(enabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff'),
+              })}
               variant={enabled ? 'primary' : 'secondary'}
-              accessibilityLabel={`${toggle.label} ${enabled ? 'ausschalten' : 'einschalten'}`}
+              accessibilityLabel={t('settings.developer.overrides.toggleAccessibility', {
+                label: t(ANALYTICS_LABEL_KEYS[toggle.path]),
+                action: t(enabled ? 'settings.developer.turnOff' : 'settings.developer.turnOn'),
+              })}
               onPress={() => toggleAnalyticsSetting(toggle)}
             />
           );
         })}
         {Object.keys(analyticsOverrides).length > 0 ? (
           <Button
-            title="Analytics-Overrides zurücksetzen"
+            title={t('settings.developer.overrides.analytics.reset')}
             variant="secondary"
             onPress={() => {
               resetAnalyticsOverrides();
