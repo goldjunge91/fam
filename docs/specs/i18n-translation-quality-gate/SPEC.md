@@ -9,21 +9,53 @@ Gate verhindert, dass neue oder geänderte Texte nur in einer Sprache vorhanden
 sind oder dass der Produktionscode auf nicht existierende Übersetzungsschlüssel
 zeigt.
 
-Der Gate deckt drei eng zusammengehörige Prüfungen ab:
+Der Gate deckt vier eng zusammengehörige Prüfungen ab:
 
 1. Katalog-Parität zwischen allen unterstützten Sprachen.
 2. Missing-Key-Erkennung für literale `t(...)`- und `i18n.t(...)`-Referenzen im
    Produktionscode.
 3. Missing-Key-Erkennung für dynamische Übersetzungsschlüssel mit einer
    endlichen, im Produktionscode deklarierten Wertemenge.
+4. Report-only-Erkennung statischer, hartcodierter UI-Texte.
 
-Aktueller Bestand:
+Bestand auf `feat/i18n-migration`:
 
 - Unterstützte Sprachen sind `de` und `en`.
 - Die Laufzeit-Registrierung liegt in `src/i18n/index.ts`.
 - Die Kataloge liegen unter `src/i18n/features/`.
-- Der Katalog enthält aktuell vier Namespaces und 354 Blatt-Schlüssel.
-- Die bisher geprüften 303 literalen Übersetzungsreferenzen lösen auf.
+- Es gibt 22 Feature-Namespaces mit je einer Datei pro Sprache.
+- Jeder Katalog enthält 2.731 Blatt-Schlüssel.
+- Rezepte und Rezeptimport sind enthalten (`recipes.*`, `recipe-import.*`).
+- Der Konventions-Test prüft Katalog- und Platzhalter-Parität sowie statische
+  und endliche dynamische Schlüsselreferenzen im gesamten Produktionscode.
+
+## Übersetzungsumfang
+
+Übersetzt werden alle Ansichten und Texte, die normale Nutzer in der App
+erreichen können. Dazu gehören auch Rezepte, Rezeptimport, Onboarding,
+Haushalt, Bestände, Essensplanung, Assistent und Premium-Texte.
+
+Entwickler-, Diagnose- und Showcase-Ansichten bleiben außerhalb dieses Umfangs.
+Dazu gehören insbesondere `src/features/settings/dev/` und
+`src/features/settings/sync-debug-screen.tsx`. Diese Ansichten prüfen ihren
+Zugang über `useDevToolsAccess()` und leiten Nutzer ohne Freigabe zurück.
+Lokal kann `env.devTools` oder ein Feature-Flag den Zugang freigeben. In
+Preview und Produktion kann das Feature-Flag `dev-tools` den Zugang freigeben.
+Die Ausnahme gilt daher nur, solange dieses Flag normalen Nutzern keinen Zugang
+gibt. Wird eine solche Ansicht für Nutzer freigeschaltet, gehört sie zum
+Übersetzungsumfang.
+
+Der bestehende Hardcode-Bericht scannt weiterhin alle Produktionsdateien unter
+`src/` und bleibt report-only. Sein Gesamtwert enthält daher interne Ansichten.
+Die abgeschlossene Nutzerprüfung schließt diese internen Pfade anhand ihrer
+Zugangsprüfung aus. Im geprüften nutzererreichbaren Umfang blieben keine
+hartcodierten sichtbaren Texte offen. Neue Oberflächen müssen ihre Reichweite
+und ihren Übersetzungsstatus bei der Prüfung mit erfassen.
+
+Die Locale-Auswahl besitzt derzeit keine reguläre Nutzereinstellung. Die App
+verwendet die Gerätesprache, wenn sie Deutsch oder Englisch unterstützt.
+Andernfalls fällt die App auf Deutsch zurück. Entwickler können die Sprache
+über den bestehenden Debug-Pfad übersteuern.
 
 Der Gate soll neue Sprachdateien und neue Schlüssel automatisch entdecken. Eine
 Übersetzung oder ein einzelner Schlüssel darf nicht zusätzlich in einer Testdatei
@@ -59,7 +91,7 @@ Gezielter Gate:
 bun run test --runInBand --no-watchman test/conventions/i18n-convention.test.ts
 ```
 
-Alle Unit-Tests, einschließlich des Gates:
+Vollständige Unit-Test-Suite:
 
 ```bash
 bun run test
@@ -218,9 +250,11 @@ UI-Position und Text. Die vollständige Fundstellenliste bleibt strukturiert
 verfügbar; die Jest-Konsolenausgabe wird bei großen Beständen auf eine
 begrenzte Stichprobe gekürzt.
 
-In der aktuellen Migrationsphase ist diese Prüfung report-only. Sie darf den
-Testlauf nicht wegen bestehender Funde fehlschlagen. Die Umstellung auf einen
-blockierenden Check ist eine spätere, explizite Migrationsentscheidung.
+Diese Prüfung bleibt report-only, weil ihr Suchbereich auch interne
+Entwickler-, Diagnose- und Showcase-Texte enthält. Der Bericht ist kein Beleg
+für offene Nutzertexte. Nutzererreichbare Oberflächen müssen separat geprüft
+werden. Ein blockierender Gesamtscan ist erst sinnvoll, wenn diese internen
+Pfade klar ausgegrenzt oder ebenfalls übersetzt sind.
 
 ### 5. Regressionen
 
