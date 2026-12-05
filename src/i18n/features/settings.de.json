@@ -664,6 +664,7 @@
           "pangram": "Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.",
           "allTones": "Alle Töne",
           "meal": "Mahlzeit",
+          "calorieSample": "0 kcal",
           "clippedHeading": "Abgeschnittene Überschrift",
           "correctCode": "<Txt variant=\"subheading\">Mahlzeit</Txt>\n<Txt variant=\"body\" tone=\"secondary\">0 kcal</Txt>",
           "incorrectCode": "<Txt style={{ fontSize: 20, lineHeight: 16 }}>Mahlzeit</Txt>"
@@ -679,6 +680,7 @@
           "fontSizes": "Font-Größen",
           "lineHeights": "Zeilenhöhen",
           "fontWeights": "Schriftgewichte",
+          "alphabetSample": "Aa",
           "firstLine": "Erste Zeile",
           "secondLine": "Zweite Zeile",
           "randomSpacing": "Zufälliger Abstand: 11"
@@ -690,6 +692,7 @@
         "noShadow": "ohne Schatten",
         "dashboardDescription": "Dashboard-Karten bleiben ohne Schatten. tinted steuert nur die Hintergrundtönung.",
         "dashboardAccessibility": "Beispiel Dashboard-Karte",
+        "dashboardComponent": "DashboardCardShell",
         "dashboardCard": "Dashboard-Karte",
         "explicitGlassCard": "GlassCard mit expliziter Auswahl",
         "glassDescription": "Beide Flächen haben tinted und keinen Schatten.",
@@ -767,6 +770,7 @@
           "correctExample": "Statisches Layout, dynamische Farbe",
           "incorrectExample": "Dynamische Klassen und widersprüchliche Quellen",
           "alphaFromTheme": "Transparenz aus einer Themefarbe",
+          "alphaCodeSample": "withAlpha(colors.shadowSheet, 0.45)",
           "decisionRule": "Entscheidungsregel",
           "ruleStatic": "Ist der Wert statisch? Zentrale Layout-Styles verwenden.",
           "ruleDynamic": "Kommt der Wert aus dem Theme oder aus Daten? style oder useThemedStyles().",
@@ -793,6 +797,7 @@
       },
       "reanimated": {
         "title": "Reanimated und Worklets",
+        "brandSample": "fam",
         "contract": "Animationen und Gesten bleiben temporär. Berechnungen laufen auf dem UI-Thread. Zustandsänderungen wechseln gezielt zu React Native.",
         "source": "react-native-reanimated 4 · react-native-worklets",
         "basics": "Motion Basics",
@@ -912,6 +917,7 @@
           },
           "layoutPrimitives": "Layout- und Basisprimitiven",
           "rowComponent": "Row",
+          "rowLayoutToken": "flex-row",
           "primitiveComponents": "Card, Spacer und Divider aus der Foundation-API.",
           "relatedContent": "Zusammengehörender Inhalt",
           "onePurpose": "Eine semantische Oberfläche, ein klarer Zweck.",

@@ -131,7 +131,7 @@ function HybridShowcase() {
         <View style={[styles.overlayBase, { backgroundColor: colors.backgroundSoft }]}>
           <View style={[styles.overlay, { backgroundColor: overlay }]}>
             <Txt tone="inverse" weight="700">
-              withAlpha(colors.shadowSheet, 0.45)
+              {t('settings.developer.designSystem.patterns.hybrid.alphaCodeSample')}
             </Txt>
           </View>
         </View>

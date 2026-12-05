@@ -237,7 +237,7 @@ function TypographyShowcase() {
               {t('settings.developer.designSystem.foundations.typography.meal')}
             </Txt>
             <Txt variant="body" tone="secondary">
-              0 kcal
+              {t('settings.developer.designSystem.foundations.typography.calorieSample')}
             </Txt>
           </View>
         }
@@ -247,7 +247,7 @@ function TypographyShowcase() {
               {t('settings.developer.designSystem.foundations.typography.clippedHeading')}
             </Txt>
             <Txt color="#777" style={{ fontSize: 13 }}>
-              0 kcal
+              {t('settings.developer.designSystem.foundations.typography.calorieSample')}
             </Txt>
           </View>
         }
@@ -326,7 +326,9 @@ function TokenShowcase() {
               value={`${value}px`}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: value, lineHeight: Math.ceil(value * 1.2) }}>Aa</Txt>
+                  <Txt style={{ fontSize: value, lineHeight: Math.ceil(value * 1.2) }}>
+                    {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
+                  </Txt>
                 </View>
               }
             />
@@ -359,7 +361,9 @@ function TokenShowcase() {
               value={value}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: 24, lineHeight: 30, fontWeight: value }}>Aa</Txt>
+                  <Txt style={{ fontSize: 24, lineHeight: 30, fontWeight: value }}>
+                    {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
+                  </Txt>
                 </View>
               }
             />

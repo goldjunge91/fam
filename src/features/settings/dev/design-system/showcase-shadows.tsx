@@ -112,7 +112,7 @@ export function ShadowsShowcase() {
       </View>
 
       <ShadowExample
-        label="DashboardCardShell"
+        label={t('settings.developer.designSystem.shadows.dashboardComponent')}
         badge={t('settings.developer.designSystem.shadows.noShadow')}
         tone="saved"
         description={t('settings.developer.designSystem.shadows.dashboardDescription')}

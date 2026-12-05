@@ -664,6 +664,7 @@
           "pangram": "The quick brown fox jumps over the lazy dog.",
           "allTones": "All tones",
           "meal": "Meal",
+          "calorieSample": "0 kcal",
           "clippedHeading": "Clipped heading",
           "correctCode": "<Txt variant=\"subheading\">Meal</Txt>\n<Txt variant=\"body\" tone=\"secondary\">0 kcal</Txt>",
           "incorrectCode": "<Txt style={{ fontSize: 20, lineHeight: 16 }}>Meal</Txt>"
@@ -679,6 +680,7 @@
           "fontSizes": "Font sizes",
           "lineHeights": "Line heights",
           "fontWeights": "Font weights",
+          "alphabetSample": "Aa",
           "firstLine": "First line",
           "secondLine": "Second line",
           "randomSpacing": "Random spacing: 11"
@@ -690,6 +692,7 @@
         "noShadow": "No shadow",
         "dashboardDescription": "Dashboard cards have no shadow. The tinted prop only controls background tint.",
         "dashboardAccessibility": "Example dashboard card",
+        "dashboardComponent": "DashboardCardShell",
         "dashboardCard": "Dashboard card",
         "explicitGlassCard": "GlassCard with an explicit choice",
         "glassDescription": "Both surfaces are tinted and have no shadow.",
@@ -767,6 +770,7 @@
           "correctExample": "Static layout, dynamic color",
           "incorrectExample": "Dynamic classes and conflicting sources",
           "alphaFromTheme": "Transparency from a theme color",
+          "alphaCodeSample": "withAlpha(colors.shadowSheet, 0.45)",
           "decisionRule": "Decision rule",
           "ruleStatic": "Is the value static? Use shared layout styles.",
           "ruleDynamic": "Does the value come from the theme or data? Use style or useThemedStyles().",
@@ -793,6 +797,7 @@
       },
       "reanimated": {
         "title": "Reanimated and worklets",
+        "brandSample": "fam",
         "contract": "Animations and gestures stay temporary. Calculations run on the UI thread. State changes return to React Native as needed.",
         "source": "react-native-reanimated 4 · react-native-worklets",
         "basics": "Motion basics",
@@ -912,6 +917,7 @@
           },
           "layoutPrimitives": "Layout and base primitives",
           "rowComponent": "Row",
+          "rowLayoutToken": "flex-row",
           "primitiveComponents": "Card, Spacer, and Divider from the foundation API.",
           "relatedContent": "Related content",
           "onePurpose": "One semantic surface, one clear purpose.",

@@ -353,7 +353,9 @@ function SurfaceShowcase() {
             <Txt weight="700">
               {t('settings.developer.designSystem.components.surfaces.rowComponent')}
             </Txt>
-            <Txt tone="secondary">flex-row</Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.surfaces.rowLayoutToken')}
+            </Txt>
           </Row>
           <Spacer h={space.sm} />
           <Divider />

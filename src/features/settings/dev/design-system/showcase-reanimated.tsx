@@ -188,7 +188,7 @@ function MotionBasicsDemo() {
         <View style={styles.motionStage}>
           <Animated.View style={[styles.motionTile, animatedStyle]}>
             <Txt variant="heading" tone="onAccent">
-              fam
+              {t('settings.developer.designSystem.reanimated.brandSample')}
             </Txt>
             <Txt variant="caption" tone="onAccent">
               {t('settings.developer.designSystem.reanimated.transientFeedback')}
