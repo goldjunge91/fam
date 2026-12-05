@@ -39,6 +39,10 @@ import productSearchDe from './features/product-search.de.json';
 import productSearchEn from './features/product-search.en.json';
 import profileDe from './features/profile.de.json';
 import profileEn from './features/profile.en.json';
+import recipeImportDe from './features/recipe-import.de.json';
+import recipeImportEn from './features/recipe-import.en.json';
+import recipesDe from './features/recipes.de.json';
+import recipesEn from './features/recipes.en.json';
 import settingsDe from './features/settings.de.json';
 import settingsEn from './features/settings.en.json';
 import shoppingListDe from './features/shopping-list.de.json';
@@ -71,6 +75,8 @@ const resources = {
       premium: premiumDe,
       productSearch: productSearchDe,
       profile: profileDe,
+      recipeImport: recipeImportDe,
+      recipes: recipesDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
     },
@@ -95,6 +101,8 @@ const resources = {
       premium: premiumEn,
       productSearch: productSearchEn,
       profile: profileEn,
+      recipeImport: recipeImportEn,
+      recipes: recipesEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,
     },
