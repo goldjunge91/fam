@@ -19,7 +19,6 @@ import {
 import { usePremium } from '@/features/premium/premium-provider';
 import { type AnalyticsToggle, analyticsToggles } from '@/features/settings/dev/analytics-controls';
 import { FeatureFlagControls } from '@/features/settings/dev/feature-flag-controls';
-import { LanguageOverrideControl } from '@/features/settings/dev/language-override-control';
 import { TrackingMethodControls } from '@/features/settings/dev/tracking-method-controls';
 import { useDevToolsAccess } from '@/hooks/use-dev-tools-access';
 import { disposeAptabase, initAptabase } from '@/lib/analytics/aptabase';
@@ -137,13 +136,6 @@ export function DevOverridesScreen() {
       subtitle={t('settings.developer.overrides.subtitle')}
       back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title={t('common.appLanguage')}>
-        <Txt variant="caption" tone="secondary">
-          {t('settings.developer.overrides.languageDescription')}
-        </Txt>
-        <LanguageOverrideControl />
-      </ContentCard>
-
       <ContentCard title={t('settings.developer.overrides.premiumAndAds')}>
         <Button
           title={t('settings.developer.overrides.resetHousehold')}

@@ -6,6 +6,7 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useDevSettingsStore } from '@/constants/dev-settings';
+import { i18n } from '@/i18n';
 import { debugLogEvent } from '@/lib/observability/debug-log';
 import { DevToolsScreen } from './dev-tools-screen';
 
@@ -66,6 +67,15 @@ describe('DevToolsScreen', () => {
     useDevSettingsStore.getState().setReceiptOcrTestEnabled(false);
     jest.mocked(router.push).mockClear();
     jest.mocked(ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync).mockReset();
+  });
+
+  it('zeigt die Sprachwahl direkt auf der Entwicklerseite', async () => {
+    await i18n.changeLanguage('de');
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Zurück zu Einstellungen' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Deutsch' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Englisch' })).toBeOnTheScreen();
   });
 
   afterEach(() => jest.restoreAllMocks());

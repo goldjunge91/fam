@@ -9,6 +9,7 @@ import { SegmentedControl } from '@/constants/ui';
 import { SettingsGroup, SettingsRow } from '@/features/settings/settings-menu';
 import { useDevToolsAccess } from '@/hooks/use-dev-tools-access';
 import { debugLogEvent } from '@/lib/observability/debug-log';
+import { LanguageOverrideControl } from './language-override-control';
 
 const SPEECH_PROVIDER_OPTIONS = [{ value: 'native' }, { value: 'whisper' }] as const;
 
@@ -130,6 +131,9 @@ export function DevToolsScreen() {
       subtitle={t('settings.developer.chooseArea')}
       back={{ label: t('settings.title'), href: '/settings' }}
       backStyle="icon">
+      <SettingsGroup title={t('common.appLanguage')}>
+        <LanguageOverrideControl />
+      </SettingsGroup>
       <SettingsGroup title={t('settings.developer.nativePermissions')}>
         <SettingsRow
           icon="🎙️"
