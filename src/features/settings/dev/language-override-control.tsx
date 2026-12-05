@@ -1,23 +1,21 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { SegmentedControl } from '@/constants/ui';
 import { type AppLanguage, getLanguageOverride, setLanguageOverride } from '@/i18n';
 
 type LanguageSelection = AppLanguage | 'device';
 
-const LANGUAGE_OPTIONS: readonly {
-  value: LanguageSelection;
-  label: string;
-}[] = [
-  { value: 'device', label: 'Gerätesprache' },
-  { value: 'de', label: 'Deutsch' },
-  { value: 'en', label: 'Englisch' },
-];
-
 export function LanguageOverrideControl() {
+  const { t } = useTranslation();
   const [selection, setSelection] = useState<LanguageSelection>(
     () => getLanguageOverride() ?? 'device',
   );
+  const languageOptions = [
+    { value: 'device' as const, label: t('common.deviceLanguage') },
+    { value: 'de' as const, label: t('common.german') },
+    { value: 'en' as const, label: t('common.english') },
+  ];
 
   function handleSelect(nextSelection: LanguageSelection) {
     setSelection(nextSelection);
@@ -26,8 +24,8 @@ export function LanguageOverrideControl() {
 
   return (
     <SegmentedControl
-      label="App-Sprache"
-      options={LANGUAGE_OPTIONS}
+      label={t('common.appLanguage')}
+      options={languageOptions}
       selected={selection}
       onSelect={handleSelect}
       appearance="surface"

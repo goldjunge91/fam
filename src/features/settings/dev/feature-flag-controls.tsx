@@ -11,16 +11,15 @@ import { useFeatureFlags } from '@/lib/observability/providers/posthog';
 const SETTINGS_MODULES = getSettingsModules();
 const SHOPPING_STT_FEATURE = getFeature('shoppingStt');
 
-function describeFlag(value: boolean | string | undefined): string {
-  if (value === true) return 'an';
-  if (value === false) return 'aus';
-  if (value === undefined) return 'nicht geladen';
-  return `Variante „${value}“`;
-}
-
 /** Lokale Entwickler-Overrides für Remote-Feature-Flags und Top-Level-Module. */
 export function FeatureFlagControls() {
   const { t } = useTranslation();
+  const describeFlag = (value: boolean | string | undefined): string => {
+    if (value === true) return t('settings.developer.flagEnabled');
+    if (value === false) return t('settings.developer.flagDisabled');
+    if (value === undefined) return t('settings.developer.flagNotLoaded');
+    return t('settings.developer.flagVariant', { value });
+  };
   const flags = useFeatureFlags();
   const { getFeatureFlagState } = useFeatureAccess();
   const overrides = useDevSettingsStore((state) => state.moduleFeatureFlagOverrides);
@@ -37,10 +36,9 @@ export function FeatureFlagControls() {
     (shoppingSttFlag ? getFeatureFlagState(shoppingSttFlag) === true : false);
 
   return (
-    <ContentCard title="Feature-Flags">
+    <ContentCard title={t('settings.developer.featureFlags.title')}>
       <Txt variant="caption" tone="secondary">
-        Lokale Overrides gelten nur mit aktivierten Entwickler-Werkzeugen und unabhängig von der
-        Umschaltung unter „Module“.
+        {t('settings.developer.featureFlags.description')}
       </Txt>
       {SETTINGS_MODULES.map((row) => {
         const override = overrides[row.key];
@@ -52,7 +50,10 @@ export function FeatureFlagControls() {
           <Fragment key={row.key}>
             {row.featureFlag ? (
               <Txt variant="caption" tone="secondary">
-                Remote-Flag {row.featureFlag}: {describeFlag(flags?.[row.featureFlag])}
+                {t('settings.developer.remoteFlag', {
+                  flag: row.featureFlag,
+                  state: describeFlag(flags?.[row.featureFlag]),
+                })}
               </Txt>
             ) : null}
             <Button
@@ -67,19 +68,32 @@ export function FeatureFlagControls() {
       {shoppingSttFlag ? (
         <Fragment>
           <Txt variant="caption" tone="secondary">
-            Remote-Flag {shoppingSttFlag}: {describeFlag(flags?.[shoppingSttFlag])}
+            {t('settings.developer.remoteFlag', {
+              flag: shoppingSttFlag,
+              state: describeFlag(flags?.[shoppingSttFlag]),
+            })}
           </Txt>
           <Button
-            title={`Spracheingabe: ${shoppingSttEnabled ? 'AN' : 'AUS'}`}
+            title={t('settings.developer.featureFlags.toggleTitle', {
+              label: t('settings.groups.speechToText.title'),
+              state: t(
+                shoppingSttEnabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff',
+              ),
+            })}
             variant={shoppingSttEnabled ? 'primary' : 'secondary'}
-            accessibilityLabel={`Spracheingabe ${shoppingSttEnabled ? 'ausschalten' : 'einschalten'}`}
+            accessibilityLabel={t('settings.developer.featureFlags.toggleAccessibility', {
+              label: t('settings.groups.speechToText.title'),
+              action: t(
+                shoppingSttEnabled ? 'settings.developer.turnOff' : 'settings.developer.turnOn',
+              ),
+            })}
             onPress={() => setFeatureOverride(shoppingSttFlag, !shoppingSttEnabled)}
           />
         </Fragment>
       ) : null}
       {Object.keys(overrides).length > 0 || Object.keys(featureOverrides).length > 0 ? (
         <Button
-          title="Feature-Flag-Overrides zurücksetzen"
+          title={t('settings.developer.featureFlags.reset')}
           variant="secondary"
           onPress={() => {
             resetOverrides();

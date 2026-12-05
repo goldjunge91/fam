@@ -1,12 +1,13 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { KeyboardToolbar } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
 import { useTheme } from '@/components/theme/ThemeProvider';
-import { FilterChipBar, type FilterChipOption } from '@/components/ui/filter-chip-bar';
+import { FilterChipBar } from '@/components/ui/filter-chip-bar';
 import { Badge, Txt } from '@/constants/ui';
 import { useDevToolsAccess } from '@/hooks/use-dev-tools-access';
 import { type ComponentCategory, ComponentsShowcase } from './showcase-components';
@@ -25,20 +26,36 @@ type ShowcaseCategory =
   | 'shadows';
 
 const CATEGORIES = [
-  { value: 'theme', label: 'Theme' },
-  { value: 'colors', label: 'Farben' },
-  { value: 'typography', label: 'Typografie' },
-  { value: 'tokens', label: 'Tokens' },
-  { value: 'shadows', label: 'Schatten' },
-  { value: 'surfaces', label: 'Flächen' },
-  { value: 'controls', label: 'Bedienung' },
-  { value: 'feedback', label: 'Feedback' },
-  { value: 'screens', label: 'Screens' },
-  { value: 'hybrid', label: 'Hybrid' },
-  { value: 'accessibility', label: 'Zustände' },
-  { value: 'reanimated', label: 'Reanimated' },
-  { value: 'modal-comparison', label: 'Modale' },
-] as const satisfies readonly FilterChipOption<ShowcaseCategory>[];
+  'theme',
+  'colors',
+  'typography',
+  'tokens',
+  'shadows',
+  'surfaces',
+  'controls',
+  'feedback',
+  'screens',
+  'hybrid',
+  'accessibility',
+  'reanimated',
+  'modal-comparison',
+] as const satisfies readonly ShowcaseCategory[];
+
+const CATEGORY_LABEL_KEYS = {
+  theme: 'settings.developer.designSystem.categoryTheme',
+  colors: 'settings.developer.designSystem.categoryColors',
+  typography: 'settings.developer.designSystem.categoryTypography',
+  tokens: 'settings.developer.designSystem.categoryTokens',
+  shadows: 'settings.developer.designSystem.categoryShadows',
+  surfaces: 'settings.developer.designSystem.categorySurfaces',
+  controls: 'settings.developer.designSystem.categoryControls',
+  feedback: 'settings.developer.designSystem.categoryFeedback',
+  screens: 'settings.developer.designSystem.categoryScreens',
+  hybrid: 'settings.developer.designSystem.categoryHybrid',
+  accessibility: 'settings.developer.designSystem.categoryAccessibility',
+  reanimated: 'settings.developer.designSystem.categoryReanimated',
+  'modal-comparison': 'settings.developer.designSystem.categoryModals',
+} as const satisfies Record<ShowcaseCategory, string>;
 
 const FOUNDATION_CATEGORIES: readonly ShowcaseCategory[] = [
   'theme',
@@ -71,9 +88,14 @@ function isComponent(category: ShowcaseCategory): category is ComponentCategory 
 
 export function DesignSystemScreen() {
   const hasAccess = useDevToolsAccess();
+  const { t } = useTranslation();
   const [category, setCategory] = useState<ShowcaseCategory>('theme');
   const { mode } = useTheme();
-  const categoryIndex = CATEGORIES.findIndex((item) => item.value === category) + 1;
+  const categories = CATEGORIES.map((value) => ({
+    value,
+    label: t(CATEGORY_LABEL_KEYS[value]),
+  }));
+  const categoryIndex = CATEGORIES.indexOf(category) + 1;
 
   if (!hasAccess) {
     return <Redirect href="/settings" />;
@@ -82,21 +104,31 @@ export function DesignSystemScreen() {
   return (
     <>
       <Screen
-        title="Design-System"
-        subtitle="Lebende Referenz mit Vertragsbeispielen"
-        back={{ label: 'Entwickler', href: '/settings/dev' }}
+        title={t('settings.developer.designSystem.title')}
+        subtitle={t('settings.developer.designSystem.subtitle')}
+        back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
         backStyle="icon"
         contentStyle={styles.screenContent}>
         <View style={styles.categoryRow}>
           <Txt variant="caption" tone="secondary">
-            Kategorie {categoryIndex} von {CATEGORIES.length}
+            {t('settings.developer.designSystem.categoryPosition', {
+              current: categoryIndex,
+              total: CATEGORIES.length,
+            })}
           </Txt>
-          <Badge label={mode === 'dark' ? 'Dunkel' : 'Hell'} tone="saved" />
+          <Badge
+            label={
+              mode === 'dark'
+                ? t('settings.developer.designSystem.dark')
+                : t('settings.developer.designSystem.light')
+            }
+            tone="saved"
+          />
         </View>
 
         <FilterChipBar
-          label="Design-System-Kategorie"
-          options={CATEGORIES}
+          label={t('settings.developer.designSystem.categoryLabel')}
+          options={categories}
           selected={category}
           onSelect={setCategory}
         />
@@ -116,7 +148,7 @@ export function DesignSystemScreen() {
         )}
       </Screen>
       <KeyboardToolbar>
-        <KeyboardToolbar.Done text="Fertig" />
+        <KeyboardToolbar.Done text={t('common.actions.done')} />
       </KeyboardToolbar>
     </>
   );

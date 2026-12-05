@@ -331,11 +331,11 @@ export function SettingsScreen() {
           </SettingsGroup>
 
           {hasDevToolsAccess ? (
-            <SettingsGroup title="Entwickler">
+            <SettingsGroup title={t('settings.developer.title')}>
               <SettingsRow
                 icon="🛠"
-                label="Entwickler-Werkzeuge"
-                hint="Umgebung, Session, lokale Datenbank"
+                label={t('settings.developer.tools')}
+                hint={t('settings.developer.toolsHint')}
                 value={supabaseTarget.label}
                 onPress={() => router.push('/settings/dev')}
                 last

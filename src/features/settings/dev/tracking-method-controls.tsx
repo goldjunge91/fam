@@ -19,10 +19,9 @@ export function TrackingMethodControls() {
   const settings = getTrackingMethodSettings(featureFlags, overrides);
 
   return (
-    <ContentCard title="Tracking-Methoden-Steuerung">
+    <ContentCard title={t('settings.developer.tracking.title')}>
       <Txt variant="caption" tone="secondary">
-        Standardmäßig sind Klassisch (CICO) und GLP-1 aktiv. Lokale Overrides gelten sofort und
-        überleben einen Neustart.
+        {t('settings.developer.tracking.description')}
       </Txt>
       {TRACKING_METHODS.map((method) => {
         const enabled = settings[method.id];
@@ -30,16 +29,22 @@ export function TrackingMethodControls() {
         return (
           <Button
             key={method.id}
-            title={`${label}: ${enabled ? 'AN' : 'AUS'}`}
+            title={t('settings.developer.featureFlags.toggleTitle', {
+              label,
+              state: t(enabled ? 'settings.developer.flagOn' : 'settings.developer.flagOff'),
+            })}
             variant={enabled ? 'primary' : 'secondary'}
-            accessibilityLabel={`${label} ${enabled ? 'ausschalten' : 'einschalten'}`}
+            accessibilityLabel={t('settings.developer.featureFlags.toggleAccessibility', {
+              label,
+              action: t(enabled ? 'settings.developer.turnOff' : 'settings.developer.turnOn'),
+            })}
             onPress={() => setOverride(method.id, !enabled)}
           />
         );
       })}
       {Object.keys(overrides).length > 0 ? (
         <Button
-          title="Tracking-Methoden-Overrides zurücksetzen"
+          title={t('settings.developer.tracking.reset')}
           variant="secondary"
           onPress={resetOverrides}
         />
