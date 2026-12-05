@@ -31,26 +31,20 @@ Bestand auf `feat/i18n-migration`:
 
 ## Übersetzungsumfang
 
-Übersetzt werden alle Ansichten und Texte, die normale Nutzer in der App
-erreichen können. Dazu gehören auch Rezepte, Rezeptimport, Onboarding,
-Haushalt, Bestände, Essensplanung, Assistent und Premium-Texte.
+Übersetzt werden alle Ansichten und Texte der App. Dazu gehören auch Rezepte,
+Rezeptimport, Onboarding, Haushalt, Bestände, Essensplanung, Assistent,
+Premium-Texte, Entwickler-Werkzeuge, Diagnose und Showcase-Ansichten.
 
-Entwickler-, Diagnose- und Showcase-Ansichten bleiben außerhalb dieses Umfangs.
-Dazu gehören insbesondere `src/features/settings/dev/` und
-`src/features/settings/sync-debug-screen.tsx`. Diese Ansichten prüfen ihren
-Zugang über `useDevToolsAccess()` und leiten Nutzer ohne Freigabe zurück.
-Lokal kann `env.devTools` oder ein Feature-Flag den Zugang freigeben. In
-Preview und Produktion kann das Feature-Flag `dev-tools` den Zugang freigeben.
-Die Ausnahme gilt daher nur, solange dieses Flag normalen Nutzern keinen Zugang
-gibt. Wird eine solche Ansicht für Nutzer freigeschaltet, gehört sie zum
-Übersetzungsumfang.
+`src/features/settings/dev/` und
+`src/features/settings/sync-debug-screen.tsx` gehören zum Umfang. Diese
+Ansichten prüfen ihren Zugang über `useDevToolsAccess()`. Das Feature-Flag
+`dev-tools` kann sie auch in Preview und Produktion freigeben. Deshalb müssen
+ihre sichtbaren Texte ebenfalls in Deutsch und Englisch vorliegen.
 
-Der bestehende Hardcode-Bericht scannt weiterhin alle Produktionsdateien unter
-`src/` und bleibt report-only. Sein Gesamtwert enthält daher interne Ansichten.
-Die abgeschlossene Nutzerprüfung schließt diese internen Pfade anhand ihrer
-Zugangsprüfung aus. Im geprüften nutzererreichbaren Umfang blieben keine
-hartcodierten sichtbaren Texte offen. Neue Oberflächen müssen ihre Reichweite
-und ihren Übersetzungsstatus bei der Prüfung mit erfassen.
+Der Hardcode-Scanner erfasst Produktionsdateien unter `src/`. Während der
+Migration meldet er bestehende Fundstellen report-only. Der Abschluss verlangt
+null sichtbare hartcodierte Texte im gesamten Scanbereich. Danach blockiert der
+Konventions-Test neue Fundstellen.
 
 Die Locale-Auswahl besitzt derzeit keine reguläre Nutzereinstellung. Die App
 verwendet die Gerätesprache, wenn sie Deutsch oder Englisch unterstützt.
@@ -250,11 +244,9 @@ UI-Position und Text. Die vollständige Fundstellenliste bleibt strukturiert
 verfügbar; die Jest-Konsolenausgabe wird bei großen Beständen auf eine
 begrenzte Stichprobe gekürzt.
 
-Diese Prüfung bleibt report-only, weil ihr Suchbereich auch interne
-Entwickler-, Diagnose- und Showcase-Texte enthält. Der Bericht ist kein Beleg
-für offene Nutzertexte. Nutzererreichbare Oberflächen müssen separat geprüft
-werden. Ein blockierender Gesamtscan ist erst sinnvoll, wenn diese internen
-Pfade klar ausgegrenzt oder ebenfalls übersetzt sind.
+Diese Prüfung bleibt während der Migration report-only. Der Abschluss setzt
+null Fundstellen voraus und schaltet den Check auf blockierend. Interne
+Entwickler-, Diagnose- und Showcase-Texte zählen dabei vollständig mit.
 
 ### 5. Regressionen
 
