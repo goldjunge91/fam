@@ -29,10 +29,10 @@ export function getLegalUrls(): LegalUrls {
 }
 
 /** Oeffnet eine externe HTTPS-URL sicher im Systembrowser. */
-export async function openExternalUrl(url: string): Promise<void> {
+export async function openExternalUrl(url: string, failureTitle: string): Promise<void> {
   try {
     await Linking.openURL(url);
   } catch {
-    Alert.alert('Link konnte nicht geöffnet werden', url);
+    Alert.alert(failureTitle, url);
   }
 }

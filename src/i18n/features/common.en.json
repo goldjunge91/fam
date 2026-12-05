@@ -124,7 +124,8 @@
     "retryAccessibility": "Retry failed changes"
   },
   "errors": {
-    "generic": "Error"
+    "generic": "Error",
+    "linkOpenFailed": "Could not open link"
   },
   "fallback": {
     "missingPublicCause": "The public configuration {{variableName}} is missing.",

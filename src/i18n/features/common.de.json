@@ -124,7 +124,8 @@
     "retryAccessibility": "Fehlgeschlagene Änderungen erneut versuchen"
   },
   "errors": {
-    "generic": "Fehler"
+    "generic": "Fehler",
+    "linkOpenFailed": "Link konnte nicht geöffnet werden"
   },
   "fallback": {
     "missingPublicCause": "Die öffentliche Konfiguration {{variableName}} fehlt.",

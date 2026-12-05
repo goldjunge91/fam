@@ -78,6 +78,9 @@
     "restoreFailed": "Restore failed",
     "noPurchases": "No active purchases found.",
     "back": "Settings",
+    "legalNotice": "Your subscription renews automatically unless you cancel it at least 24 hours before the current period ends. Billing and cancellation are handled through your store account.",
+    "privacy": "Privacy",
+    "terms": "Terms of Use",
     "periodAccessibility": "Subscription period",
     "yearlyAccessibility": "{{title}}, {{price}} per year, {{savings}}",
     "monthlyAccessibility": "{{title}}, {{price}} per month"

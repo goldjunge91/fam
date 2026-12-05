@@ -130,19 +130,25 @@ export function PrivacyScreen() {
               title={t('settings.groups.data.privacy.legalLinks.privacyButton')}
               variant="secondary"
               size="sm"
-              onPress={() => void openExternalUrl(legalUrls.privacyUrl)}
+              onPress={() =>
+                void openExternalUrl(legalUrls.privacyUrl, t('common.errors.linkOpenFailed'))
+              }
             />
             <Button
               title={t('settings.groups.data.privacy.legalLinks.termsButton')}
               variant="secondary"
               size="sm"
-              onPress={() => void openExternalUrl(legalUrls.termsUrl)}
+              onPress={() =>
+                void openExternalUrl(legalUrls.termsUrl, t('common.errors.linkOpenFailed'))
+              }
             />
             <Button
               title={t('settings.groups.data.privacy.legalLinks.supportButton')}
               variant="secondary"
               size="sm"
-              onPress={() => void openExternalUrl(legalUrls.supportUrl)}
+              onPress={() =>
+                void openExternalUrl(legalUrls.supportUrl, t('common.errors.linkOpenFailed'))
+              }
             />
           </View>
         </ContentCard>

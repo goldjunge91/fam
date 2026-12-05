@@ -292,22 +292,24 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
 
         <View style={styles.legalBox}>
           <Txt variant="caption" tone="secondary" center>
-            Das Abo verlängert sich automatisch, sofern es nicht mindestens 24 Stunden vor Ablauf
-            des aktuellen Zeitraums gekündigt wird. Die Abrechnung und Kündigung erfolgt über dein
-            Store-Konto.
+            {t('premium.screen.legalNotice')}
           </Txt>
           <View style={styles.legalLinks}>
             <Button
-              title="Datenschutz"
+              title={t('premium.screen.privacy')}
               variant="link"
               size="sm"
-              onPress={() => void openExternalUrl(getLegalUrls().privacyUrl)}
+              onPress={() =>
+                void openExternalUrl(getLegalUrls().privacyUrl, t('common.errors.linkOpenFailed'))
+              }
             />
             <Button
-              title="Nutzungsbedingungen"
+              title={t('premium.screen.terms')}
               variant="link"
               size="sm"
-              onPress={() => void openExternalUrl(getLegalUrls().termsUrl)}
+              onPress={() =>
+                void openExternalUrl(getLegalUrls().termsUrl, t('common.errors.linkOpenFailed'))
+              }
             />
           </View>
         </View>
