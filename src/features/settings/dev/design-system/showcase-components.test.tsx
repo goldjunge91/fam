@@ -516,6 +516,31 @@ it('localizes the basic controls category', async () => {
   }
 });
 
+it('localizes modal and settings examples', async () => {
+  const user = userEvent.setup();
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="controls" />);
+
+    expect(screen.getByText('Modals and sheets')).toBeOnTheScreen();
+    expect(screen.getAllByText('Notifications')).not.toHaveLength(0);
+    await user.press(screen.getByRole('button', { name: 'Open modal' }));
+    expect(screen.getByText('Example modal')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Close modal' }));
+    await user.press(screen.getByRole('button', { name: 'Open action sheet' }));
+    await user.press(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('Edit selected.')).toBeOnTheScreen();
+    await user.press(getButton('Permissions'));
+    expect(screen.getByText('Last tapped: Permissions (Fam UI)')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
 it('exercises controls, selection state, modal and sheet closures, and native choices', async () => {
   const user = userEvent.setup();
   await render(<ComponentsShowcase category="controls" />);

@@ -63,6 +63,8 @@ import {
 export type ComponentCategory = 'surfaces' | 'controls' | 'feedback';
 
 type ShowcaseSegment = 'all' | 'soon';
+type SettingsShowcaseRow = 'notifications' | 'permissions';
+type SettingsShowcaseSource = 'fam' | 'expo';
 
 const NATIVE_DESTRUCTIVE_ROLE = 'destructive';
 const NATIVE_CANCEL_ROLE = 'cancel';
@@ -493,7 +495,10 @@ function ControlShowcase() {
   const [selectedPill, setSelectedPill] = useState(false);
   const [segment, setSegment] = useState<ShowcaseSegment>('all');
   const [quantity, setQuantity] = useState(2);
-  const [tappedRow, setTappedRow] = useState<string | null>(null);
+  const [tappedRow, setTappedRow] = useState<{
+    row: SettingsShowcaseRow;
+    source: SettingsShowcaseSource;
+  } | null>(null);
   const { colors } = useTheme();
   const segmentOptions: { label: string; value: ShowcaseSegment }[] = [
     { label: t('settings.developer.designSystem.components.controls.all'), value: 'all' },
@@ -503,6 +508,14 @@ function ControlShowcase() {
     },
   ];
   const segmentValues = segmentOptions.map(({ label }) => label);
+  const settingsRows: Record<SettingsShowcaseRow, string> = {
+    notifications: t('settings.developer.designSystem.components.controls.notifications'),
+    permissions: t('settings.developer.designSystem.components.controls.permissions'),
+  };
+  const settingsSources: Record<SettingsShowcaseSource, string> = {
+    fam: t('settings.developer.designSystem.components.controls.famUi'),
+    expo: t('settings.developer.designSystem.components.controls.expoUi'),
+  };
   const selectedSegmentIndex = segmentOptions.findIndex((option) => option.value === segment);
 
   return (
@@ -703,65 +716,80 @@ function ControlShowcase() {
           </View>
         </View>
       </Subsection>
-      <Subsection title="Modal und Sheets">
+      <Subsection title={t('settings.developer.designSystem.components.controls.modalAndSheets')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">RN-Modal: Center-Dialog (Sonderfall)</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.centerDialog')}
+            </Txt>
             <ClassicModalDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">RN-Modal: Bottom-Sheet-Eigenbau</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.customBottomSheet')}
+            </Txt>
             <ClassicBottomSheetDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">SwiftUI: echtes Bottom Sheet</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.nativeBottomSheet')}
+            </Txt>
             <NativeBottomSheetExample />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">SwiftUI: echtes iOS-Action-Sheet</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.nativeActionSheet')}
+            </Txt>
             <NativeActionSheetExample />
           </View>
         </View>
         <CodeSample>
-          {
-            'RN-Modal bleibt auf begründete Center-/Fullscreen-/System-Sonderfälle begrenzt. Für Inhaltsfluss nutzt die iOS-Referenz SwiftUI BottomSheet mit kontrolliertem isPresented-State und nativen Detents. ConfirmationDialog ist die native Action-Sheet-Semantik mit cancel und destructive-Rolle.'
-          }
+          {t('settings.developer.designSystem.components.controls.modalCodeHint')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Gruppierte Liste (Settings-Stil)">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.groupedSettingsList')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Fam UI: settings-menu.tsx (kanonisch)</Txt>
-            <SettingsGroup title="Beispielgruppe">
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.famSettingsMenu')}
+            </Txt>
+            <SettingsGroup
+              title={t('settings.developer.designSystem.components.controls.exampleGroup')}>
               <SettingsRow
                 icon="🔔"
-                label="Benachrichtigungen"
-                hint="Push & E-Mail"
-                onPress={() => setTappedRow('Benachrichtigungen (Fam UI)')}
+                label={settingsRows.notifications}
+                hint={t('settings.developer.designSystem.components.controls.pushEmail')}
+                onPress={() => setTappedRow({ row: 'notifications', source: 'fam' })}
               />
               <SettingsRow
                 icon="🔐"
-                label="Berechtigungen"
-                onPress={() => setTappedRow('Berechtigungen (Fam UI)')}
+                label={settingsRows.permissions}
+                onPress={() => setTappedRow({ row: 'permissions', source: 'fam' })}
                 last
               />
             </SettingsGroup>
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Expo UI: FieldGroup + ListItem</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.expoFieldGroup')}
+            </Txt>
             <Host style={styles.expoFieldGroupHost}>
               <FieldGroup>
-                <FieldGroup.Section title="Beispielgruppe">
+                <FieldGroup.Section
+                  title={t('settings.developer.designSystem.components.controls.exampleGroup')}>
                   <ListItem
-                    supportingText="Push & E-Mail"
+                    supportingText={t(
+                      'settings.developer.designSystem.components.controls.pushEmail',
+                    )}
                     trailing={<Icon name={CHEVRON} size={14} color={colors.textSecondary} />}
-                    onPress={() => setTappedRow('Benachrichtigungen (Expo UI)')}>
-                    Benachrichtigungen
+                    onPress={() => setTappedRow({ row: 'notifications', source: 'expo' })}>
+                    {settingsRows.notifications}
                   </ListItem>
                   <ListItem
                     trailing={<Icon name={CHEVRON} size={14} color={colors.textSecondary} />}
-                    onPress={() => setTappedRow('Berechtigungen (Expo UI)')}>
-                    Berechtigungen
+                    onPress={() => setTappedRow({ row: 'permissions', source: 'expo' })}>
+                    {settingsRows.permissions}
                   </ListItem>
                 </FieldGroup.Section>
               </FieldGroup>
@@ -769,29 +797,37 @@ function ControlShowcase() {
           </View>
         </View>
         <Txt variant="caption" tone="secondary">
-          {tappedRow ? `Zuletzt angetippt: ${tappedRow}` : 'Noch keine Zeile angetippt.'}
+          {tappedRow
+            ? t('settings.developer.designSystem.components.controls.lastTappedRow', {
+                row: settingsRows[tappedRow.row],
+                source: settingsSources[tappedRow.source],
+              })
+            : t('settings.developer.designSystem.components.controls.noRowTapped')}
         </Txt>
         <CodeSample>
-          {
-            'Eigenbau: eigene Icon-Kacheln, Trennlinien und Theme-Farben (settings-menu.tsx) — auf iOS und Android optisch identisch, volle Kontrolle über jede Zeile.\nExpo UI: FieldGroup rendert echtes SwiftUI Form (iOS) bzw. Compose-LazyColumn (Android) — natives Look-and-feel je Plattform. Chevron per Icon.select (SF Symbol auf iOS, @expo/material-symbols-XML auf Android) statt Emoji-Kachel; kein Icon-Tile-Slot, jede Zeile ein natives Node auf dem JS-Thread (nicht virtualisiert, nur für kurze feste Listen wie Settings-Menüs geeignet).'
-          }
+          {t('settings.developer.designSystem.components.controls.settingsListCodeHint')}
         </CodeSample>
       </Subsection>
       <ExamplePair
-        correct={<Button title="Speichern" onPress={() => undefined} />}
+        correct={
+          <Button
+            title={t('settings.developer.designSystem.components.controls.save')}
+            onPress={() => undefined}
+          />
+        }
         incorrect={
           <Pressable
-            accessibilityLabel="Absichtlich falsches Button-Beispiel"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.badButtonExample',
+            )}
             style={[styles.fakeButton, { backgroundColor: '#2FBF71', borderColor: colors.border }]}>
             <Txt color="#FFFFFF" style={{ fontSize: 15 }}>
-              Speichern
+              {t('settings.developer.designSystem.components.controls.save')}
             </Txt>
           </Pressable>
         }
-        correctCode={'<Button title="Speichern" onPress={save} />'}
-        incorrectCode={
-          "<Pressable style={{ backgroundColor: '#2FBF71', height: 37 }}>…</Pressable>"
-        }
+        correctCode={t('settings.developer.designSystem.components.controls.saveButtonCode')}
+        incorrectCode={t('settings.developer.designSystem.components.controls.badButtonCode')}
       />
     </View>
   );
@@ -799,13 +835,19 @@ function ControlShowcase() {
 
 /** Eigenbau-Sheet: Modal + Backdrop + Handle-Bar, wie in den meisten bestehenden `*-sheet.tsx`-Dateien. */
 function ClassicModalDemo() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const modalStyle = useSheetShadowStyle();
   const [visible, setVisible] = useState(false);
 
   return (
     <View style={styles.sheetTrigger}>
-      <Button title="Modal öffnen" variant="secondary" size="sm" onPress={() => setVisible(true)} />
+      <Button
+        title={t('settings.developer.designSystem.components.controls.openModal')}
+        variant="secondary"
+        size="sm"
+        onPress={() => setVisible(true)}
+      />
       <Modal
         visible={visible}
         transparent
@@ -816,14 +858,21 @@ function ClassicModalDemo() {
             style={StyleSheet.absoluteFill}
             onPress={() => setVisible(false)}
             accessibilityRole="button"
-            accessibilityLabel="Beispiel-Modal schließen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.closeModalAccessibility',
+            )}
           />
           <View style={[styles.classicModal, modalStyle, { backgroundColor: colors.background }]}>
             <Txt variant="heading" weight="700">
-              Beispiel-Modal
+              {t('settings.developer.designSystem.components.controls.modalTitle')}
             </Txt>
-            <Txt tone="secondary">Für kurze Bestätigungen und fokussierte Interaktionen.</Txt>
-            <Button title="Modal schließen" onPress={() => setVisible(false)} />
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.controls.modalDescription')}
+            </Txt>
+            <Button
+              title={t('settings.developer.designSystem.components.controls.closeModal')}
+              onPress={() => setVisible(false)}
+            />
           </View>
         </View>
       </Modal>
@@ -833,6 +882,7 @@ function ClassicModalDemo() {
 
 /** Eigenbau-Sheet: Modal + Backdrop + Handle-Bar, wie in den meisten bestehenden `*-sheet.tsx`-Dateien. */
 function ClassicBottomSheetDemo() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const sheetStyle = useSheetShadowStyle();
   const [visible, setVisible] = useState(false);
@@ -840,7 +890,7 @@ function ClassicBottomSheetDemo() {
   return (
     <View style={styles.sheetTrigger}>
       <Button
-        title="Öffnen (Eigenbau)"
+        title={t('settings.developer.designSystem.components.controls.openCustomSheet')}
         variant="secondary"
         size="sm"
         onPress={() => setVisible(true)}
@@ -855,22 +905,26 @@ function ClassicBottomSheetDemo() {
             style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(colors.text, 0.35) }]}
             onPress={() => setVisible(false)}
             accessibilityRole="button"
-            accessibilityLabel="Beispiel-Sheet schließen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.closeSheetAccessibility',
+            )}
           />
           <View style={[styles.classicSheet, sheetStyle, { backgroundColor: colors.background }]}>
             <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
             <View style={styles.sheetHeaderRow}>
               <Txt variant="heading" weight="700">
-                Beispiel-Sheet
+                {t('settings.developer.designSystem.components.controls.sheetTitle')}
               </Txt>
               <Pressable
                 onPress={() => setVisible(false)}
                 accessibilityRole="button"
-                accessibilityLabel="Schließen">
+                accessibilityLabel={t('settings.developer.designSystem.components.controls.close')}>
                 <Txt>✕</Txt>
               </Pressable>
             </View>
-            <Txt tone="secondary">Modal(transparent, slide) + Pressable-Backdrop + Handle-Bar.</Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.controls.customSheetDescription')}
+            </Txt>
           </View>
         </View>
       </Modal>
@@ -879,6 +933,7 @@ function ClassicBottomSheetDemo() {
 }
 
 function NativeBottomSheetExample() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [isPresented, setIsPresented] = useState(false);
 
@@ -893,7 +948,7 @@ function NativeBottomSheetExample() {
             anchor={
               <RNHostView matchContents>
                 <Button
-                  title="Bottom Sheet öffnen"
+                  title={t('settings.developer.designSystem.components.controls.openBottomSheet')}
                   variant="secondary"
                   size="sm"
                   onPress={() => setIsPresented(true)}
@@ -905,9 +960,16 @@ function NativeBottomSheetExample() {
                 presentationDetents([{ fraction: 0.5 }, { fraction: 0.9 }]),
                 presentationDragIndicator('visible'),
               ]}>
-              <SwiftUIText>Vorrat-Details</SwiftUIText>
-              <SwiftUIText>Detailinhalte mit nativen iOS-Höhen.</SwiftUIText>
-              <SwiftUIButton label="Sheet schließen" onPress={() => setIsPresented(false)} />
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.pantryDetails')}
+              </SwiftUIText>
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.nativeSheetDescription')}
+              </SwiftUIText>
+              <SwiftUIButton
+                label={t('settings.developer.designSystem.components.controls.closeSheet')}
+                onPress={() => setIsPresented(false)}
+              />
             </SwiftUIGroup>
           </SwiftUIBottomSheet>
         </SwiftUIVStack>
@@ -917,12 +979,19 @@ function NativeBottomSheetExample() {
 }
 
 function NativeActionSheetExample() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [isPresented, setIsPresented] = useState(false);
-  const [lastAction, setLastAction] = useState('Noch keine Aktion gewählt.');
+  const [lastAction, setLastAction] = useState<'none' | 'edit' | 'share' | 'delete'>('none');
 
-  function chooseAction(action: string) {
-    setLastAction(`${action} gewählt.`);
+  const actionLabels = {
+    edit: t('settings.developer.designSystem.components.controls.edit'),
+    share: t('settings.developer.designSystem.components.controls.share'),
+    delete: t('settings.developer.designSystem.components.controls.delete'),
+  };
+
+  function chooseAction(action: keyof typeof actionLabels) {
+    setLastAction(action);
     setIsPresented(false);
   }
 
@@ -931,14 +1000,14 @@ function NativeActionSheetExample() {
       <SwiftUIHost style={styles.nativeHost} seedColor={colors.accent}>
         <SwiftUIVStack>
           <ConfirmationDialog
-            title="Eintrag verwalten"
+            title={t('settings.developer.designSystem.components.controls.manageEntry')}
             isPresented={isPresented}
             onIsPresentedChange={setIsPresented}
             titleVisibility="visible">
             <ConfirmationDialog.Trigger>
               <RNHostView matchContents>
                 <Button
-                  title="Action Sheet öffnen"
+                  title={t('settings.developer.designSystem.components.controls.openActionSheet')}
                   variant="secondary"
                   size="sm"
                   onPress={() => setIsPresented(true)}
@@ -946,23 +1015,32 @@ function NativeActionSheetExample() {
               </RNHostView>
             </ConfirmationDialog.Trigger>
             <ConfirmationDialog.Message>
-              <SwiftUIText>Eine Aktion auswählen.</SwiftUIText>
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.selectAction')}
+              </SwiftUIText>
             </ConfirmationDialog.Message>
             <ConfirmationDialog.Actions>
-              <SwiftUIButton label="Bearbeiten" onPress={() => chooseAction('Bearbeiten')} />
-              <SwiftUIButton label="Teilen" onPress={() => chooseAction('Teilen')} />
+              <SwiftUIButton label={actionLabels.edit} onPress={() => chooseAction('edit')} />
+              <SwiftUIButton label={actionLabels.share} onPress={() => chooseAction('share')} />
               <SwiftUIButton
-                label="Löschen"
+                label={actionLabels.delete}
                 role={NATIVE_DESTRUCTIVE_ROLE}
-                onPress={() => chooseAction('Löschen')}
+                onPress={() => chooseAction('delete')}
               />
-              <SwiftUIButton label="Abbrechen" role={NATIVE_CANCEL_ROLE} />
+              <SwiftUIButton
+                label={t('settings.developer.designSystem.components.controls.cancel')}
+                role={NATIVE_CANCEL_ROLE}
+              />
             </ConfirmationDialog.Actions>
           </ConfirmationDialog>
         </SwiftUIVStack>
       </SwiftUIHost>
       <Txt variant="caption" tone="secondary">
-        {lastAction}
+        {lastAction === 'none'
+          ? t('settings.developer.designSystem.components.controls.noActionChosen')
+          : t('settings.developer.designSystem.components.controls.actionChosen', {
+              action: actionLabels[lastAction],
+            })}
       </Txt>
     </View>
   );
