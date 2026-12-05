@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationChromeProvider } from '@/features/navigation/navigation-chrome-provider';
+import { NavigationDrawer } from '@/features/navigation/navigation-drawer';
 import { i18n } from '@/i18n';
 
 import { GamificationScreen } from './gamification-screen';
@@ -35,8 +37,12 @@ jest.mock('@/features/household/active-household-provider', () => ({
     mockHouseholdId === null ? null : { activeHousehold: { id: mockHouseholdId } },
 }));
 
-jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
-  useNavigationChrome: () => ({ openDrawer: jest.fn() }),
+jest.mock('@/features/settings/use-feature-access', () => ({
+  useFeatureAccess: () => ({ isFeatureEnabled: () => true }),
+}));
+
+jest.mock('@/hooks/use-deferred-mount', () => ({
+  useDeferredMount: (isOpen: boolean) => isOpen,
 }));
 
 jest.mock('@/lib/db/local-client', () => ({
@@ -68,6 +74,7 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  usePathname: () => '/gamification',
 }));
 
 function renderScreen(queryClient: QueryClient) {
@@ -78,7 +85,10 @@ function renderScreen(queryClient: QueryClient) {
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}>
       <QueryClientProvider client={queryClient}>
-        <GamificationScreen />
+        <NavigationChromeProvider>
+          <GamificationScreen />
+          <NavigationDrawer />
+        </NavigationChromeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
@@ -158,6 +168,17 @@ describe('GamificationScreen (Hub)', () => {
     expect(screen.queryByText('Einwilligung')).not.toBeOnTheScreen();
     expect(screen.queryByText('Opt-out')).not.toBeOnTheScreen();
     expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
+  });
+
+  it('öffnet den App-Menü-Drawer aus dem Gamification-Screen', async () => {
+    mockDatabaseFor('setup');
+    await renderScreen(createQueryClient());
+    const user = userEvent.setup();
+
+    await screen.findByText('Tage in Folge');
+    await user.press(screen.getByRole('button', { name: 'Menü öffnen' }));
+
+    expect(await screen.findByText('Einstellungen')).toBeOnTheScreen();
   });
 
   it('zeigt bei unlesbarem Speicher einen verständlichen Fehler', async () => {

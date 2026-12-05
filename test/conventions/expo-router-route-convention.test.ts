@@ -33,4 +33,9 @@ describe('Expo-Router-Routenbaum-Konvention', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('legt Gamification in der App-Gruppe mit dem globalen Drawer ab', () => {
+    expect(fs.existsSync(path.join(APP_ROOT, '(app)', 'gamification.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(APP_ROOT, 'gamification.tsx'))).toBe(false);
+  });
 });
