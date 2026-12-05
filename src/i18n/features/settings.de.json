@@ -740,6 +740,56 @@
         "bakery": "Backwaren",
         "addItems": "{{count}} Artikel hinzufügen",
         "deferAssignment": "Später zuordnen"
+      },
+      "patterns": {
+        "screens": {
+          "title": "Screens und Navigation",
+          "contract": "Screen stellt Safe Area, Hintergrund, Inhaltsbreite, Scrollen und Header bereit. chrome gilt für Hauptbereiche, back für Unterseiten.",
+          "source": "components/layout/screen.tsx",
+          "mainArea": "Hauptbereich mit chrome",
+          "household": "Gemeinsamer Haushalt",
+          "inventory": "Vorrat",
+          "safeAreaHint": "Der echte Screen übernimmt Safe Area und Scrollverhalten außerhalb dieser Vorschau.",
+          "subpage": "Unterseite mit back",
+          "editProduct": "Produkt bearbeiten",
+          "editProductHint": "Details und Menge anpassen",
+          "headerRule": "Ein Header-Vertrag",
+          "headerRuleHint": "Navigation, Titel und Aktion bleiben in festen Rollen.",
+          "correctCode": "<Screen title=\"Vorrat\" chrome={{ onMenuPress, onAvatarPress, initials }}>…</Screen>",
+          "incorrectCode": "<View><Text>‹</Text><Text style={{ fontSize: 27 }}>Vorrat</Text></View>",
+          "navigationRuleCode": "chrome und back niemals kombinieren.\nFallback-Ziel: back={{ label: 'Vorrat', href: '/fridge' }}"
+        },
+        "hybrid": {
+          "title": "Unistyles und StyleSheet",
+          "contract": "Statisches Layout, Theme-Werte, berechnete Maße, native Spezialwerte und Fremdkomponenten laufen über typisierte Styles.",
+          "source": "SPEC-native-boundaries.md",
+          "responsibilities": "Aufgabenteilung",
+          "correctExample": "Statisches Layout, dynamische Farbe",
+          "incorrectExample": "Dynamische Klassen und widersprüchliche Quellen",
+          "alphaFromTheme": "Transparenz aus einer Themefarbe",
+          "decisionRule": "Entscheidungsregel",
+          "ruleStatic": "Ist der Wert statisch? Zentrale Layout-Styles verwenden.",
+          "ruleDynamic": "Kommt der Wert aus dem Theme oder aus Daten? style oder useThemedStyles().",
+          "ruleRepeated": "Wiederholt sich die Semantik? Als Token oder Komponente zentralisieren."
+        },
+        "accessibility": {
+          "title": "Accessibility und Zustände",
+          "contract": "Interaktive Elemente haben eine Rolle, eine verständliche Beschriftung, mindestens 44 Punkte Zielgröße und einen sichtbaren Zustand, der nicht nur aus Farbe besteht.",
+          "source": "UI-Verträge und React-Native-Accessibility",
+          "states": "Interaktionszustände",
+          "ready": "Bereit",
+          "saving": "Speichert",
+          "unavailable": "Nicht verfügbar",
+          "selected": "Ausgewählt ✓",
+          "disabled": "Deaktiviert",
+          "addItem": "Eintrag hinzufügen",
+          "smallTarget": "Absichtlich zu kleines Ziel",
+          "colorOnly": "Nur Farbe zeigt den Zustand.",
+          "correctCode": "<Press accessibilityRole=\"button\" accessibilityLabel=\"Eintrag hinzufügen\" accessibilityState={{ disabled }}>…</Press>",
+          "incorrectCode": "<Press style={{ width: 20, height: 20 }}><Text>+</Text></Press>",
+          "textScaling": "Text und Vergrößerung",
+          "textScalingHint": "Txt kombiniert Schriftgröße und Zeilenhöhe, damit Inhalte bei größeren Systemeinstellungen lesbar bleiben."
+        }
       }
     },
     "authPreview": {

@@ -740,6 +740,56 @@
         "bakery": "Bakery",
         "addItems": "Add {{count}} items",
         "deferAssignment": "Assign later"
+      },
+      "patterns": {
+        "screens": {
+          "title": "Screens and navigation",
+          "contract": "Screen provides the safe area, background, content width, scrolling, and header. Use chrome for main areas and back for subpages.",
+          "source": "components/layout/screen.tsx",
+          "mainArea": "Main area with chrome",
+          "household": "Shared household",
+          "inventory": "Pantry",
+          "safeAreaHint": "The real screen handles the safe area and scrolling outside this preview.",
+          "subpage": "Subpage with back",
+          "editProduct": "Edit product",
+          "editProductHint": "Change details and quantity",
+          "headerRule": "One header rule",
+          "headerRuleHint": "Navigation, title, and action each keep a fixed role.",
+          "correctCode": "<Screen title=\"Pantry\" chrome={{ onMenuPress, onAvatarPress, initials }}>…</Screen>",
+          "incorrectCode": "<View><Text>‹</Text><Text style={{ fontSize: 27 }}>Pantry</Text></View>",
+          "navigationRuleCode": "Never combine chrome and back.\nFallback target: back={{ label: 'Pantry', href: '/fridge' }}"
+        },
+        "hybrid": {
+          "title": "Unistyles and StyleSheet",
+          "contract": "Static layout, theme values, calculated measurements, native special values, and third-party components use typed styles.",
+          "source": "SPEC-native-boundaries.md",
+          "responsibilities": "Responsibilities",
+          "correctExample": "Static layout, dynamic color",
+          "incorrectExample": "Dynamic classes and conflicting sources",
+          "alphaFromTheme": "Transparency from a theme color",
+          "decisionRule": "Decision rule",
+          "ruleStatic": "Is the value static? Use shared layout styles.",
+          "ruleDynamic": "Does the value come from the theme or data? Use style or useThemedStyles().",
+          "ruleRepeated": "Does the same meaning repeat? Centralize it as a token or component."
+        },
+        "accessibility": {
+          "title": "Accessibility and states",
+          "contract": "Interactive elements have a role, a clear label, a target size of at least 44 points, and a visible state that does not rely on color alone.",
+          "source": "UI contracts and React Native accessibility",
+          "states": "Interaction states",
+          "ready": "Ready",
+          "saving": "Saving",
+          "unavailable": "Unavailable",
+          "selected": "Selected ✓",
+          "disabled": "Disabled",
+          "addItem": "Add item",
+          "smallTarget": "Intentionally undersized target",
+          "colorOnly": "Only color shows the state.",
+          "correctCode": "<Press accessibilityRole=\"button\" accessibilityLabel=\"Add item\" accessibilityState={{ disabled }}>…</Press>",
+          "incorrectCode": "<Press style={{ width: 20, height: 20 }}><Text>+</Text></Press>",
+          "textScaling": "Text and scaling",
+          "textScalingHint": "Txt combines font size and line height so content stays readable with larger system text settings."
+        }
       }
     },
     "authPreview": {

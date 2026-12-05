@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
@@ -17,66 +18,77 @@ export function PatternsShowcase({ category }: { category: PatternCategory }) {
 }
 
 function ScreenShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Screens und Navigation"
-        contract="Screen besitzt Safe Area, Hintergrund, Inhaltsbreite, Scrollen und Header. chrome ist für Hauptbereiche, back für Unterseiten."
-        source="components/layout/screen.tsx"
+        title={t('settings.developer.designSystem.patterns.screens.title')}
+        contract={t('settings.developer.designSystem.patterns.screens.contract')}
+        source={t('settings.developer.designSystem.patterns.screens.source')}
       />
-      <Subsection title="Hauptbereich mit chrome">
+      <Subsection title={t('settings.developer.designSystem.patterns.screens.mainArea')}>
         <Surface tone="surface" style={styles.phoneFrame}>
           <View style={styles.chromeRow}>
             <MenuButton onPress={() => undefined} />
             <View style={styles.chromeTitle}>
               <Txt variant="caption" tone="secondary" center>
-                Gemeinsamer Haushalt
+                {t('settings.developer.designSystem.patterns.screens.household')}
               </Txt>
               <Txt variant="title" center>
-                Vorrat
+                {t('settings.developer.designSystem.patterns.screens.inventory')}
               </Txt>
             </View>
             <ProfileButton initials="MF" onPress={() => undefined} />
           </View>
           <Txt tone="secondary">
-            Der echte Screen übernimmt Safe Area und Scrollverhalten außerhalb dieser Vorschau.
+            {t('settings.developer.designSystem.patterns.screens.safeAreaHint')}
           </Txt>
         </Surface>
       </Subsection>
-      <Subsection title="Unterseite mit back">
+      <Subsection title={t('settings.developer.designSystem.patterns.screens.subpage')}>
         <Surface tone="surface" style={styles.phoneFrame}>
-          <BackButton label="Vorrat" href="/fridge" variant="arrow" onPress={() => undefined} />
+          <BackButton
+            label={t('settings.developer.designSystem.patterns.screens.inventory')}
+            href="/fridge"
+            variant="arrow"
+            onPress={() => undefined}
+          />
           <View>
-            <Txt variant="title">Produkt bearbeiten</Txt>
-            <Txt tone="secondary">Details und Menge anpassen</Txt>
+            <Txt variant="title">
+              {t('settings.developer.designSystem.patterns.screens.editProduct')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.patterns.screens.editProductHint')}
+            </Txt>
           </View>
         </Surface>
       </Subsection>
       <ExamplePair
         correct={
           <View style={styles.stack}>
-            <Txt variant="subheading">Ein Header-Vertrag</Txt>
-            <Txt tone="secondary">Navigation, Titel und Aktion bleiben in festen Rollen.</Txt>
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.patterns.screens.headerRule')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.patterns.screens.headerRuleHint')}
+            </Txt>
           </View>
         }
         incorrect={
           <View style={styles.fakeHeader}>
             <Txt color="#00B86B">‹</Txt>
             <Txt color="#111111" style={{ fontSize: 27 }}>
-              Vorrat
+              {t('settings.developer.designSystem.patterns.screens.inventory')}
             </Txt>
             <Txt color="#00B86B">+</Txt>
           </View>
         }
-        correctCode={
-          '<Screen title="Vorrat" chrome={{ onMenuPress, onAvatarPress, initials }}>…</Screen>'
-        }
-        incorrectCode={'<View><Text>‹</Text><Text style={{ fontSize: 27 }}>Vorrat</Text></View>'}
+        correctCode={t('settings.developer.designSystem.patterns.screens.correctCode')}
+        incorrectCode={t('settings.developer.designSystem.patterns.screens.incorrectCode')}
       />
       <CodeSample>
-        {
-          "chrome und back niemals kombinieren.\nFallback-Ziel: back={{ label: 'Vorrat', href: '/fridge' }}"
-        }
+        {t('settings.developer.designSystem.patterns.screens.navigationRuleCode')}
       </CodeSample>
     </View>
   );
@@ -84,33 +96,38 @@ function ScreenShowcase() {
 
 function HybridShowcase() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const overlay = withAlpha(colors.shadowSheet, 0.45);
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Unistyles und StyleSheet"
-        contract="Statisches Layout, Themewerte, berechnete Maße, native Spezialwerte und Fremdkomponenten laufen über typisierte Styles."
-        source="SPEC-native-boundaries.md"
+        title={t('settings.developer.designSystem.patterns.hybrid.title')}
+        contract={t('settings.developer.designSystem.patterns.hybrid.contract')}
+        source={t('settings.developer.designSystem.patterns.hybrid.source')}
       />
-      <Subsection title="Aufgabenteilung">
+      <Subsection title={t('settings.developer.designSystem.patterns.hybrid.responsibilities')}>
         <ExamplePair
           correct={
             <Surface tone="soft" style={styles.hybridCorrect}>
               <View style={styles.hybridDot} />
-              <Txt variant="body">Statisches Layout, dynamische Farbe</Txt>
+              <Txt variant="body">
+                {t('settings.developer.designSystem.patterns.hybrid.correctExample')}
+              </Txt>
             </Surface>
           }
           incorrect={
             <View style={styles.conflictBox}>
-              <Txt tone="danger">Dynamische Klassen und widersprüchliche Quellen</Txt>
+              <Txt tone="danger">
+                {t('settings.developer.designSystem.patterns.hybrid.incorrectExample')}
+              </Txt>
             </View>
           }
           correctCode={'<Surface tone="soft" style={styles.row} />'}
           incorrectCode={'<View style={{ backgroundColor: dynamicColor }}>…</View>'}
         />
       </Subsection>
-      <Subsection title="Transparenz aus einer Themefarbe">
+      <Subsection title={t('settings.developer.designSystem.patterns.hybrid.alphaFromTheme')}>
         <View style={[styles.overlayBase, { backgroundColor: colors.backgroundSoft }]}>
           <View style={[styles.overlay, { backgroundColor: overlay }]}>
             <Txt tone="inverse" weight="700">
@@ -120,16 +137,16 @@ function HybridShowcase() {
         </View>
         <CodeSample>{'const overlay = withAlpha(colors.shadowSheet, 0.45);'}</CodeSample>
       </Subsection>
-      <Subsection title="Entscheidungsregel">
+      <Subsection title={t('settings.developer.designSystem.patterns.hybrid.decisionRule')}>
         <View style={styles.ruleList}>
-          <Rule number="1" text="Ist der Wert statisch? Zentrale Layout-Styles verwenden." />
+          <Rule number="1" text={t('settings.developer.designSystem.patterns.hybrid.ruleStatic')} />
           <Rule
             number="2"
-            text="Kommt der Wert aus dem Theme oder aus Daten? style oder useThemedStyles()."
+            text={t('settings.developer.designSystem.patterns.hybrid.ruleDynamic')}
           />
           <Rule
             number="3"
-            text="Wiederholt sich die Semantik? Als Token oder Komponente zentralisieren."
+            text={t('settings.developer.designSystem.patterns.hybrid.ruleRepeated')}
           />
         </View>
       </Subsection>
@@ -138,21 +155,42 @@ function HybridShowcase() {
 }
 
 function AccessibilityShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Accessibility und Zustände"
-        contract="Interaktive Elemente haben Rolle, verständliche Beschriftung, mindestens 44 Punkte Zielgröße und einen sichtbaren Zustand, der nicht nur aus Farbe besteht."
-        source="UI-Verträge und React-Native-Accessibility"
+        title={t('settings.developer.designSystem.patterns.accessibility.title')}
+        contract={t('settings.developer.designSystem.patterns.accessibility.contract')}
+        source={t('settings.developer.designSystem.patterns.accessibility.source')}
       />
-      <Subsection title="Interaktionszustände">
+      <Subsection title={t('settings.developer.designSystem.patterns.accessibility.states')}>
         <View style={styles.stack}>
-          <Button title="Bereit" onPress={() => undefined} />
-          <Button title="Speichert" loading onPress={() => undefined} />
-          <Button title="Nicht verfügbar" disabled onPress={() => undefined} />
+          <Button
+            title={t('settings.developer.designSystem.patterns.accessibility.ready')}
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.patterns.accessibility.saving')}
+            loading
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.patterns.accessibility.unavailable')}
+            disabled
+            onPress={() => undefined}
+          />
           <View style={styles.wrap}>
-            <Pill label="Ausgewählt ✓" selected onPress={() => undefined} />
-            <Pill label="Deaktiviert" disabled onPress={() => undefined} />
+            <Pill
+              label={t('settings.developer.designSystem.patterns.accessibility.selected')}
+              selected
+              onPress={() => undefined}
+            />
+            <Pill
+              label={t('settings.developer.designSystem.patterns.accessibility.disabled')}
+              disabled
+              onPress={() => undefined}
+            />
           </View>
         </View>
       </Subsection>
@@ -160,33 +198,36 @@ function AccessibilityShowcase() {
         correct={
           <Press
             accessibilityRole="button"
-            accessibilityLabel="Eintrag hinzufügen"
+            accessibilityLabel={t('settings.developer.designSystem.patterns.accessibility.addItem')}
             accessibilityState={{ disabled: false }}
             style={styles.goodTarget}>
             <Txt tone="onAccent" weight="700">
-              Eintrag hinzufügen
+              {t('settings.developer.designSystem.patterns.accessibility.addItem')}
             </Txt>
           </Press>
         }
         incorrect={
           <View style={styles.badA11yRow}>
-            <Press accessibilityLabel="Absichtlich zu kleines Ziel" style={styles.tinyTarget}>
+            <Press
+              accessibilityLabel={t(
+                'settings.developer.designSystem.patterns.accessibility.smallTarget',
+              )}
+              style={styles.tinyTarget}>
               <Txt color="#20C776">+</Txt>
             </Press>
             <View style={[styles.colorOnlyState, { backgroundColor: '#20C776' }]} />
-            <Txt color="#777777">Nur Farbe zeigt den Zustand.</Txt>
+            <Txt color="#777777">
+              {t('settings.developer.designSystem.patterns.accessibility.colorOnly')}
+            </Txt>
           </View>
         }
-        correctCode={
-          '<Press accessibilityRole="button" accessibilityLabel="Eintrag hinzufügen" accessibilityState={{ disabled }}>…</Press>'
-        }
-        incorrectCode={'<Press style={{ width: 20, height: 20 }}><Text>+</Text></Press>'}
+        correctCode={t('settings.developer.designSystem.patterns.accessibility.correctCode')}
+        incorrectCode={t('settings.developer.designSystem.patterns.accessibility.incorrectCode')}
       />
-      <Subsection title="Text und Vergrößerung">
+      <Subsection title={t('settings.developer.designSystem.patterns.accessibility.textScaling')}>
         <Surface tone="soft" style={styles.readableText}>
           <Txt variant="body">
-            Txt kombiniert Schriftgröße und Zeilenhöhe, damit Inhalte bei größeren
-            Systemeinstellungen lesbar bleiben.
+            {t('settings.developer.designSystem.patterns.accessibility.textScalingHint')}
           </Txt>
         </Surface>
       </Subsection>
