@@ -201,6 +201,8 @@
       "ai": "KI",
       "plus": "Plus",
       "ads": "Werbung",
+      "posthog": "PostHog",
+      "aptabase": "Aptabase",
       "configured": "konfiguriert",
       "clientStartFailed": "Client-Start fehlgeschlagen",
       "initFailed": "Initialisierung fehlgeschlagen",

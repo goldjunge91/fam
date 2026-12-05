@@ -117,7 +117,7 @@ export function DevEnvironmentScreen() {
           tone={adsEnabled ? undefined : 'warning'}
         />
         <Zeile
-          label="PostHog"
+          label={t('settings.developer.environment.posthog')}
           wert={
             isPostHogConfigured()
               ? t('settings.developer.environment.configured')
@@ -128,7 +128,7 @@ export function DevEnvironmentScreen() {
           tone={isPostHogConfigured() ? undefined : posthogError ? 'danger' : 'warning'}
         />
         <Zeile
-          label="Aptabase"
+          label={t('settings.developer.environment.aptabase')}
           wert={
             isAptabaseConfigured()
               ? t('settings.developer.environment.configured')

@@ -201,6 +201,8 @@
       "ai": "AI",
       "plus": "Plus",
       "ads": "Ads",
+      "posthog": "PostHog",
+      "aptabase": "Aptabase",
       "configured": "configured",
       "clientStartFailed": "Client failed to start",
       "initFailed": "Initialization failed",

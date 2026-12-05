@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import type React from 'react';
 import { Platform } from 'react-native';
+import { i18n } from '@/i18n';
 import { DevEnvironmentScreen } from './dev-environment-screen';
 
 let mockHasAccess = true;
@@ -173,6 +174,23 @@ describe('DevEnvironmentScreen', () => {
     expect(screen.getByText('PostHog: Client-Start fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Aptabase: Initialisierung fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Token gültig: noch 1 min')).toBeOnTheScreen();
+  });
+
+  it('localizes environment labels and provider states', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await render(<DevEnvironmentScreen />);
+
+      expect(screen.getByText('Environment & access')).toBeOnTheScreen();
+      expect(screen.getByText('PostHog: no API key')).toBeOnTheScreen();
+      expect(screen.getByText('Aptabase: no app key')).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
   });
 
   it('redirects when developer access is unavailable', async () => {
