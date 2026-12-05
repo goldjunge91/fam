@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -25,16 +26,28 @@ export function ModalComparisonScrollContent(props: ModalComparisonContentProps)
 }
 
 function ModalComparisonSheet({ mode, onDismiss, onOpenPreview }: ModalComparisonContentProps) {
+  const { t } = useTranslation();
+
   return (
     <Surface tone="surface" style={styles.sheet}>
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <Txt variant="caption" tone="secondary">
-            {mode === 'input' ? 'Einkaufsliste' : 'Neue Artikel'}
+            {mode === 'input'
+              ? t('settings.developer.designSystem.modalComparison.shoppingList')
+              : t('settings.developer.designSystem.modalComparison.newItems')}
           </Txt>
-          <Txt variant="title">{mode === 'input' ? 'Artikel sprechen' : 'Passt das so?'}</Txt>
+          <Txt variant="title">
+            {mode === 'input'
+              ? t('settings.developer.designSystem.modalComparison.speakItems')
+              : t('settings.developer.designSystem.modalComparison.previewTitle')}
+          </Txt>
         </View>
-        <CloseButton onPress={onDismiss} hitSlop={6} accessibilityLabel="Schließen" />
+        <CloseButton
+          onPress={onDismiss}
+          hitSlop={6}
+          accessibilityLabel={t('settings.developer.designSystem.modalComparison.close')}
+        />
       </View>
 
       <ScrollView
@@ -56,8 +69,11 @@ export function ModalComparisonContent({
   onDismiss,
   onOpenPreview,
 }: ModalComparisonContentProps) {
+  const { t } = useTranslation();
   const [inputText, setInputText] = useState('');
-  const [draftText, setDraftText] = useState('3 Äpfel, Skyr von JA und Brot');
+  const [draftText, setDraftText] = useState(() =>
+    t('settings.developer.designSystem.modalComparison.sampleDraft'),
+  );
   const [selectedSuggestion, setSelectedSuggestion] = useState<string | null>(null);
   const [deferred, setDeferred] = useState(false);
 
@@ -98,6 +114,7 @@ function InputContent({
   onOpenPreview?: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation();
   const submit = () => {
     if (!value.trim()) return;
     onOpenPreview?.();
@@ -106,36 +123,48 @@ function InputContent({
   return (
     <>
       <Txt variant="body" tone="secondary">
-        Nenne mehrere Artikel, zum Beispiel „3 Äpfel und Brot“.
+        {t('settings.developer.designSystem.modalComparison.inputInstruction')}
       </Txt>
 
       <View style={styles.inputRoot}>
         <TextField
-          label="Artikel hinzufügen"
+          label={t('settings.developer.designSystem.modalComparison.addItem')}
           value={value}
           onChangeText={onChangeText}
           multiline
           numberOfLines={3}
           textAlignVertical="top"
           style={styles.transcriptInput}
-          placeholder="z. B. 3 Äpfel und Brot"
+          placeholder={t('settings.developer.designSystem.modalComparison.inputPlaceholder')}
           onSubmitEditing={submit}
           returnKeyType="done"
-          accessibilityLabel="Artikel hinzufügen"
+          accessibilityLabel={t('settings.developer.designSystem.modalComparison.addItem')}
         />
         <Button
-          title="Spracheingabe"
-          accessibilityLabel="Spracheingabe"
+          title={t('settings.developer.designSystem.modalComparison.voiceInput')}
+          accessibilityLabel={t('settings.developer.designSystem.modalComparison.voiceInput')}
           icon="mic"
           variant="secondary"
           flat
-          onPress={() => onChangeText(value || '3 Äpfel und Brot')}
+          onPress={() =>
+            onChangeText(value || t('settings.developer.designSystem.modalComparison.sampleInput'))
+          }
           full
         />
-        <Button title="Artikel prüfen" onPress={submit} full disabled={!value.trim()} />
+        <Button
+          title={t('settings.developer.designSystem.modalComparison.reviewItems')}
+          onPress={submit}
+          full
+          disabled={!value.trim()}
+        />
       </View>
 
-      <Button title="Später" variant="secondary" onPress={onDismiss} full />
+      <Button
+        title={t('settings.developer.designSystem.modalComparison.later')}
+        variant="secondary"
+        onPress={onDismiss}
+        full
+      />
     </>
   );
 }
@@ -157,13 +186,14 @@ function PreviewContent({
   onDefer: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation();
   const selectedCount = selectedSuggestion ? 3 : 2;
 
   return (
     <>
       <View style={styles.transcript}>
         <TextField
-          label="Erkannter Text"
+          label={t('settings.developer.designSystem.modalComparison.recognizedText')}
           value={draftText}
           onChangeText={onDraftTextChange}
           multiline
@@ -172,45 +202,64 @@ function PreviewContent({
           style={styles.transcriptInput}
         />
         <Button
-          title="Neu prüfen"
+          title={t('settings.developer.designSystem.modalComparison.retryRecognition')}
           variant="secondary"
           onPress={() => undefined}
           disabled={!draftText.trim()}
           full
         />
         <Txt variant="caption" tone="secondary">
-          2 Treffer sicher, 1 Artikel braucht deine Zuordnung.
+          {t('settings.developer.designSystem.modalComparison.matchSummary')}
         </Txt>
       </View>
 
       <View style={styles.bundlePrompt}>
         <View style={styles.bundlePromptHeader}>
-          <Txt variant="label">Ordne die offenen Artikel zu</Txt>
+          <Txt variant="label">
+            {t('settings.developer.designSystem.modalComparison.assignOpenItems')}
+          </Txt>
           <Txt variant="caption" tone="warning">
-            1 offen
+            {t('settings.developer.designSystem.modalComparison.openCount')}
           </Txt>
         </View>
         <Txt variant="caption" tone="secondary">
-          Wähle pro Artikel einen Treffer oder verschiebe ihn auf später.
+          {t('settings.developer.designSystem.modalComparison.assignHint')}
         </Txt>
       </View>
 
       <View style={styles.rows}>
-        <PreviewRow label="3 Äpfel" target="Obst" />
         <PreviewRow
-          label="Skyr von JA"
+          label={t('settings.developer.designSystem.modalComparison.apples')}
+          target={t('settings.developer.designSystem.modalComparison.fruit')}
+        />
+        <PreviewRow
+          label={t('settings.developer.designSystem.modalComparison.skyr')}
           target={selectedSuggestion}
           uncertain
           deferred={deferred}
           onSelectSuggestion={onSelectSuggestion}
           onDefer={onDefer}
         />
-        <PreviewRow label="Brot" target="Backwaren" />
+        <PreviewRow
+          label={t('settings.developer.designSystem.modalComparison.bread')}
+          target={t('settings.developer.designSystem.modalComparison.bakery')}
+        />
       </View>
 
       <View style={styles.footer}>
-        <Button title={`${selectedCount} Artikel hinzufügen`} onPress={onDismiss} full />
-        <Button title="Später" variant="secondary" onPress={onDismiss} full />
+        <Button
+          title={t('settings.developer.designSystem.modalComparison.addItems', {
+            count: selectedCount,
+          })}
+          onPress={onDismiss}
+          full
+        />
+        <Button
+          title={t('settings.developer.designSystem.modalComparison.later')}
+          variant="secondary"
+          onPress={onDismiss}
+          full
+        />
       </View>
     </>
   );
@@ -231,6 +280,8 @@ function PreviewRow({
   onSelectSuggestion?: (suggestion: string) => void;
   onDefer?: () => void;
 }) {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.itemRow}>
       <View style={styles.itemHeader}>
@@ -269,12 +320,14 @@ function PreviewRow({
             selected={deferred}
             onPress={onDefer}
             accessibilityRole="button"
-            accessibilityLabel="Später zuordnen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.modalComparison.deferAssignment',
+            )}
             accessibilityState={{ selected: deferred }}
             containerStyle={styles.choiceContainer}>
             <View style={[styles.choice, deferred && styles.deferredChoice]}>
               <Txt variant="caption" tone="secondary">
-                Später zuordnen
+                {t('settings.developer.designSystem.modalComparison.deferAssignment')}
               </Txt>
             </View>
           </Press>

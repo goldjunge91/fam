@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -7,11 +8,12 @@ import { Txt } from '@/constants/ui';
 /** SwiftUI ist auf Android und Web nicht verfügbar; die echte Variante liegt in `.ios.tsx`. */
 export function SwiftUIBottomSheetDemo() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={[styles.unavailable, { backgroundColor: colors.backgroundSoft }]}>
       <Txt variant="caption" tone="secondary">
-        SwiftUI-BottomSheet nur auf iOS verfügbar.
+        {t('settings.developer.designSystem.modalComparison.swiftUiUnavailable')}
       </Txt>
     </View>
   );

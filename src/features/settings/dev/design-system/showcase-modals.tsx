@@ -1,5 +1,6 @@
 import { BottomSheet, Host, RNHostView } from '@expo/ui';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -17,25 +18,33 @@ import { ContractIntro, Subsection } from './showcase-shared';
 export type ModalCategory = 'modal-comparison';
 
 export function ModalsShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Modalvergleich"
-        contract="Drei Präsentationscontainer zeigen dieselben zwei Natural-Language-Flows: Eingabe und Preview."
-        source="@expo/ui · @expo/ui/swift-ui · ui.tsx · theme/index.ts"
+        title={t('settings.developer.designSystem.modalComparison.title')}
+        contract={t('settings.developer.designSystem.modalComparison.intro')}
+        source={t('settings.developer.designSystem.modalComparison.source')}
       />
-      <Subsection title="Zwei Flows, drei Container">
+      <Subsection title={t('settings.developer.designSystem.modalComparison.flowsTitle')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Expo UI universal</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.modalComparison.universalLabel')}
+            </Txt>
             <UniversalBottomSheetDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">SwiftUI direkt</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.modalComparison.swiftUiLabel')}
+            </Txt>
             <SwiftUIBottomSheetDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Eigenbau</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.modalComparison.customLabel')}
+            </Txt>
             <CustomBottomSheetDemo />
           </View>
         </View>
@@ -46,6 +55,7 @@ export function ModalsShowcase() {
 
 function UniversalBottomSheetDemo() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [mode, setMode] = useState<ModalComparisonMode | null>(null);
   const dismiss = () => setMode(null);
 
@@ -53,14 +63,14 @@ function UniversalBottomSheetDemo() {
     <View style={styles.example}>
       <View style={styles.actionRow}>
         <Button
-          title="Voice"
+          title={t('settings.developer.designSystem.modalComparison.openVoiceFlow')}
           variant="secondary"
           size="sm"
           icon="mic"
           onPress={() => setMode('input')}
         />
         <Button
-          title="Modal öffnen"
+          title={t('settings.developer.designSystem.modalComparison.openModal')}
           variant="secondary"
           size="sm"
           onPress={() => setMode('preview')}
@@ -93,6 +103,7 @@ function UniversalBottomSheetDemo() {
 
 function CustomBottomSheetDemo() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const shadowStyle = useSheetShadowStyle();
   const [mode, setMode] = useState<ModalComparisonMode | null>(null);
   const dismiss = () => setMode(null);
@@ -101,14 +112,14 @@ function CustomBottomSheetDemo() {
     <View style={styles.example}>
       <View style={styles.actionRow}>
         <Button
-          title="Voice"
+          title={t('settings.developer.designSystem.modalComparison.openVoiceFlow')}
           variant="secondary"
           size="sm"
           icon="mic"
           onPress={() => setMode('input')}
         />
         <Button
-          title="Modal öffnen"
+          title={t('settings.developer.designSystem.modalComparison.openModal')}
           variant="secondary"
           size="sm"
           onPress={() => setMode('preview')}
@@ -120,7 +131,9 @@ function CustomBottomSheetDemo() {
             style={StyleSheet.absoluteFill}
             onPress={dismiss}
             accessibilityRole="button"
-            accessibilityLabel="Eigenbau-Modal schließen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.modalComparison.closeCustomModal',
+            )}
           />
           <View
             style={[

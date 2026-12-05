@@ -1,5 +1,6 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type React from 'react';
+import { i18n } from '@/i18n';
 import { ModalsShowcase } from './showcase-modals';
 
 jest.mock('@expo/ui', () => {
@@ -102,25 +103,52 @@ describe('ModalsShowcase', () => {
     await user.press(screen.getByRole('button', { name: 'Native sheet stays presented' }));
     await user.press(screen.getByRole('button', { name: 'Native sheet dismiss' }));
 
-    const voiceButtons = screen.getAllByRole('button', { name: 'Voice' });
+    const voiceButtons = screen.getAllByRole('button', { name: 'Spracheingabe öffnen' });
     await user.press(voiceButtons[1]);
     expect(screen.getByText('Artikel sprechen')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Spracheingabe' }));
     await user.press(screen.getByRole('button', { name: 'Artikel prüfen' }));
     expect(screen.getAllByText('Passt das so?')).toHaveLength(2);
 
-    await user.press(screen.getAllByRole('button', { name: 'Voice' })[0]);
+    await user.press(screen.getAllByRole('button', { name: 'Spracheingabe öffnen' })[0]);
     expect(screen.getByText('Artikel sprechen')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Spracheingabe' }));
     await user.press(screen.getByRole('button', { name: 'Artikel prüfen' }));
     expect(screen.getAllByText('Passt das so?')).toHaveLength(2);
     await user.press(screen.getAllByRole('button', { name: 'Schließen' })[1]);
 
-    await user.press(screen.getAllByRole('button', { name: 'Voice' })[2]);
+    await user.press(screen.getAllByRole('button', { name: 'Spracheingabe öffnen' })[2]);
     expect(screen.getByText('Artikel sprechen')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Spracheingabe' }));
     await user.press(screen.getByRole('button', { name: 'Artikel prüfen' }));
     expect(screen.getAllByText('Passt das so?')).toHaveLength(3);
     await user.press(screen.getByRole('button', { name: 'Eigenbau-Modal schließen' }));
+  });
+
+  it('localizes modal labels and voice actions', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await render(<ModalsShowcase />);
+      const user = userEvent.setup();
+
+      expect(screen.getByText('Modal comparison')).toBeOnTheScreen();
+      expect(screen.getAllByRole('button', { name: 'Open modal' })).toHaveLength(3);
+      expect(screen.getAllByRole('button', { name: 'Open voice input' })).toHaveLength(3);
+
+      await user.press(screen.getAllByRole('button', { name: 'Open modal' })[0]);
+      expect(screen.getAllByText('Does this look right?')[0]).toBeOnTheScreen();
+      expect(screen.getAllByText('Assign the open items')[0]).toBeOnTheScreen();
+      expect(screen.getAllByText('3 apples')[0]).toBeOnTheScreen();
+
+      await user.press(screen.getAllByRole('button', { name: 'Open voice input' })[0]);
+      expect(screen.getByText('Speak items')).toBeOnTheScreen();
+      expect(screen.getByPlaceholderText('e.g. 3 apples and bread')).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
   });
 });
