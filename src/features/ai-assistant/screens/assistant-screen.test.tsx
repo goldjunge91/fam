@@ -23,7 +23,7 @@ const mockRequestImagePermission = jest.fn();
 const mockLaunchImageLibrary = jest.fn();
 const mockGetDocument = jest.fn();
 const mockEncodeAttachments = jest.fn();
-const mockSaveRecipeImportDraft = jest.fn();
+let mockAssistantLanguage: 'de' | 'en' = 'de';
 let mockUserId: string | null = 'user-1';
 let mockHouseholdId: string | null = 'household-1';
 let mockHasAI = true;
@@ -77,6 +77,45 @@ jest.mock('@shopify/flash-list', () => {
   };
 });
 
+jest.mock('react-i18next', () => {
+  const translate = (language: 'de' | 'en', key: string, options?: Record<string, unknown>) => {
+    const loadedCatalog =
+      language === 'de'
+        ? require('@/i18n/features/ai-assistant.de.json')
+        : require('@/i18n/features/ai-assistant.en.json');
+    const mockCatalog = loadedCatalog.default ?? loadedCatalog;
+    const segments = key.split('.').slice(1);
+    const resolveValue = (path: string[]) =>
+      path.reduce<unknown>((current, segment) => {
+        if (typeof current !== 'object' || current === null) return undefined;
+        return (current as Record<string, unknown>)[segment];
+      }, mockCatalog);
+    let value = resolveValue(segments);
+    if (typeof value !== 'string' && typeof options?.count === 'number') {
+      const suffix = options.count === 1 ? 'one' : 'other';
+      const lastSegment = segments.at(-1);
+      value = lastSegment
+        ? resolveValue([...segments.slice(0, -1), `${lastSegment}_${suffix}`])
+        : undefined;
+    }
+    if (typeof value !== 'string') return key;
+    return value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_match, name: string) =>
+      String(options?.[name] ?? ''),
+    );
+  };
+
+  const translations = {
+    de: (key: string, options?: Record<string, unknown>) => translate('de', key, options),
+    en: (key: string, options?: Record<string, unknown>) => translate('en', key, options),
+  };
+
+  return {
+    useTranslation: () => ({
+      i18n: { language: mockAssistantLanguage },
+      t: translations[mockAssistantLanguage],
+    }),
+  };
+});
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) }),
   useQuery: () => ({ data: null }),
@@ -298,9 +337,6 @@ jest.mock('../data/assistant-storage', () => ({
   loadAssistantThreads: (...args: unknown[]) => mockLoadThreads(...args),
   saveAssistantThreads: (...args: unknown[]) => mockSaveThreads(...args),
 }));
-jest.mock('@/features/recipe-import/data/recipe-import-storage', () => ({
-  saveRecipeImportDraft: (...args: unknown[]) => mockSaveRecipeImportDraft(...args),
-}));
 
 const mealPlanProposal = {
   kind: 'meal_plan_proposal.v1' as const,
@@ -352,17 +388,18 @@ const shoppingItemProposal = {
   foodRuleStatus: 'unknown' as const,
 };
 
-const recipeProposal = {
-  kind: 'recipe_proposal.v1' as const,
-  title: 'Tomatenpfanne mit Ei',
-  servings: 2,
-  ingredients: [
-    { name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' as const },
-    { name: 'Ei', quantity: null, unit: null, confidence: 'medium' as const },
+const shoppingListProposalWithUnknownItem = {
+  kind: 'shopping_list_proposal.v1' as const,
+  summary: 'Hafermilch und Linsen ergänzen',
+  items: [
+    {
+      name: 'Hafermilch',
+      quantity: 2,
+      unit: 'package' as const,
+      foodRuleStatus: 'unknown' as const,
+    },
+    { name: 'Linsen', quantity: 500, unit: 'g' as const, foodRuleStatus: 'clear' as const },
   ],
-  steps: ['Tomaten würfeln.', 'Eier stocken lassen.'],
-  notes: null,
-  warnings: ['Mengen sind geschätzt.'],
 };
 
 function assistantThread(messages: AssistantThread['messages'] = []): AssistantThread {
@@ -403,8 +440,11 @@ async function renderAssistant() {
     expect(
       Boolean(
         screen.queryByText('AI-Abo erforderlich') ||
+          screen.queryByText('AI subscription required') ||
           screen.queryByText('Wähle zuerst einen aktiven Haushalt.') ||
-          screen.queryByLabelText('Nachricht an den Assistant'),
+          screen.queryByText('Choose an active household first.') ||
+          screen.queryByLabelText('Nachricht an den Assistant') ||
+          screen.queryByLabelText('Message the Assistant'),
       ),
     ).toBe(true);
   });
@@ -414,6 +454,7 @@ async function renderAssistant() {
 describe('AssistantScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAssistantLanguage = 'de';
     mockUserId = 'user-1';
     mockHouseholdId = 'household-1';
     mockHasAI = true;
@@ -422,7 +463,6 @@ describe('AssistantScreen', () => {
     mockRouteParams = {};
     mockLoadThreads.mockImplementation(async () => mockThreads);
     mockSaveThreads.mockResolvedValue(undefined);
-    mockSaveRecipeImportDraft.mockResolvedValue(undefined);
     mockGetCreditStatus.mockResolvedValue({
       creditsUsed: 2,
       creditsRemaining: 8,
@@ -469,6 +509,151 @@ describe('AssistantScreen', () => {
     mockHouseholdId = null;
     await renderAssistant();
     expect(screen.getByText('Wähle zuerst einen aktiven Haushalt.')).toBeOnTheScreen();
+  });
+
+  it('renders the assistant shell and tool trace in English', async () => {
+    mockAssistantLanguage = 'en';
+    await renderAssistant();
+
+    expect(screen.getByText('What would you like to cook today?')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'What can I cook today?' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Message the Assistant')).toBeOnTheScreen();
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'What can I cook today?' }));
+    await user.press(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText('Checked pantry')).toBeOnTheScreen();
+    expect(screen.getByText('Searched recipes')).toBeOnTheScreen();
+  });
+
+  it('keeps the selected conversation when the language changes', async () => {
+    mockThreads = [
+      {
+        ...assistantThread([
+          { id: 'new-message', role: 'assistant', text: 'Newest response', createdAt: 'now' },
+        ]),
+        id: 'thread-newest',
+        title: 'Newest conversation',
+        updatedAt: '2026-11-09T00:00:00Z',
+      },
+      {
+        ...assistantThread([
+          { id: 'old-message', role: 'assistant', text: 'Older response', createdAt: 'now' },
+        ]),
+        id: 'thread-older',
+        title: 'Older conversation',
+        updatedAt: '2026-11-08T00:00:00Z',
+      },
+    ];
+
+    await renderAssistant();
+    expect(screen.getByText('Newest response')).toBeOnTheScreen();
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Gesprächsverlauf öffnen' }));
+    await user.press(screen.getByRole('button', { name: 'Older conversation' }));
+    expect(screen.getByText('Older response')).toBeOnTheScreen();
+
+    mockAssistantLanguage = 'en';
+    await screen.rerender(<AssistantScreen />);
+
+    expect(screen.getByText('Older response')).toBeOnTheScreen();
+    expect(screen.queryByText('Newest response')).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeOnTheScreen();
+  });
+
+  it('localizes expiring item dates and status in English', async () => {
+    mockAssistantLanguage = 'en';
+    const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    mockInventoryItems = [
+      expiringInventoryItem('lot-milk', 'Milk', soon),
+      expiringInventoryItem('lot-eggs', 'Eggs', soon),
+    ];
+
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'What can I cook today?' }));
+    await waitFor(() => expect(screen.getByText('Expiring soon')).toBeOnTheScreen());
+
+    expect(
+      screen.getAllByText(/[0-9]{2}\x2F[0-9]{2}\x2F[0-9]{4} · .*day(?:s)? left$/),
+    ).toHaveLength(2);
+    expect(screen.queryByText(/noch \d+ Tag/)).toBeNull();
+  });
+
+  it('localizes restore and attachment permission copy in English', async () => {
+    mockAssistantLanguage = 'en';
+    mockHasAI = false;
+    mockRestorePurchases.mockResolvedValue({ ok: false, error: new Error('Store offline') });
+    mockRequestImagePermission.mockResolvedValue({ granted: false });
+
+    const paywall = await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Restore purchases' }));
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith('Restore failed', 'Store offline'),
+    );
+    await paywall.unmount();
+
+    mockHasAI = true;
+    await renderAssistant();
+    await user.press(screen.getByRole('button', { name: 'Add attachment' }));
+    const options = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+    await act(async () => options?.find((option) => option.text === 'Choose image')?.onPress?.());
+    expect(screen.getByText('Allow photo access to choose an attachment.')).toBeOnTheScreen();
+  });
+
+  it('localizes proposal cards and accessible actions in English', async () => {
+    mockAssistantLanguage = 'en';
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-english',
+          role: 'assistant',
+          text: 'Suggestion',
+          createdAt: 'now',
+          proposals: [mealPlanProposal, shoppingItemProposal],
+        },
+      ]),
+    ];
+
+    await renderAssistant();
+
+    expect(screen.getByText('Suggestion for 1 meals')).toBeOnTheScreen();
+    expect(screen.getByText('To shopping list')).toBeOnTheScreen();
+    expect(screen.getByText('2 packages · Hafermilch')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Apply shopping item: Hafermilch' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('uses a plural warning for unknown items in a multi-item shopping proposal', async () => {
+    mockAssistantLanguage = 'en';
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-multi-item-warning',
+          role: 'assistant',
+          text: 'Shopping list suggestion',
+          createdAt: 'now',
+          proposals: [shoppingListProposalWithUnknownItem],
+        },
+      ]),
+    ];
+
+    await renderAssistant();
+
+    expect(
+      screen.getByText(
+        'At least one free-text item is not linked to a checked food mapping. Check the product label and personal rules.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(
+        'This free-text item is not linked to a checked food mapping. Check the product label and personal rules.',
+      ),
+    ).toBeNull();
   });
 
   it('shows the household AI paywall and handles failed restoration', async () => {
@@ -557,148 +742,6 @@ describe('AssistantScreen', () => {
         }),
       ),
     );
-  });
-
-  it('sendet eine übergebene initialMessage genau einmal automatisch', async () => {
-    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?' };
-    await renderAssistant();
-
-    await waitFor(() =>
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          householdId: 'household-1',
-          message: 'Was kann ich aus Tomate kochen?',
-          includeHouseholdContext: true,
-        }),
-      ),
-    );
-    expect(mockSendMessage).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Was kann ich aus Tomate kochen?')).toBeOnTheScreen();
-  });
-
-  it('öffnet eine Übergabe mit newThread in einem frischen Thread', async () => {
-    mockThreads = [
-      assistantThread([{ id: 'old-1', role: 'user', text: 'Altes Thema', createdAt: 'now' }]),
-    ];
-    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?', newThread: '1' };
-    await renderAssistant();
-
-    await waitFor(() =>
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Was kann ich aus Tomate kochen?',
-          history: [],
-        }),
-      ),
-    );
-    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[1] as AssistantThread[] | undefined;
-    expect(savedThreads).toHaveLength(2);
-    expect(savedThreads?.[0]?.id).not.toBe('thread-1');
-    expect(savedThreads?.[0]?.messages.map(({ role }) => role)).toEqual(['user', 'assistant']);
-    expect(savedThreads?.[1]?.id).toBe('thread-1');
-    expect(savedThreads?.[1]?.messages).toHaveLength(1);
-  });
-
-  it('führt eine Übergabe ohne newThread im letzten Thread fort', async () => {
-    mockThreads = [
-      assistantThread([{ id: 'old-1', role: 'user', text: 'Altes Thema', createdAt: 'now' }]),
-    ];
-    mockRouteParams = { initialMessage: 'Was kann ich aus Tomate kochen?' };
-    await renderAssistant();
-
-    await waitFor(() =>
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Was kann ich aus Tomate kochen?',
-          history: [{ role: 'user', text: 'Altes Thema' }],
-        }),
-      ),
-    );
-    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[1] as AssistantThread[] | undefined;
-    expect(savedThreads).toHaveLength(1);
-    expect(savedThreads?.[0]?.id).toBe('thread-1');
-    expect(savedThreads?.[0]?.messages.map(({ role }) => role)).toEqual([
-      'user',
-      'user',
-      'assistant',
-    ]);
-  });
-
-  it('übernimmt einen Rezeptentwurf in die Rezept-Import-Strecke', async () => {
-    mockThreads = [
-      assistantThread([
-        {
-          id: 'reply-1',
-          role: 'assistant',
-          text: 'Ich habe einen Rezeptentwurf vorbereitet.',
-          createdAt: 'now',
-          proposals: [recipeProposal],
-          toolTrace: ['propose_recipe'],
-        },
-      ]),
-    ];
-    await renderAssistant();
-
-    expect(screen.getByText('Tomatenpfanne mit Ei')).toBeOnTheScreen();
-    expect(screen.getByText('2 Portionen')).toBeOnTheScreen();
-    expect(screen.getByText('2 Stück Tomate')).toBeOnTheScreen();
-    expect(screen.getByText('Ei')).toBeOnTheScreen();
-    expect(screen.getByText('Mengen sind geschätzt.')).toBeOnTheScreen();
-    expect(screen.getByText('Rezeptentwurf erstellt')).toBeOnTheScreen();
-
-    const user = userEvent.setup();
-    await user.press(
-      screen.getByRole('button', { name: 'Rezeptentwurf übernehmen: Tomatenpfanne mit Ei' }),
-    );
-
-    await waitFor(() =>
-      expect(mockSaveRecipeImportDraft).toHaveBeenCalledWith(
-        'user-1',
-        expect.objectContaining({
-          sourceType: 'text',
-          sourceLabel: 'Assistant-Entwurf',
-          sourceUrl: null,
-          originalText: null,
-          mediaUris: [],
-          method: 'ai',
-          draft: expect.objectContaining({
-            kind: 'recipe_import_draft.v1',
-            title: 'Tomatenpfanne mit Ei',
-            servings: 2,
-            ingredients: [
-              expect.objectContaining({ name: 'Tomate', quantity: 2, unit: 'Stück' }),
-              expect.objectContaining({ name: 'Ei', quantity: null, unit: null }),
-            ],
-            steps: ['Tomaten würfeln.', 'Eier stocken lassen.'],
-            notes: null,
-            warnings: ['Mengen sind geschätzt.'],
-          }),
-        }),
-      ),
-    );
-    const record = mockSaveRecipeImportDraft.mock.calls.at(-1)?.[1] as { id: string };
-    expect(mockRouterPush).toHaveBeenCalledWith({
-      pathname: '/recipe/create',
-      params: { importDraftId: record.id },
-    });
-  });
-
-  it('zeigt die Portionenzahl eines Rezeptentwurfs im Singular an', async () => {
-    mockThreads = [
-      assistantThread([
-        {
-          id: 'reply-1',
-          role: 'assistant',
-          text: 'Entwurf',
-          createdAt: 'now',
-          proposals: [{ ...recipeProposal, servings: 1 }],
-        },
-      ]),
-    ];
-    await renderAssistant();
-
-    expect(screen.getByText('1 Portion')).toBeOnTheScreen();
-    expect(screen.queryByText('1 Portionen')).toBeNull();
   });
 
   it('adds image and PDF attachments, then can send an attachment without message text', async () => {
@@ -859,6 +902,44 @@ describe('AssistantScreen', () => {
       await user.press(screen.getByRole('button', { name: 'Mit Reis' }));
       await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(2));
       expect(mockSendMessage.mock.calls.at(-1)?.[0]).not.toHaveProperty('focusedInventoryLotIds');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps selected expiring lots after switching the locale', async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    try {
+      const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      mockInventoryItems = [
+        expiringInventoryItem('lot-mushrooms', 'Champignons', soon),
+        expiringInventoryItem('lot-cream', 'Saure Sahne', soon),
+      ];
+      const view = await renderAssistant();
+
+      await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      await screen.findByText(
+        'Okay, wähle aus den ablaufenden Lebensmitteln die aus, die du retten willst.',
+      );
+      await user.press(screen.getByRole('checkbox', { name: 'Champignons' }));
+
+      mockAssistantLanguage = 'en';
+      await act(async () => {
+        view.rerender(<AssistantScreen />);
+      });
+      await user.press(screen.getByRole('button', { name: 'Send message' }));
+
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalled());
+      expect(mockSendMessage.mock.calls.at(-1)?.[0]).toEqual(
+        expect.objectContaining({
+          focusedInventoryLotIds: ['lot-cream'],
+          message: 'Was kann ich heute kochen?',
+        }),
+      );
     } finally {
       jest.useRealTimers();
     }

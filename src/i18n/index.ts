@@ -3,6 +3,8 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { getDeviceStorage } from '@/lib/storage/local-device-storage';
+import aiAssistantDe from './features/ai-assistant.de.json';
+import aiAssistantEn from './features/ai-assistant.en.json';
 import authDe from './features/auth.de.json';
 import authEn from './features/auth.en.json';
 import brochuresDe from './features/brochures.de.json';
@@ -47,6 +49,7 @@ export const LANGUAGE_OVERRIDE_STORAGE_KEY = 'dev.language_override.v1';
 const resources = {
   de: {
     translation: {
+      aiAssistant: aiAssistantDe,
       auth: authDe,
       brochures: brochuresDe,
       calorieTracking: calorieTrackingDe,
@@ -56,18 +59,19 @@ const resources = {
       gamification: gamificationDe,
       glp1: glp1De,
       inventory: inventoryDe,
-      mealPlanner: mealPlannerDe,
       navigation: navigationDe,
+      mealPlanner: mealPlannerDe,
       ocr: ocrDe,
+      premium: premiumDe,
       productSearch: productSearchDe,
       profile: profileDe,
-      premium: premiumDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
     },
   },
   en: {
     translation: {
+      aiAssistant: aiAssistantEn,
       auth: authEn,
       brochures: brochuresEn,
       calorieTracking: calorieTrackingEn,
@@ -77,12 +81,12 @@ const resources = {
       gamification: gamificationEn,
       glp1: glp1En,
       inventory: inventoryEn,
-      mealPlanner: mealPlannerEn,
       navigation: navigationEn,
+      mealPlanner: mealPlannerEn,
       ocr: ocrEn,
+      premium: premiumEn,
       productSearch: productSearchEn,
       profile: profileEn,
-      premium: premiumEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,
     },

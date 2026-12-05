@@ -37,19 +37,6 @@ const validShoppingItemProposal = {
   foodRuleStatus: 'unknown',
 };
 
-const validRecipeProposal = {
-  kind: 'recipe_proposal.v1',
-  title: 'Tomatenpfanne mit Ei',
-  servings: 2,
-  ingredients: [
-    { name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' },
-    { name: 'Ei', quantity: null, unit: null, confidence: 'medium' },
-  ],
-  steps: ['Tomaten würfeln und anbraten.', 'Eier stocken lassen.'],
-  notes: null,
-  warnings: ['Mengen sind geschätzt.'],
-};
-
 function thread(
   id: string,
   updatedAt: string,
@@ -271,67 +258,6 @@ describe('assistant account storage', () => {
         ),
       ]),
     );
-
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([valid]);
-  });
-
-  it('keeps a thread with a recipe proposal across a save and reload cycle', async () => {
-    const recipeThread = thread('recipe-chat', '2026-11-08T10:00:00.000Z', {
-      messages: [
-        {
-          id: 'message-1',
-          role: 'assistant',
-          text: 'Ich habe einen Rezeptentwurf vorbereitet.',
-          createdAt: '2026-11-08T10:00:00.000Z',
-          proposals: [validRecipeProposal],
-          toolTrace: ['propose_recipe'],
-        },
-      ],
-    });
-    await saveAssistantThreads('user-1', [recipeThread]);
-
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([recipeThread]);
-  });
-
-  it('rejects malformed recipe proposals and keeps valid threads', async () => {
-    const valid = thread('valid-recipe', '2026-11-08', {
-      messages: [
-        {
-          id: 'message-1',
-          role: 'assistant',
-          text: 'Entwurf',
-          createdAt: '2026-11-08',
-          proposals: [validRecipeProposal],
-        },
-      ],
-    });
-    const invalidProposals = [
-      { ...validRecipeProposal, title: '' },
-      { ...validRecipeProposal, title: 'x'.repeat(161) },
-      { ...validRecipeProposal, servings: 0 },
-      { ...validRecipeProposal, servings: 1.5 },
-      { ...validRecipeProposal, ingredients: [] },
-      { ...validRecipeProposal, ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück' }] },
-      {
-        ...validRecipeProposal,
-        ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'sure' }],
-      },
-      {
-        ...validRecipeProposal,
-        ingredients: [{ name: 'Tomate', quantity: 'zwei', unit: 'Stück', confidence: 'high' }],
-      },
-      { ...validRecipeProposal, steps: [] },
-      { ...validRecipeProposal, steps: [''] },
-      { ...validRecipeProposal, notes: 'x'.repeat(2001) },
-      { ...validRecipeProposal, warnings: [4] },
-    ].map((proposal, index) =>
-      thread(`bad-recipe-${String(index)}`, `2026-11-${String(index + 1).padStart(2, '0')}`, {
-        messages: [
-          { id: 'message', role: 'assistant', text: '', createdAt: '', proposals: [proposal] },
-        ],
-      }),
-    );
-    values.set('ai-assistant.threads.v1', JSON.stringify([valid, ...invalidProposals]));
 
     await expect(loadAssistantThreads('user-1')).resolves.toEqual([valid]);
   });

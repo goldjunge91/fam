@@ -8,10 +8,13 @@ import {
   isValidAiModelId,
 } from './model-catalog';
 
-describe('AI model catalog', () => {
-  it('defines both providers and their defaults', () => {
+describe('AI model options', () => {
+  it('defines both providers, labels, and defaults', () => {
     expect(AI_PROVIDERS).toEqual(['openrouter', 'groq']);
-    expect(AI_PROVIDER_LABELS).toEqual({ openrouter: 'OpenRouter', groq: 'Groq' });
+    expect(AI_PROVIDER_LABELS).toEqual({
+      openrouter: 'OpenRouter',
+      groq: 'Groq',
+    });
     expect(DEFAULT_AI_MODELS.openrouter).toBe(AI_MODEL_CATALOG.openrouter[0]?.id);
     expect(DEFAULT_AI_MODELS.groq).toBe(AI_MODEL_CATALOG.groq[0]?.id);
   });

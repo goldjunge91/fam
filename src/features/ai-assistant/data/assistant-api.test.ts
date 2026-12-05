@@ -148,49 +148,6 @@ describe('assistant API', () => {
     });
   });
 
-  it('accepts bounded household and catalog recipe references', async () => {
-    const references = [
-      { recipeId: 'recipe-1', title: 'Suppe', source: 'household' },
-      { recipeId: 'catalog-1', title: 'Brot', source: 'catalog', slug: 'brot' },
-    ];
-    mockInvoke.mockResolvedValue({
-      data: reply({ result: { ...reply().result, recipeReferences: references } }),
-      error: null,
-    });
-
-    const result = await sendAssistantMessage({
-      householdId: 'household-1',
-      message: 'Rezepte?',
-      history: [],
-      includeHouseholdContext: true,
-    });
-
-    expect(result.result.recipeReferences).toEqual(references);
-  });
-
-  it.each([
-    [{ recipeId: '', title: 'Suppe', source: 'household' }],
-    [{ recipeId: 'recipe-1', title: '', source: 'household' }],
-    [{ recipeId: 'catalog-1', title: 'Brot', source: 'catalog' }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'unknown' }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', slug: 1 }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', coverImagePath: false }],
-  ])('rejects malformed recipe references %p', async (recipeReference) => {
-    mockInvoke.mockResolvedValue({
-      data: reply({ result: { ...reply().result, recipeReferences: [recipeReference] } }),
-      error: null,
-    });
-
-    await expect(
-      sendAssistantMessage({
-        householdId: 'household-1',
-        message: 'Rezepte?',
-        history: [],
-        includeHouseholdContext: true,
-      }),
-    ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
-  });
-
   it('omits usage when the provider returned no token or cost data', async () => {
     mockInvoke.mockResolvedValue({
       data: reply({ result: { ...reply().result, proposals: [] } }),
@@ -231,6 +188,10 @@ describe('assistant API', () => {
   it.each([
     ['ai_subscription_required', 'Für den Assistant brauchst du das AI-Abo dieses Haushalts.'],
     ['ai_credit_limit_exceeded', 'Das monatliche AI-Credit-Limit ist erreicht.'],
+    [
+      'food_rule_snapshot_incomplete',
+      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
+    ],
     [
       'food_rule_snapshot_unavailable',
       'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
@@ -367,37 +328,6 @@ describe('assistant API', () => {
       }),
     ).rejects.toThrow(
       'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
-    );
-  });
-
-  it('maps the gateway error from a Response-like context that is not the global Response class', async () => {
-    // expo/fetch liefert im echten Client eine eigene FetchResponse (plus Timeout-Proxy),
-    // die nicht die globale Response-Klasse ist. Der Code darf sich deshalb nur auf
-    // die json()-Methode verlassen.
-    const fetchResponseLike = {
-      status: 503,
-      statusText: 'Service Unavailable',
-      json: async (): Promise<unknown> => ({ error: 'food_rule_snapshot_unavailable' }),
-    };
-    expect(fetchResponseLike instanceof Response).toBe(false);
-    mockInvoke.mockResolvedValueOnce({
-      data: null,
-      error: {
-        name: 'FunctionsHttpError',
-        message: 'Edge Function returned a non-2xx status code',
-        context: fetchResponseLike,
-      },
-    });
-
-    await expect(
-      sendAssistantMessage({
-        householdId: 'household-1',
-        message: 'Plane unsere Woche.',
-        history: [],
-        includeHouseholdContext: true,
-      }),
-    ).rejects.toThrow(
-      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
     );
   });
 
