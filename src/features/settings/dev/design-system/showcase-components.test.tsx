@@ -541,6 +541,24 @@ it('localizes modal and settings examples', async () => {
   }
 });
 
+it('localizes the feedback category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="feedback" />);
+
+    expect(screen.getByText('Status and feedback')).toBeOnTheScreen();
+    expect(screen.getByText('Saved successfully')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing in the pantry yet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
 it('exercises controls, selection state, modal and sheet closures, and native choices', async () => {
   const user = userEvent.setup();
   await render(<ComponentsShowcase category="controls" />);

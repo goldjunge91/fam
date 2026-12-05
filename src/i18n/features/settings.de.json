@@ -1007,6 +1007,28 @@
           "cancel": "Abbrechen",
           "noActionChosen": "Noch keine Aktion gewählt.",
           "actionChosen": "{{action}} gewählt."
+        },
+        "feedback": {
+          "title": "Status und Feedback",
+          "contract": "Erfolg, Warnung und Fehler nutzen semantische Töne. Loading, Leerzustand und Fortschritt zeigen den aktuellen Zustand und den nächsten Schritt.",
+          "source": "Txt-Töne, Progress-Komponenten und EmptyState",
+          "semanticStatus": "Semantische Status",
+          "savedSuccessfully": "Erfolgreich gespeichert",
+          "expiringInTwoDays": "Läuft in zwei Tagen ab",
+          "syncFailed": "Synchronisierung fehlgeschlagen",
+          "progress": "Fortschritt",
+          "caloriesToday": "Kalorien heute",
+          "emptyState": "Leerer Zustand",
+          "emptyStateComponent": "Echte EmptyState-Komponente",
+          "noPantryItems": "Noch nichts im Vorrat",
+          "addFirstProduct": "Füge dein erstes Produkt hinzu.",
+          "createEntry": "Eintrag anlegen",
+          "noResults": "Keine Treffer",
+          "adjustSearch": "Passe den Suchbegriff an oder füge ein Produkt hinzu.",
+          "addProduct": "Produkt hinzufügen",
+          "emptyLabel": "Leer.",
+          "emptyStateCode": "<EmptyState title=\"Keine Treffer\" hint=\"…\" />",
+          "emptyConditionalCode": "{items.length === 0 ? <Text>Leer.</Text> : null}"
         }
       }
     },

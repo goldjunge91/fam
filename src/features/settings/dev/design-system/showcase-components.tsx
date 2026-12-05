@@ -1073,28 +1073,30 @@ function NativeDatePickerExample() {
 }
 
 function FeedbackShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Status und Feedback"
-        contract="Erfolg, Warnung und Fehler verwenden semantische Töne. Loading, leer und Fortschritt geben Zustand und nächsten Schritt sichtbar an."
-        source="Txt-Töne, Progress-Komponenten und EmptyState"
+        title={t('settings.developer.designSystem.components.feedback.title')}
+        contract={t('settings.developer.designSystem.components.feedback.contract')}
+        source={t('settings.developer.designSystem.components.feedback.source')}
       />
-      <Subsection title="Semantische Status">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.semanticStatus')}>
         <View style={styles.stack}>
           <Txt tone="success" weight="700">
-            Erfolgreich gespeichert
+            {t('settings.developer.designSystem.components.feedback.savedSuccessfully')}
           </Txt>
           <Txt tone="warning" weight="700">
-            Läuft in zwei Tagen ab
+            {t('settings.developer.designSystem.components.feedback.expiringInTwoDays')}
           </Txt>
           <Txt tone="danger" weight="700">
-            Synchronisierung fehlgeschlagen
+            {t('settings.developer.designSystem.components.feedback.syncFailed')}
           </Txt>
           <ProgressBar value={0.72} />
         </View>
       </Subsection>
-      <Subsection title="Fortschritt">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.progress')}>
         <View style={styles.centered}>
           <ProgressRing
             value={1420}
@@ -1102,31 +1104,53 @@ function FeedbackShowcase() {
             preset="dashboard"
             displayMode="remaining"
             animated={false}
-            label="Kalorien heute"
+            label={t('settings.developer.designSystem.components.feedback.caloriesToday')}
           />
         </View>
       </Subsection>
-      <Subsection title="Leerer Zustand">
-        <ExamplePanel kind="neutral" label="Echte EmptyState-Komponente">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.emptyState')}>
+        <ExamplePanel
+          kind="neutral"
+          label={t('settings.developer.designSystem.components.feedback.emptyStateComponent')}>
           <EmptyState
             symbol="archivebox"
-            title="Noch nichts im Vorrat"
-            hint="Füge dein erstes Produkt hinzu."
-            action={<PrimitiveButton title="Eintrag anlegen" size="sm" onPress={() => undefined} />}
+            title={t('settings.developer.designSystem.components.feedback.noPantryItems')}
+            hint={t('settings.developer.designSystem.components.feedback.addFirstProduct')}
+            action={
+              <PrimitiveButton
+                title={t('settings.developer.designSystem.components.feedback.createEntry')}
+                size="sm"
+                onPress={() => undefined}
+              />
+            }
           />
         </ExamplePanel>
       </Subsection>
       <ExamplePair
         correct={
           <View style={styles.stack}>
-            <Txt variant="subheading">Keine Treffer</Txt>
-            <Txt tone="secondary">Passe den Suchbegriff an oder füge ein Produkt hinzu.</Txt>
-            <Button title="Produkt hinzufügen" variant="secondary" onPress={() => undefined} />
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.components.feedback.noResults')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.feedback.adjustSearch')}
+            </Txt>
+            <Button
+              title={t('settings.developer.designSystem.components.feedback.addProduct')}
+              variant="secondary"
+              onPress={() => undefined}
+            />
           </View>
         }
-        incorrect={<Txt color="#999999">Leer.</Txt>}
-        correctCode={'<EmptyState title="Keine Treffer" hint="…" />'}
-        incorrectCode={'{items.length === 0 ? <Text>Leer.</Text> : null}'}
+        incorrect={
+          <Txt color="#999999">
+            {t('settings.developer.designSystem.components.feedback.emptyLabel')}
+          </Txt>
+        }
+        correctCode={t('settings.developer.designSystem.components.feedback.emptyStateCode')}
+        incorrectCode={t(
+          'settings.developer.designSystem.components.feedback.emptyConditionalCode',
+        )}
       />
     </View>
   );

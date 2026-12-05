@@ -1007,6 +1007,28 @@
           "cancel": "Cancel",
           "noActionChosen": "No action selected yet.",
           "actionChosen": "{{action}} selected."
+        },
+        "feedback": {
+          "title": "Status and feedback",
+          "contract": "Success, warning, and error use semantic tones. Loading, empty states, and progress show the current state and next step.",
+          "source": "Txt tones, progress components, and EmptyState",
+          "semanticStatus": "Semantic status",
+          "savedSuccessfully": "Saved successfully",
+          "expiringInTwoDays": "Expires in two days",
+          "syncFailed": "Sync failed",
+          "progress": "Progress",
+          "caloriesToday": "Calories today",
+          "emptyState": "Empty state",
+          "emptyStateComponent": "Real EmptyState component",
+          "noPantryItems": "Nothing in the pantry yet",
+          "addFirstProduct": "Add your first item.",
+          "createEntry": "Create item",
+          "noResults": "No results",
+          "adjustSearch": "Adjust your search or add an item.",
+          "addProduct": "Add item",
+          "emptyLabel": "Empty.",
+          "emptyStateCode": "<EmptyState title=\"No results\" hint=\"…\" />",
+          "emptyConditionalCode": "{items.length === 0 ? <Text>Empty.</Text> : null}"
         }
       }
     },
