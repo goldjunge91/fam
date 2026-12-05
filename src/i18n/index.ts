@@ -21,6 +21,8 @@ import gamificationDe from './features/gamification.de.json';
 import gamificationEn from './features/gamification.en.json';
 import glp1De from './features/glp1.de.json';
 import glp1En from './features/glp1.en.json';
+import householdDe from './features/household.de.json';
+import householdEn from './features/household.en.json';
 import inventoryDe from './features/inventory.de.json';
 import inventoryEn from './features/inventory.en.json';
 import mealPlannerDe from './features/meal-planner.de.json';
@@ -58,6 +60,7 @@ const resources = {
       feedback: feedbackDe,
       gamification: gamificationDe,
       glp1: glp1De,
+      household: householdDe,
       inventory: inventoryDe,
       navigation: navigationDe,
       mealPlanner: mealPlannerDe,
@@ -80,6 +83,7 @@ const resources = {
       feedback: feedbackEn,
       gamification: gamificationEn,
       glp1: glp1En,
+      household: householdEn,
       inventory: inventoryEn,
       navigation: navigationEn,
       mealPlanner: mealPlannerEn,
