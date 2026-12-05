@@ -516,7 +516,7 @@ function sortCountedEntries(entries: Map<string, number>): [string, number][] {
 }
 
 function formatDetailedHardcodedUiTextReport(references: HardcodedUiTextReference[]): string {
-  if (references.length === 0) return 'Hardcoded UI text report (report-only): no findings.';
+  if (references.length === 0) return 'Hardcoded UI text diagnostics: no findings.';
 
   const maxReportedFindings = 100;
   const reportedReferences = references.slice(0, maxReportedFindings);
@@ -527,7 +527,7 @@ function formatDetailedHardcodedUiTextReport(references: HardcodedUiTextReferenc
       : [];
 
   return [
-    `Hardcoded UI text report (report-only): ${references.length} finding(s)`,
+    `Hardcoded UI text diagnostics: ${references.length} finding(s)`,
     ...reportedReferences.map(
       (reference) =>
         `- ${reference.path}:${reference.line} [${reference.position}] ${JSON.stringify(reference.text)}`,
@@ -541,7 +541,7 @@ export function formatHardcodedUiTextReport(
   options: HardcodedUiTextReportOptions = {},
 ): string {
   if (options.detailed) return formatDetailedHardcodedUiTextReport(references);
-  if (references.length === 0) return 'Hardcoded UI text report (report-only): no findings.';
+  if (references.length === 0) return 'Hardcoded UI text diagnostics: no findings.';
 
   const positionCounts = new Map<string, number>();
   const pathCounts = new Map<string, number>();
@@ -557,7 +557,7 @@ export function formatHardcodedUiTextReport(
   const omittedPaths = sortedPaths.length - reportedPaths.length;
 
   return [
-    `Hardcoded UI text report (report-only): ${references.length} finding(s)`,
+    `Hardcoded UI text diagnostics: ${references.length} finding(s)`,
     'By position:',
     ...sortedPositions.map(([position, count]) => `- ${position}: ${count}`),
     `By path (top ${reportedPaths.length} of ${sortedPaths.length}):`,
