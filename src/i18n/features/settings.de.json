@@ -683,6 +683,24 @@
           "secondLine": "Zweite Zeile",
           "randomSpacing": "Zufälliger Abstand: 11"
         }
+      },
+      "shadows": {
+        "title": "Schatten in der App",
+        "intro": "Die Beispiele verwenden die Produktionskomponenten ohne Schatten.",
+        "noShadow": "ohne Schatten",
+        "dashboardDescription": "Dashboard-Karten bleiben ohne Schatten. tinted steuert nur die Hintergrundtönung.",
+        "dashboardAccessibility": "Beispiel Dashboard-Karte",
+        "dashboardCard": "Dashboard-Karte",
+        "explicitGlassCard": "GlassCard mit expliziter Auswahl",
+        "glassDescription": "Beide Flächen haben tinted und keinen Schatten.",
+        "normalCard": "Normale Karte",
+        "prominentCard": "Prominente Karte",
+        "bottomSheet": "Von unten kommendes Sheet",
+        "sheetDescription": "Die Sheet-Fläche bleibt ohne Schatten.",
+        "sheetSurface": "Sheet-Fläche",
+        "noShadowGeometry": "Keine Schatten-Geometrie in der Oberfläche.",
+        "tinted": "Beide sind getönt.",
+        "glassCardAccessibility": "{{label}} GlassCard"
       }
     },
     "authPreview": {

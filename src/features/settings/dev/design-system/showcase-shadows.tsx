@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -80,66 +81,78 @@ function ShadowExample({
 }
 
 function GlassCardExample({ label }: { label: string }) {
+  const { t } = useTranslation();
+
   return (
     <GlassCard
       tinted
-      accessibilityLabel={`${label} GlassCard`}
+      accessibilityLabel={t('settings.developer.designSystem.shadows.glassCardAccessibility', {
+        label,
+      })}
       glassStyle={styles.card}
       fallbackStyle={styles.card}>
       <Txt variant="subheading">{label}</Txt>
       <Txt variant="caption" tone="secondary">
-        Beide sind getönt.
+        {t('settings.developer.designSystem.shadows.tinted')}
       </Txt>
     </GlassCard>
   );
 }
 
 export function ShadowsShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <View style={styles.example}>
-        <Txt variant="title">Schatten in der App</Txt>
+        <Txt variant="title">{t('settings.developer.designSystem.shadows.title')}</Txt>
         <Txt variant="body" tone="secondary">
-          Die Beispiele verwenden die Produktionskomponenten ohne Schatten.
+          {t('settings.developer.designSystem.shadows.intro')}
         </Txt>
       </View>
 
       <ShadowExample
         label="DashboardCardShell"
-        badge="ohne Schatten"
+        badge={t('settings.developer.designSystem.shadows.noShadow')}
         tone="saved"
-        description="Dashboard-Karten bleiben ohne Schatten. tinted steuert nur die Hintergrundtönung."
+        description={t('settings.developer.designSystem.shadows.dashboardDescription')}
         code={'<DashboardCardShell size="small">…</DashboardCardShell>'}>
-        <DashboardCardShell size="small" accessibilityLabel="Beispiel Dashboard-Karte">
+        <DashboardCardShell
+          size="small"
+          accessibilityLabel={t('settings.developer.designSystem.shadows.dashboardAccessibility')}>
           <View style={styles.dashboardContent}>
-            <Txt variant="subheading">Dashboard-Karte</Txt>
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.shadows.dashboardCard')}
+            </Txt>
             <Txt variant="caption" tone="secondary">
-              ohne Schatten
+              {t('settings.developer.designSystem.shadows.noShadow')}
             </Txt>
           </View>
         </DashboardCardShell>
       </ShadowExample>
 
       <ShadowExample
-        label="GlassCard mit expliziter Auswahl"
-        badge="ohne Schatten"
+        label={t('settings.developer.designSystem.shadows.explicitGlassCard')}
+        badge={t('settings.developer.designSystem.shadows.noShadow')}
         tone="nourish"
-        description="Beide Flächen haben tinted und keinen Schatten."
+        description={t('settings.developer.designSystem.shadows.glassDescription')}
         code={'<GlassCard tinted … />'}>
-        <GlassCardExample label="Normale Karte" />
-        <GlassCardExample label="Prominente Karte" />
+        <GlassCardExample label={t('settings.developer.designSystem.shadows.normalCard')} />
+        <GlassCardExample label={t('settings.developer.designSystem.shadows.prominentCard')} />
       </ShadowExample>
 
       <ShadowExample
-        label="Von unten kommendes Sheet"
-        badge="ohne Schatten"
+        label={t('settings.developer.designSystem.shadows.bottomSheet')}
+        badge={t('settings.developer.designSystem.shadows.noShadow')}
         tone="nourish"
-        description="Die Sheet-Fläche bleibt ohne Schatten."
+        description={t('settings.developer.designSystem.shadows.sheetDescription')}
         code={'style={styles.sheet}'}>
         <View style={styles.sheet}>
-          <Txt variant="subheading">Sheet-Fläche</Txt>
+          <Txt variant="subheading">
+            {t('settings.developer.designSystem.shadows.sheetSurface')}
+          </Txt>
           <Txt variant="caption" tone="secondary">
-            Keine Schatten-Geometrie in der Oberfläche.
+            {t('settings.developer.designSystem.shadows.noShadowGeometry')}
           </Txt>
         </View>
       </ShadowExample>

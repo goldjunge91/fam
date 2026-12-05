@@ -683,6 +683,24 @@
           "secondLine": "Second line",
           "randomSpacing": "Random spacing: 11"
         }
+      },
+      "shadows": {
+        "title": "Shadows in the app",
+        "intro": "These examples use production components without shadows.",
+        "noShadow": "No shadow",
+        "dashboardDescription": "Dashboard cards have no shadow. The tinted prop only controls background tint.",
+        "dashboardAccessibility": "Example dashboard card",
+        "dashboardCard": "Dashboard card",
+        "explicitGlassCard": "GlassCard with an explicit choice",
+        "glassDescription": "Both surfaces are tinted and have no shadow.",
+        "normalCard": "Regular card",
+        "prominentCard": "Prominent card",
+        "bottomSheet": "Bottom sheet",
+        "sheetDescription": "The sheet surface has no shadow.",
+        "sheetSurface": "Sheet surface",
+        "noShadowGeometry": "The surface has no shadow geometry.",
+        "tinted": "Both are tinted.",
+        "glassCardAccessibility": "{{label}} GlassCard"
       }
     },
     "authPreview": {
