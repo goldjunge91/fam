@@ -31,6 +31,8 @@ import navigationDe from './features/navigation.de.json';
 import navigationEn from './features/navigation.en.json';
 import ocrDe from './features/ocr.de.json';
 import ocrEn from './features/ocr.en.json';
+import onboardingDe from './features/onboarding.de.json';
+import onboardingEn from './features/onboarding.en.json';
 import premiumDe from './features/premium.de.json';
 import premiumEn from './features/premium.en.json';
 import productSearchDe from './features/product-search.de.json';
@@ -65,6 +67,7 @@ const resources = {
       navigation: navigationDe,
       mealPlanner: mealPlannerDe,
       ocr: ocrDe,
+      onboarding: onboardingDe,
       premium: premiumDe,
       productSearch: productSearchDe,
       profile: profileDe,
@@ -88,6 +91,7 @@ const resources = {
       navigation: navigationEn,
       mealPlanner: mealPlannerEn,
       ocr: ocrEn,
+      onboarding: onboardingEn,
       premium: premiumEn,
       productSearch: productSearchEn,
       profile: profileEn,

@@ -64,10 +64,10 @@ export function ModuleSelectorForm({ onNext, onSkip }: ModuleSelectorFormProps) 
   return (
     <View style={styles.root}>
       <Txt variant="subheading" weight="700">
-        Welche Module möchtest du nutzen?
+        {t('onboarding.modules.heading')}
       </Txt>
       <Txt variant="body" tone="secondary">
-        Du kannst ungenutzte Module jederzeit später in den Einstellungen anpassen.
+        {t('onboarding.modules.description')}
       </Txt>
 
       <View style={styles.list}>
@@ -111,10 +111,10 @@ export function ModuleSelectorForm({ onNext, onSkip }: ModuleSelectorFormProps) 
 
       <View style={styles.buttonRow}>
         <View style={styles.flex}>
-          <Button title="Weiter" onPress={onNext} />
+          <Button title={t('onboarding.modules.next')} onPress={onNext} />
         </View>
         <View style={styles.flex}>
-          <Button title="Überspringen" variant="secondary" onPress={onSkip} />
+          <Button title={t('onboarding.modules.skip')} variant="secondary" onPress={onSkip} />
         </View>
       </View>
     </View>
