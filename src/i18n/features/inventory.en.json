@@ -275,6 +275,8 @@
     "sortAccessibility": "Change sorting, currently {{sort}}",
     "undoUnavailable": "Cannot undo",
     "undoRetry": "Please try again later.",
+    "redoUnavailable": "Could not redo consumption",
+    "redoRetry": "Please try again later.",
     "deleteTitle": "Delete item",
     "deleteBody": "Remove \"{{name}}\" from the pantry?",
     "cancel": "Cancel",

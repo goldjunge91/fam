@@ -400,8 +400,8 @@ export function InventoryScreen() {
       {
         onError: (error) =>
           Alert.alert(
-            'Erneuter Verbrauch nicht möglich',
-            error instanceof Error ? error.message : 'Bitte später erneut versuchen.',
+            t('inventory.screen.redoUnavailable'),
+            error instanceof Error ? error.message : t('inventory.screen.redoRetry'),
           ),
       },
     );

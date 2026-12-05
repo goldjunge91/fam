@@ -275,6 +275,8 @@
     "sortAccessibility": "Sortierung ändern, aktuell {{sort}}",
     "undoUnavailable": "Undo nicht möglich",
     "undoRetry": "Bitte später erneut versuchen.",
+    "redoUnavailable": "Erneuter Verbrauch nicht möglich",
+    "redoRetry": "Bitte später erneut versuchen.",
     "deleteTitle": "Artikel löschen",
     "deleteBody": "\"{{name}}\" aus dem Vorrat entfernen?",
     "cancel": "Abbrechen",
