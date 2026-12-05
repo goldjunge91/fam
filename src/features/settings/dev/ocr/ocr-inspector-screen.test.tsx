@@ -1,14 +1,14 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactElement, ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
 import { captureReceipt, createExpoFileSystemAdapter } from '@/features/ocr/capture/api';
 import {
   getReceiptOcrAvailability,
   prepareReceiptOcr,
   recognizeReceiptOcr,
 } from '@/features/ocr/processing/native';
+import { i18n } from '@/i18n';
 import { OcrInspectorScreen } from './ocr-inspector-screen';
 
 const mockHasDevToolsAccess = jest.fn(() => true);
@@ -196,6 +196,24 @@ describe('OcrInspectorScreen', () => {
     expect(screen.getByText('OCR-Modell')).toBeOnTheScreen();
   });
 
+  it('localizes the OCR inspector controls and options', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await renderScreen();
+
+      expect(screen.getByRole('button', { name: 'Choose an image for OCR' })).toBeOnTheScreen();
+      expect(screen.getByText('Run configuration')).toBeOnTheScreen();
+      expect(screen.getByRole('radio', { name: 'Accurate' })).toBeOnTheScreen();
+      expect(screen.getByText('OCR model')).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
+  });
+
   it('shows dev-only controls for image preparation and native OCR options', async () => {
     await renderScreen();
 
@@ -211,7 +229,7 @@ describe('OcrInspectorScreen', () => {
     [{ status: 'available' }, 'bereit'],
     [{ status: 'downloadable' }, 'Download erforderlich'],
     [{ status: 'downloading' }, 'wird geladen'],
-    [{ status: 'unavailable', reason: 'not-enabled' }, 'nicht verfügbar (not-enabled)'],
+    [{ status: 'unavailable', reason: 'not-enabled' }, 'nicht verfügbar (nicht aktiviert)'],
   ] as const)('describes the model state %s', async (availability, label) => {
     mockGetReceiptOcrAvailability.mockResolvedValue(availability);
     await renderScreen();

@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Svg, { Circle, Polygon } from 'react-native-svg';
 import { StyleSheet } from 'react-native-unistyles';
@@ -92,58 +94,33 @@ const INITIAL_SETTINGS: InspectorSettings = {
 };
 
 const LANGUAGE_OPTIONS = [
-  { value: 'auto', label: 'Auto / Gerät' },
-  { value: 'de-DE', label: 'Deutsch · de-DE' },
-  { value: 'en-US', label: 'Englisch · en-US' },
-  { value: 'fr-FR', label: 'Französisch · fr-FR' },
-] as const satisfies ReadonlyArray<{ value: InspectorLanguage; label: string }>;
-
+  'auto',
+  'de-DE',
+  'en-US',
+  'fr-FR',
+] as const satisfies readonly InspectorLanguage[];
 const RESIZE_OPTIONS = [
-  { value: 'source', label: 'Quelle behalten' },
-  { value: '1600', label: '1600 px · kleiner' },
-  { value: '2400', label: '2400 px · Standard' },
-  { value: '3200', label: '3200 px · hochskalieren' },
-] as const satisfies ReadonlyArray<{ value: InspectorResize; label: string }>;
-
-const CROP_OPTIONS = [
-  { value: 'none', label: 'Kein Zuschnitt' },
-  { value: 'edges-2', label: 'Ränder 2 % entfernen' },
-  { value: 'edges-5', label: 'Ränder 5 % entfernen' },
-] as const satisfies ReadonlyArray<{ value: InspectorCrop; label: string }>;
-
+  'source',
+  '1600',
+  '2400',
+  '3200',
+] as const satisfies readonly InspectorResize[];
+const CROP_OPTIONS = ['none', 'edges-2', 'edges-5'] as const satisfies readonly InspectorCrop[];
 const QUALITY_OPTIONS = [
-  { value: 'source', label: 'Quelle behalten' },
-  { value: 'low', label: 'JPEG 55 · stark komprimiert' },
-  { value: 'standard', label: 'JPEG 82 · Standard' },
-  { value: 'max', label: 'JPEG 100 · maximale Qualität' },
-] as const satisfies ReadonlyArray<{ value: InspectorQuality; label: string }>;
-
-const COLOR_OPTIONS = [
-  { value: 'color', label: 'Farbe' },
-  { value: 'grayscale', label: 'Graustufen' },
-] as const satisfies ReadonlyArray<{ value: InspectorColorMode; label: string }>;
-
-const CONTRAST_OPTIONS = [
-  { value: 'none', label: 'Normal' },
-  { value: 'low', label: '+20 %' },
-  { value: 'high', label: '+45 %' },
-] as const satisfies ReadonlyArray<{ value: InspectorContrast; label: string }>;
-
-const SHARPEN_OPTIONS = [
-  { value: 'off', label: 'Aus' },
-  { value: 'medium', label: 'Mittel' },
-] as const satisfies ReadonlyArray<{ value: InspectorSharpen; label: string }>;
-
+  'source',
+  'low',
+  'standard',
+  'max',
+] as const satisfies readonly InspectorQuality[];
+const COLOR_OPTIONS = ['color', 'grayscale'] as const satisfies readonly InspectorColorMode[];
+const CONTRAST_OPTIONS = ['none', 'low', 'high'] as const satisfies readonly InspectorContrast[];
+const SHARPEN_OPTIONS = ['off', 'medium'] as const satisfies readonly InspectorSharpen[];
 const BRIGHTNESS_OPTIONS = [
-  { value: 'low', label: '−15 %' },
-  { value: 'none', label: 'Normal' },
-  { value: 'high', label: '+15 %' },
-] as const satisfies ReadonlyArray<{ value: InspectorBrightness; label: string }>;
-
-const THRESHOLD_OPTIONS = [
-  { value: 'off', label: 'Aus' },
-  { value: 'auto', label: 'Auto' },
-] as const satisfies ReadonlyArray<{ value: InspectorThreshold; label: string }>;
+  'low',
+  'none',
+  'high',
+] as const satisfies readonly InspectorBrightness[];
+const THRESHOLD_OPTIONS = ['off', 'auto'] as const satisfies readonly InspectorThreshold[];
 
 type AvailabilityState =
   | { status: 'checking' }
@@ -153,12 +130,12 @@ type AvailabilityState =
 const INITIAL_AVAILABILITY: AvailabilityState = { status: 'checking' };
 
 const CONFIDENCE_LEGEND = [
-  { label: 'hoch', colorKey: 'success' },
-  { label: 'mittel', colorKey: 'warning' },
-  { label: 'niedrig', colorKey: 'danger' },
-  { label: 'unbekannt', colorKey: 'accent' },
+  { key: 'high', colorKey: 'success' },
+  { key: 'medium', colorKey: 'warning' },
+  { key: 'low', colorKey: 'danger' },
+  { key: 'unknown', colorKey: 'accent' },
 ] as const satisfies ReadonlyArray<{
-  label: string;
+  key: 'high' | 'medium' | 'low' | 'unknown';
   colorKey: keyof Pick<Palette, 'accent' | 'danger' | 'success' | 'warning'>;
 }>;
 
@@ -299,8 +276,8 @@ function boundedProgress(progress: number): number {
   return Math.round(Math.min(1, Math.max(0, progress)) * 100);
 }
 
-function formatConfidence(confidence: number | null): string {
-  return confidence === null ? 'unbekannt' : `${Math.round(confidence * 100)} %`;
+function formatConfidence(confidence: number | null, unknownLabel: string): string {
+  return confidence === null ? unknownLabel : `${Math.round(confidence * 100)} %`;
 }
 
 function averageConfidence(lines: readonly ReceiptOcrLine[]): number | null {
@@ -319,39 +296,51 @@ function lineColor(
   return colors.danger;
 }
 
-function availabilityLabel(availability: AvailabilityState): string {
+function availabilityLabel(availability: AvailabilityState, t: TFunction): string {
   switch (availability.status) {
     case 'checking':
-      return 'wird geprüft';
+      return t('settings.developer.ocr.availability.checking');
     case 'available':
-      return 'bereit';
+      return t('settings.developer.ocr.availability.available');
     case 'downloadable':
-      return 'Download erforderlich';
+      return t('settings.developer.ocr.availability.downloadable');
     case 'downloading':
-      return 'wird geladen';
-    case 'unavailable':
-      return `nicht verfügbar (${availability.reason})`;
+      return t('settings.developer.ocr.availability.downloading');
+    case 'unavailable': {
+      const reasonKeys = {
+        platform: 'settings.developer.ocr.availability.reason.platform',
+        'os-version': 'settings.developer.ocr.availability.reason.osVersion',
+        device: 'settings.developer.ocr.availability.reason.device',
+        'not-enabled': 'settings.developer.ocr.availability.reason.notEnabled',
+      } as const;
+      return t('settings.developer.ocr.availability.unavailable', {
+        reason: t(reasonKeys[availability.reason]),
+      });
+    }
     case 'error':
-      return `${availability.code}: ${availability.message}`;
+      return t('settings.developer.ocr.availability.error', {
+        code: availability.code,
+        message: availability.message,
+      });
   }
 }
 
-function phaseLabel(phase: InspectorPhase): string {
+function phaseLabel(phase: InspectorPhase, t: TFunction): string {
   switch (phase) {
     case 'idle':
-      return 'Kein Bild ausgewählt';
+      return t('settings.developer.ocr.phase.idle');
     case 'picking':
-      return 'Bild wird ausgewählt …';
+      return t('settings.developer.ocr.phase.picking');
     case 'preparing':
-      return 'OCR-Modell wird vorbereitet …';
+      return t('settings.developer.ocr.phase.preparing');
     case 'preparing-image':
-      return 'Bildvariante wird erstellt …';
+      return t('settings.developer.ocr.phase.preparingImage');
     case 'recognizing':
-      return 'OCR läuft …';
+      return t('settings.developer.ocr.phase.recognizing');
     case 'ready':
-      return 'Erkennung abgeschlossen';
+      return t('settings.developer.ocr.phase.ready');
     case 'error':
-      return 'Fehler bei der Verarbeitung';
+      return t('settings.developer.ocr.phase.error');
   }
 }
 
@@ -405,6 +394,7 @@ function providerLabel(settings: InspectorSettings): string {
 }
 
 export function OcrInspectorScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const { colors } = useTheme();
   const [image, setImage] = useState<InspectorImage | null>(null);
@@ -718,14 +708,14 @@ export function OcrInspectorScreen() {
 
   return (
     <Screen
-      title="OCR-Pipeline"
-      subtitle="Bild, native Erkennung und Segmentierung prüfen"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.ocr.title')}
+      subtitle={t('settings.developer.ocr.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
       <Card>
         <View style={styles.actionStack}>
           <Button
-            title="Bild für OCR auswählen"
+            title={t('settings.developer.ocr.selectImage')}
             icon="image"
             full
             loading={phase === 'picking'}
@@ -735,7 +725,11 @@ export function OcrInspectorScreen() {
           {image ? (
             <Row gap={8}>
               <Button
-                title={settingsDirty ? 'Mit Einstellungen ausführen' : 'OCR erneut ausführen'}
+                title={t(
+                  settingsDirty
+                    ? 'settings.developer.ocr.runWithSettings'
+                    : 'settings.developer.ocr.runAgain',
+                )}
                 variant="secondary"
                 icon="refresh-cw"
                 style={{ flex: 1 }}
@@ -744,7 +738,7 @@ export function OcrInspectorScreen() {
                 onPress={() => void rerunRecognition()}
               />
               <Button
-                title="Bild entfernen"
+                title={t('settings.developer.ocr.removeImage')}
                 variant="ghost"
                 icon="x"
                 style={{ flex: 1 }}
@@ -755,17 +749,15 @@ export function OcrInspectorScreen() {
           ) : null}
         </View>
         <Txt variant="caption" tone="secondary" style={styles.hint} selectable>
-          Das Bild wird für diesen Lauf normalisiert und nach dem Verlassen des Screens wieder
-          entfernt. OCR-Rohtext wird nicht als Receipt-Daten gespeichert.
+          {t('settings.developer.ocr.imagePrivacyHint')}
         </Txt>
       </Card>
 
       <Card style={styles.settingsCard}>
         <View style={styles.settingsGroup}>
-          <Txt variant="heading">Lauf-Konfiguration</Txt>
+          <Txt variant="heading">{t('settings.developer.ocr.runConfiguration')}</Txt>
           <Txt variant="caption" tone="secondary" selectable>
-            Jede Änderung wirkt nur auf den nächsten Inspector-Lauf. Die Produktionspipeline und das
-            gespeicherte Bild bleiben unverändert.
+            {t('settings.developer.ocr.configurationHint')}
           </Txt>
         </View>
 
@@ -773,73 +765,97 @@ export function OcrInspectorScreen() {
           pointerEvents={isBusy ? 'none' : 'auto'}
           style={isBusy ? { opacity: 0.55 } : undefined}>
           <View style={styles.settingsGroup}>
-            <Txt variant="subheading">Bildvorverarbeitung</Txt>
+            <Txt variant="subheading">{t('settings.developer.ocr.imagePreprocessing')}</Txt>
             <WheelPickerField
-              label="Auflösung"
+              label={t('settings.developer.ocr.resolution')}
               value={settings.resize}
-              options={RESIZE_OPTIONS}
+              options={RESIZE_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.resize.${value}`),
+              }))}
               onChange={(resize) =>
                 setSettings((current) => ({ ...current, resize: resize as InspectorResize }))
               }
             />
             <WheelPickerField
-              label="Zuschnitt"
+              label={t('settings.developer.ocr.crop')}
               value={settings.crop}
-              options={CROP_OPTIONS}
+              options={CROP_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.crop.${value}`),
+              }))}
               onChange={(crop) =>
                 setSettings((current) => ({ ...current, crop: crop as InspectorCrop }))
               }
             />
             <WheelPickerField
-              label="JPEG-Qualität"
+              label={t('settings.developer.ocr.jpegQuality')}
               value={settings.quality}
-              options={QUALITY_OPTIONS}
+              options={QUALITY_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.quality.${value}`),
+              }))}
               onChange={(quality) =>
                 setSettings((current) => ({ ...current, quality: quality as InspectorQuality }))
               }
             />
             <SegmentedControl
-              label="Farbmodus"
+              label={t('settings.developer.ocr.colorMode')}
               selected={settings.colorMode}
-              options={COLOR_OPTIONS}
+              options={COLOR_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.colorMode.${value}`),
+              }))}
               onSelect={(colorMode) => setSettings((current) => ({ ...current, colorMode }))}
               size="compact"
             />
             <SegmentedControl
-              label="Kontrast"
+              label={t('settings.developer.ocr.contrast')}
               selected={settings.contrast}
-              options={CONTRAST_OPTIONS}
+              options={CONTRAST_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.contrast.${value}`),
+              }))}
               onSelect={(contrast) => setSettings((current) => ({ ...current, contrast }))}
               size="compact"
             />
             <SegmentedControl
-              label="Schärfen"
+              label={t('settings.developer.ocr.sharpen')}
               selected={settings.sharpen}
-              options={SHARPEN_OPTIONS}
+              options={SHARPEN_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.sharpen.${value}`),
+              }))}
               onSelect={(sharpen) => setSettings((current) => ({ ...current, sharpen }))}
               size="compact"
             />
             <SegmentedControl
-              label="Helligkeit"
+              label={t('settings.developer.ocr.brightness')}
               selected={settings.brightness}
-              options={BRIGHTNESS_OPTIONS}
+              options={BRIGHTNESS_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.brightness.${value}`),
+              }))}
               onSelect={(brightness) => setSettings((current) => ({ ...current, brightness }))}
               size="compact"
             />
             <SegmentedControl
-              label="Schwarzweiß"
+              label={t('settings.developer.ocr.threshold')}
               selected={settings.threshold}
-              options={THRESHOLD_OPTIONS}
+              options={THRESHOLD_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.threshold.${value}`),
+              }))}
               onSelect={(threshold) => setSettings((current) => ({ ...current, threshold }))}
               size="compact"
             />
           </View>
 
           <View style={styles.settingsGroup}>
-            <Txt variant="subheading">Native OCR</Txt>
+            <Txt variant="subheading">{t('settings.developer.ocr.nativeOcr')}</Txt>
             {isIos ? (
               <SegmentedControl
-                label="OCR-Engine"
+                label={t('settings.developer.ocr.engine')}
                 selected={settings.iosProvider}
                 options={[
                   { value: 'apple-vision', label: 'Apple Vision' },
@@ -860,19 +876,21 @@ export function OcrInspectorScreen() {
             ) : null}
             {isIos && !isGoogleMlKitAvailable() ? (
               <Txt variant="caption" tone="secondary" selectable>
-                Google ML Kit ist nur im iPhone-Build mit FAM_IOS_MLKIT_OCR=1 verfügbar.
+                {t('settings.developer.ocr.mlKitBuildHint')}
               </Txt>
             ) : null}
             {isIos && settings.iosProvider === 'google-mlkit' ? (
               <Txt variant="caption" tone="secondary" selectable>
-                ML Kit liefert keine Werte zur Erkennungsqualität. Texte und Positionen bleiben
-                einsehbar.
+                {t('settings.developer.ocr.mlKitConfidenceHint')}
               </Txt>
             ) : null}
             <WheelPickerField
-              label="OCR-Sprache"
+              label={t('settings.developer.ocr.language')}
               value={settings.language}
-              options={LANGUAGE_OPTIONS}
+              options={LANGUAGE_OPTIONS.map((value) => ({
+                value,
+                label: t(`settings.developer.ocr.options.language.${value}`),
+              }))}
               onChange={(language) =>
                 setSettings((current) => ({
                   ...current,
@@ -881,11 +899,18 @@ export function OcrInspectorScreen() {
               }
             />
             <SegmentedControl
-              label="Erkennungsmodus"
+              label={t('settings.developer.ocr.recognitionMode')}
               selected={settings.recognitionLevel}
               options={[
-                { value: 'accurate', label: 'Genau' },
-                { value: 'fast', label: 'Schnell', disabled: !isIos },
+                {
+                  value: 'accurate',
+                  label: t('settings.developer.ocr.options.recognition.accurate'),
+                },
+                {
+                  value: 'fast',
+                  label: t('settings.developer.ocr.options.recognition.fast'),
+                  disabled: !isIos,
+                },
               ]}
               onSelect={(recognitionLevel) =>
                 setSettings((current) => ({ ...current, recognitionLevel }))
@@ -893,11 +918,19 @@ export function OcrInspectorScreen() {
               size="compact"
             />
             <SegmentedControl
-              label="Sprachkorrektur"
+              label={t('settings.developer.ocr.languageCorrection')}
               selected={settings.usesLanguageCorrection ? 'on' : 'off'}
               options={[
-                { value: 'on', label: 'An', disabled: !isIos },
-                { value: 'off', label: 'Aus', disabled: !isIos },
+                {
+                  value: 'on',
+                  label: t('settings.developer.ocr.options.onOff.on'),
+                  disabled: !isIos,
+                },
+                {
+                  value: 'off',
+                  label: t('settings.developer.ocr.options.onOff.off'),
+                  disabled: !isIos,
+                },
               ]}
               onSelect={(usesLanguageCorrection) =>
                 setSettings((current) => ({
@@ -908,21 +941,19 @@ export function OcrInspectorScreen() {
               size="compact"
             />
             <TextField
-              accessibilityLabel="Eigene OCR-Wörter"
-              label="Eigene OCR-Wörter"
+              accessibilityLabel={t('settings.developer.ocr.customWords')}
+              label={t('settings.developer.ocr.customWords')}
               value={settings.customWords}
               editable={isIos && !isBusy}
               multiline
-              placeholder="Optional, getrennt durch Komma oder neue Zeile"
+              placeholder={t('settings.developer.ocr.customWordsPlaceholder')}
               onChangeText={(customWords) =>
                 setSettings((current) => ({ ...current, customWords }))
               }
               style={styles.customWords}
             />
             <Txt variant="caption" tone="secondary" style={styles.settingsHint} selectable>
-              Fast, Sprachkorrektur und eigene Wörter werden nur von Apple Vision ausgewertet.
-              Google ML Kit nutzt seine Standarderkennung; iOS-Confidence wird als nicht verfügbar
-              angezeigt.
+              {t('settings.developer.ocr.nativeSettingsHint')}
             </Txt>
           </View>
         </View>
@@ -939,7 +970,7 @@ export function OcrInspectorScreen() {
               />
               {geometry ? (
                 <Svg
-                  accessibilityLabel="Erkannter Bonrahmen"
+                  accessibilityLabel={t('settings.developer.ocr.detectedReceiptOutline')}
                   accessible
                   pointerEvents="none"
                   style={styles.geometryOverlay}
@@ -965,7 +996,10 @@ export function OcrInspectorScreen() {
                         key={lineKey(line)}
                         accessible
                         accessibilityRole="text"
-                        accessibilityLabel={`OCR-Segment ${index + 1}: ${line.text}`}
+                        accessibilityLabel={t('settings.developer.ocr.segmentAccessibility', {
+                          index: index + 1,
+                          text: line.text,
+                        })}
                         style={[
                           styles.overlayBox,
                           overlayStyle(line.boundingBox),
@@ -978,7 +1012,10 @@ export function OcrInspectorScreen() {
                           style={[styles.overlayLabel, { backgroundColor: color }]}>
                           {resultUsesMlKit
                             ? index + 1
-                            : `${index + 1} · ${formatConfidence(line.confidence)}`}
+                            : `${index + 1} · ${formatConfidence(
+                                line.confidence,
+                                t('settings.developer.ocr.confidence.unknown'),
+                              )}`}
                         </Txt>
                       </View>
                     );
@@ -990,37 +1027,35 @@ export function OcrInspectorScreen() {
         ) : (
           <View style={styles.previewEmpty}>
             <Txt variant="heading" center>
-              Noch kein Prüfbild
+              {t('settings.developer.ocr.noTestImage')}
             </Txt>
             <Txt variant="body" tone="secondary" center>
-              Wähle einen Bon aus, um Bildgeometrie, erkannte Segmente und den vollständigen OCR-
-              Text zu sehen.
+              {t('settings.developer.ocr.noTestImageHint')}
             </Txt>
           </View>
         )}
         {result || geometry ? (
           <View style={styles.legend}>
             {result && !resultUsesMlKit
-              ? CONFIDENCE_LEGEND.map(({ label, colorKey }) => (
-                  <View key={label} style={styles.legendItem}>
+              ? CONFIDENCE_LEGEND.map(({ key, colorKey }) => (
+                  <View key={key} style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: colors[colorKey] }]} />
                     <Txt variant="caption" tone="secondary">
-                      {label}
+                      {t(`settings.developer.ocr.confidence.${key}`)}
                     </Txt>
                   </View>
                 ))
               : null}
             {resultUsesMlKit ? (
               <Txt variant="caption" tone="secondary" selectable>
-                ML Kit stellt keine Qualitätswerte bereit. Die markierten Bereiche zeigen die
-                erkannten Positionen.
+                {t('settings.developer.ocr.mlKitLegendHint')}
               </Txt>
             ) : null}
             {geometry ? (
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: colors.warning }]} />
                 <Txt variant="caption" tone="secondary">
-                  Bonrahmen · Seitenfallback
+                  {t('settings.developer.ocr.receiptOutlineFallback')}
                 </Txt>
               </View>
             ) : null}
@@ -1029,19 +1064,23 @@ export function OcrInspectorScreen() {
       </Card>
 
       <Card>
-        <Txt variant="heading">Pipeline-Diagnose</Txt>
+        <Txt variant="heading">{t('settings.developer.ocr.pipelineDiagnostics')}</Txt>
         <Zeile
-          label="Status"
-          wert={phaseLabel(phase)}
+          label={t('settings.developer.ocr.status')}
+          wert={phaseLabel(phase, t)}
           tone={phase === 'error' ? 'danger' : phase === 'ready' ? 'accent' : undefined}
         />
         <Zeile
-          label="Ausgeführt mit"
-          wert={result && lastRunSettings ? providerLabel(lastRunSettings) : 'Noch kein Ergebnis'}
+          label={t('settings.developer.ocr.executedWith')}
+          wert={
+            result && lastRunSettings
+              ? providerLabel(lastRunSettings)
+              : t('settings.developer.ocr.noResult')
+          }
         />
         <Zeile
-          label="OCR-Modell"
-          wert={availabilityLabel(selectedAvailability)}
+          label={t('settings.developer.ocr.model')}
+          wert={availabilityLabel(selectedAvailability, t)}
           tone={
             selectedAvailability.status === 'error' || selectedAvailability.status === 'unavailable'
               ? 'danger'
@@ -1051,41 +1090,50 @@ export function OcrInspectorScreen() {
           }
         />
         {modelProgress !== null ? (
-          <Zeile label="Modellfortschritt" wert={`${modelProgress} %`} />
+          <Zeile label={t('settings.developer.ocr.modelProgress')} wert={`${modelProgress} %`} />
         ) : null}
         {runtimeImage ? (
           <>
             <Zeile
-              label="Arbeitsbild"
+              label={t('settings.developer.ocr.workingImage')}
               wert={`${runtimeImage.width || '—'} × ${runtimeImage.height || '—'} px`}
             />
             <Zeile
-              label="Datei"
+              label={t('settings.developer.ocr.file')}
               wert={`${runtimeImage.mimeType}, ${formatBytes(runtimeImage.byteSize)}`}
             />
           </>
         ) : null}
         <Zeile
-          label="Bonrahmen"
+          label={t('settings.developer.ocr.receiptOutline')}
           wert={
             geometry
               ? geometry.topEdge === 'observed'
-                ? 'linke/rechte Seite + Oberkante'
-                : 'Seiten erkannt, Oberkante geschätzt'
-              : 'nicht erkannt'
+                ? t('settings.developer.ocr.outlineObserved')
+                : t('settings.developer.ocr.outlineEstimated')
+              : t('settings.developer.ocr.notDetected')
           }
           tone={geometry ? 'accent' : 'warning'}
         />
         {result ? (
           <>
-            <Zeile label="Erkannte Segmente" wert={`${result.lines.length}`} tone="accent" />
             <Zeile
-              label="Ø Qualitätswert"
+              label={t('settings.developer.ocr.recognizedSegments')}
+              wert={`${result.lines.length}`}
+              tone="accent"
+            />
+            <Zeile
+              label={t('settings.developer.ocr.averageConfidence')}
               wert={
-                resultUsesMlKit && average === null ? 'nicht verfügbar' : formatConfidence(average)
+                resultUsesMlKit && average === null
+                  ? t('settings.developer.ocr.unavailable')
+                  : formatConfidence(average, t('settings.developer.ocr.confidence.unknown'))
               }
             />
-            <Zeile label="OCR-Laufzeit" wert={elapsedMs === null ? '—' : `${elapsedMs} ms`} />
+            <Zeile
+              label={t('settings.developer.ocr.runtime')}
+              wert={elapsedMs === null ? '—' : `${elapsedMs} ms`}
+            />
           </>
         ) : null}
         {error ? (
@@ -1095,7 +1143,7 @@ export function OcrInspectorScreen() {
         ) : null}
         {settings.iosProvider !== 'google-mlkit' ? (
           <Button
-            title="Modellstatus aktualisieren"
+            title={t('settings.developer.ocr.refreshModelStatus')}
             variant="secondary"
             icon="refresh-cw"
             loading={availability.status === 'checking'}
@@ -1106,7 +1154,7 @@ export function OcrInspectorScreen() {
       </Card>
 
       <Card style={styles.outputCard}>
-        <Txt variant="heading">Gesamter erkannter Text</Txt>
+        <Txt variant="heading">{t('settings.developer.ocr.fullRecognizedText')}</Txt>
         <OcrInspectorOutputActions
           result={result}
           text={recognizedText}
@@ -1115,21 +1163,21 @@ export function OcrInspectorScreen() {
           geometry={geometry}
         />
         <Txt variant="caption" tone="secondary">
-          Das JSON enthält den vollständigen Bontext und die erkannten Positionen.
+          {t('settings.developer.ocr.jsonDescription')}
         </Txt>
         <TextField
-          accessibilityLabel="Gesamter erkannter Text"
+          accessibilityLabel={t('settings.developer.ocr.fullRecognizedText')}
           value={recognizedText}
           editable={false}
           multiline
-          placeholder="Nach der Erkennung erscheint hier jede OCR-Zeile in ihrer Reihenfolge."
+          placeholder={t('settings.developer.ocr.textPlaceholder')}
           style={styles.output}
         />
       </Card>
 
       {result ? (
         <Card>
-          <Txt variant="heading">Erkannte Segmente</Txt>
+          <Txt variant="heading">{t('settings.developer.ocr.recognizedSegments')}</Txt>
           <View style={styles.segmentList}>
             {result.lines.map((line, index) => {
               const color = lineColor(line.confidence, colors);
@@ -1144,13 +1192,17 @@ export function OcrInspectorScreen() {
                     </Txt>
                     <View style={styles.segmentMeta}>
                       <Txt variant="caption" color={color}>
-                        Qualitätswert:{' '}
+                        {t('settings.developer.ocr.confidenceLabel')}:{' '}
                         {resultUsesMlKit && line.confidence === null
-                          ? 'nicht verfügbar'
-                          : formatConfidence(line.confidence)}
+                          ? t('settings.developer.ocr.unavailable')
+                          : formatConfidence(
+                              line.confidence,
+                              t('settings.developer.ocr.confidence.unknown'),
+                            )}
                       </Txt>
                       <Txt variant="caption" tone="secondary">
-                        Box: {Math.round(line.boundingBox.x * 100)} %,{' '}
+                        {t('settings.developer.ocr.boundingBox')}:{' '}
+                        {Math.round(line.boundingBox.x * 100)} %,{' '}
                         {Math.round(line.boundingBox.y * 100)} %
                       </Txt>
                     </View>
@@ -1164,7 +1216,7 @@ export function OcrInspectorScreen() {
 
       {result ? (
         <Card style={styles.manualLabels}>
-          <Txt variant="heading">Labels manuell kombinieren</Txt>
+          <Txt variant="heading">{t('settings.developer.ocr.manualLabelsTitle')}</Txt>
           <ManualLabelAssignment
             lines={result.lines}
             selection={manualLabels}
