@@ -64,13 +64,6 @@ export type ComponentCategory = 'surfaces' | 'controls' | 'feedback';
 
 type ShowcaseSegment = 'all' | 'soon';
 
-const SHOWCASE_SEGMENT_OPTIONS: { label: string; value: ShowcaseSegment }[] = [
-  { label: 'Alle', value: 'all' },
-  { label: 'Bald fällig', value: 'soon' },
-];
-
-const SHOWCASE_SEGMENT_VALUES = SHOWCASE_SEGMENT_OPTIONS.map(({ label }) => label);
-
 const NATIVE_DESTRUCTIVE_ROLE = 'destructive';
 const NATIVE_CANCEL_ROLE = 'cancel';
 
@@ -496,60 +489,107 @@ function ToneCard({
 }
 
 function ControlShowcase() {
+  const { t } = useTranslation();
   const [selectedPill, setSelectedPill] = useState(false);
   const [segment, setSegment] = useState<ShowcaseSegment>('all');
   const [quantity, setQuantity] = useState(2);
   const [tappedRow, setTappedRow] = useState<string | null>(null);
   const { colors } = useTheme();
-  const selectedSegmentIndex = SHOWCASE_SEGMENT_OPTIONS.findIndex(
-    (option) => option.value === segment,
-  );
+  const segmentOptions: { label: string; value: ShowcaseSegment }[] = [
+    { label: t('settings.developer.designSystem.components.controls.all'), value: 'all' },
+    {
+      label: t('settings.developer.designSystem.components.controls.expiringSoon'),
+      value: 'soon',
+    },
+  ];
+  const segmentValues = segmentOptions.map(({ label }) => label);
+  const selectedSegmentIndex = segmentOptions.findIndex((option) => option.value === segment);
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Buttons, Felder und Auswahl"
-        contract="Produkt-Screens verwenden die Feature-facing Komponenten. Varianten drücken Bedeutung aus; Größen und 3D-Tiefe werden nicht pro Screen nachgebaut."
-        source="components/ui und ui.tsx"
+        title={t('settings.developer.designSystem.components.controls.title')}
+        contract={t('settings.developer.designSystem.components.controls.contract')}
+        source={t('settings.developer.designSystem.components.controls.source')}
       />
-      <Subsection title="Buttonvarianten">
+      <Subsection title={t('settings.developer.designSystem.components.controls.buttonVariants')}>
         <View style={styles.stack}>
-          <Button title="Primäre Aktion" onPress={() => undefined} />
-          <Button title="Sekundäre Aktion" variant="secondary" onPress={() => undefined} />
-          <Button title="Gefährliche Aktion" variant="danger" onPress={() => undefined} />
-          <Button title="Ghost-Aktion" variant="ghost" onPress={() => undefined} />
           <Button
-            title="Akzentbereich"
+            title={t('settings.developer.designSystem.components.controls.primaryAction')}
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.secondaryAction')}
+            variant="secondary"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.dangerAction')}
+            variant="danger"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.ghostAction')}
+            variant="ghost"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.accentArea')}
             variant="accent"
             accentKey="nourish"
             onPress={() => undefined}
           />
-          <Button title="Als Link" variant="link" onPress={() => undefined} />
-          <Button title="Großer Button" size="lg" onPress={() => undefined} />
           <Button
-            title="Kompakter Button"
+            title={t('settings.developer.designSystem.components.controls.asLink')}
+            variant="link"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.largeButton')}
+            size="lg"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.compactButton')}
             size="sm"
             variant="secondary"
             onPress={() => undefined}
           />
-          <Button title="Wird geladen" loading onPress={() => undefined} />
-          <Button title="Deaktiviert" disabled onPress={() => undefined} />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.loading')}
+            loading
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.disabled')}
+            disabled
+            onPress={() => undefined}
+          />
         </View>
       </Subsection>
-      <Subsection title="Native Pressed-Style-Funktion prüfen">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.pressedStyleTitle')}>
         <PressableCallbackProbe />
         <CodeSample>
-          {'style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}'}
+          {t('settings.developer.designSystem.components.controls.pressedStyleCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Kompakte Aktionen">
+      <Subsection title={t('settings.developer.designSystem.components.controls.compactActions')}>
         <View style={styles.stack}>
-          <CompactActionButton label="Sortierung" expanded={false} onPress={() => undefined} />
+          <CompactActionButton
+            label={t('settings.developer.designSystem.components.controls.sort')}
+            expanded={false}
+            onPress={() => undefined}
+          />
           <View style={styles.iconActions}>
-            <HeaderIconButton label="Filter öffnen" onPress={() => undefined}>
+            <HeaderIconButton
+              label={t('settings.developer.designSystem.components.controls.openFilter')}
+              onPress={() => undefined}>
               <Txt variant="body">⌕</Txt>
             </HeaderIconButton>
-            <FloatingActionButton label="Eintrag hinzufügen" onPress={() => undefined}>
+            <FloatingActionButton
+              label={t('settings.developer.designSystem.components.controls.addEntry')}
+              onPress={() => undefined}>
               <Txt variant="subheading" tone="onAccent">
                 +
               </Txt>
@@ -557,65 +597,105 @@ function ControlShowcase() {
           </View>
         </View>
       </Subsection>
-      <Subsection title="Foundation-Aktionen für gemeinsame Komponenten">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.foundationActions')}>
         <View style={styles.stack}>
-          <SectionHeading title="Abschnitt" action="Alle zeigen" onAction={() => undefined} />
-          <PrimitiveButton title="Foundation Button" icon="check" full onPress={() => undefined} />
+          <SectionHeading
+            title={t('settings.developer.designSystem.components.controls.section')}
+            action={t('settings.developer.designSystem.components.controls.showAll')}
+            onAction={() => undefined}
+          />
+          <PrimitiveButton
+            title={t('settings.developer.designSystem.components.controls.foundationButton')}
+            icon="check"
+            full
+            onPress={() => undefined}
+          />
           <Row>
-            <IconButton icon="heart" accessibilityLabel="Favorit" onPress={() => undefined} />
+            <IconButton
+              icon="heart"
+              accessibilityLabel={t('settings.developer.designSystem.components.controls.favorite')}
+              onPress={() => undefined}
+            />
             <Press
               accessibilityRole="button"
-              accessibilityLabel="Press-Primitiv"
+              accessibilityLabel={t(
+                'settings.developer.designSystem.components.controls.pressPrimitive',
+              )}
               onPress={() => undefined}
               style={[styles.pressPrimitive, { backgroundColor: colors.backgroundSoft }]}>
-              <Txt weight="700">Press</Txt>
+              <Txt weight="700">
+                {t('settings.developer.designSystem.components.controls.press')}
+              </Txt>
             </Press>
           </Row>
         </View>
       </Subsection>
-      <Subsection title="Eingabe und Auswahl">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.inputAndSelection')}>
         <View style={styles.stack}>
-          <TextField label="Produktname" placeholder="Zum Beispiel Hafermilch" />
+          <TextField
+            label={t('settings.developer.designSystem.components.controls.productName')}
+            placeholder={t(
+              'settings.developer.designSystem.components.controls.productPlaceholder',
+            )}
+          />
           <View style={styles.wrap}>
             <Pill
-              label="Alle"
+              label={t('settings.developer.designSystem.components.controls.all')}
               selected={selectedPill}
               onPress={() => setSelectedPill((value) => !value)}
             />
-            <Badge label="Vorrat" tone="pantry" icon="archive" />
-            <Badge label="Warnung" tone="nourish" icon="alert-circle" solid />
+            <Badge
+              label={t('settings.developer.designSystem.components.controls.pantry')}
+              tone="pantry"
+              icon="archive"
+            />
+            <Badge
+              label={t('settings.developer.designSystem.components.controls.warning')}
+              tone="nourish"
+              icon="alert-circle"
+              solid
+            />
           </View>
           <QuantityStepper value={quantity} onChange={setQuantity} min={0} max={20} />
         </View>
       </Subsection>
-      <Subsection title="Native iOS-DatePicker">
+      <Subsection title={t('settings.developer.designSystem.components.controls.nativeDatePicker')}>
         <View style={styles.stack}>
-          <Txt variant="label">SwiftUI: kontrollierte Datumsauswahl</Txt>
+          <Txt variant="label">
+            {t('settings.developer.designSystem.components.controls.controlledDateSelection')}
+          </Txt>
           <NativeDatePickerExample />
         </View>
         <CodeSample>
-          {"DatePicker: selection + onDateChange + datePickerStyle('compact')"}
+          {t('settings.developer.designSystem.components.controls.datePickerCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="SegmentedControl-Varianten">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.segmentedControlVariants')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Fam UI: constants/ui.tsx (kanonisch)</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.famSegmentedControl')}
+            </Txt>
             <FamSegmentedControl
-              label="Ansicht"
-              options={SHOWCASE_SEGMENT_OPTIONS}
+              label={t('settings.developer.designSystem.components.controls.view')}
+              options={segmentOptions}
               selected={segment}
               onSelect={setSegment}
               selectionRole="tab"
             />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Expo UI: @expo/ui/community/segmented-control</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.expoSegmentedControl')}
+            </Txt>
             <ExpoSegmentedControl
-              values={SHOWCASE_SEGMENT_VALUES}
+              values={segmentValues}
               selectedIndex={selectedSegmentIndex}
               onChange={(event) => {
-                const next = SHOWCASE_SEGMENT_OPTIONS[event.nativeEvent.selectedSegmentIndex];
+                const next = segmentOptions[event.nativeEvent.selectedSegmentIndex];
                 if (next) setSegment(next.value);
               }}
               style={styles.expoSegmentedControl}
@@ -890,13 +970,15 @@ function NativeActionSheetExample() {
 
 function NativeDatePickerExample() {
   const { colors } = useTheme();
+  const { t, i18n } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(() => new Date(2026, 8, 15, 12));
+  const formattedDate = new Intl.DateTimeFormat(i18n.language).format(selectedDate);
 
   return (
     <View style={styles.nativeDatePickerExample}>
       <SwiftUIHost style={styles.datePickerHost} seedColor={colors.accent}>
         <SwiftUIDatePicker
-          title="Datum"
+          title={t('settings.developer.designSystem.components.controls.datePickerTitle')}
           selection={selectedDate}
           displayedComponents={['date']}
           onDateChange={setSelectedDate}
@@ -904,7 +986,9 @@ function NativeDatePickerExample() {
         />
       </SwiftUIHost>
       <Txt variant="caption" tone="secondary">
-        Auswahl: {selectedDate.toLocaleDateString('de-DE')}
+        {t('settings.developer.designSystem.components.controls.selectedDate', {
+          date: formattedDate,
+        })}
       </Txt>
     </View>
   );

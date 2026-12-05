@@ -80,15 +80,21 @@ jest.mock('@expo/ui/swift-ui', () => {
       { accessibilityRole: 'button', accessibilityLabel: label, onPress },
       React.createElement(Text, null, label),
     );
-  const DatePicker = ({ onDateChange }: { onDateChange: (date: Date) => void }) =>
+  const DatePicker = ({
+    title,
+    onDateChange,
+  }: {
+    title: string;
+    onDateChange: (date: Date) => void;
+  }) =>
     React.createElement(
       Pressable,
       {
         accessibilityRole: 'button',
-        accessibilityLabel: 'Datum ändern',
+        accessibilityLabel: title,
         onPress: () => onDateChange(new Date(2026, 9, 11, 12)),
       },
-      React.createElement(Text, null, 'Datum ändern'),
+      React.createElement(Text, null, title),
     );
   const ConfirmationDialog = Object.assign(Wrapper, {
     Trigger: Wrapper,
@@ -490,6 +496,26 @@ it('localizes the surfaces category', async () => {
   }
 });
 
+it('localizes the basic controls category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="controls" />);
+
+    expect(screen.getByText('Buttons, fields, and selection')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Primary action' })).toBeOnTheScreen();
+    expect(screen.getAllByText('Expiring soon')).not.toHaveLength(0);
+    expect(screen.getByText('SwiftUI: controlled date selection')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Select date' })).toBeOnTheScreen();
+    expect(screen.getByText(/^Selected:/)).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
 it('exercises controls, selection state, modal and sheet closures, and native choices', async () => {
   const user = userEvent.setup();
   await render(<ComponentsShowcase category="controls" />);
@@ -533,7 +559,7 @@ it('exercises controls, selection state, modal and sheet closures, and native ch
   await user.press(getButton('Berechtigungen', 1));
   expect(screen.getByText('Zuletzt angetippt: Berechtigungen (Expo UI)')).toBeOnTheScreen();
 
-  await user.press(screen.getByRole('button', { name: 'Datum ändern' }));
+  await user.press(screen.getByRole('button', { name: 'Datum auswählen' }));
   expect(screen.getByText('Auswahl: 11.10.2026')).toBeOnTheScreen();
 
   await user.press(screen.getByRole('button', { name: 'Modal öffnen' }));
