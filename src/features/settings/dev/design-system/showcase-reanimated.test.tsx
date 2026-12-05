@@ -1,6 +1,7 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
+import { i18n } from '@/i18n';
 import { ReanimatedShowcase } from './showcase-reanimated';
 
 jest.mock('react-native-reanimated', () => {
@@ -182,4 +183,22 @@ it('keeps motion at its resting value when reduced motion is enabled', async () 
   expect(
     screen.getByText('Reduced Motion ist aktiv: zeitbasierte Übergänge werden verkürzt.'),
   ).toBeOnTheScreen();
+});
+
+it('localizes motion controls and the gesture demo', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ReanimatedShowcase />);
+
+    expect(screen.getByText('Reanimated and worklets')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Start animation' })).toBeOnTheScreen();
+    expect(screen.getByText('Gestures and UI thread')).toBeOnTheScreen();
+    expect(screen.getByText('No drop processed yet')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
 });

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -14,26 +15,22 @@ import Animated, {
 import { StyleSheet } from 'react-native-unistyles';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { FilterChipBar, type FilterChipOption } from '@/components/ui/filter-chip-bar';
+import { FilterChipBar } from '@/components/ui/filter-chip-bar';
 import { Button, Surface, Txt } from '@/constants/ui';
 import { CodeSample, ContractIntro, ExamplePair, Subsection } from './showcase-shared';
 
 export type ReanimatedCategory = 'reanimated';
 type MotionMode = 'spring' | 'timing' | 'sequence';
 
-const MOTION_MODES = [
-  { value: 'spring', label: 'Spring' },
-  { value: 'timing', label: 'Timing' },
-  { value: 'sequence', label: 'Sequence' },
-] as const satisfies readonly FilterChipOption<MotionMode>[];
+const MOTION_MODES = ['spring', 'timing', 'sequence'] as const satisfies readonly MotionMode[];
 
 const FUNCTION_REFERENCE = [
-  ['useSharedValue', 'UI-Thread-Werte ohne React-Render.'],
-  ['useAnimatedStyle', 'Verbindet Shared Values mit dynamischen View-Styles.'],
-  ['useDerivedValue', 'Leitet UI-Thread-Werte ohne JS-State ab.'],
-  ['withSpring / withTiming', 'Physikalische oder zeitgesteuerte Übergänge.'],
-  ['Gesture.Pan', 'Direkte Werte für Drag-, Swipe- und Reorder-Interaktionen.'],
-  ['scheduleOnRN', 'Plant fachliche Ergebnisse zurück auf den RN-Thread.'],
+  ['useSharedValue', 'sharedValue'],
+  ['useAnimatedStyle', 'animatedStyle'],
+  ['useDerivedValue', 'derivedValue'],
+  ['withSpring / withTiming', 'springAndTiming'],
+  ['Gesture.Pan', 'panGesture'],
+  ['scheduleOnRN', 'scheduleOnRn'],
 ] as const;
 
 const styles = StyleSheet.create((theme) => ({
@@ -130,6 +127,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 function MotionBasicsDemo() {
+  const { t } = useTranslation();
   const scale = useSharedValue(1);
   const [runs, setRuns] = useState(0);
   const [mode, setMode] = useState<MotionMode>('spring');
@@ -173,14 +171,17 @@ function MotionBasicsDemo() {
   };
 
   return (
-    <Subsection title="Motion Basics">
+    <Subsection title={t('settings.developer.designSystem.reanimated.basics')}>
       <Txt variant="body" tone="secondary">
-        One-shot-Feedback bleibt auf dem UI-Thread und reagiert direkt auf eine Nutzeraktion.
+        {t('settings.developer.designSystem.reanimated.basicsHint')}
       </Txt>
       <Surface style={styles.panel}>
         <FilterChipBar
-          label="Motion-Modus"
-          options={MOTION_MODES}
+          label={t('settings.developer.designSystem.reanimated.modeLabel')}
+          options={MOTION_MODES.map((value) => ({
+            value,
+            label: t(`settings.developer.designSystem.reanimated.modes.${value}`),
+          }))}
           selected={mode}
           onSelect={setMode}
         />
@@ -190,18 +191,23 @@ function MotionBasicsDemo() {
               fam
             </Txt>
             <Txt variant="caption" tone="onAccent">
-              transient feedback
+              {t('settings.developer.designSystem.reanimated.transientFeedback')}
             </Txt>
           </Animated.View>
         </View>
-        <Button title="Animation starten" onPress={startAnimation} />
+        <Button
+          title={t('settings.developer.designSystem.reanimated.startAnimation')}
+          onPress={startAnimation}
+        />
         <Txt variant="caption" tone="secondary">
-          Ausgeführt: {runs}
+          {t('settings.developer.designSystem.reanimated.runs', { count: runs })}
         </Txt>
         <Txt variant="caption" tone="secondary">
           {reducedMotion
-            ? 'Reduced Motion ist aktiv: zeitbasierte Übergänge werden verkürzt.'
-            : `Aktiver Modus: ${mode}`}
+            ? t('settings.developer.designSystem.reanimated.reducedMotionHint')
+            : t('settings.developer.designSystem.reanimated.activeMode', {
+                mode,
+              })}
         </Txt>
       </Surface>
       <CodeSample>
@@ -214,12 +220,13 @@ Sequence: 0.8 → 1.2 → 0.9 → 1`}
 }
 
 function GestureDemo() {
+  const { t } = useTranslation();
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
-  const [status, setStatus] = useState('Noch kein Drop verarbeitet');
+  const [dropProcessed, setDropProcessed] = useState(false);
 
   const reportDrop = useCallback(() => {
-    setStatus('UI-Thread → RN: Drop verarbeitet');
+    setDropProcessed(true);
   }, []);
 
   const gesture = Gesture.Pan()
@@ -240,10 +247,9 @@ function GestureDemo() {
   }));
 
   return (
-    <Subsection title="Gestures & UI Thread">
+    <Subsection title={t('settings.developer.designSystem.reanimated.gestures')}>
       <Txt variant="body" tone="secondary">
-        Gestenwerte werden auf dem UI-Thread verarbeitet. Nur das fachliche Ergebnis wechselt zurück
-        zu React Native.
+        {t('settings.developer.designSystem.reanimated.gesturesHint')}
       </Txt>
       <Surface style={styles.panel}>
         <View style={styles.gestureStage}>
@@ -251,16 +257,20 @@ function GestureDemo() {
             <Animated.View
               accessible
               accessibilityRole="button"
-              accessibilityLabel="Reanimated Drag-Demo"
+              accessibilityLabel={t('settings.developer.designSystem.reanimated.dragAccessibility')}
               style={[styles.gestureTile, animatedStyle]}>
               <Txt variant="label" tone="onAccent">
-                Ziehen
+                {t('settings.developer.designSystem.reanimated.drag')}
               </Txt>
             </Animated.View>
           </GestureDetector>
         </View>
         <Txt variant="caption" tone="secondary">
-          {status}
+          {t(
+            dropProcessed
+              ? 'settings.developer.designSystem.reanimated.dropProcessed'
+              : 'settings.developer.designSystem.reanimated.dropPending',
+          )}
         </Txt>
       </Surface>
       <CodeSample>
@@ -275,6 +285,7 @@ function GestureDemo() {
 }
 
 function DerivedValuesDemo() {
+  const { t } = useTranslation();
   const progress = useSharedValue(0);
   const derivedScale = useDerivedValue(() => interpolate(progress.value, [0, 1], [0.82, 1]));
   const [step, setStep] = useState(0);
@@ -294,10 +305,9 @@ function DerivedValuesDemo() {
   };
 
   return (
-    <Subsection title="Derived Values">
+    <Subsection title={t('settings.developer.designSystem.reanimated.derivedValues')}>
       <Txt variant="body" tone="secondary">
-        Ein Fortschrittswert steuert mehrere UI-Eigenschaften. Die Ableitung bleibt auf dem
-        UI-Thread und erzeugt keinen React-Render pro Frame.
+        {t('settings.developer.designSystem.reanimated.derivedValuesHint')}
       </Txt>
       <Surface style={styles.panel}>
         <View style={styles.motionStage}>
@@ -305,10 +315,17 @@ function DerivedValuesDemo() {
             <Animated.View style={[styles.derivedFill, fillStyle]} />
           </View>
           <Animated.View style={[styles.composedTile, tileStyle]}>
-            <Txt variant="label">{[0, 33, 66, 100][step]}% synchronisiert</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.reanimated.progress', {
+                percent: [0, 33, 66, 100][step],
+              })}
+            </Txt>
           </Animated.View>
         </View>
-        <Button title="Fortschritt weiterführen" onPress={advanceProgress} />
+        <Button
+          title={t('settings.developer.designSystem.reanimated.advanceProgress')}
+          onPress={advanceProgress}
+        />
       </Surface>
       <CodeSample>
         {`const progress = useSharedValue(0)
@@ -321,6 +338,7 @@ const scale = useDerivedValue(() =>
 }
 
 function UnistylesCompositionDemo() {
+  const { t } = useTranslation();
   const translateY = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -335,30 +353,34 @@ function UnistylesCompositionDemo() {
   };
 
   return (
-    <Subsection title="Unistyles + Reanimated">
+    <Subsection title={t('settings.developer.designSystem.reanimated.composition')}>
       <Txt variant="body" tone="secondary">
-        Statische, theme-abhängige Styles und dynamische Animated Styles werden als Array
-        kombiniert.
+        {t('settings.developer.designSystem.reanimated.compositionHint')}
       </Txt>
       <ExamplePair
         correct={
           <View style={styles.panel}>
             <Animated.View style={[styles.composedTile, animatedStyle]}>
-              <Txt variant="label">STATISCH + DYNAMISCH</Txt>
+              <Txt variant="label">
+                {t('settings.developer.designSystem.reanimated.staticAndDynamic')}
+              </Txt>
               <Txt variant="caption" tone="secondary">
-                Das Theme bleibt in Unistyles.
+                {t('settings.developer.designSystem.reanimated.themeStaysInUnistyles')}
               </Txt>
             </Animated.View>
-            <Button title="Kombination animieren" onPress={animateComposition} />
+            <Button
+              title={t('settings.developer.designSystem.reanimated.animateComposition')}
+              onPress={animateComposition}
+            />
           </View>
         }
         incorrect={
           <View style={styles.incorrectTile}>
             <Txt variant="label" tone="danger">
-              Spread nicht verwenden
+              {t('settings.developer.designSystem.reanimated.noSpread')}
             </Txt>
             <Txt variant="caption" tone="secondary">
-              Animated Styles können dadurch ihre Laufzeitwerte verlieren.
+              {t('settings.developer.designSystem.reanimated.spreadWarning')}
             </Txt>
           </View>
         }
@@ -370,11 +392,17 @@ function UnistylesCompositionDemo() {
 }
 
 function FunctionReference() {
+  const { t } = useTranslation();
+
   return (
-    <Subsection title="Reanimated-Werkzeugkasten">
+    <Subsection title={t('settings.developer.designSystem.reanimated.toolkit')}>
       <View style={styles.panel}>
-        {FUNCTION_REFERENCE.map((item) => (
-          <CapabilityRow key={item[0]} title={item[0]} detail={item[1]} />
+        {FUNCTION_REFERENCE.map(([title, detailKey]) => (
+          <CapabilityRow
+            key={title}
+            title={title}
+            detail={t(`settings.developer.designSystem.reanimated.functionReference.${detailKey}`)}
+          />
         ))}
       </View>
     </Subsection>
@@ -396,39 +424,40 @@ function CapabilityRow({ detail, title }: { detail: string; title: string }) {
 }
 
 export function ReanimatedShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Reanimated und Worklets"
-        contract="Animationen und Gesten bleiben transient. Berechnungen laufen auf dem UI-Thread, während fachliche Zustandsänderungen gezielt zurück nach React Native geplant werden."
-        source="react-native-reanimated 4 · react-native-worklets"
+        title={t('settings.developer.designSystem.reanimated.title')}
+        contract={t('settings.developer.designSystem.reanimated.contract')}
+        source={t('settings.developer.designSystem.reanimated.source')}
       />
       <MotionBasicsDemo />
       <GestureDemo />
       <DerivedValuesDemo />
       <UnistylesCompositionDemo />
       <FunctionReference />
-      <Subsection title="Einsatzpunkte in Haushaltsapp">
+      <Subsection title={t('settings.developer.designSystem.reanimated.productUseCases')}>
         <Txt variant="body" tone="secondary">
-          Diese Muster passen zu Interaktionen, die bereits in unserem Produkt vorkommen oder
-          sinnvoll erweitert werden können.
+          {t('settings.developer.designSystem.reanimated.productUseCasesHint')}
         </Txt>
         <View style={styles.panel}>
           <CapabilityRow
-            title="Press-Feedback"
-            detail="Buttons, FAB und Icons geben unmittelbares Feedback über Spring- und Timing-Animationen."
+            title={t('settings.developer.designSystem.reanimated.pressFeedback')}
+            detail={t('settings.developer.designSystem.reanimated.pressFeedbackHint')}
           />
           <CapabilityRow
-            title="Drag & Drop"
-            detail="Die Wochenplanung verarbeitet Drag-Bewegungen auf dem UI-Thread und meldet nur den Drop an React Native."
+            title={t('settings.developer.designSystem.reanimated.dragAndDrop')}
+            detail={t('settings.developer.designSystem.reanimated.dragAndDropHint')}
           />
           <CapabilityRow
-            title="Swipe-Aktionen"
-            detail="Inventarzeilen können Aktionen wie Erledigen oder Löschen mit einer kontrollierten Geste offenlegen."
+            title={t('settings.developer.designSystem.reanimated.swipeActions')}
+            detail={t('settings.developer.designSystem.reanimated.swipeActionsHint')}
           />
           <CapabilityRow
-            title="Fokussierte Übergänge"
-            detail="Drawer-, Jiggle- und Celebration-Interaktionen bleiben ereignisgetrieben und werden nicht dauerhaft neu gezeichnet."
+            title={t('settings.developer.designSystem.reanimated.focusedTransitions')}
+            detail={t('settings.developer.designSystem.reanimated.focusedTransitionsHint')}
           />
         </View>
       </Subsection>
