@@ -155,7 +155,7 @@ it.each(variants)('%s demo redirects and supports its layout controls', async (_
 
   await user.press(screen.getByRole('button', { name: 'Mit Screen' }));
   expect(screen.getByText('Drax-Demo')).toBeOnTheScreen();
-  await user.press(screen.getByRole('button', { name: 'Reset' }));
+  await user.press(screen.getByRole('button', { name: 'Zurücksetzen' }));
   await user.press(screen.getByRole('button', { name: 'Ohne Screen' }));
   expect(screen.getByText('Drax-Demo: Basis')).toBeOnTheScreen();
 });

@@ -145,7 +145,7 @@ it('returns to idle and displays an error when microphone permission is denied',
   expect(
     screen.getByText('{"error":"not-allowed","message":"Permissions not granted"}'),
   ).toBeOnTheScreen();
-  expect(screen.getByText('idle')).toBeOnTheScreen();
+  expect(screen.getByText('Bereit')).toBeOnTheScreen();
   expect(ExpoSpeechRecognitionModule.start).not.toHaveBeenCalled();
 });
 
@@ -182,7 +182,7 @@ it('starts with the reference options, accumulates interim and final results, an
   expect(ExpoSpeechRecognitionModule.requestSpeechRecognizerPermissionsAsync).toHaveBeenCalled();
 
   await emit('start');
-  expect(screen.getByText('recognizing')).toBeOnTheScreen();
+  expect(screen.getByText('Erkennt Sprache')).toBeOnTheScreen();
   await emit('result', { isFinal: false, results: [{ transcript: 'Guten' }] });
   expect(screen.getByText('Guten')).toBeOnTheScreen();
   await emit('result', { isFinal: true, results: [{ transcript: 'Tag' }] });
@@ -195,7 +195,7 @@ it('starts with the reference options, accumulates interim and final results, an
   expect(ExpoSpeechRecognitionModule.stop).toHaveBeenCalledTimes(1);
   expect(ExpoSpeechRecognitionModule.abort).toHaveBeenCalledTimes(1);
   await emit('end');
-  expect(screen.getByText('idle')).toBeOnTheScreen();
+  expect(screen.getByText('Bereit')).toBeOnTheScreen();
 });
 
 it('does not request iOS speech permission on Android', async () => {
@@ -226,7 +226,7 @@ it('logs auxiliary events and displays recognizer errors with and without codes'
   expect(
     screen.getByText('{"error":"network-timeout","message":"Timed out","code":1}'),
   ).toBeOnTheScreen();
-  expect(screen.getByText('idle')).toBeOnTheScreen();
+  expect(screen.getByText('Bereit')).toBeOnTheScreen();
 
   await emit('error', { error: 'too-many-requests', message: 'Slow down', code: 10 });
   expect(
