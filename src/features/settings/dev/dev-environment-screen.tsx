@@ -1,6 +1,7 @@
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Redirect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -24,6 +25,7 @@ import {
 import { Zeile } from './dev-screen-shared';
 
 export function DevEnvironmentScreen() {
+  const { t, i18n } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const { session } = useSession();
   const { activeHousehold } = useActiveHousehold();
@@ -31,7 +33,7 @@ export function DevEnvironmentScreen() {
   const adsEnabled = useAdsEnabled();
 
   const supabaseTarget = classifySupabaseTarget(env.supabaseUrl);
-  const tokenExpiry = formatTokenExpiry(session?.expires_at, Date.now());
+  const tokenExpiry = formatTokenExpiry(session?.expires_at, Date.now(), i18n.language);
   const posthogError = getPostHogInitializationError();
   const aptabaseError = getAptabaseInitializationError();
 
@@ -41,43 +43,87 @@ export function DevEnvironmentScreen() {
 
   return (
     <Screen
-      title="Umgebung & Zugang"
-      subtitle="Build, Dienste, Session und Haushalt"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.environment.title')}
+      subtitle={t('settings.developer.environment.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Umgebung">
-        <Zeile label="Supabase" wert={supabaseTarget.label} tone={supabaseTarget.tone} />
-        <Zeile label="URL" wert={env.supabaseUrl} />
-        <Zeile label="Schlüssel" wert={maskSecret(env.supabasePublishableKey)} />
-        <Zeile label="Build" wert={__DEV__ ? 'Development' : 'Production'} />
+      <ContentCard title={t('settings.developer.environment.sectionTitle')}>
         <Zeile
-          label="App-Version"
-          wert={`${Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '—'} (Build ${Application.nativeBuildVersion ?? '—'}, ${Platform.OS} ${Platform.Version})`}
+          label={t('settings.developer.environment.supabase')}
+          wert={t(`settings.developer.environment.target.${supabaseTarget.labelKey}`)}
+          tone={supabaseTarget.tone}
         />
-        <Zeile label="Onboarding erzwungen" wert={env.forceOnboarding ? 'ja' : 'nein'} />
+        <Zeile label={t('settings.developer.environment.url')} wert={env.supabaseUrl} />
         <Zeile
-          label="Plus"
-          wert={hasPlus ? (isForced ? 'aktiv (erzwungen)' : 'aktiv') : 'inaktiv'}
+          label={t('settings.developer.environment.key')}
+          wert={maskSecret(env.supabasePublishableKey)}
+        />
+        <Zeile
+          label={t('settings.developer.environment.build')}
+          wert={t(
+            __DEV__
+              ? 'settings.developer.environment.development'
+              : 'settings.developer.environment.production',
+          )}
+        />
+        <Zeile
+          label={t('settings.developer.environment.appVersion')}
+          wert={t('settings.developer.environment.versionDetails', {
+            version: Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '—',
+            build: Application.nativeBuildVersion ?? '—',
+            platform: Platform.OS,
+            platformVersion: Platform.Version ?? '—',
+          })}
+        />
+        <Zeile
+          label={t('settings.developer.environment.forceOnboarding')}
+          wert={t(
+            env.forceOnboarding
+              ? 'settings.developer.environment.yes'
+              : 'settings.developer.environment.no',
+          )}
+        />
+        <Zeile
+          label={t('settings.developer.environment.plus')}
+          wert={
+            hasPlus
+              ? t(
+                  isForced
+                    ? 'settings.developer.environment.activeForced'
+                    : 'settings.developer.environment.active',
+                )
+              : t('settings.developer.environment.inactive')
+          }
           tone={isForced ? 'warning' : hasPlus ? 'accent' : undefined}
         />
         <Zeile
-          label="KI"
-          wert={hasAI ? (isAiForced ? 'aktiv (erzwungen)' : 'aktiv') : 'inaktiv'}
+          label={t('settings.developer.environment.ai')}
+          wert={
+            hasAI
+              ? t(
+                  isAiForced
+                    ? 'settings.developer.environment.activeForced'
+                    : 'settings.developer.environment.active',
+                )
+              : t('settings.developer.environment.inactive')
+          }
           tone={isAiForced ? 'warning' : hasAI ? 'accent' : undefined}
         />
         <Zeile
-          label="Werbung"
-          wert={adsEnabled ? 'an' : 'aus'}
+          label={t('settings.developer.environment.ads')}
+          wert={t(
+            adsEnabled ? 'settings.developer.flagEnabled' : 'settings.developer.flagDisabled',
+          )}
           tone={adsEnabled ? undefined : 'warning'}
         />
         <Zeile
           label="PostHog"
           wert={
             isPostHogConfigured()
-              ? 'konfiguriert'
+              ? t('settings.developer.environment.configured')
               : posthogError
-                ? 'Client-Start fehlgeschlagen'
-                : 'kein API-Key'
+                ? t('settings.developer.environment.clientStartFailed')
+                : t('settings.developer.environment.noApiKey')
           }
           tone={isPostHogConfigured() ? undefined : posthogError ? 'danger' : 'warning'}
         />
@@ -85,25 +131,36 @@ export function DevEnvironmentScreen() {
           label="Aptabase"
           wert={
             isAptabaseConfigured()
-              ? 'konfiguriert'
+              ? t('settings.developer.environment.configured')
               : aptabaseError
-                ? 'Init fehlgeschlagen'
-                : 'kein App-Key'
+                ? t('settings.developer.environment.initFailed')
+                : t('settings.developer.environment.noAppKey')
           }
           tone={isAptabaseConfigured() ? undefined : aptabaseError ? 'danger' : 'warning'}
         />
       </ContentCard>
 
-      <ContentCard title="Session">
-        <Zeile label="Nutzer-ID" wert={session?.user.id ?? '—'} />
-        <Zeile label="E-Mail" wert={session?.user.email ?? '—'} />
+      <ContentCard title={t('settings.developer.environment.session')}>
+        <Zeile label={t('settings.developer.environment.userId')} wert={session?.user.id ?? '—'} />
         <Zeile
-          label="Token gültig"
-          wert={tokenExpiry}
-          tone={tokenExpiry === 'abgelaufen' ? 'danger' : undefined}
+          label={t('settings.developer.environment.email')}
+          wert={session?.user.email ?? '—'}
         />
-        <Zeile label="Aktiver Haushalt" wert={activeHousehold?.name ?? '—'} />
-        <Zeile label="Haushalts-ID" wert={activeHousehold?.id ?? '—'} />
+        <Zeile
+          label={t('settings.developer.environment.tokenValid')}
+          wert={t('settings.developer.environment.tokenExpiry', { value: tokenExpiry })}
+          tone={
+            session?.expires_at && session.expires_at * 1000 <= Date.now() ? 'danger' : undefined
+          }
+        />
+        <Zeile
+          label={t('settings.developer.environment.activeHousehold')}
+          wert={activeHousehold?.name ?? '—'}
+        />
+        <Zeile
+          label={t('settings.developer.environment.householdId')}
+          wert={activeHousehold?.id ?? '—'}
+        />
       </ContentCard>
     </Screen>
   );

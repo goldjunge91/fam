@@ -139,7 +139,10 @@ export function SettingsScreen() {
   // Entwicklungsziel direkt in der Übersicht anzeigen.
   const supabaseTarget = hasDevToolsAccess
     ? classifySupabaseTarget(env.supabaseUrl)
-    : { label: '', tone: 'accent' as const };
+    : { labelKey: 'local' as const, tone: 'accent' as const };
+  const supabaseTargetLabel = hasDevToolsAccess
+    ? t(`settings.developer.environment.target.${supabaseTarget.labelKey}`)
+    : '';
 
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
   const buildNumber = Application.nativeBuildVersion;
@@ -336,7 +339,7 @@ export function SettingsScreen() {
                 icon="🛠"
                 label={t('settings.developer.tools')}
                 hint={t('settings.developer.toolsHint')}
-                value={supabaseTarget.label}
+                value={supabaseTargetLabel}
                 onPress={() => router.push('/settings/dev')}
                 last
               />

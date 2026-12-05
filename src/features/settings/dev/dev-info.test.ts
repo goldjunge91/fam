@@ -7,14 +7,14 @@ import {
 
 describe('classifySupabaseTarget', () => {
   it.each([
-    ['http://127.0.0.1:54321', 'Lokal'],
-    ['http://localhost:54321', 'Lokal'],
-    ['http://10.0.2.2:54321', 'Lokal (über LAN)'],
-    ['http://192.168.178.25:54321', 'Lokal (über LAN)'],
+    ['http://127.0.0.1:54321', 'local'],
+    ['http://localhost:54321', 'local'],
+    ['http://10.0.2.2:54321', 'localLan'],
+    ['http://192.168.178.25:54321', 'localLan'],
   ])('erkennt %s als lokal', (url, label) => {
     const target = classifySupabaseTarget(url);
     expect(target.kind).toBe('lokal');
-    expect(target.label).toBe(label);
+    expect(target.labelKey).toBe(label);
     expect(target.tone).toBe('accent');
   });
 
@@ -24,7 +24,7 @@ describe('classifySupabaseTarget', () => {
     const target = classifySupabaseTarget('https://abcdefgh.supabase.co');
     expect(target.kind).toBe('remote');
     expect(target.tone).toBe('danger');
-    expect(target.label).toMatch(/echte Daten/);
+    expect(target.labelKey).toBe('remote');
   });
 
   it('behauptet bei einer unlesbaren URL nichts', () => {

@@ -73,7 +73,7 @@ jest.mock('@/features/premium/premium-provider', () => ({
 }));
 
 jest.mock('@/features/settings/dev/dev-info', () => ({
-  classifySupabaseTarget: () => ({ kind: 'lokal', label: 'Lokal', tone: 'accent' }),
+  classifySupabaseTarget: () => ({ kind: 'lokal', labelKey: 'local', tone: 'accent' }),
   formatTokenExpiry: (expiresAt: number | undefined) =>
     expiresAt === undefined ? 'unbekannt' : expiresAt <= 1 ? 'abgelaufen' : 'noch 1 min',
   maskSecret: (value: string) => (value.length > 8 ? `${value.slice(0, 8)}…` : '…'),
@@ -121,7 +121,7 @@ describe('DevEnvironmentScreen', () => {
     expect(screen.getByText('Supabase: Lokal')).toBeOnTheScreen();
     expect(screen.getByText('Schlüssel: public-a…')).toBeOnTheScreen();
     expect(
-      screen.getByText(`App-Version: 9.8.7 (Build —, ${Platform.OS} ${Platform.Version})`),
+      screen.getByText(`App-Version: 9.8.7 (Build —, ${Platform.OS} ${Platform.Version ?? '—'})`),
     ).toBeOnTheScreen();
     expect(screen.getByText('Onboarding erzwungen: nein')).toBeOnTheScreen();
     expect(screen.getByText('Plus: inaktiv')).toBeOnTheScreen();
@@ -151,7 +151,7 @@ describe('DevEnvironmentScreen', () => {
     expect(screen.getByText('KI: aktiv (erzwungen)')).toBeOnTheScreen();
     expect(screen.getByText('Werbung: aus')).toBeOnTheScreen();
     expect(screen.getByText('PostHog: konfiguriert')).toBeOnTheScreen();
-    expect(screen.getByText('Aptabase: Init fehlgeschlagen')).toBeOnTheScreen();
+    expect(screen.getByText('Aptabase: Initialisierung fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Nutzer-ID: user-1')).toBeOnTheScreen();
     expect(screen.getByText('E-Mail: marco@example.com')).toBeOnTheScreen();
     expect(screen.getByText('Token gültig: abgelaufen')).toBeOnTheScreen();
@@ -171,7 +171,7 @@ describe('DevEnvironmentScreen', () => {
     expect(screen.getByText('KI: aktiv')).toBeOnTheScreen();
     expect(screen.getByText('Werbung: an')).toBeOnTheScreen();
     expect(screen.getByText('PostHog: Client-Start fehlgeschlagen')).toBeOnTheScreen();
-    expect(screen.getByText('Aptabase: Init fehlgeschlagen')).toBeOnTheScreen();
+    expect(screen.getByText('Aptabase: Initialisierung fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Token gültig: noch 1 min')).toBeOnTheScreen();
   });
 

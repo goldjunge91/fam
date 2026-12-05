@@ -1,4 +1,5 @@
 import { Redirect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, View } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -35,9 +36,9 @@ function readSessionMarker(): SessionMarker | null {
   }
 }
 
-function formatZeit(at: number): string {
+function formatZeit(at: number, locale: string): string {
   const datum = new Date(at);
-  return Number.isNaN(datum.getTime()) ? '—' : datum.toLocaleString('de-DE');
+  return Number.isNaN(datum.getTime()) ? '—' : datum.toLocaleString(locale);
 }
 
 const LEVEL_TONE: Record<LifecycleLogLevel, 'primary' | 'warning' | 'danger'> = {
@@ -48,6 +49,7 @@ const LEVEL_TONE: Record<LifecycleLogLevel, 'primary' | 'warning' | 'danger'> = 
 };
 
 export function DevLifecycleScreen() {
+  const { t, i18n } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const { session } = useSession();
   const events = getLifecycleLog();
@@ -60,35 +62,61 @@ export function DevLifecycleScreen() {
 
   return (
     <Screen
-      title="Lifecycle & Background"
-      subtitle="Was die App vor dem letzten Wechsel tat"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.lifecycle.title')}
+      subtitle={t('settings.developer.lifecycle.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Aktuelle Session">
-        <Zeile label="Zustand" wert={marker?.state ?? '—'} />
-        <Zeile label="Session-ID" wert={marker?.sessionId ?? '—'} />
-        <Zeile label="Gestartet" wert={marker?.startedAt ? formatZeit(marker.startedAt) : '—'} />
+      <ContentCard title={t('settings.developer.lifecycle.session')}>
         <Zeile
-          label="Letztes Ereignis"
-          wert={marker?.lastEventAt ? formatZeit(marker.lastEventAt) : '—'}
+          label={t('settings.developer.lifecycle.state')}
+          wert={
+            marker?.state ? t(`settings.developer.lifecycle.sessionState.${marker.state}`) : '—'
+          }
         />
-        <Zeile label="Letzter App-Zustand" wert={marker?.lastAppState ?? '—'} />
-        <Zeile label="Letzte Operation" wert={marker?.lastOperation ?? '—'} />
-        <Zeile label="Letzte Route" wert={marker?.lastRoute ?? '—'} />
-        <Zeile label="Gerät" wert={`${Platform.OS} ${Platform.Version}`} />
-        <Zeile label="Nutzer-ID" wert={session?.user.id ?? '—'} />
+        <Zeile
+          label={t('settings.developer.lifecycle.sessionId')}
+          wert={marker?.sessionId ?? '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.started')}
+          wert={marker?.startedAt ? formatZeit(marker.startedAt, i18n.language) : '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.lastEvent')}
+          wert={marker?.lastEventAt ? formatZeit(marker.lastEventAt, i18n.language) : '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.lastAppState')}
+          wert={marker?.lastAppState ?? '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.lastOperation')}
+          wert={marker?.lastOperation ?? '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.lastRoute')}
+          wert={marker?.lastRoute ?? '—'}
+        />
+        <Zeile
+          label={t('settings.developer.lifecycle.device')}
+          wert={`${Platform.OS} ${Platform.Version}`}
+        />
+        <Zeile label={t('settings.developer.environment.userId')} wert={session?.user.id ?? '—'} />
       </ContentCard>
 
-      <ContentCard title={`Ereignisse (${newestFirst.length})`}>
+      <ContentCard title={t('settings.developer.lifecycle.events', { count: newestFirst.length })}>
         {newestFirst.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Noch keine Lifecycle-Ereignisse aufgezeichnet. Wechsle die App in den Hintergrund und
-            kehre zurueck.
+            {t('settings.developer.lifecycle.noEvents')}
           </Txt>
         ) : (
           <ScrollView style={devStyles.logScroll} nestedScrollEnabled>
             {newestFirst.map((event) => (
-              <LifecycleRow key={`${event.at}-${event.name}`} event={event} />
+              <LifecycleRow
+                key={`${event.at}-${event.name}`}
+                event={event}
+                locale={i18n.language}
+              />
             ))}
           </ScrollView>
         )}
@@ -97,14 +125,14 @@ export function DevLifecycleScreen() {
   );
 }
 
-function LifecycleRow({ event }: { event: LifecycleLogEvent }) {
+function LifecycleRow({ event, locale }: { event: LifecycleLogEvent; locale: string }) {
   return (
     <View style={devStyles.logRow}>
       <Txt variant="caption" weight="700" tone={LEVEL_TONE[event.level]}>
         {event.name}
       </Txt>
       <Txt variant="caption" tone="secondary">
-        {formatZeit(event.at)}
+        {formatZeit(event.at, locale)}
       </Txt>
       {event.detail ? (
         <Txt variant="caption" tone="secondary">

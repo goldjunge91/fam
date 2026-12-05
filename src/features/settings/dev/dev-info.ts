@@ -1,6 +1,6 @@
 export type SupabaseTarget = {
   kind: 'lokal' | 'remote' | 'unbekannt';
-  label: string;
+  labelKey: 'local' | 'localLan' | 'remote' | 'unreadable';
   /** `danger` fuer remote: Wer dort versehentlich testet, aendert echte Daten. */
   tone: 'accent' | 'warning' | 'danger';
 };
@@ -10,21 +10,21 @@ export function classifySupabaseTarget(url: string): SupabaseTarget {
   try {
     host = new URL(url).hostname;
   } catch {
-    return { kind: 'unbekannt', label: 'Nicht lesbar', tone: 'warning' };
+    return { kind: 'unbekannt', labelKey: 'unreadable', tone: 'warning' };
   }
 
   if (host === '127.0.0.1' || host === 'localhost' || host === '::1') {
-    return { kind: 'lokal', label: 'Lokal', tone: 'accent' };
+    return { kind: 'lokal', labelKey: 'local', tone: 'accent' };
   }
 
   // Ein Emulator/Simulator spricht den Host des Entwicklungsrechners ueber
   // dessen LAN-Adresse oder ueber 10.0.2.2 (Android-Emulator) an — auch das
   // ist die lokale Instanz, nur nicht ueber localhost erreichbar.
   if (host === '10.0.2.2' || /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) {
-    return { kind: 'lokal', label: 'Lokal (über LAN)', tone: 'accent' };
+    return { kind: 'lokal', labelKey: 'localLan', tone: 'accent' };
   }
 
-  return { kind: 'remote', label: 'Remote — echte Daten', tone: 'danger' };
+  return { kind: 'remote', labelKey: 'remote', tone: 'danger' };
 }
 
 /**
@@ -36,18 +36,23 @@ export function maskSecret(value: string, visible = 8): string {
   return `${value.slice(0, visible)}…`;
 }
 
-export function formatTokenExpiry(expSeconds: number | undefined, nowMs: number): string {
-  if (expSeconds === undefined) return 'unbekannt';
+export function formatTokenExpiry(
+  expSeconds: number | undefined,
+  nowMs: number,
+  language = 'de',
+): string {
+  const isEnglish = language.toLowerCase().startsWith('en');
+  if (expSeconds === undefined) return isEnglish ? 'unknown' : 'unbekannt';
 
   const remainingMs = expSeconds * 1000 - nowMs;
-  if (remainingMs <= 0) return 'abgelaufen';
+  if (remainingMs <= 0) return isEnglish ? 'expired' : 'abgelaufen';
 
   const minutes = Math.floor(remainingMs / 60_000);
-  if (minutes < 1) return 'unter 1 min';
-  if (minutes < 60) return `noch ${minutes} min`;
+  if (minutes < 1) return isEnglish ? 'less than 1 min' : 'unter 1 min';
+  if (minutes < 60) return isEnglish ? `in ${minutes} min` : `noch ${minutes} min`;
 
   const hours = Math.floor(minutes / 60);
-  return `noch ${hours} h ${minutes % 60} min`;
+  return isEnglish ? `in ${hours} h ${minutes % 60} min` : `noch ${hours} h ${minutes % 60} min`;
 }
 
 export type DatabaseOwnership = {

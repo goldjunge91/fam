@@ -70,12 +70,12 @@ describe('DevLifecycleScreen', () => {
     await render(<DevLifecycleScreen />);
 
     expect(screen.getByText('Lifecycle & Background')).toBeOnTheScreen();
-    expect(screen.getByText('Aktuelle Session')).toBeOnTheScreen();
+    expect(screen.getByText('Aktuelle Sitzung')).toBeOnTheScreen();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.getByText('Ereignisse (0)')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        'Noch keine Lifecycle-Ereignisse aufgezeichnet. Wechsle die App in den Hintergrund und kehre zurueck.',
+        'Es sind noch keine Lifecycle-Ereignisse aufgezeichnet. Wechsle die App in den Hintergrund und kehre zurück.',
       ),
     ).toBeOnTheScreen();
   });
@@ -99,7 +99,7 @@ describe('DevLifecycleScreen', () => {
 
     await render(<DevLifecycleScreen />);
 
-    expect(screen.getByText('open')).toBeOnTheScreen();
+    expect(screen.getByText('Offen')).toBeOnTheScreen();
     expect(screen.getByText('session-123')).toBeOnTheScreen();
     expect(screen.getByText('background')).toBeOnTheScreen();
     expect(screen.getByText('sync')).toBeOnTheScreen();
@@ -116,7 +116,7 @@ describe('DevLifecycleScreen', () => {
   it('treats a malformed stored marker as unavailable and redirects without access', async () => {
     mockStoredMarker = '{';
     const view = await render(<DevLifecycleScreen />);
-    expect(screen.getByText('Session-ID')).toBeOnTheScreen();
+    expect(screen.getByText('Sitzungs-ID')).toBeOnTheScreen();
     await view.unmount();
 
     mockHasAccess = false;
