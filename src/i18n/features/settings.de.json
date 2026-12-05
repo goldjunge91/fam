@@ -627,6 +627,62 @@
         "componentsTitle": "Komponenten",
         "nativeExampleDescription": "Die nativen Expo-UI-Beispiele sind auf iOS und Android verfügbar.",
         "category": "Kategorie: {{category}}"
+      },
+      "foundations": {
+        "theme": {
+          "title": "Theme-Laufzeit",
+          "contract": "System, Hell und Dunkel werden ausschließlich vom ThemeProvider aufgelöst. Komponenten lesen semantische Farben über useTheme().",
+          "source": "ThemeProvider.tsx und index.ts",
+          "activeState": "Aktiver Zustand",
+          "system": "System",
+          "light": "Hell",
+          "dark": "Dunkel",
+          "semanticSurface": "Semantische Oberfläche",
+          "themeChanges": "Wechselt vollständig mit dem aktiven Theme.",
+          "hardcodedGreen": "Fest verdrahtetes Grün",
+          "fixedTheme": "Bleibt unabhängig vom Theme gleich.",
+          "correctCode": "const { colors } = useTheme();\n<Surface tone=\"surface\">…</Surface>",
+          "incorrectCode": "<View style={{ backgroundColor: '#FFFFFF' }}>…</View>"
+        },
+        "colors": {
+          "title": "Farben und Töne",
+          "contract": "Screens wählen eine semantische Rolle. Produktbereiche verwenden Accent-Domains und keine zufälligen Hexwerte.",
+          "source": "index.ts: Palette und makeAccent()",
+          "activePalette": "Aktive Palette",
+          "corePalette": "Maßgebliche Fam-Palette: Hell und Dunkel",
+          "domainAccents": "Akzente nach Domäne",
+          "successMessage": "Erfolgreich gespeichert",
+          "misusedColor": "Grün bedeutet hier versehentlich Navigation",
+          "correctCode": "<Txt tone=\"success\">Erfolgreich gespeichert</Txt>",
+          "incorrectCode": "<Txt color=\"#2FBF71\">Übersicht</Txt>"
+        },
+        "typography": {
+          "title": "Typografie",
+          "contract": "Schriftgröße, Zeilenhöhe und Standardgewicht kommen gemeinsam aus einer Txt-Variante. Tone beschreibt Bedeutung, nicht Dekoration.",
+          "source": "ui.tsx: Txt, TxtVariant und TxtTone",
+          "allVariants": "Alle Varianten",
+          "pangram": "Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.",
+          "allTones": "Alle Töne",
+          "meal": "Mahlzeit",
+          "clippedHeading": "Abgeschnittene Überschrift",
+          "correctCode": "<Txt variant=\"subheading\">Mahlzeit</Txt>\n<Txt variant=\"body\" tone=\"secondary\">0 kcal</Txt>",
+          "incorrectCode": "<Txt style={{ fontSize: 20, lineHeight: 16 }}>Mahlzeit</Txt>"
+        },
+        "tokens": {
+          "title": "Abstände, Formen und Effekte",
+          "contract": "Wiederkehrende Maße stammen aus Tokens. Layout nutzt native StyleSheets; dynamische Farben kommen aus dem Theme.",
+          "source": "index.ts: space, radius, font und responsive Werte",
+          "spacing": "Spacing",
+          "radii": "Radien",
+          "platformFonts": "Plattformfonts",
+          "responsiveValues": "Responsive Werte",
+          "fontSizes": "Font-Größen",
+          "lineHeights": "Zeilenhöhen",
+          "fontWeights": "Schriftgewichte",
+          "firstLine": "Erste Zeile",
+          "secondLine": "Zweite Zeile",
+          "randomSpacing": "Zufälliger Abstand: 11"
+        }
       }
     },
     "authPreview": {

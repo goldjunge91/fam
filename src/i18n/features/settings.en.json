@@ -627,6 +627,62 @@
         "componentsTitle": "Components",
         "nativeExampleDescription": "Native Expo UI examples are available on iOS and Android.",
         "category": "Category: {{category}}"
+      },
+      "foundations": {
+        "theme": {
+          "title": "Theme runtime",
+          "contract": "The ThemeProvider resolves system, light, and dark modes. Components read semantic colors through useTheme().",
+          "source": "ThemeProvider.tsx and index.ts",
+          "activeState": "Active state",
+          "system": "System",
+          "light": "Light",
+          "dark": "Dark",
+          "semanticSurface": "Semantic surface",
+          "themeChanges": "Changes fully with the active theme.",
+          "hardcodedGreen": "Hardcoded green",
+          "fixedTheme": "Stays the same regardless of the theme.",
+          "correctCode": "const { colors } = useTheme();\n<Surface tone=\"surface\">…</Surface>",
+          "incorrectCode": "<View style={{ backgroundColor: '#FFFFFF' }}>…</View>"
+        },
+        "colors": {
+          "title": "Colors and tones",
+          "contract": "Screens choose a semantic role. Product areas use accent domains instead of arbitrary hex values.",
+          "source": "index.ts: palette and makeAccent()",
+          "activePalette": "Active palette",
+          "corePalette": "Fam palette: light and dark",
+          "domainAccents": "Accents by domain",
+          "successMessage": "Saved successfully",
+          "misusedColor": "Green is mistakenly used for navigation here",
+          "correctCode": "<Txt tone=\"success\">Saved successfully</Txt>",
+          "incorrectCode": "<Txt color=\"#2FBF71\">Overview</Txt>"
+        },
+        "typography": {
+          "title": "Typography",
+          "contract": "Font size, line height, and default weight come from one Txt variant. Tone describes meaning, not decoration.",
+          "source": "ui.tsx: Txt, TxtVariant, and TxtTone",
+          "allVariants": "All variants",
+          "pangram": "The quick brown fox jumps over the lazy dog.",
+          "allTones": "All tones",
+          "meal": "Meal",
+          "clippedHeading": "Clipped heading",
+          "correctCode": "<Txt variant=\"subheading\">Meal</Txt>\n<Txt variant=\"body\" tone=\"secondary\">0 kcal</Txt>",
+          "incorrectCode": "<Txt style={{ fontSize: 20, lineHeight: 16 }}>Meal</Txt>"
+        },
+        "tokens": {
+          "title": "Spacing, shapes, and effects",
+          "contract": "Repeated measurements come from tokens. Layout uses native StyleSheets; dynamic colors come from the theme.",
+          "source": "index.ts: space, radius, font, and responsive values",
+          "spacing": "Spacing",
+          "radii": "Radii",
+          "platformFonts": "Platform fonts",
+          "responsiveValues": "Responsive values",
+          "fontSizes": "Font sizes",
+          "lineHeights": "Line heights",
+          "fontWeights": "Font weights",
+          "firstLine": "First line",
+          "secondLine": "Second line",
+          "randomSpacing": "Random spacing: 11"
+        }
       }
     },
     "authPreview": {
