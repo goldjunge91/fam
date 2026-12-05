@@ -840,6 +840,84 @@
         "swipeActionsHint": "Vorratszeilen können Aktionen wie Erledigen oder Löschen mit einer kontrollierten Geste zeigen.",
         "focusedTransitions": "Fokussierte Übergänge",
         "focusedTransitionsHint": "Drawer-, Wackel- und Feier-Animationen starten bei Ereignissen und zeichnen nicht dauerhaft neu."
+      },
+      "components": {
+        "surfaces": {
+          "title": "Oberflächen und Karten",
+          "contract": "Surface bestimmt eine semantische Hintergrundrolle. Card gruppiert Inhalte. Reines Layout bleibt ein View.",
+          "source": "ui.tsx: Surface und components/ui/card.tsx",
+          "tones": "Surface-Töne",
+          "toneValue": "tone=\"{{tone}}\"",
+          "featureCard": "Feature-Card",
+          "inventory": "Vorrat",
+          "inventorySummary": "12 Produkte, 2 laufen bald ab",
+          "progressCards": "Cards mit Schatten und Progress-Ringen",
+          "caloriesToday": "KALORIEN HEUTE",
+          "calories": "1.420 kcal",
+          "caloriesRemaining": "580 kcal übrig",
+          "caloriesLabel": "Kalorien",
+          "progressPreset": "preset=\"{{preset}}\" · {{shadow}}",
+          "noShadow": "ohne Schatten",
+          "tasks": "Aufgaben",
+          "weeklyGoal": "WOCHENZIEL",
+          "taskProgress": "7 von 10",
+          "tasksRemaining": "Drei Aufgaben verbleiben",
+          "shadowRoles": "Schattenrollen aus der App",
+          "shadowCard": "cardBottom · normale Karten",
+          "shadowPanel": "floatingPanelBottom · Auswahlpanels",
+          "shadowDashboard": "prominentCard · Dashboard-Karten",
+          "shadowCodeHint": "Jede Fläche bleibt ohne Schatten. Es gibt keine lokale Schatten-Geometrie oder Schattenfarbe.",
+          "interactiveCards": "Interaktive Karten",
+          "shadowCardInteractive": "cardBottom, antippbar",
+          "shadowDashboardInteractive": "prominentCard, antippbar",
+          "lastTappedCard": "Zuletzt angetippt: {{card}}",
+          "noCardTapped": "Noch keine Karte angetippt.",
+          "interactiveCardCode": "<Press onPress={...} accessibilityRole=\"button\">\n  <ContentCard>…</ContentCard>\n</Press>\nPress (constants/ui.tsx) liefert Scale- und Haptik-Feedback. Die Karte bleibt ohne Schatten.",
+          "shadowCardAccessibility": "Beispielkarte mit {{tokenName}}, antippen",
+          "typographyCards": "Karten mit unterschiedlicher Typografie",
+          "typeSamples": {
+            "calories": "1.420 kcal",
+            "weeklyShop": "Wocheneinkauf",
+            "brand": "fam",
+            "inventory": "Vorrat",
+            "storageLocations": "Lagerorte",
+            "productCount": "12 Produkte im Kühlschrank",
+            "settings": "Einstellungen",
+            "status": "STATUS",
+            "lastUpdated": "Zuletzt aktualisiert vor 2 Minuten",
+            "weeklyGoal": "WOCHENZIEL",
+            "star": "★"
+          },
+          "largeHierarchy": "Große Hierarchie",
+          "tasksProgressTitle": "7 von 10 Aufgaben",
+          "weeklyTasksRemaining": "Drei Aufgaben verbleiben bis Sonntag.",
+          "compactHierarchy": "Kompakte Hierarchie",
+          "status": "STATUS",
+          "inventoryUpdated": "Vorrat aktualisiert",
+          "syncedAgo": "Vor 2 Minuten synchronisiert.",
+          "cardsByTone": "Karten nach Ton (Status)",
+          "toneCards": {
+            "success": {
+              "title": "Synchronisiert",
+              "caption": "Alle Änderungen sind gespeichert."
+            },
+            "warning": {
+              "title": "Läuft bald ab",
+              "caption": "2 Artikel laufen in 3 Tagen ab."
+            },
+            "danger": {
+              "title": "Synchronisierung fehlgeschlagen",
+              "caption": "Erneut versuchen oder Verbindung prüfen."
+            }
+          },
+          "layoutPrimitives": "Layout- und Basisprimitiven",
+          "rowComponent": "Row",
+          "primitiveComponents": "Card, Spacer und Divider aus der Foundation-API.",
+          "relatedContent": "Zusammengehörender Inhalt",
+          "onePurpose": "Eine semantische Oberfläche, ein klarer Zweck.",
+          "cardInsideCard": "Karte in Karte",
+          "decorationWithoutMeaning": "Dekoration ohne Bedeutung"
+        }
       }
     },
     "authPreview": {

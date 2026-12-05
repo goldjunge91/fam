@@ -1,5 +1,6 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { i18n } from '@/i18n';
 import { ComponentsShowcase } from './showcase-components';
 
 jest.mock('@expo/ui', () => {
@@ -470,6 +471,23 @@ it('renders and interacts with the surface and feedback categories', async () =>
   expect(screen.getByText('Noch nichts im Vorrat')).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Eintrag anlegen' }));
   await user.press(screen.getByRole('button', { name: 'Produkt hinzufügen' }));
+});
+
+it('localizes the surfaces category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="surfaces" />);
+
+    expect(screen.getByText('Surfaces and cards')).toBeOnTheScreen();
+    expect(screen.getByText('12 items, 2 expiring soon')).toBeOnTheScreen();
+    expect(screen.getByText('Synced')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
 });
 
 it('exercises controls, selection state, modal and sheet closures, and native choices', async () => {

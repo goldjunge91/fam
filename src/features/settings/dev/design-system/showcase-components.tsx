@@ -17,6 +17,7 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -82,18 +83,31 @@ const CHEVRON = Icon.select({
 
 // Referenz für die volle Typoskala, in Kartenform statt als flache Liste
 // (die reine Token-Referenz lebt unter Foundations → Typografie).
-const TYPE_SCALE: { variant: TxtVariant; sample: string }[] = [
-  { variant: 'display', sample: '1.420 kcal' },
-  { variant: 'title', sample: 'Wocheneinkauf' },
-  { variant: 'brand', sample: 'fam' },
-  { variant: 'heading', sample: 'Vorrat' },
-  { variant: 'subheading', sample: 'Lagerorte' },
-  { variant: 'body', sample: '12 Produkte im Kühlschrank' },
-  { variant: 'navigation', sample: 'Einstellungen' },
-  { variant: 'label', sample: 'STATUS' },
-  { variant: 'caption', sample: 'Zuletzt aktualisiert vor 2 Minuten' },
-  { variant: 'eyebrow', sample: 'WOCHENZIEL' },
-  { variant: 'glyph', sample: '★' },
+type TypeScaleSample =
+  | 'calories'
+  | 'weeklyShop'
+  | 'brand'
+  | 'inventory'
+  | 'storageLocations'
+  | 'productCount'
+  | 'settings'
+  | 'status'
+  | 'lastUpdated'
+  | 'weeklyGoal'
+  | 'star';
+
+const TYPE_SCALE: { variant: TxtVariant; sampleKey: TypeScaleSample }[] = [
+  { variant: 'display', sampleKey: 'calories' },
+  { variant: 'title', sampleKey: 'weeklyShop' },
+  { variant: 'brand', sampleKey: 'brand' },
+  { variant: 'heading', sampleKey: 'inventory' },
+  { variant: 'subheading', sampleKey: 'storageLocations' },
+  { variant: 'body', sampleKey: 'productCount' },
+  { variant: 'navigation', sampleKey: 'settings' },
+  { variant: 'label', sampleKey: 'status' },
+  { variant: 'caption', sampleKey: 'lastUpdated' },
+  { variant: 'eyebrow', sampleKey: 'weeklyGoal' },
+  { variant: 'glyph', sampleKey: 'star' },
 ];
 
 // These examples render the shared app shadow styles without local geometry.
@@ -107,25 +121,10 @@ type ShadowVariant = keyof typeof SHADOW_STYLES;
 
 type ToneKind = 'success' | 'warning' | 'danger';
 
-const TONE_CARDS: { tone: ToneKind; icon: string; title: string; caption: string }[] = [
-  {
-    tone: 'success',
-    icon: '✓',
-    title: 'Synchronisiert',
-    caption: 'Alle Änderungen sind gespeichert.',
-  },
-  {
-    tone: 'warning',
-    icon: '!',
-    title: 'Läuft bald ab',
-    caption: '2 Artikel laufen in 3 Tagen ab.',
-  },
-  {
-    tone: 'danger',
-    icon: '✕',
-    title: 'Synchronisierung fehlgeschlagen',
-    caption: 'Erneut versuchen oder Verbindung prüfen.',
-  },
+const TONE_CARDS: { tone: ToneKind; icon: string; copyKey: ToneKind }[] = [
+  { tone: 'success', icon: '✓', copyKey: 'success' },
+  { tone: 'warning', icon: '!', copyKey: 'warning' },
+  { tone: 'danger', icon: '✕', copyKey: 'danger' },
 ];
 
 export function ComponentsShowcase({ category }: { category: ComponentCategory }) {
@@ -136,16 +135,17 @@ export function ComponentsShowcase({ category }: { category: ComponentCategory }
 
 function SurfaceShowcase() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [tappedCard, setTappedCard] = useState<string | null>(null);
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Oberflächen und Karten"
-        contract="Surface bestimmt nur eine semantische Hintergrundrolle. Card gruppiert zusammengehörende Inhalte. Reines Layout bleibt ein View."
-        source="ui.tsx: Surface und components/ui/card.tsx"
+        title={t('settings.developer.designSystem.components.surfaces.title')}
+        contract={t('settings.developer.designSystem.components.surfaces.contract')}
+        source={t('settings.developer.designSystem.components.surfaces.source')}
       />
-      <Subsection title="Surface-Töne">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.tones')}>
         <View style={styles.stack}>
           {(['page', 'surface', 'soft', 'accent'] as const).map((tone) => (
             <Surface
@@ -153,39 +153,48 @@ function SurfaceShowcase() {
               tone={tone}
               style={[styles.surfaceSample, { borderColor: colors.border }]}>
               <Txt variant="label" tone={tone === 'accent' ? 'onAccent' : 'primary'}>
-                tone="{tone}"
+                {t('settings.developer.designSystem.components.surfaces.toneValue', { tone })}
               </Txt>
             </Surface>
           ))}
         </View>
       </Subsection>
-      <Subsection title="Feature-Card">
-        <ContentCard title="Vorrat">
-          <Txt tone="secondary">12 Produkte, 2 laufen bald ab</Txt>
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.featureCard')}>
+        <ContentCard title={t('settings.developer.designSystem.components.surfaces.inventory')}>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.inventorySummary')}
+          </Txt>
           <ProgressBar value={0.68} />
         </ContentCard>
       </Subsection>
-      <Subsection title="Cards mit Schatten und Progress-Ringen">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.progressCards')}>
         <PrimitiveCard style={styles.progressCard}>
           <View style={styles.progressCardRow}>
             <View style={styles.progressCardCopy}>
               <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-                KALORIEN HEUTE
+                {t('settings.developer.designSystem.components.surfaces.caloriesToday')}
               </Txt>
-              <Txt variant="title">1.420 kcal</Txt>
-              <Txt tone="secondary">580 kcal übrig</Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.calories')}
+              </Txt>
+              <Txt tone="secondary">
+                {t('settings.developer.designSystem.components.surfaces.caloriesRemaining')}
+              </Txt>
             </View>
             <ProgressRing
               value={1420}
               target={2000}
               preset="compact"
-              label="Kalorien"
+              label={t('settings.developer.designSystem.components.surfaces.caloriesLabel')}
               displayMode="percent"
               animated={false}
             />
           </View>
           <Txt variant="caption" tone="secondary">
-            preset="compact" · ohne Schatten
+            {t('settings.developer.designSystem.components.surfaces.progressPreset', {
+              preset: 'compact',
+              shadow: t('settings.developer.designSystem.components.surfaces.noShadow'),
+            })}
           </Txt>
         </PrimitiveCard>
         <PrimitiveCard style={styles.progressCard}>
@@ -194,49 +203,62 @@ function SurfaceShowcase() {
               value={7}
               target={10}
               preset="dashboard"
-              label="Aufgaben"
-              unit="Aufgaben"
+              label={t('settings.developer.designSystem.components.surfaces.tasks')}
+              unit={t('settings.developer.designSystem.components.surfaces.tasks')}
               displayMode="percent"
               animated={false}
             />
             <View style={styles.progressCardCopy}>
               <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-                WOCHENZIEL
+                {t('settings.developer.designSystem.components.surfaces.weeklyGoal')}
               </Txt>
-              <Txt variant="title">7 von 10</Txt>
-              <Txt tone="secondary">Drei Aufgaben verbleiben</Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.taskProgress')}
+              </Txt>
+              <Txt tone="secondary">
+                {t('settings.developer.designSystem.components.surfaces.tasksRemaining')}
+              </Txt>
             </View>
           </View>
           <Txt variant="caption" tone="secondary">
-            preset="dashboard" · ohne Schatten
+            {t('settings.developer.designSystem.components.surfaces.progressPreset', {
+              preset: 'dashboard',
+              shadow: t('settings.developer.designSystem.components.surfaces.noShadow'),
+            })}
           </Txt>
         </PrimitiveCard>
       </Subsection>
-      <Subsection title="Schattenrollen aus der App">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.shadowRoles')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">cardBottom · normale Karten</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowCard')}
+            </Txt>
             <ShadowProgressCard variant="card" />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">floatingPanelBottom · Auswahlpanels</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowPanel')}
+            </Txt>
             <ShadowProgressCard variant="floatingPanel" />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">prominentCard · Dashboard-Karten</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowDashboard')}
+            </Txt>
             <ShadowProgressCard variant="prominent" />
           </View>
         </View>
         <CodeSample>
-          {
-            'Jede Fläche bleibt ohne Schatten. Es gibt keine lokale Schatten-Geometrie oder Schattenfarbe.'
-          }
+          {t('settings.developer.designSystem.components.surfaces.shadowCodeHint')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Interaktive Karten">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.interactiveCards')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">cardBottom, antippbar</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowCardInteractive')}
+            </Txt>
             <ShadowProgressCard
               variant="card"
               interactive
@@ -244,7 +266,9 @@ function SurfaceShowcase() {
             />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">prominentCard, antippbar</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowDashboardInteractive')}
+            </Txt>
             <ShadowProgressCard
               variant="prominent"
               interactive
@@ -253,85 +277,119 @@ function SurfaceShowcase() {
           </View>
         </View>
         <Txt variant="caption" tone="secondary">
-          {tappedCard ? `Zuletzt angetippt: ${tappedCard}` : 'Noch keine Karte angetippt.'}
+          {tappedCard
+            ? t('settings.developer.designSystem.components.surfaces.lastTappedCard', {
+                card: tappedCard,
+              })
+            : t('settings.developer.designSystem.components.surfaces.noCardTapped')}
         </Txt>
         <CodeSample>
-          {
-            '<Press onPress={...} accessibilityRole="button">\n  <ContentCard>…</ContentCard>\n</Press>\nPress (constants/ui.tsx) liefert Scale- und Haptik-Feedback — die Karte bleibt ohne Schatten.'
-          }
+          {t('settings.developer.designSystem.components.surfaces.interactiveCardCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Karten mit unterschiedlicher Typografie">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.typographyCards')}>
         <PrimitiveCard style={styles.typographyCard}>
-          {TYPE_SCALE.map(({ variant, sample }) => (
+          {TYPE_SCALE.map(({ variant, sampleKey }) => (
             <View key={variant} style={styles.typographyRow}>
               <Txt variant="caption" tone="secondary" style={styles.typographyVariantLabel}>
                 {variant}
               </Txt>
               <Txt variant={variant} numberOfLines={1} style={styles.typographySample}>
-                {sample}
+                {t(`settings.developer.designSystem.components.surfaces.typeSamples.${sampleKey}`)}
               </Txt>
             </View>
           ))}
         </PrimitiveCard>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Große Hierarchie</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.largeHierarchy')}
+            </Txt>
             <PrimitiveCard style={styles.typographyCompositionCard}>
-              <Txt variant="eyebrow">WOCHENZIEL</Txt>
-              <Txt variant="title">7 von 10 Aufgaben</Txt>
+              <Txt variant="eyebrow">
+                {t('settings.developer.designSystem.components.surfaces.weeklyGoal')}
+              </Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.tasksProgressTitle')}
+              </Txt>
               <Txt variant="body" tone="secondary">
-                Drei Aufgaben verbleiben bis Sonntag.
+                {t('settings.developer.designSystem.components.surfaces.weeklyTasksRemaining')}
               </Txt>
             </PrimitiveCard>
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Kompakte Hierarchie</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.compactHierarchy')}
+            </Txt>
             <PrimitiveCard style={styles.typographyCompositionCard}>
               <Txt variant="label" tone="secondary">
-                STATUS
+                {t('settings.developer.designSystem.components.surfaces.status')}
               </Txt>
-              <Txt variant="heading">Vorrat aktualisiert</Txt>
+              <Txt variant="heading">
+                {t('settings.developer.designSystem.components.surfaces.inventoryUpdated')}
+              </Txt>
               <Txt variant="caption" tone="secondary">
-                Vor 2 Minuten synchronisiert.
+                {t('settings.developer.designSystem.components.surfaces.syncedAgo')}
               </Txt>
             </PrimitiveCard>
           </View>
         </View>
       </Subsection>
-      <Subsection title="Karten nach Ton (Status)">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.cardsByTone')}>
         <View style={styles.stack}>
           {TONE_CARDS.map((item) => (
-            <ToneCard key={item.tone} {...item} />
+            <ToneCard
+              key={item.tone}
+              tone={item.tone}
+              icon={item.icon}
+              title={t(
+                `settings.developer.designSystem.components.surfaces.toneCards.${item.copyKey}.title`,
+              )}
+              caption={t(
+                `settings.developer.designSystem.components.surfaces.toneCards.${item.copyKey}.caption`,
+              )}
+            />
           ))}
         </View>
       </Subsection>
-      <Subsection title="Layout- und Basisprimitiven">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.layoutPrimitives')}>
         <PrimitiveCard>
           <Row justify="space-between">
-            <Txt weight="700">Row</Txt>
+            <Txt weight="700">
+              {t('settings.developer.designSystem.components.surfaces.rowComponent')}
+            </Txt>
             <Txt tone="secondary">flex-row</Txt>
           </Row>
           <Spacer h={space.sm} />
           <Divider />
           <Spacer h={space.sm} />
-          <Txt tone="secondary">Card, Spacer und Divider aus der Foundation-API.</Txt>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.primitiveComponents')}
+          </Txt>
         </PrimitiveCard>
       </Subsection>
       <ExamplePair
         correct={
           <Surface tone="surface" style={styles.correctGroup}>
-            <Txt variant="subheading">Zusammengehörender Inhalt</Txt>
-            <Txt tone="secondary">Eine semantische Oberfläche, ein klarer Zweck.</Txt>
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.components.surfaces.relatedContent')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.surfaces.onePurpose')}
+            </Txt>
           </Surface>
         }
         incorrect={
           <View style={styles.decorativeCards}>
             <View style={styles.randomCard}>
-              <Txt color="#111111">Karte in Karte</Txt>
+              <Txt color="#111111">
+                {t('settings.developer.designSystem.components.surfaces.cardInsideCard')}
+              </Txt>
             </View>
             <View style={styles.randomPill}>
-              <Txt color="#111111">Dekoration ohne Bedeutung</Txt>
+              <Txt color="#111111">
+                {t('settings.developer.designSystem.components.surfaces.decorationWithoutMeaning')}
+              </Txt>
             </View>
           </View>
         }
@@ -352,24 +410,29 @@ function ShadowProgressCard({
   interactive?: boolean;
   onPress?: () => void;
 }) {
+  const { t } = useTranslation();
   const { name: shadowName } = SHADOW_STYLES[variant];
-  const tokenName = `${shadowName} · ohne Schatten`;
+  const tokenName = `${shadowName} · ${t('settings.developer.designSystem.components.surfaces.noShadow')}`;
 
   const card = (
     <PrimitiveCard style={styles.progressCard}>
       <View style={styles.progressCardRow}>
         <View style={styles.progressCardCopy}>
           <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-            KALORIEN HEUTE
+            {t('settings.developer.designSystem.components.surfaces.caloriesToday')}
           </Txt>
-          <Txt variant="title">1.420 kcal</Txt>
-          <Txt tone="secondary">580 kcal übrig</Txt>
+          <Txt variant="title">
+            {t('settings.developer.designSystem.components.surfaces.calories')}
+          </Txt>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.caloriesRemaining')}
+          </Txt>
         </View>
         <ProgressRing
           value={1420}
           target={2000}
           preset="compact"
-          label="Kalorien"
+          label={t('settings.developer.designSystem.components.surfaces.caloriesLabel')}
           displayMode="percent"
           animated={false}
         />
@@ -386,7 +449,10 @@ function ShadowProgressCard({
     <Press
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Beispielkarte mit ${tokenName}, antippen`}>
+      accessibilityLabel={t(
+        'settings.developer.designSystem.components.surfaces.shadowCardAccessibility',
+        { tokenName },
+      )}>
       {card}
     </Press>
   );

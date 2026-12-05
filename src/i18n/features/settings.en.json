@@ -840,6 +840,84 @@
         "swipeActionsHint": "Pantry rows can reveal actions like completing or deleting with a controlled gesture.",
         "focusedTransitions": "Focused transitions",
         "focusedTransitionsHint": "Drawer, jiggle, and celebration animations start on events without constant redraws."
+      },
+      "components": {
+        "surfaces": {
+          "title": "Surfaces and cards",
+          "contract": "Surface sets a semantic background role. Card groups related content. Keep pure layout in a View.",
+          "source": "ui.tsx: Surface and components/ui/card.tsx",
+          "tones": "Surface tones",
+          "toneValue": "tone=\"{{tone}}\"",
+          "featureCard": "Feature card",
+          "inventory": "Pantry",
+          "inventorySummary": "12 items, 2 expiring soon",
+          "progressCards": "Cards with shadows and progress rings",
+          "caloriesToday": "CALORIES TODAY",
+          "calories": "1,420 kcal",
+          "caloriesRemaining": "580 kcal left",
+          "caloriesLabel": "Calories",
+          "progressPreset": "preset=\"{{preset}}\" · {{shadow}}",
+          "noShadow": "no shadow",
+          "tasks": "Tasks",
+          "weeklyGoal": "WEEKLY GOAL",
+          "taskProgress": "7 of 10",
+          "tasksRemaining": "Three tasks remain",
+          "shadowRoles": "App shadow roles",
+          "shadowCard": "cardBottom · regular cards",
+          "shadowPanel": "floatingPanelBottom · selection panels",
+          "shadowDashboard": "prominentCard · dashboard cards",
+          "shadowCodeHint": "Every surface has no shadow. It defines no local shadow geometry or color.",
+          "interactiveCards": "Interactive cards",
+          "shadowCardInteractive": "cardBottom, tappable",
+          "shadowDashboardInteractive": "prominentCard, tappable",
+          "lastTappedCard": "Last tapped: {{card}}",
+          "noCardTapped": "No card tapped yet.",
+          "interactiveCardCode": "<Press onPress={...} accessibilityRole=\"button\">\n  <ContentCard>…</ContentCard>\n</Press>\nPress (constants/ui.tsx) provides scale and haptic feedback. The card stays shadowless.",
+          "shadowCardAccessibility": "Example card with {{tokenName}}, tap",
+          "typographyCards": "Cards with varied typography",
+          "typeSamples": {
+            "calories": "1,420 kcal",
+            "weeklyShop": "Weekly shop",
+            "brand": "fam",
+            "inventory": "Pantry",
+            "storageLocations": "Storage locations",
+            "productCount": "12 items in the fridge",
+            "settings": "Settings",
+            "status": "STATUS",
+            "lastUpdated": "Updated 2 minutes ago",
+            "weeklyGoal": "WEEKLY GOAL",
+            "star": "★"
+          },
+          "largeHierarchy": "Large hierarchy",
+          "tasksProgressTitle": "7 of 10 tasks",
+          "weeklyTasksRemaining": "Three tasks remain until Sunday.",
+          "compactHierarchy": "Compact hierarchy",
+          "status": "STATUS",
+          "inventoryUpdated": "Pantry updated",
+          "syncedAgo": "Synced 2 minutes ago.",
+          "cardsByTone": "Cards by tone (status)",
+          "toneCards": {
+            "success": {
+              "title": "Synced",
+              "caption": "All changes are saved."
+            },
+            "warning": {
+              "title": "Expiring soon",
+              "caption": "2 items expire in 3 days."
+            },
+            "danger": {
+              "title": "Sync failed",
+              "caption": "Try again or check the connection."
+            }
+          },
+          "layoutPrimitives": "Layout and base primitives",
+          "rowComponent": "Row",
+          "primitiveComponents": "Card, Spacer, and Divider from the foundation API.",
+          "relatedContent": "Related content",
+          "onePurpose": "One semantic surface, one clear purpose.",
+          "cardInsideCard": "Card inside a card",
+          "decorationWithoutMeaning": "Decoration without meaning"
+        }
       }
     },
     "authPreview": {
