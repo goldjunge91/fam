@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -15,6 +16,8 @@ export function ContractIntro({
   contract: string;
   source: string;
 }) {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.intro}>
       <Txt variant="title">{title}</Txt>
@@ -22,7 +25,7 @@ export function ContractIntro({
         {contract}
       </Txt>
       <Txt variant="caption" tone="secondary">
-        Quelle: {source}
+        {t('settings.developer.designSystem.shared.source', { source })}
       </Txt>
     </View>
   );
@@ -39,12 +42,20 @@ export function ExamplePair({
   correctCode?: string;
   incorrectCode?: string;
 }) {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.stack}>
-      <ExamplePanel kind="correct" label="Vertrag umgesetzt" code={correctCode}>
+      <ExamplePanel
+        kind="correct"
+        label={t('settings.developer.designSystem.shared.implemented')}
+        code={correctCode}>
         {correct}
       </ExamplePanel>
-      <ExamplePanel kind="incorrect" label="Vertrag nicht umgesetzt" code={incorrectCode}>
+      <ExamplePanel
+        kind="incorrect"
+        label={t('settings.developer.designSystem.shared.notImplemented')}
+        code={incorrectCode}>
         {incorrect}
       </ExamplePanel>
     </View>
@@ -84,10 +95,13 @@ export function ExamplePanel({
 
 export function CodeSample({ children }: { children: string }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View
-      accessibilityLabel={`Codebeispiel: ${children}`}
+      accessibilityLabel={t('settings.developer.designSystem.shared.codeExample', {
+        text: children,
+      })}
       style={[styles.code, { backgroundColor: colors.backgroundSoft }]}>
       <Txt variant="caption" selectable>
         {children}
@@ -112,12 +126,16 @@ export function TokenItem({
   preview?: ReactNode;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <Surface tone="surface" style={[styles.token, { borderColor: colors.border }]}>
       {color ? (
         <View
-          accessibilityLabel={`${name}, Farbe ${value}`}
+          accessibilityLabel={t('settings.developer.designSystem.shared.colorAccessibility', {
+            name,
+            value,
+          })}
           style={[styles.swatch, { backgroundColor: color, borderColor: colors.border }]}
         />
       ) : (

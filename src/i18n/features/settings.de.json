@@ -609,7 +609,25 @@
       "categoryHybrid": "Hybrid",
       "categoryAccessibility": "Zustände",
       "categoryReanimated": "Reanimated",
-      "categoryModals": "Modale"
+      "categoryModals": "Modale",
+      "shared": {
+        "source": "Quelle: {{source}}",
+        "implemented": "Vertrag umgesetzt",
+        "notImplemented": "Vertrag nicht umgesetzt",
+        "codeExample": "Codebeispiel: {{text}}",
+        "colorAccessibility": "{{name}}, Farbe {{value}}"
+      },
+      "probe": {
+        "pressStateAccessibility": "Pressed-State testen",
+        "hold": "Gedrückt halten",
+        "holdHint": "Beim Halten muss der Button deutlich kleiner und transparenter werden.",
+        "detectedTaps": "Erkannte Tipps: {{count}}"
+      },
+      "web": {
+        "componentsTitle": "Komponenten",
+        "nativeExampleDescription": "Die nativen Expo-UI-Beispiele sind auf iOS und Android verfügbar.",
+        "category": "Kategorie: {{category}}"
+      }
     },
     "authPreview": {
       "title": "Auth testen",
