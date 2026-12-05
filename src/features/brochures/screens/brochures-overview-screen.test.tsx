@@ -126,7 +126,7 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
   it('shows locating, retryable denial and permanent denial states', async () => {
     mockLocation = { ...mockLocation, status: 'locating', postalCode: null };
     const locating = await render(<ScreenComponent />);
-    expect(screen.getByText('Standort wird ermittelt...')).toBeOnTheScreen();
+    expect(screen.getByText('Standort wird ermittelt…')).toBeOnTheScreen();
     await locating.unmount();
 
     mockLocation = { ...mockLocation, status: 'error', postalCode: null };
@@ -250,7 +250,7 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
     };
     const loading = await render(<ScreenComponent />);
     expect(
-      screen.getByRole('progressbar', { name: 'Prospekte für 10115 werden geladen...' }),
+      screen.getByRole('progressbar', { name: 'Prospekte für 10115 werden geladen…' }),
     ).toBeBusy();
     expect(screen.getByRole('button', { name: 'PLZ ändern' })).toBeOnTheScreen();
     await loading.unmount();

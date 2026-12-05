@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -35,6 +36,7 @@ export function BrochuresLoadingSkeleton({
   isScanPending,
   postalCodeControl,
 }: BrochuresLoadingSkeletonProps) {
+  const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
   const pulse = useSharedValue(1);
@@ -98,8 +100,8 @@ export function BrochuresLoadingSkeleton({
   });
 
   const statusTitle = isScanPending
-    ? `Erstscan für ${postalCode} läuft`
-    : `Prospekte für ${postalCode} werden geladen...`;
+    ? t('brochures.overview.scanPending', { postalCode })
+    : t('brochures.overview.loading', { postalCode });
 
   return (
     <ScrollView
@@ -115,7 +117,7 @@ export function BrochuresLoadingSkeleton({
           </Txt>
           {isScanPending ? (
             <Txt variant="caption" tone="secondary">
-              Wenige Min.
+              {t('brochures.overview.scanPendingEta')}
             </Txt>
           ) : null}
         </View>

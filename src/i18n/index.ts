@@ -5,6 +5,8 @@ import { initReactI18next } from 'react-i18next';
 import { getDeviceStorage } from '@/lib/storage/local-device-storage';
 import authDe from './features/auth.de.json';
 import authEn from './features/auth.en.json';
+import brochuresDe from './features/brochures.de.json';
+import brochuresEn from './features/brochures.en.json';
 import calorieTrackingDe from './features/calorie-tracking.de.json';
 import calorieTrackingEn from './features/calorie-tracking.en.json';
 import commonDe from './features/common.de.json';
@@ -25,6 +27,8 @@ import navigationDe from './features/navigation.de.json';
 import navigationEn from './features/navigation.en.json';
 import ocrDe from './features/ocr.de.json';
 import ocrEn from './features/ocr.en.json';
+import premiumDe from './features/premium.de.json';
+import premiumEn from './features/premium.en.json';
 import productSearchDe from './features/product-search.de.json';
 import productSearchEn from './features/product-search.en.json';
 import profileDe from './features/profile.de.json';
@@ -44,6 +48,7 @@ const resources = {
   de: {
     translation: {
       auth: authDe,
+      brochures: brochuresDe,
       calorieTracking: calorieTrackingDe,
       common: commonDe,
       dashboard: dashboardDe,
@@ -56,6 +61,7 @@ const resources = {
       ocr: ocrDe,
       productSearch: productSearchDe,
       profile: profileDe,
+      premium: premiumDe,
       settings: settingsDe,
       shoppingList: shoppingListDe,
     },
@@ -63,6 +69,7 @@ const resources = {
   en: {
     translation: {
       auth: authEn,
+      brochures: brochuresEn,
       calorieTracking: calorieTrackingEn,
       common: commonEn,
       dashboard: dashboardEn,
@@ -75,6 +82,7 @@ const resources = {
       ocr: ocrEn,
       productSearch: productSearchEn,
       profile: profileEn,
+      premium: premiumEn,
       settings: settingsEn,
       shoppingList: shoppingListEn,
     },

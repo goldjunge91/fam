@@ -18,11 +18,11 @@ describe('BrochuresLoadingSkeleton', () => {
     );
 
     expect(screen.getByText('PLZ 58135')).toBeOnTheScreen();
-    expect(screen.getByText('Prospekte für 58135 werden geladen...')).toBeOnTheScreen();
+    expect(screen.getByText('Prospekte für 58135 werden geladen…')).toBeOnTheScreen();
     expect(screen.queryByText('Wenige Min.')).not.toBeOnTheScreen();
 
     const progressbar = screen.getByRole('progressbar', {
-      name: 'Prospekte für 58135 werden geladen...',
+      name: 'Prospekte für 58135 werden geladen…',
     });
     expect(progressbar).toBeOnTheScreen();
     expect(progressbar).toBeBusy();
@@ -60,7 +60,7 @@ describe('BrochuresLoadingSkeleton', () => {
 
     expect(useReducedMotion).toHaveReturnedWith(true);
     expect(
-      screen.getByRole('progressbar', { name: 'Prospekte für 10115 werden geladen...' }),
+      screen.getByRole('progressbar', { name: 'Prospekte für 10115 werden geladen…' }),
     ).toBeOnTheScreen();
   });
 });
