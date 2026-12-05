@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
+import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { space } from '@/components/theme';
-import { MenuButton } from '@/components/ui/menu-button';
 import { IconButton, Press, Txt } from '@/constants/ui';
 import { HubBar } from '@/features/gamification/components/hub';
 import { getAchievementMeta, getChallengeLabel } from '@/features/gamification/domain/labels';
@@ -175,12 +175,10 @@ export function GamificationProgressHub({
   householdId,
   personal,
   household,
-  onOpenDrawer,
 }: {
   householdId?: string;
   personal: GamificationPersonalView | undefined;
   household: GamificationHouseholdView | undefined;
-  onOpenDrawer: () => void;
 }) {
   const { t } = useTranslation();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -218,7 +216,7 @@ export function GamificationProgressHub({
     : {
         title: t('gamification.title'),
         titleVariant: 'brand' as const,
-        leading: <MenuButton onPress={onOpenDrawer} />,
+        leading: <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />,
         align: 'center' as const,
       };
 

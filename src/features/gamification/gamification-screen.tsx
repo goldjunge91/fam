@@ -3,16 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
+import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { space } from '@/components/theme';
-import { MenuButton } from '@/components/ui/menu-button';
 import { Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { useGamificationHousehold } from '@/features/gamification/hooks/use-gamification-household';
 import { useGamificationPersonal } from '@/features/gamification/hooks/use-gamification-personal';
 import { GamificationProgressHub } from '@/features/gamification/screens/gamification-progress-hub';
 import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
-import { useNavigationChrome } from '@/features/navigation/navigation-chrome-provider';
 import {
   claimCompletionFeedbackByDigest,
   listCompletionFeedbackCandidates,
@@ -43,7 +42,6 @@ export function GamificationScreen() {
   const householdId = useOptionalActiveHousehold()?.activeHousehold?.id;
   const personal = useGamificationPersonal(accountId);
   const household = useGamificationHousehold(accountId, householdId);
-  const { openDrawer } = useNavigationChrome();
 
   useEffect(() => {
     if (!accountId) return;
@@ -66,7 +64,14 @@ export function GamificationScreen() {
   if (!accountId) {
     return (
       <View style={styles.root}>
-        <HubScreen header={{ title: t('gamification.title'), titleVariant: 'brand' }}>
+        <HubScreen
+          header={{
+            title: t('gamification.title'),
+            titleVariant: 'brand',
+            leading: (
+              <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
+            ),
+          }}>
           <View style={styles.message}>
             <Txt variant="body" tone="secondary">
               {t('gamification.noAccount')}
@@ -85,7 +90,9 @@ export function GamificationScreen() {
             title: t('gamification.title'),
             titleVariant: 'brand',
             align: 'center',
-            leading: <MenuButton onPress={openDrawer} />,
+            leading: (
+              <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
+            ),
           }}>
           <View style={styles.loading}>
             <ActivityIndicator />
@@ -98,7 +105,14 @@ export function GamificationScreen() {
   if (personal.isError || household.isError) {
     return (
       <View style={styles.root}>
-        <HubScreen header={{ title: t('gamification.title'), titleVariant: 'brand' }}>
+        <HubScreen
+          header={{
+            title: t('gamification.title'),
+            titleVariant: 'brand',
+            leading: (
+              <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
+            ),
+          }}>
           <View style={styles.message}>
             <Txt variant="body" tone="secondary">
               {t('gamification.loadError')}
@@ -115,7 +129,6 @@ export function GamificationScreen() {
         householdId={householdId}
         personal={personal.data}
         household={household.data}
-        onOpenDrawer={openDrawer}
       />
     </View>
   );

@@ -13,6 +13,9 @@ const mockCelebrate = jest.fn();
 const mockListCandidates = jest.fn();
 const mockClaim = jest.fn();
 const mockMutate = jest.fn();
+const mockRouterBack = jest.fn();
+const mockRouterReplace = jest.fn();
+let mockCanGoBack = true;
 let mockSession: { user: { id: string } } | null = { user: { id: 'account-1' } };
 let mockHouseholdId: string | null = null;
 let mockChallengeRows: {
@@ -73,7 +76,12 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: {
+    push: jest.fn(),
+    replace: (...args: unknown[]) => mockRouterReplace(...args),
+    back: (...args: unknown[]) => mockRouterBack(...args),
+    canGoBack: () => mockCanGoBack,
+  },
   usePathname: () => '/gamification',
 }));
 
@@ -154,6 +162,7 @@ describe('GamificationScreen (Hub)', () => {
     await i18n.changeLanguage('de');
     mockSession = { user: { id: 'account-1' } };
     mockHouseholdId = null;
+    mockCanGoBack = true;
     mockChallengeRows = [];
     mockClaim.mockResolvedValue(false);
     mockListCandidates.mockResolvedValue([]);
@@ -170,15 +179,30 @@ describe('GamificationScreen (Hub)', () => {
     expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
   });
 
-  it('öffnet den App-Menü-Drawer aus dem Gamification-Screen', async () => {
+  it('zeigt den Zurück-Pfeil und kehrt zur vorherigen Route zurück', async () => {
     mockDatabaseFor('setup');
     await renderScreen(createQueryClient());
     const user = userEvent.setup();
 
     await screen.findByText('Tage in Folge');
-    await user.press(screen.getByRole('button', { name: 'Menü öffnen' }));
+    await user.press(screen.getByRole('button', { name: 'Zurück zu Übersicht' }));
 
-    expect(await screen.findByText('Einstellungen')).toBeOnTheScreen();
+    expect(mockRouterBack).toHaveBeenCalledTimes(1);
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+    expect(screen.queryByText('Einstellungen')).not.toBeOnTheScreen();
+  });
+
+  it('kehrt zur Übersicht zurück, wenn Gamification keinen vorherigen Screen hat', async () => {
+    mockCanGoBack = false;
+    mockDatabaseFor('setup');
+    await renderScreen(createQueryClient());
+    const user = userEvent.setup();
+
+    await screen.findByText('Tage in Folge');
+    await user.press(screen.getByRole('button', { name: 'Zurück zu Übersicht' }));
+
+    expect(mockRouterBack).not.toHaveBeenCalled();
+    expect(mockRouterReplace).toHaveBeenCalledWith('/');
   });
 
   it('zeigt bei unlesbarem Speicher einen verständlichen Fehler', async () => {
