@@ -446,6 +446,17 @@ function domainDayParts(timestamp: UtcTimestamp, timezoneName: string): string {
   return `${year}-${month}-${day}`;
 }
 
+export function calculateDomainDayAtTimezone(occurredAt: string, timezoneName: string): string {
+  const timestamp = assertEffectiveAt(occurredAt);
+  if (!isIanaTimezone(timezoneName)) {
+    throw new ParticipationValidationError(
+      'invalid_timezone_revision',
+      'Timezone Name ist keine gültige IANA-Zeitzone.',
+    );
+  }
+  return domainDayParts(timestamp, timezoneName);
+}
+
 export function calculateDomainDay(
   occurredAt: string,
   history: readonly TimezoneRevision[],
@@ -458,7 +469,7 @@ export function calculateDomainDay(
       'Für Occurred At existiert keine wirksame Timezone-Version.',
     );
   }
-  return domainDayParts(timestamp, timezone.timezoneName);
+  return calculateDomainDayAtTimezone(timestamp, timezone.timezoneName);
 }
 
 export type { OperationId, StableGamificationId, UtcTimestamp } from './source-contract';

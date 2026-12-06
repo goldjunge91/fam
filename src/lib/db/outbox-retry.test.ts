@@ -1,3 +1,4 @@
+import { createShoppingRunSourceCommand } from '@/features/shopping-list/domain-logik/shopping-run';
 import {
   retryFailedOutboxEntries,
   retryObsoleteHouseholdChallengeCancels,
@@ -19,7 +20,8 @@ function createDatabaseFake({
   const getAllAsync = jest
     .fn()
     .mockResolvedValueOnce(legacyUnitEntries)
-    .mockResolvedValueOnce(staleInventoryEntries);
+    .mockResolvedValueOnce(staleInventoryEntries)
+    .mockResolvedValueOnce([]);
   const runAsync = jest.fn().mockResolvedValue({ lastInsertRowId: 0, changes: retryChanges });
 
   return {
@@ -41,7 +43,9 @@ describe('retryFailedOutboxEntries', () => {
       [MAX_ATTEMPTS],
     );
     expect(runAsync).toHaveBeenLastCalledWith(
-      "update outbox set attempts = 0, next_attempt_at = ? where attempts >= ? or last_error like '%unit%'",
+      expect.stringContaining(
+        "coalesce(last_error, '') not like '%gamification_domain_day_mismatch%'",
+      ),
       [1234, MAX_ATTEMPTS],
     );
   });
@@ -69,7 +73,9 @@ describe('retryFailedOutboxEntries', () => {
 
     expect(runAsync).toHaveBeenCalledTimes(1);
     expect(runAsync).toHaveBeenLastCalledWith(
-      "update outbox set attempts = 0, next_attempt_at = ? where attempts >= ? or last_error like '%unit%'",
+      expect.stringContaining(
+        "coalesce(last_error, '') not like '%gamification_domain_day_mismatch%'",
+      ),
       [1234, MAX_ATTEMPTS],
     );
   });
@@ -85,7 +91,9 @@ describe('retryFailedOutboxEntries', () => {
     }
 
     expect(runAsync).toHaveBeenLastCalledWith(
-      "update outbox set attempts = 0, next_attempt_at = ? where attempts >= ? or last_error like '%unit%'",
+      expect.stringContaining(
+        "coalesce(last_error, '') not like '%gamification_domain_day_mismatch%'",
+      ),
       [5678, MAX_ATTEMPTS],
     );
   });
@@ -131,6 +139,172 @@ describe('retryFailedOutboxEntries', () => {
     ]);
   });
 
+  it('repairs a rejected shopping-run day before retrying its source operation', async () => {
+    const householdId = 'c4017343-1370-49d5-b973-7d2cefb70814';
+    const operationId = 'a691840e-9bb9-4da3-9f43-5ba1759c483d';
+    const shoppingRunId = 'fa55c4c6-0e28-43b7-81b1-59c116892953';
+    const evidenceId = '7e48ec6d-85c2-46c4-886f-90e3c4a26812';
+    const transferLegId = 'b45fca8b-1402-470d-9072-9ca4f76ec219';
+    const inventoryItemId = 'cd3f9244-3e12-4f46-8fbe-0a5c751bcfd7';
+    const occurredAt = '2026-12-05T23:17:56.741Z';
+    const sourcePayload = {
+      evidenceIds: [evidenceId],
+      inventoryItemIds: [inventoryItemId],
+      shoppingRunId,
+      transferLegIds: [transferLegId],
+    };
+    const oldCommand = createShoppingRunSourceCommand({
+      action: 'complete',
+      currentState: 'absent',
+      householdId,
+      shoppingRunId,
+      operationId,
+      occurredAt,
+      domainDay: '2026-12-05',
+      evidenceIds: [evidenceId],
+      transferLegIds: [transferLegId],
+      inventoryItemIds: [inventoryItemId],
+      actorAccountId: '4ea29f87-5312-4c79-9ee5-88b6d84fb57d',
+      createdAt: occurredAt,
+    });
+    const correctedCommand = createShoppingRunSourceCommand({
+      action: 'complete',
+      currentState: 'absent',
+      householdId,
+      shoppingRunId,
+      operationId,
+      occurredAt,
+      domainDay: '2026-12-06',
+      evidenceIds: [evidenceId],
+      transferLegIds: [transferLegId],
+      inventoryItemIds: [inventoryItemId],
+      actorAccountId: '4ea29f87-5312-4c79-9ee5-88b6d84fb57d',
+      createdAt: occurredAt,
+    });
+    const outbox = {
+      id: 49,
+      entity_id: operationId,
+      attempts: MAX_ATTEMPTS,
+      last_error: '22023: gamification_domain_day_mismatch',
+      last_error_kind: 'permanent',
+      payload: JSON.stringify({
+        operationId,
+        rpc: 'apply_shopping_run',
+        args: {
+          p_operation_id: operationId,
+          p_household_id: householdId,
+          p_shopping_run_id: shoppingRunId,
+          p_action: 'complete',
+          p_occurred_at: occurredAt,
+          p_domain_day: '2026-12-05',
+          p_timezone_revision: 1,
+          p_transfer_leg_ids: [transferLegId],
+          p_inventory_item_ids: [inventoryItemId],
+          p_payload: sourcePayload,
+        },
+      }),
+    };
+    const run = {
+      id: shoppingRunId,
+      household_id: householdId,
+      completion_operation_id: operationId,
+      state: 'active',
+      occurred_at: occurredAt,
+      domain_day: '2026-12-05',
+    };
+    const operation: {
+      id: string;
+      shopping_run_id: string;
+      household_id: string;
+      action: string;
+      logical_source_key: string;
+      payload_digest: string;
+      evidence_ids: string;
+      occurred_at: string;
+    } = {
+      id: operationId,
+      shopping_run_id: shoppingRunId,
+      household_id: householdId,
+      action: 'complete',
+      logical_source_key: oldCommand.source.logicalSourceKey,
+      payload_digest: oldCommand.payloadDigest,
+      evidence_ids: JSON.stringify([evidenceId]),
+      occurred_at: occurredAt,
+    };
+    const evidence: {
+      id: string;
+      shopping_run_id: string;
+      operation_id: string;
+      transfer_leg_id: string;
+      inventory_item_id: string;
+      domain_day: string;
+      payload_digest: string;
+    }[] = [
+      {
+        id: evidenceId,
+        shopping_run_id: shoppingRunId,
+        operation_id: operationId,
+        transfer_leg_id: transferLegId,
+        inventory_item_id: inventoryItemId,
+        domain_day: '2026-12-05',
+        payload_digest: oldCommand.payloadDigest,
+      },
+    ];
+    const getAllAsync = jest.fn(async (sql: string) => {
+      if (sql.includes("entity = 'gamification_source_operations'")) return [outbox];
+      if (sql.includes('from shopping_run_evidence')) return evidence;
+      return [];
+    });
+    const getFirstAsync = jest.fn(async (sql: string) => {
+      if (sql.includes('from shopping_runs')) return run;
+      if (sql.includes('from shopping_run_operations')) return operation;
+      if (sql.includes('gamification_household_timezone_versions')) {
+        return {
+          timezone_name: 'Europe/Berlin',
+          timezone_revision: 1,
+          effective_at: '2026-08-20T00:00:00.000Z',
+        };
+      }
+      return null;
+    });
+    const runAsync = jest.fn(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('update shopping_runs')) run.domain_day = String(params[0]);
+      if (sql.includes('update shopping_run_evidence')) {
+        evidence[0].domain_day = String(params[0]);
+        evidence[0].payload_digest = String(params[1]);
+      }
+      if (sql.includes('update shopping_run_operations')) {
+        operation.payload_digest = String(params[0]);
+      }
+      if (sql.includes('update outbox set payload')) {
+        outbox.payload = String(params[0]);
+        outbox.attempts = 0;
+        outbox.last_error = '';
+        outbox.last_error_kind = '';
+      }
+      return { lastInsertRowId: 0, changes: 1 };
+    });
+    const db = {
+      getAllAsync,
+      getFirstAsync,
+      runAsync,
+      withExclusiveTransactionAsync: async (
+        callback: (transaction: SqlDatabase) => Promise<void>,
+      ) => callback(db as unknown as SqlDatabase),
+    } as unknown as SqlDatabase;
+
+    await expect(retryFailedOutboxEntries(db, 4321)).resolves.toBe(1);
+
+    expect(JSON.parse(outbox.payload).args.p_domain_day).toBe('2026-12-06');
+    expect(run.domain_day).toBe('2026-12-06');
+    expect(operation.payload_digest).toBe(correctedCommand.payloadDigest);
+    expect(evidence[0]).toMatchObject({
+      domain_day: '2026-12-06',
+      payload_digest: correctedCommand.payloadDigest,
+    });
+    expect(outbox).toMatchObject({ attempts: 0, last_error: '', last_error_kind: '' });
+  });
+
   it('ignoriert ungueltige Payload-Formen ohne die Retry-Entscheidung zu veraendern', async () => {
     const { db, runAsync } = createDatabaseFake({
       staleInventoryEntries: [
@@ -145,7 +319,9 @@ describe('retryFailedOutboxEntries', () => {
 
     expect(runAsync).toHaveBeenCalledTimes(1);
     expect(runAsync).toHaveBeenLastCalledWith(
-      "update outbox set attempts = 0, next_attempt_at = ? where attempts >= ? or last_error like '%unit%'",
+      expect.stringContaining(
+        "coalesce(last_error, '') not like '%gamification_domain_day_mismatch%'",
+      ),
       [1234, MAX_ATTEMPTS],
     );
   });
