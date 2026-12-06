@@ -89,6 +89,28 @@ import {
   type WizardStepItem,
 } from '../wizard/types';
 
+const ORIGINAL_TEXT_CHUNK_SIZE = 4_096;
+
+function splitOriginalText(text: string) {
+  const chunks: { start: number; text: string }[] = [];
+  let chunk = '';
+  let chunkStart = 0;
+  let offset = 0;
+
+  for (const character of text) {
+    if (chunk.length + character.length > ORIGINAL_TEXT_CHUNK_SIZE) {
+      chunks.push({ start: chunkStart, text: chunk });
+      chunk = '';
+      chunkStart = offset;
+    }
+    chunk += character;
+    offset += character.length;
+  }
+
+  if (chunk) chunks.push({ start: chunkStart, text: chunk });
+  return chunks;
+}
+
 type ResolvedIngredient = {
   sourceItemId: string;
   existingItemId: string | null;
@@ -1450,9 +1472,13 @@ export function RecipeCreateScreen() {
                         </Txt>
                       </Press>
                       {showOriginalText ? (
-                        <Txt variant="label" tone="secondary">
-                          {importedDraft.originalText}
-                        </Txt>
+                        <View testID="recipe-original-text">
+                          {splitOriginalText(importedDraft.originalText).map((chunk) => (
+                            <Txt key={chunk.start} variant="label" tone="secondary">
+                              {chunk.text}
+                            </Txt>
+                          ))}
+                        </View>
                       ) : null}
                     </>
                   ) : null}

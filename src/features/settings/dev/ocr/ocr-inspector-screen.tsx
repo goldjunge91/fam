@@ -202,7 +202,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: space.xs,
     paddingVertical: space.xs,
     fontSize: font.sizes.micro,
-    lineHeight: 12,
+    lineHeight: font.lineHeights.micro,
   },
   geometryOverlay: {
     position: 'absolute',

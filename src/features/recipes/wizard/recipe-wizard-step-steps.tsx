@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { memo, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { TextInput, useWindowDimensions, View } from 'react-native';
 import ReorderableList, {
   type ReorderableListReorderEvent,
   reorderItems,
@@ -9,7 +9,7 @@ import ReorderableList, {
 } from 'react-native-reorderable-list';
 import Svg, { Path } from 'react-native-svg';
 import { StyleSheet } from 'react-native-unistyles';
-import { rs } from '@/components/theme/index';
+import { font, rs, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import { StepMentionText } from '@/features/recipes/components/step-mention-text';
@@ -596,6 +596,12 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const timerMinutesLabel = t('recipes.wizard.timerMinutes');
+  const timerInputWidth = Math.max(
+    rs(70),
+    2 * space.xxl + timerMinutesLabel.length * font.sizes.md * 0.55 * fontScale,
+  );
 
   if (minutes !== null) {
     return (
@@ -620,12 +626,13 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
           accessibilityLabel={t('recipes.wizard.timerMinutes')}
           style={[
             styles.timerInput,
+            { width: timerInputWidth },
             inputTextStyles.recipeStep,
             { backgroundColor: colors.background, color: colors.text },
           ]}
           value={draft}
           onChangeText={setDraft}
-          placeholder={t('recipes.wizard.timerMinutes')}
+          placeholder={timerMinutesLabel}
           placeholderTextColor={colors.textSecondary}
           keyboardType="number-pad"
           autoFocus

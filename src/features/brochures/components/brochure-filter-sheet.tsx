@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { radius, space } from '@/components/theme/index';
+import { font, radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import type { BrochureMarketGroup } from '../market-groups';
@@ -253,8 +253,7 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: radius.xs,
   },
   checkmark: {
-    // typography-role-exception: keep the checkbox glyph inside its 20-point frame.
-    lineHeight: 16,
+    lineHeight: font.lineHeights.compact,
   },
   applyButton: {
     minHeight: MIN_TOUCH_SIZE,

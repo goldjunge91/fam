@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -240,6 +240,26 @@ describe('RecipeCreateScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByDisplayValue('Tomaten')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('150')).toBeOnTheScreen();
+  });
+
+  it('mounts a long import source without one 50,000-character text node', async () => {
+    const originalText = `IMPORT_START ${'Zutat und Schritt. '.repeat(2_500)} IMPORT_END`;
+    mockParams = { importDraftId: importedDraft.id };
+    mockLoadRecipeImportDrafts.mockResolvedValueOnce([{ ...importedDraft, originalText }]);
+
+    await renderScreen();
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: 'Originaltext anzeigen' }));
+
+    expect(screen.queryByText(originalText)).toBeNull();
+    const originalTextView = screen.getByTestId('recipe-original-text');
+    const renderedChunks = within(originalTextView).getAllByText(/[\s\S]+/);
+    const chunkTexts = renderedChunks.map((chunk) => chunk.props.children as string);
+
+    expect(chunkTexts.every((chunk) => chunk.length <= 4_096)).toBe(true);
+    expect(chunkTexts.join('')).toBe(originalText);
+    expect(within(originalTextView).getByText(/IMPORT_START/)).toBeOnTheScreen();
+    expect(within(originalTextView).getByText(/IMPORT_END/)).toBeOnTheScreen();
   });
 
   it('lässt den Import-Review ohne Produkt-, Mengen- oder Einheitenprüfung speichern', async () => {

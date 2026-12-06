@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { font } from '@/components/theme/index';
 import { inputTextStyles } from '@/constants/ui';
 import { pickRecipeImage } from '@/features/recipes/data/household-recipe-images';
@@ -138,6 +139,25 @@ describe('RecipeWizardStepSteps', () => {
 
     await user.type(timerInput, '17');
     expect(screen.getByDisplayValue('17')).toHaveStyle(expectedStyle);
+  });
+
+  it('reserves enough text width for the timer placeholder at the default font size', async () => {
+    const user = userEvent.setup();
+    await renderSteps();
+    await user.press(screen.getByText('+ Timer hinzufügen'));
+
+    const timerInput = screen.getByLabelText('Min.');
+    const style = StyleSheet.flatten(timerInput.props.style);
+    const width = style.width;
+    const horizontalPadding = style.paddingHorizontal ?? 0;
+    const placeholder = timerInput.props.placeholder as string;
+
+    expect(typeof width).toBe('number');
+    if (typeof width !== 'number') return;
+
+    const availableTextWidth = width - 2 * horizontalPadding;
+    const conservativePlaceholderWidth = placeholder.length * font.sizes.md * 0.5;
+    expect(availableTextWidth).toBeGreaterThanOrEqual(conservativePlaceholderWidth);
   });
 
   it('fügt Schritte hinzu, entfernt sie und navigiert zurück oder weiter', async () => {
