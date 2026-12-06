@@ -18,9 +18,6 @@ const iosRunner = applePlatform({
   name: 'ios',
   device: appleSimulator(IOS_TARGET_NAME, IOS_TARGET_SYSTEM_VERSION),
   bundleId: 'com.goldjunge91.fam1',
-  appLaunchOptions: {
-    arguments: ['--initialUrl', 'http://localhost:8081'],
-  },
 });
 iosRunner.config.targetUdid = IOS_TARGET_UDID;
 iosRunner.runner = new URL('./harness/ios-target-runner.mjs', import.meta.url).href;
