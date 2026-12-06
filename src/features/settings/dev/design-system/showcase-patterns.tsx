@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { ProfileButton } from '@/components/layout/profile-button';
-import { withAlpha } from '@/components/theme/index';
+import { font, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { MenuButton } from '@/components/ui/menu-button';
 import { Button, Pill, Press, Surface, Txt } from '@/constants/ui';
@@ -78,7 +78,7 @@ function ScreenShowcase() {
         incorrect={
           <View style={styles.fakeHeader}>
             <Txt color="#00B86B">‹</Txt>
-            <Txt color="#111111" style={{ fontSize: 27 }}>
+            <Txt color="#111111" style={{ fontSize: font.sizes.brand }}>
               {t('settings.developer.designSystem.patterns.screens.inventory')}
             </Txt>
             <Txt color="#00B86B">+</Txt>

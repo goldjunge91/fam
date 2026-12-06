@@ -1406,10 +1406,10 @@ export function RecipeCreateScreen() {
               testID="recipe-create-step-scroll">
               {importedDraft ? (
                 <View style={styles.importInfo}>
-                  <Txt variant="caption" weight="700">
+                  <Txt variant="label" weight="700">
                     {importedDraft.sourceLabel}
                   </Txt>
-                  <Txt variant="caption" tone="secondary">
+                  <Txt variant="label" tone="secondary">
                     {t('recipes.wizard.reviewHint')}
                   </Txt>
                   {importedDraft.mediaUris[0] ? (
@@ -1421,7 +1421,7 @@ export function RecipeCreateScreen() {
                   ) : null}
                   {importedDraft.draft.warnings.map((warning, index) =>
                     index < 3 ? (
-                      <Txt key={String(index)} variant="caption" tone="secondary">
+                      <Txt key={String(index)} variant="label" tone="secondary">
                         {warning}
                       </Txt>
                     ) : null,
@@ -1429,7 +1429,7 @@ export function RecipeCreateScreen() {
                   {importedDraft.draft.ingredients.some(
                     (ingredient) => ingredient.confidence !== 'high',
                   ) ? (
-                    <Txt variant="caption" tone="secondary">
+                    <Txt variant="label" tone="secondary">
                       {t('recipes.wizard.checkIngredients', {
                         ingredients: importedDraft.draft.ingredients
                           .filter((ingredient) => ingredient.confidence !== 'high')
@@ -1443,15 +1443,15 @@ export function RecipeCreateScreen() {
                       <Press
                         accessibilityRole="button"
                         onPress={() => setShowOriginalText((visible) => !visible)}>
-                        <Txt variant="caption" weight="700">
+                        <Txt variant="label" weight="700">
                           {showOriginalText
                             ? t('recipes.wizard.hideOriginal')
                             : t('recipes.wizard.showOriginal')}
                         </Txt>
                       </Press>
                       {showOriginalText ? (
-                        <Txt variant="caption" tone="secondary" numberOfLines={8}>
-                          {importedDraft.originalText.slice(0, 1_200)}
+                        <Txt variant="label" tone="secondary">
+                          {importedDraft.originalText}
                         </Txt>
                       ) : null}
                     </>

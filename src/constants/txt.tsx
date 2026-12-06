@@ -269,7 +269,7 @@ export const inputTextStyles = {
     fontWeight: font.weight.medium,
   },
   recipeStep: {
-    fontSize: font.sizes.sm,
-    lineHeight: font.lineHeights.navigation,
+    fontSize: font.sizes.md,
+    lineHeight: font.lineHeights.subheading,
   },
 } satisfies InputTextStyles;

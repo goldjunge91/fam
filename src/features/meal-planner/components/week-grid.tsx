@@ -39,7 +39,7 @@ const styles = StyleSheet.create((theme) => ({
     borderCurve: 'continuous',
   },
   dayHeader: {
-    height: 38,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -116,7 +116,7 @@ export function WeekGrid({ dates, entries, onTapEntry, onTapEmptyCell }: WeekGri
                 const cellEntries = entriesByCell.get(key) ?? [];
                 return (
                   <View key={slot} style={[styles.slot, slotIndex > 0 && styles.slotDivider]}>
-                    <Txt variant="eyebrow" tone="secondary" weight="700" style={styles.slotLabel}>
+                    <Txt variant="label" tone="secondary" weight="700" style={styles.slotLabel}>
                       {getMealSlotLabel(t, slot)}
                     </Txt>
 
@@ -127,10 +127,10 @@ export function WeekGrid({ dates, entries, onTapEntry, onTapEmptyCell }: WeekGri
                         accessibilityLabel={`${entry.recipe_title}, ${portionLabel(entry.portions, t)}`}
                         onPress={() => onTapEntry(entry)}
                         style={styles.entryChip}>
-                        <Txt variant="label" weight="700" numberOfLines={1}>
+                        <Txt variant="body" weight="700">
                           {entry.recipe_title}
                         </Txt>
-                        <Txt variant="caption" tone="secondary">
+                        <Txt variant="label" tone="secondary">
                           {portionLabel(entry.portions, t)}
                         </Txt>
                       </Press>
@@ -144,7 +144,7 @@ export function WeekGrid({ dates, entries, onTapEntry, onTapEmptyCell }: WeekGri
                       })}
                       onPress={() => onTapEmptyCell(date, slot)}
                       style={styles.addButton}>
-                      <Txt variant="label" tone="primary" weight="700">
+                      <Txt variant="body" tone="primary" weight="700">
                         {cellEntries.length > 0
                           ? t('mealPlanner.week.addAnother')
                           : t('mealPlanner.week.addDish')}

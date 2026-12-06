@@ -139,7 +139,7 @@ describe('Recipe Wizard Steps', () => {
       expect(screen.getByDisplayValue('Linsensuppe')).toBeTruthy();
       expect(screen.getByDisplayValue('30')).toBeTruthy();
 
-      const nextBtn = screen.getByRole('button', { name: 'Weiter zu den Zutaten' });
+      const nextBtn = screen.getByRole('button', { name: 'Weiter' });
       await user.press(nextBtn);
 
       expect(onNext).toHaveBeenCalled();

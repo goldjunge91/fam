@@ -1,4 +1,5 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { View } from 'react-native';
 import { MIN_TOUCH_SIZE } from '@/constants/ui';
 import { i18n } from '@/i18n';
 import type { MealPlanEntry } from '../use-meal-plans';
@@ -87,6 +88,36 @@ describe('WeekGrid', () => {
 
     expect(screen.getByText('Spaghetti Bolognese')).toBeOnTheScreen();
     expect(screen.getByText('4 Portionen')).toBeOnTheScreen();
+  });
+
+  it('hält lange Rezepttitel, Portionen und Aktionen bei 320 Punkten erreichbar', async () => {
+    const user = userEvent.setup();
+    const recipeTitle = 'Kartoffelauflauf mit Spinat und gerösteten Pinienkernen';
+    const entry = makeEntry({ recipe_title: recipeTitle });
+    const onTapEntry = jest.fn();
+    const onTapEmptyCell = jest.fn();
+
+    await render(
+      <View style={{ width: 320 }}>
+        <WeekGrid
+          dates={['2026-08-17']}
+          entries={[entry]}
+          onTapEntry={onTapEntry}
+          onTapEmptyCell={onTapEmptyCell}
+        />
+      </View>,
+    );
+
+    expect(screen.getByText(recipeTitle).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('4 Portionen')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: `${recipeTitle}, 4 Portionen` }));
+    await user.press(
+      screen.getByRole('button', { name: 'Frühstück am Montag, Gericht hinzufügen' }),
+    );
+
+    expect(onTapEntry).toHaveBeenCalledWith(entry);
+    expect(onTapEmptyCell).toHaveBeenCalledWith('2026-08-17', 'breakfast');
   });
 
   it('ruft onTapEntry auf, wenn ein zugeordneter Eintrag angetippt wird', async () => {

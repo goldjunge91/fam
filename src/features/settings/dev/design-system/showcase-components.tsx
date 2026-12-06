@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { radius, space, withAlpha } from '@/components/theme/index';
+import { font, radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { CompactActionButton } from '@/components/ui/compact-action-button';
 import { ContentCard } from '@/components/ui/content-card';
@@ -823,7 +823,7 @@ function ControlShowcase() {
               'settings.developer.designSystem.components.controls.badButtonExample',
             )}
             style={[styles.fakeButton, { backgroundColor: '#2FBF71', borderColor: colors.border }]}>
-            <Txt color="#FFFFFF" style={{ fontSize: 15 }}>
+            <Txt color="#FFFFFF" style={{ fontSize: font.sizes.sm }}>
               {t('settings.developer.designSystem.components.controls.save')}
             </Txt>
           </Pressable>

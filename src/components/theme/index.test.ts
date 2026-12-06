@@ -104,6 +104,16 @@ describe('fam theme tokens', () => {
     expect(colorsLight.viewerBackground).toBe('#000000');
   });
 
+  it('keeps content and input roles legible at narrow widths', () => {
+    expect(font.sizes.sm).toBeGreaterThanOrEqual(14);
+    expect(font.sizes.base).toBeGreaterThanOrEqual(16);
+    expect(font.sizes.md).toBeGreaterThanOrEqual(17);
+    expect(font.lineHeights.label).toBeGreaterThanOrEqual(font.sizes.sm);
+    expect(font.lineHeights.body).toBeGreaterThanOrEqual(font.sizes.base);
+    expect(font.lineHeights.navigation).toBeGreaterThanOrEqual(font.sizes.md);
+    expect(font.lineHeights.subheading).toBeGreaterThanOrEqual(font.sizes.md);
+  });
+
   it('does not own shadow geometry or formatting', () => {
     expect(theme).not.toHaveProperty('shadow');
     expect(theme).not.toHaveProperty('boxShadowValue');

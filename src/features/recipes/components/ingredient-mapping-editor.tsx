@@ -140,7 +140,7 @@ export function IngredientMappingEditor({
         accessibilityLabel={t('recipes.mapping.checkAccessibility', { count: selectedIds.length })}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((value) => !value)}>
-        <Txt variant="caption" tone={currentReview ? 'primary' : 'secondary'} weight="600">
+        <Txt variant="label" tone={currentReview ? 'primary' : 'secondary'} weight="600">
           {currentReview
             ? t('recipes.mapping.checked', { count: mapping.ingredientIds.length })
             : selectedIds.length > 0
@@ -162,10 +162,10 @@ export function IngredientMappingEditor({
       ) : null}
       {expanded ? (
         <View style={styles.editor}>
-          <Txt variant="caption" weight="700">
+          <Txt variant="label" weight="700">
             {t('recipes.mapping.listTitle')}
           </Txt>
-          <Txt variant="caption" tone="secondary">
+          <Txt variant="label" tone="secondary">
             {t('recipes.mapping.listHint')}
           </Txt>
           <TextField
@@ -187,7 +187,7 @@ export function IngredientMappingEditor({
           {selectedNames.length > 0 ? (
             <View style={styles.selectedNames}>
               {selectedNames.map((name) => (
-                <Txt key={`${itemId}-${name}`} variant="caption" weight="600">
+                <Txt key={`${itemId}-${name}`} variant="label" weight="600">
                   {name}
                 </Txt>
               ))}
@@ -206,7 +206,7 @@ export function IngredientMappingEditor({
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   onPress={() => toggleIngredient(ingredient.id)}>
-                  <Txt variant="caption" tone={selected ? 'onAccent' : 'secondary'}>
+                  <Txt variant="label" tone={selected ? 'onAccent' : 'secondary'}>
                     {selected ? t('recipes.mapping.selected') : ''}
                     {ingredient.canonical_name}
                   </Txt>
@@ -215,17 +215,17 @@ export function IngredientMappingEditor({
             })}
           </ScrollView>
           {isFetching && ingredients.length === 0 ? (
-            <Txt variant="caption" tone="secondary">
+            <Txt variant="label" tone="secondary">
               {t('recipes.mapping.loading')}
             </Txt>
           ) : null}
           {isError && ingredients.length === 0 ? (
-            <Txt variant="caption" tone="danger">
+            <Txt variant="body" tone="danger">
               {t('recipes.mapping.unavailable')}
             </Txt>
           ) : null}
           {source === null ? (
-            <Txt variant="caption" tone="secondary">
+            <Txt variant="body" tone="secondary">
               {t('recipes.mapping.missingSource')}
             </Txt>
           ) : null}
@@ -237,7 +237,7 @@ export function IngredientMappingEditor({
             accessibilityRole="button"
             disabled={!canVerify}
             onPress={confirmMapping}>
-            <Txt variant="caption" tone="onAccent" weight="700">
+            <Txt variant="label" tone="onAccent" weight="700">
               {t('recipes.mapping.confirm')}
             </Txt>
           </Press>
@@ -246,7 +246,7 @@ export function IngredientMappingEditor({
               style={styles.trigger}
               accessibilityRole="button"
               onPress={() => onChange({ ...UNKNOWN_INGREDIENT_MAPPING })}>
-              <Txt variant="caption" tone="secondary">
+              <Txt variant="label" tone="secondary">
                 {t('recipes.mapping.reset')}
               </Txt>
             </Press>

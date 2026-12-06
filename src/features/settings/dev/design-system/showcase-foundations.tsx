@@ -46,6 +46,20 @@ const TEXT_TONES = [
   'inverse',
 ] as const satisfies readonly TxtTone[];
 
+const FONT_SIZE_PREVIEW_LINE_HEIGHTS = {
+  micro: 'micro',
+  xs: 'caption',
+  sm: 'label',
+  base: 'body',
+  md: 'subheading',
+  lg: 'heading',
+  xl: 'heading',
+  xxl: 'title',
+  brand: 'brand',
+  xxxl: 'display',
+  glyph: 'glyph',
+} as const satisfies Record<keyof typeof font.sizes, keyof typeof font.lineHeights>;
+
 function entries<T extends object>(value: T) {
   return Object.entries(value) as [keyof T, T[keyof T]][];
 }
@@ -243,10 +257,15 @@ function TypographyShowcase() {
         }
         incorrect={
           <View>
-            <Txt style={{ fontSize: 20, lineHeight: 16, fontWeight: '700' }}>
+            <Txt
+              style={{
+                fontSize: font.sizes.lg,
+                lineHeight: font.lineHeights.label,
+                fontWeight: '700',
+              }}>
               {t('settings.developer.designSystem.foundations.typography.clippedHeading')}
             </Txt>
-            <Txt color="#777" style={{ fontSize: 13 }}>
+            <Txt color="#777" style={{ fontSize: font.sizes.xs }}>
               {t('settings.developer.designSystem.foundations.typography.calorieSample')}
             </Txt>
           </View>
@@ -326,7 +345,11 @@ function TokenShowcase() {
               value={`${value}px`}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: value, lineHeight: Math.ceil(value * 1.2) }}>
+                  <Txt
+                    style={{
+                      fontSize: value,
+                      lineHeight: font.lineHeights[FONT_SIZE_PREVIEW_LINE_HEIGHTS[name]],
+                    }}>
                     {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
                   </Txt>
                 </View>
@@ -345,7 +368,7 @@ function TokenShowcase() {
               preview={
                 <View
                   style={[styles.lineHeightPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: 12, lineHeight: value }}>{'Aa\nBb'}</Txt>
+                  <Txt style={{ fontSize: font.sizes.xs, lineHeight: value }}>{'Aa\nBb'}</Txt>
                 </View>
               }
             />
@@ -361,7 +384,12 @@ function TokenShowcase() {
               value={value}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: 24, lineHeight: 30, fontWeight: value }}>
+                  <Txt
+                    style={{
+                      fontSize: font.sizes.lg,
+                      lineHeight: font.lineHeights.heading,
+                      fontWeight: value,
+                    }}>
                     {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
                   </Txt>
                 </View>

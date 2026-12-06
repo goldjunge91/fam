@@ -144,6 +144,7 @@ jest.mock('@expo/ui/swift-ui/modifiers', () => ({
 }));
 
 jest.mock('@/components/theme/index', () => ({
+  font: { sizes: { sm: 14 } },
   radius: { md: 8, pill: 999, xl: 20 },
   space: { xs: 4, sm: 8, md: 12, lg: 20, xl: 24, xxl: 32 },
   withAlpha: (color: string, alpha: number) => `${color}:${alpha}`,

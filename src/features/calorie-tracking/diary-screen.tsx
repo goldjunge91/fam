@@ -192,7 +192,7 @@ function MacroChip({ label, value, target }: { label: string; value: number; tar
               value: Math.round(value),
             })
       }>
-      <Txt variant="caption" weight="700">
+      <Txt variant="label" weight="700">
         {label}
       </Txt>
       <Txt variant="label" tone="secondary" weight="700">
@@ -227,7 +227,7 @@ function MealSection({ meal, entries, isLast, onAdd, onEntry }: MealSectionProps
       <View style={styles.mealHeader}>
         <View style={styles.mealHeading}>
           <Txt variant="subheading">{getMealLabel(t, meal)}</Txt>
-          <Txt variant="caption" tone="secondary" style={styles.textOffset}>
+          <Txt variant="label" tone="secondary" style={styles.textOffset}>
             {formatKcal(mealKcal, t)}
           </Txt>
         </View>
@@ -249,22 +249,17 @@ function MealSection({ meal, entries, isLast, onAdd, onEntry }: MealSectionProps
           hitSlop={4}
           style={styles.entryRow}>
           <View style={styles.entryInfo}>
-            <Txt variant="caption" weight="700" numberOfLines={1}>
+            <Txt variant="body" weight="700">
               {entry.name}
             </Txt>
-            <Txt
-              variant="caption"
-              tone="secondary"
-              weight="500"
-              style={styles.textOffset}
-              numberOfLines={1}>
+            <Txt variant="label" tone="secondary" weight="500" style={styles.textOffset}>
               {t('calorieTracking.diary.entryQuantity', {
                 quantity: entry.quantity,
                 unit: getUnitLabel(entry.unit, t),
               })}
             </Txt>
           </View>
-          <Txt variant="caption" tone="secondary" weight="600">
+          <Txt variant="label" tone="secondary" weight="600">
             {entry.kcal !== null
               ? formatKcal(entry.kcal, t)
               : t('calorieTracking.diary.noCalories')}

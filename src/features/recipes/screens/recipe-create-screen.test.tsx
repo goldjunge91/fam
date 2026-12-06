@@ -237,7 +237,7 @@ describe('RecipeCreateScreen', () => {
     expect(screen.getByText('Tomaten waschen')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Originaltext ausblenden' }));
     expect(screen.queryByText('Tomaten waschen')).toBeNull();
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByDisplayValue('Tomaten')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('150')).toBeOnTheScreen();
   });
@@ -260,14 +260,14 @@ describe('RecipeCreateScreen', () => {
       await renderScreen();
 
       const user = userEvent.setup();
-      await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+      await user.press(screen.getByRole('button', { name: 'Weiter' }));
 
       expect(screen.getByDisplayValue('Tomaten')).toBeOnTheScreen();
       expect(screen.getByPlaceholderText('Menge')).toHaveDisplayValue('');
       expect(screen.queryByText('Zutatenzuordnung prüfen')).not.toBeOnTheScreen();
       expect(screen.queryByText('Vollständige Zutatenliste bestätigen')).not.toBeOnTheScreen();
 
-      await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+      await user.press(screen.getByRole('button', { name: 'Weiter' }));
       expect(screen.getByText('Zubereitungsschritte')).toBeOnTheScreen();
       await user.press(screen.getByRole('button', { name: 'Weiter' }));
       await user.press(screen.getByRole('button', { name: 'Speichern' }));
@@ -305,12 +305,12 @@ describe('RecipeCreateScreen', () => {
     try {
       await renderScreen();
       const user = userEvent.setup();
-      await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+      await user.press(screen.getByRole('button', { name: 'Weiter' }));
       const firstIngredient = screen.getAllByLabelText('Zutat')[0];
       await user.clear(firstIngredient);
       await user.type(firstIngredient, 'Gurke angepasst');
       expect(screen.queryByText('Zutatenzuordnung prüfen')).not.toBeOnTheScreen();
-      await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+      await user.press(screen.getByRole('button', { name: 'Weiter' }));
       await user.press(screen.getByRole('button', { name: 'Weiter' }));
       expect(screen.getByText(/Gurke angepasst.*150 g/)).toBeOnTheScreen();
       expect(screen.getByText(/Mehl/)).toBeOnTheScreen();
@@ -375,13 +375,11 @@ describe('RecipeCreateScreen', () => {
     expect(scrollView).toContainElement(screen.getByDisplayValue(longNotes));
     expect(scrollView).toContainElement(screen.getByText(longWarning));
     expect(scrollView).toContainElement(screen.getByLabelText('Hashtags'));
-    expect(scrollView).toContainElement(
-      screen.getByRole('button', { name: 'Weiter zu den Zutaten' }),
-    );
+    expect(scrollView).toContainElement(screen.getByRole('button', { name: 'Weiter' }));
 
     const user = userEvent.setup();
     await user.scrollTo(scrollView, { y: 1200 });
-    expect(screen.getByRole('button', { name: 'Weiter zu den Zutaten' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeOnTheScreen();
   });
 
   it('lässt unklare Importmengen leer statt sie in Mengen- oder Einheitsfelder zu schreiben', async () => {
@@ -400,7 +398,7 @@ describe('RecipeCreateScreen', () => {
     await renderScreen();
 
     const user = userEvent.setup();
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     expect(screen.getByDisplayValue('Mais')).toBeOnTheScreen();
     expect(screen.getByPlaceholderText('Menge')).toHaveDisplayValue('');
   });
@@ -441,7 +439,7 @@ describe('RecipeCreateScreen', () => {
 
     expect(screen.getByText('Rezept erstellen')).toBeTruthy();
     expect(screen.getByPlaceholderText('Rezepttitel')).toBeTruthy();
-    expect(screen.getByText('Weiter zu den Zutaten')).toBeTruthy();
+    expect(screen.getByText('Weiter')).toBeTruthy();
   });
 
   it('navigiert zu Schritt 2 wenn Titel eingegeben ist', async () => {
@@ -451,7 +449,7 @@ describe('RecipeCreateScreen', () => {
     const titleInput = screen.getByLabelText('Titel');
     await user.paste(titleInput, 'Pasta Pesto');
 
-    const nextBtn = screen.getByRole('button', { name: 'Weiter zu den Zutaten' });
+    const nextBtn = screen.getByRole('button', { name: 'Weiter' });
     await user.press(nextBtn);
 
     expect(screen.getByText('Gruppen und Zutaten')).toBeTruthy();
@@ -463,7 +461,7 @@ describe('RecipeCreateScreen', () => {
 
     await user.paste(screen.getByLabelText('Titel'), 'Suppe');
     await user.paste(screen.getByLabelText('Kochzeit in Minuten'), '12.5');
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Die Kochzeit muss eine ganze Zahl sein.',
@@ -479,8 +477,8 @@ describe('RecipeCreateScreen', () => {
     await user.paste(screen.getByLabelText('Titel'), '  Pasta Pesto  ');
     await user.paste(screen.getByLabelText('Kochzeit in Minuten'), '30');
     await user.paste(screen.getByLabelText('Hashtags'), '#Schnell');
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -504,8 +502,8 @@ describe('RecipeCreateScreen', () => {
     await renderScreen();
 
     await user.paste(screen.getByLabelText('Titel'), 'Pasta Pesto');
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -518,8 +516,8 @@ describe('RecipeCreateScreen', () => {
     await renderScreen();
 
     await user.paste(screen.getByLabelText('Titel'), 'Tomatensuppe');
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
-    await user.press(screen.getByRole('button', { name: '+ Zutaten-Gruppe hinzufügen' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
+    await user.press(screen.getByRole('button', { name: 'Gruppe hinzufügen' }));
     const groupName = screen.getAllByLabelText('Gruppenname')[1];
     await user.clear(groupName);
     await user.type(groupName, 'Garnitur');
@@ -530,7 +528,7 @@ describe('RecipeCreateScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Testprodukt auswählen' }));
     await user.paste(screen.getByLabelText('Menge'), '100');
     await user.press(screen.getByRole('button', { name: 'Einheit ändern' }));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.paste(screen.getByPlaceholderText(/Was ist in Schritt 1 zu tun/), 'Tomate waschen');
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
@@ -669,8 +667,8 @@ describe('RecipeCreateScreen', () => {
     };
     await renderScreen();
 
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getAllByRole('button', { name: 'Schritt löschen' })[1]);
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
@@ -761,9 +759,9 @@ describe('RecipeCreateScreen', () => {
     };
     await renderScreen();
 
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.clear(screen.getByPlaceholderText('Menge'));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Schritten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
 

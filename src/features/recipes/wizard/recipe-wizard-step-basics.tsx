@@ -62,7 +62,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.space.xxl,
   },
   descriptionField: {
-    height: rs(76),
+    minHeight: rs(76),
   },
   detailsRow: {
     flexDirection: 'row',
@@ -80,7 +80,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: theme.radius.sm,
-    height: rs(44),
+    minHeight: theme.controlSizes.touchTarget,
     paddingHorizontal: theme.space.xxl,
     minWidth: rs(100),
   },
@@ -145,7 +145,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   addGroup: {
     width: '100%',
-    height: rs(42),
+    minHeight: theme.controlSizes.touchTarget,
     borderRadius: theme.radius.famLarge,
     alignItems: 'center',
     justifyContent: 'center',
@@ -175,7 +175,7 @@ function toggle<T>(list: T[], value: T): T[] {
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <Txt variant="caption" tone="danger" accessibilityRole="alert">
+    <Txt variant="body" tone="danger" accessibilityRole="alert">
       {message}
     </Txt>
   );
@@ -246,7 +246,7 @@ export function RecipeWizardStepBasics({
 
   return (
     <>
-      <Txt variant="eyebrow" tone="secondary" style={styles.eyebrow} weight="500">
+      <Txt variant="label" tone="secondary" style={styles.eyebrow} weight="500">
         {t('recipes.wizard.stepOf', { current: mode === 'details' ? 1 : 2 })}
       </Txt>
       <Txt variant="heading" style={styles.heading}>
@@ -281,7 +281,7 @@ export function RecipeWizardStepBasics({
           </Press>
 
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.title')}
             </Txt>
             <Controller
@@ -289,6 +289,7 @@ export function RecipeWizardStepBasics({
               name="title"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
+                  size="large"
                   accessibilityLabel={t('recipes.wizard.titleLabel')}
                   style={styles.inputLayout}
                   value={value}
@@ -302,7 +303,7 @@ export function RecipeWizardStepBasics({
           </View>
 
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.description')}
             </Txt>
             <Controller
@@ -310,6 +311,7 @@ export function RecipeWizardStepBasics({
               name="description"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
+                  size="large"
                   accessibilityLabel={t('recipes.wizard.descriptionLabel')}
                   style={[styles.inputLayout, styles.descriptionField]}
                   value={value}
@@ -327,7 +329,7 @@ export function RecipeWizardStepBasics({
 
           <View style={styles.detailsRow}>
             <View style={styles.detailsColumn}>
-              <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+              <Txt variant="body" weight="700" style={styles.fieldLabel}>
                 {t('recipes.wizard.cookTime')}
               </Txt>
               <Controller
@@ -335,6 +337,7 @@ export function RecipeWizardStepBasics({
                 name="cookTimeMinutes"
                 render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                   <TextField
+                    size="large"
                     accessibilityLabel={t('recipes.wizard.cookTimeLabel')}
                     style={styles.inputLayout}
                     value={value}
@@ -349,7 +352,7 @@ export function RecipeWizardStepBasics({
             </View>
 
             <View style={styles.servingsColumn}>
-              <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+              <Txt variant="body" weight="700" style={styles.fieldLabel}>
                 {t('recipes.wizard.servings')}
               </Txt>
               <Controller
@@ -391,7 +394,7 @@ export function RecipeWizardStepBasics({
 
           {/* Schwierigkeit */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.difficulty')}
             </Txt>
             <Controller
@@ -414,10 +417,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(selected ? null : difficulty.value)}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {difficulty.label}
                         </Txt>
                       </Press>
@@ -430,7 +430,7 @@ export function RecipeWizardStepBasics({
 
           {/* Rezepttyp */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.dishType')}
             </Txt>
             <Controller
@@ -453,10 +453,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(toggle(value, dishType.value))}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {dishType.label}
                         </Txt>
                       </Press>
@@ -469,7 +466,7 @@ export function RecipeWizardStepBasics({
 
           {/* Ernaehrung */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.dietary')}
             </Txt>
             <Controller
@@ -492,10 +489,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(toggle(value, dietaryTag.value))}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {dietaryTag.label}
                         </Txt>
                       </Press>
@@ -508,7 +502,7 @@ export function RecipeWizardStepBasics({
 
           {/* Hashtags */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
               {t('recipes.wizard.hashtags')}
             </Txt>
             <Controller
@@ -516,6 +510,7 @@ export function RecipeWizardStepBasics({
               name="hashtagsInput"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
+                  size="large"
                   accessibilityLabel={t('recipes.wizard.hashtags')}
                   style={styles.inputLayout}
                   value={value}
@@ -538,6 +533,7 @@ export function RecipeWizardStepBasics({
               <View style={styles.componentHeader}>
                 <View style={styles.componentTitle}>
                   <TextField
+                    size="large"
                     accessibilityLabel={t('recipes.wizard.groupName')}
                     weight={font.weight.bold}
                     value={comp.title}
@@ -596,6 +592,7 @@ export function RecipeWizardStepBasics({
                   <View style={styles.ingredientFields}>
                     <View style={styles.ingredientInput}>
                       <TextField
+                        size="large"
                         accessibilityLabel={t('recipes.wizard.quantity')}
                         value={item.quantity}
                         onChangeText={(val) => onUpdateQuantity(comp.id, item.id, val)}
@@ -633,7 +630,7 @@ export function RecipeWizardStepBasics({
                     </Press>
                   </View>
                   {item.notConvertible ? (
-                    <Txt variant="caption" tone="danger">
+                    <Txt variant="body" tone="danger">
                       {t('recipes.wizard.conversionWarning')}
                     </Txt>
                   ) : null}
@@ -641,7 +638,7 @@ export function RecipeWizardStepBasics({
               ))}
 
               <Press style={styles.addIngredient} onPress={() => onAddIngredient(comp.id)}>
-                <Txt variant="caption" tone="primary" weight="600">
+                <Txt variant="body" tone="primary" weight="600">
                   {t('recipes.wizard.addIngredient')}
                 </Txt>
               </Press>
@@ -653,7 +650,7 @@ export function RecipeWizardStepBasics({
             onPress={onAddComponentGroup}
             accessibilityRole="button"
             accessibilityLabel={t('recipes.wizard.addGroup')}>
-            <Txt variant="caption" tone="primary" weight="600">
+            <Txt variant="body" tone="primary" weight="600">
               {t('recipes.wizard.addGroup')}
             </Txt>
           </Press>
@@ -665,7 +662,7 @@ export function RecipeWizardStepBasics({
           containerStyle={styles.actionContainer}
           style={[styles.action, { backgroundColor: colors.backgroundElement }]}
           onPress={onCancel}>
-          <Txt variant="caption" tone="primary" weight="600">
+          <Txt variant="body" tone="primary" weight="600">
             {mode === 'details' ? t('recipes.wizard.cancel') : t('recipes.wizard.back')}
           </Txt>
         </Press>
@@ -681,7 +678,7 @@ export function RecipeWizardStepBasics({
           onPress={onNext}
           accessibilityRole="button"
           disabled={!title.trim() || saving}>
-          <Txt variant="caption" tone="onAccent" weight="600">
+          <Txt variant="body" tone="onAccent" weight="600">
             {saving
               ? t('recipes.wizard.saving')
               : mode === 'details'

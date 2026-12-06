@@ -172,7 +172,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   addStep: {
     width: '100%',
-    height: rs(42),
+    minHeight: theme.controlSizes.touchTarget,
     borderRadius: theme.radius.famLarge,
     alignItems: 'center',
     justifyContent: 'center',
@@ -255,12 +255,12 @@ function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
         accessibilityLabel={
           expanded ? t('recipes.wizard.collapseIngredients') : t('recipes.wizard.expandIngredients')
         }>
-        <Txt variant="eyebrow" tone="secondary" weight="700">
+        <Txt variant="label" tone="secondary" weight="700">
           {t('recipes.wizard.ingredientLedger')}
         </Txt>
         <View style={styles.ledgerSummary}>
           {!expanded ? (
-            <Txt variant="caption" tone="secondary">
+            <Txt variant="label" tone="secondary">
               {t('recipes.wizard.remainingCount', {
                 used: doneCount,
                 total: ingredients.length,
@@ -299,7 +299,7 @@ function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
                     {ing.name}
                   </Txt>
                   <Txt
-                    variant="caption"
+                    variant="label"
                     tone={full ? 'success' : 'secondary'}
                     weight={full ? '600' : undefined}>
                     {full
@@ -417,7 +417,7 @@ const StepCard = memo(function StepCard({
             ≡
           </Txt>
         </Press>
-        <Txt variant="label" tone="primary" weight="700" style={styles.stepTitle}>
+        <Txt variant="body" tone="primary" weight="700" style={styles.stepTitle}>
           {t('recipes.wizard.stepLabel', { step: index + 1 })}
         </Txt>
         <Press
@@ -441,6 +441,7 @@ const StepCard = memo(function StepCard({
 
       <View style={styles.editorWrap}>
         <TextInput
+          testID="recipe-step-text-input"
           style={[
             styles.editor,
             inputTextStyles.recipeStep,
@@ -473,7 +474,7 @@ const StepCard = memo(function StepCard({
                 })}>
                 <Txt variant="body" weight="700">
                   {ing.name}{' '}
-                  <Txt variant="caption" tone="secondary">
+                  <Txt variant="label" tone="secondary">
                     · {ing.quantity}
                     {ing.unit}
                   </Txt>
@@ -481,7 +482,7 @@ const StepCard = memo(function StepCard({
               </Press>
             ))}
             <View style={styles.mentionHint}>
-              <Txt variant="caption" tone="secondary">
+              <Txt variant="label" tone="secondary">
                 {t('recipes.wizard.mentionHint', { name: autocomplete.matches[0].name })}
               </Txt>
             </View>
@@ -493,7 +494,7 @@ const StepCard = memo(function StepCard({
         <StepMentionText
           text={stripStepImageMarkers(step.text)}
           ingredients={ingredients}
-          variant="caption"
+          variant="label"
           tone="secondary"
           style={styles.mentionPreview}
         />
@@ -529,7 +530,7 @@ const StepCard = memo(function StepCard({
       ) : null}
       {step.existingImages.length + step.localImageUris.length < MAX_RECIPE_STEP_IMAGES ? (
         <Press style={styles.inlineLink} onPress={() => onPickImage(step.id)}>
-          <Txt variant="label" tone="primary" weight="600">
+          <Txt variant="body" tone="primary" weight="600">
             {t('recipes.wizard.addImage')}
           </Txt>
         </Press>
@@ -572,12 +573,12 @@ function StepImage({
         contentFit="cover"
       />
       <Press style={styles.inlineLink} onPress={onInsert}>
-        <Txt variant="label" tone="primary" weight="600">
+        <Txt variant="body" tone="primary" weight="600">
           {t('recipes.wizard.insertImage', { image: imageIndex + 1 })}
         </Txt>
       </Press>
       <Press style={styles.inlineLink} onPress={onRemove}>
-        <Txt variant="label" tone="primary" weight="600">
+        <Txt variant="body" tone="primary" weight="600">
           {t('recipes.wizard.removeImage')}
         </Txt>
       </Press>
@@ -603,7 +604,7 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
           {t('recipes.wizard.timer', { count: minutes })}
         </Txt>
         <Press onPress={() => onChange(null)}>
-          <Txt variant="label" tone="primary" weight="600">
+          <Txt variant="body" tone="primary" weight="600">
             {t('recipes.wizard.removeTimer')}
           </Txt>
         </Press>
@@ -642,7 +643,7 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
             setDraft('');
             setEditing(false);
           }}>
-          <Txt variant="label" tone="primary" weight="600">
+          <Txt variant="body" tone="primary" weight="600">
             {t('recipes.wizard.applyTimer')}
           </Txt>
         </Press>
@@ -651,7 +652,7 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
             setDraft('');
             setEditing(false);
           }}>
-          <Txt variant="label" tone="secondary" weight="600">
+          <Txt variant="body" tone="secondary" weight="600">
             {t('recipes.wizard.cancelTimer')}
           </Txt>
         </Press>
@@ -661,7 +662,7 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
 
   return (
     <Press style={styles.inlineLink} onPress={() => setEditing(true)}>
-      <Txt variant="label" tone="primary" weight="600">
+      <Txt variant="body" tone="primary" weight="600">
         {t('recipes.wizard.addTimer')}
       </Txt>
     </Press>
@@ -725,7 +726,7 @@ export function RecipeWizardStepSteps({
 
   return (
     <View style={styles.screen}>
-      <Txt variant="eyebrow" tone="secondary" style={styles.screenEyebrow} weight="500">
+      <Txt variant="label" tone="secondary" style={styles.screenEyebrow} weight="500">
         {t('recipes.wizard.stepOf', { current: 3 })}
       </Txt>
       <Txt variant="heading" style={styles.screenTitle}>
@@ -771,7 +772,7 @@ export function RecipeWizardStepSteps({
             <Press
               style={[styles.addStep, { backgroundColor: colors.backgroundElement }]}
               onPress={addStep}>
-              <Txt variant="caption" tone="primary" weight="600">
+              <Txt variant="body" tone="primary" weight="600">
                 {t('recipes.wizard.addStep')}
               </Txt>
             </Press>
@@ -781,7 +782,7 @@ export function RecipeWizardStepSteps({
                 containerStyle={styles.actionContainer}
                 style={[styles.action, { backgroundColor: colors.backgroundElement }]}
                 onPress={onBack}>
-                <Txt variant="caption" tone="primary" weight="600">
+                <Txt variant="body" tone="primary" weight="600">
                   {t('recipes.wizard.back')}
                 </Txt>
               </Press>
@@ -790,7 +791,7 @@ export function RecipeWizardStepSteps({
                 style={[styles.action, { backgroundColor: colors.accent }]}
                 accessibilityRole="button"
                 onPress={onNext}>
-                <Txt variant="caption" tone="onAccent" weight="600">
+                <Txt variant="body" tone="onAccent" weight="600">
                   {t('recipes.wizard.next')}
                 </Txt>
               </Press>
