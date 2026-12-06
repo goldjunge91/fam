@@ -386,7 +386,12 @@ export function RecipeCreateScreen() {
           title: imported.draft.title,
           description: imported.draft.notes ?? '',
           defaultServings: imported.draft.servings ?? RECIPE_FORM_DEFAULTS.defaultServings,
+          difficulty: imported.draft.difficulty ?? null,
+          dishTypes: imported.draft.dishTypes ?? [],
+          dietaryTags: imported.draft.dietaryTags ?? [],
+          hashtagsInput: (imported.draft.hashtags ?? []).map((tag) => `#${tag}`).join(' '),
         });
+        setLocalCoverUri(imported.draft.coverImageUri ?? null);
         setComponents([
           {
             id: 'imported-ingredients',

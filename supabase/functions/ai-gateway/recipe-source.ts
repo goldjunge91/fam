@@ -11,6 +11,12 @@ type RecipeImportDraft = {
   steps: string[];
   notes: string | null;
   warnings: string[];
+  difficulty: 'easy' | 'medium' | 'hard' | null;
+  dishTypes: Array<'breakfast' | 'lunch' | 'dinner' | 'snack' | 'dessert' | 'appetizer' | 'brunch'>;
+  dietaryTags: Array<
+    'vegetarian' | 'vegan' | 'high_fat' | 'low_fat' | 'lactose_free' | 'sugar_free' | 'gluten_free'
+  >;
+  hashtags: string[];
 };
 
 function isPrivateIpv4(address: string): boolean {
@@ -227,6 +233,10 @@ function structuredRecipeFromHtml(html: string): RecipeImportDraft | null {
       steps,
       notes: typeof recipe.description === 'string' ? recipe.description.trim() : null,
       warnings: [],
+      difficulty: null,
+      dishTypes: [],
+      dietaryTags: [],
+      hashtags: [],
     };
     if (draft.title && draft.ingredients.length > 0 && draft.steps.length > 0) return draft;
   }
@@ -329,6 +339,12 @@ function safeCdnVideoUrl(rawUrl: string, pageUrl: string, requireMp4 = false): U
   } catch {
     return null;
   }
+}
+
+function safeCdnImageUrl(rawUrl: string, pageUrl: string): URL | null {
+  const imageUrl = safeCdnVideoUrl(rawUrl, pageUrl);
+  if (!imageUrl || !/\.(?:jpe?g|png|webp)$/i.test(imageUrl.pathname)) return null;
+  return imageUrl;
 }
 
 const MAX_VIDEO_VERSION_ARRAYS = 20;
@@ -495,6 +511,7 @@ export async function loadRecipePage(url: string): Promise<
     text: string;
     draft: RecipeImportDraft | null;
     videoUrl: string | null;
+    coverImageUrl?: string;
     instagramCaption?: string;
   }
   | { ok: false; status: number; error: string }
@@ -504,6 +521,7 @@ export async function loadRecipePage(url: string): Promise<
 
   let instagramCaption: string | null = null;
   let instagramTitle: string | null = null;
+  let coverImageUrl: string | null = null;
   if (isInstagramPageUrl(page.url)) {
     for (const match of page.html.matchAll(/<meta\b[^>]*>/gi)) {
       const tag = match[0];
@@ -513,6 +531,9 @@ export async function loadRecipePage(url: string): Promise<
       if (!content) continue;
       if (property === 'og:description') instagramCaption = textContentFromHtml(content);
       else if (property === 'og:title') instagramTitle = textContentFromHtml(content);
+      else if (property === 'og:image') {
+        coverImageUrl = safeCdnImageUrl(content, page.url)?.href ?? coverImageUrl;
+      }
     }
     instagramCaption ||= instagramTitle;
     if (!instagramCaption) {
@@ -528,6 +549,7 @@ export async function loadRecipePage(url: string): Promise<
     text: textContentFromHtml(page.html),
     draft: structuredRecipeFromHtml(page.html),
     videoUrl: extractPublicVideoUrl(page.html, page.url),
+    ...(coverImageUrl ? { coverImageUrl } : {}),
     ...(instagramCaption ? { instagramCaption } : {}),
   };
 }

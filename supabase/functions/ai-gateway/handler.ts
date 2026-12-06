@@ -151,6 +151,12 @@ type RecipeImportDraft = {
   steps: string[];
   notes: string | null;
   warnings: string[];
+  difficulty: 'easy' | 'medium' | 'hard' | null;
+  dishTypes: Array<'breakfast' | 'lunch' | 'dinner' | 'snack' | 'dessert' | 'appetizer' | 'brunch'>;
+  dietaryTags: Array<
+    'vegetarian' | 'vegan' | 'high_fat' | 'low_fat' | 'lactose_free' | 'sugar_free' | 'gluten_free'
+  >;
+  hashtags: string[];
 };
 
 export type GatewayRequest =
@@ -455,6 +461,7 @@ type RecipePageResult =
     text: string;
     draft: unknown;
     videoUrl?: string | null;
+    coverImageUrl?: string;
     instagramCaption?: string;
   }
   | { ok: false; status: number; error: string };
@@ -2241,6 +2248,56 @@ function sanitizeRecipeImportNarrative(value: string): string | null {
   return safeFragments.length > 0 ? safeFragments.join(' ') : null;
 }
 
+const RECIPE_IMPORT_WARNING_LIMIT = 20;
+
+type RecipeImportWarningNormalizationReason =
+  | 'null_to_empty'
+  | 'string_to_array'
+  | 'limit_truncated';
+
+type RecipeImportWarningNormalization = {
+  value: unknown;
+  reason?: RecipeImportWarningNormalizationReason;
+  receivedCount?: number;
+  keptCount?: number;
+};
+
+function normalizeRecipeImportWarnings(value: unknown): RecipeImportWarningNormalization {
+  if (value === null) return { value: [], reason: 'null_to_empty' };
+  if (typeof value === 'string') {
+    const warning = value.trim();
+    return { value: warning ? [warning] : [], reason: 'string_to_array' };
+  }
+  if (Array.isArray(value) && value.length > RECIPE_IMPORT_WARNING_LIMIT) {
+    return {
+      value: value.slice(0, RECIPE_IMPORT_WARNING_LIMIT),
+      reason: 'limit_truncated',
+      receivedCount: value.length,
+      keptCount: RECIPE_IMPORT_WARNING_LIMIT,
+    };
+  }
+  return { value };
+}
+
+function logNormalizedRecipeImportWarnings(
+  request: RecipeImportRequest,
+  normalization: RecipeImportWarningNormalization,
+): void {
+  if (!normalization.reason) return;
+  const sourceHost = recipeImportSourceHost(request);
+  console.info(JSON.stringify({
+    event: 'normalized_recipe_import_warnings',
+    skill: request.skill,
+    sourceType: request.sourceType,
+    ...(sourceHost ? { sourceHost } : {}),
+    reason: normalization.reason,
+    ...(normalization.receivedCount !== undefined
+      ? { receivedCount: normalization.receivedCount }
+      : {}),
+    ...(normalization.keptCount !== undefined ? { keptCount: normalization.keptCount } : {}),
+  }));
+}
+
 function parseRecipeImportDraft(result: JsonRecord): RecipeImportDraft | null {
   const allowedKeys = new Set([
     'kind',
@@ -2250,13 +2307,19 @@ function parseRecipeImportDraft(result: JsonRecord): RecipeImportDraft | null {
     'steps',
     'notes',
     'warnings',
+    'difficulty',
+    'dishTypes',
+    'dietaryTags',
+    'hashtags',
   ]);
+  const requiredKeys = ['kind', 'title', 'servings', 'ingredients', 'steps', 'notes', 'warnings'];
+  const normalizedWarnings = normalizeRecipeImportWarnings(result.warnings);
   const normalizedIngredients = Array.isArray(result.ingredients)
     ? result.ingredients.map(normalizeRecipeImportIngredient)
     : [];
   if (
     Object.keys(result).some((key) => !allowedKeys.has(key)) ||
-    Object.keys(result).length !== allowedKeys.size ||
+    requiredKeys.some((key) => !Object.hasOwn(result, key)) ||
     result.kind !== 'recipe_import_draft.v1' ||
     !nonEmptyString(result.title) ||
     result.title.length > 160 ||
@@ -2290,8 +2353,26 @@ function parseRecipeImportDraft(result: JsonRecord): RecipeImportDraft | null {
     !result.steps.every((step) => nonEmptyString(step) && step.length <= 2_000) ||
     !(result.notes === null ||
       (typeof result.notes === 'string' && result.notes.length <= 2_000)) ||
-    !validStringArray(result.warnings) ||
-    result.warnings.length > 20
+    !(result.difficulty === undefined || result.difficulty === null ||
+      ['easy', 'medium', 'hard'].includes(String(result.difficulty))) ||
+    !(result.dishTypes === undefined || (Array.isArray(result.dishTypes) &&
+      result.dishTypes.every((tag) =>
+        ['breakfast', 'lunch', 'dinner', 'snack', 'dessert', 'appetizer', 'brunch'].includes(
+          String(tag),
+        )
+      ))) ||
+    !(result.dietaryTags === undefined || (Array.isArray(result.dietaryTags) &&
+      result.dietaryTags.every((tag) =>
+        ['vegetarian', 'vegan', 'high_fat', 'low_fat', 'lactose_free', 'sugar_free', 'gluten_free']
+          .includes(String(tag))
+      ))) ||
+    !(result.hashtags === undefined || (Array.isArray(result.hashtags) &&
+      result.hashtags.length <= 20 && result.hashtags.every((tag) =>
+        nonEmptyString(tag) && tag.length <= 40 && !tag.includes('#')
+      ))) ||
+    !Array.isArray(normalizedWarnings.value) ||
+    !validStringArray(normalizedWarnings.value) ||
+    normalizedWarnings.value.length > RECIPE_IMPORT_WARNING_LIMIT
   ) return null;
 
   return {
@@ -2300,9 +2381,18 @@ function parseRecipeImportDraft(result: JsonRecord): RecipeImportDraft | null {
     notes: typeof result.notes === 'string'
       ? sanitizeRecipeImportNarrative(result.notes)
       : result.notes,
-    warnings: result.warnings
+    warnings: normalizedWarnings.value
       .map((warning) => sanitizeRecipeImportNarrative(warning))
       .filter((warning): warning is string => warning !== null),
+    difficulty:
+      result.difficulty === 'easy' || result.difficulty === 'medium' || result.difficulty === 'hard'
+        ? result.difficulty
+        : null,
+    dishTypes: Array.isArray(result.dishTypes) ? result.dishTypes : [],
+    dietaryTags: Array.isArray(result.dietaryTags) ? result.dietaryTags : [],
+    hashtags: Array.isArray(result.hashtags)
+      ? result.hashtags.map((tag) => tag.trim().toLowerCase()).slice(0, 20)
+      : [],
   } as RecipeImportDraft;
 }
 
@@ -2353,11 +2443,18 @@ function recipeImportDraftCheckFailures(result: JsonRecord): string[] {
     'steps',
     'notes',
     'warnings',
+    'difficulty',
+    'dishTypes',
+    'dietaryTags',
+    'hashtags',
   ]);
   const failures: string[] = [];
   const keys = Object.keys(result);
   if (keys.some((key) => !allowedKeys.has(key))) failures.push('extra_key');
-  if ([...allowedKeys].some((key) => !Object.hasOwn(result, key))) {
+  if (
+    ['kind', 'title', 'servings', 'ingredients', 'steps', 'notes', 'warnings']
+      .some((key) => !Object.hasOwn(result, key))
+  ) {
     failures.push('missing_key');
   }
   if (result.kind !== 'recipe_import_draft.v1') failures.push('kind');
@@ -2406,15 +2503,43 @@ function recipeImportDraftCheckFailures(result: JsonRecord): string[] {
   ) {
     failures.push('notes');
   }
-  if (!Array.isArray(result.warnings) || result.warnings.length > 20) {
-    failures.push('warnings');
-  }
+  if (!Array.isArray(result.warnings)) failures.push('warnings.type');
+  else if (result.warnings.length > RECIPE_IMPORT_WARNING_LIMIT) failures.push('warnings.limit');
   if (
     Array.isArray(result.warnings) &&
     result.warnings.some((warning) => !nonEmptyString(warning))
   ) {
     failures.push('warnings.entry');
   }
+  if (
+    result.difficulty !== undefined && result.difficulty !== null &&
+    !['easy', 'medium', 'hard'].includes(String(result.difficulty))
+  ) failures.push('difficulty');
+  if (
+    result.dishTypes !== undefined && (!Array.isArray(result.dishTypes) ||
+      !result.dishTypes.every((tag) =>
+        ['breakfast', 'lunch', 'dinner', 'snack', 'dessert', 'appetizer', 'brunch'].includes(
+          String(tag),
+        )
+      ))
+  ) {
+    failures.push('dishTypes');
+  }
+  if (
+    result.dietaryTags !== undefined && (!Array.isArray(result.dietaryTags) ||
+      !result.dietaryTags.every((tag) =>
+        ['vegetarian', 'vegan', 'high_fat', 'low_fat', 'lactose_free', 'sugar_free', 'gluten_free']
+          .includes(String(tag))
+      ))
+  ) {
+    failures.push('dietaryTags');
+  }
+  if (
+    result.hashtags !== undefined && (!Array.isArray(result.hashtags) ||
+      result.hashtags.length > 20 || result.hashtags.some((tag) =>
+        !nonEmptyString(tag) || tag.length > 40 || tag.includes('#')
+      ))
+  ) failures.push('hashtags');
   return failures;
 }
 
@@ -2821,6 +2946,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
 
     let recipePageText: string | null = null;
     let recipeVideoUrl: string | null = null;
+    let recipeCoverImageUrl: string | null = null;
     let instagramCaption: string | null = null;
     if (parsedRequest.skill === 'fam-recipe-import') {
       if (
@@ -2842,6 +2968,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           return json({ error: 'instagram_video_unavailable' }, 422);
         }
         recipeVideoUrl = page.videoUrl ?? null;
+        recipeCoverImageUrl = page.coverImageUrl ?? null;
         instagramCaption = page.instagramCaption?.trim() || null;
         if (
           !recipeVideoUrl || !dependencies.validatePublicUrl ||
@@ -2855,6 +2982,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         const page = await dependencies.loadRecipePage(parsedRequest.sourceUrl);
         if (!page.ok) return json({ error: page.error }, page.status);
         recipePageText = page.text;
+        recipeCoverImageUrl = page.coverImageUrl ?? null;
         const structuredDraft = isRecord(page.draft) ? parseRecipeImportDraft(page.draft) : null;
         if (structuredDraft) {
           if (householdFoodRules === null) {
@@ -2875,6 +3003,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
             skill: parsedRequest.skill,
             model: 'structured-data',
             source: 'structured',
+            coverImageUrl: recipeCoverImageUrl,
             result: structuredDraft,
             generatedAt: now(),
           });
@@ -3203,8 +3332,17 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       normalizeAssistantProviderResult(parsedResult);
     }
 
+    const recipeImportWarnings = parsedRequest.skill === 'fam-recipe-import'
+      ? normalizeRecipeImportWarnings(parsedResult.warnings)
+      : null;
+    if (parsedRequest.skill === 'fam-recipe-import' && recipeImportWarnings) {
+      logNormalizedRecipeImportWarnings(parsedRequest, recipeImportWarnings);
+    }
+    const recipeImportResult = recipeImportWarnings
+      ? { ...parsedResult, warnings: recipeImportWarnings.value }
+      : parsedResult;
     const recipeImportDraft = parsedRequest.skill === 'fam-recipe-import'
-      ? parseRecipeImportDraft(parsedResult)
+      ? parseRecipeImportDraft(recipeImportResult)
       : null;
     let recipeSuggestionResult: RecipeSuggestionResponse | null = null;
     if (parsedRequest.skill === 'fam-cook-from-inventory') {
@@ -3303,6 +3441,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       provider: activeProvider,
       model: provider.model,
       ...(parsedRequest.skill === 'fam-recipe-import' ? { source: 'ai' } : {}),
+      ...(parsedRequest.skill === 'fam-recipe-import' && recipeCoverImageUrl
+        ? { coverImageUrl: recipeCoverImageUrl }
+        : {}),
       result: parsedRequest.skill === 'fam-assistant'
         ? {
           ...parsedResult,

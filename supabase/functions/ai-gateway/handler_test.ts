@@ -650,6 +650,105 @@ Deno.test('accepts recipe request boundaries and keeps invalid provider drafts r
   }
 });
 
+Deno.test('normalizes recoverable recipe import warning shapes', async () => {
+  const logs: string[] = [];
+  const originalInfo = console.info;
+  console.info = ((...values: unknown[]) => {
+    logs.push(values.map(String).join(' '));
+  }) as typeof console.info;
+  const cases = [
+    { warnings: null, expected: [] },
+    { warnings: 'Die Menge ist unklar.', expected: ['Die Menge ist unklar.'] },
+    {
+      warnings: Array.from({ length: 21 }, (_, index) => `Warnung ${index + 1}`),
+      expected: Array.from({ length: 20 }, (_, index) => `Warnung ${index + 1}`),
+    },
+  ];
+
+  try {
+    for (const { warnings, expected } of cases) {
+      const configured = setup({
+        providerContent: JSON.stringify({ ...RECIPE_IMPORT_RESULT, warnings }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-recipe-import',
+        householdId: 'household-1',
+        sourceType: 'text',
+        sourceText: 'Linsen kochen.',
+      }));
+
+      assertEquals(response.status, 200);
+      assertEquals((await response.json()).result.warnings, expected);
+    }
+  } finally {
+    console.info = originalInfo;
+  }
+
+  const normalizations = logs
+    .map((log) => JSON.parse(log))
+    .filter((entry) => entry.event === 'normalized_recipe_import_warnings');
+  assertEquals(normalizations, [
+    {
+      event: 'normalized_recipe_import_warnings',
+      skill: 'fam-recipe-import',
+      sourceType: 'text',
+      reason: 'null_to_empty',
+    },
+    {
+      event: 'normalized_recipe_import_warnings',
+      skill: 'fam-recipe-import',
+      sourceType: 'text',
+      reason: 'string_to_array',
+    },
+    {
+      event: 'normalized_recipe_import_warnings',
+      skill: 'fam-recipe-import',
+      sourceType: 'text',
+      reason: 'limit_truncated',
+      receivedCount: 21,
+      keptCount: 20,
+    },
+  ]);
+});
+
+Deno.test('logs the exact warning validation failure without logging warning text', async () => {
+  const warningText = 'WARNUNG-NICHT-LOGGEN';
+  const logs: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = ((...values: unknown[]) => {
+    logs.push(values.map(String).join(' '));
+  }) as typeof console.warn;
+
+  try {
+    const configured = setup({
+      providerContent: JSON.stringify({
+        ...RECIPE_IMPORT_RESULT,
+        warnings: { detail: warningText },
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-recipe-import',
+      householdId: 'household-1',
+      sourceType: 'text',
+      sourceText: 'Linsen kochen.',
+    }));
+    assertEquals(response.status, 502);
+    assertEquals(await response.json(), { error: 'invalid_recipe_import_draft' });
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  const entry = logs.find((log) => log.includes('"event":"invalid_recipe_import_draft"'));
+  assert(entry);
+  assertEquals(JSON.parse(entry), {
+    event: 'invalid_recipe_import_draft',
+    skill: 'fam-recipe-import',
+    sourceType: 'text',
+    checks: ['warnings.type'],
+  });
+  assertEquals(logs.join('\n').includes(warningText), false);
+});
+
 Deno.test('fails closed when a selected media model has no usable fallback', async () => {
   const noFallback = setup({
     modelOverridesEnabled: true,

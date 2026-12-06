@@ -1,7 +1,15 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { getDevAiModelSelection } from '@/features/ai-assistant/data/dev-ai-model-selection';
 import { UNKNOWN_INGREDIENT_MAPPING } from '@/features/recipes/domain/ingredient-mapping';
+import {
+  DIETARY_TAG_VALUES,
+  DIFFICULTY_VALUES,
+  DISH_TYPE_VALUES,
+  type DietaryTag,
+  type Difficulty,
+  type DishType,
+} from '@/features/recipes/wizard/recipe-metadata-options';
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { getDurationBucket } from '@/lib/telemetry/buckets';
@@ -23,6 +31,7 @@ type RecipeImportInput = {
 export type RecipeImportResult = {
   draft: RecipeImportDraft;
   method: RecipeImportMethod;
+  coverImageUrl: string | null;
 };
 
 export type RecipeImportErrorCode =
@@ -121,7 +130,53 @@ function parseRecipeImportDraft(value: unknown): RecipeImportDraft {
     steps: value.steps,
     notes: value.notes,
     warnings: value.warnings,
+    difficulty: DIFFICULTY_VALUES.includes(value.difficulty as Difficulty)
+      ? (value.difficulty as Difficulty)
+      : null,
+    dishTypes: Array.isArray(value.dishTypes)
+      ? value.dishTypes.filter(
+          (tag): tag is DishType =>
+            typeof tag === 'string' && DISH_TYPE_VALUES.includes(tag as DishType),
+        )
+      : [],
+    dietaryTags: Array.isArray(value.dietaryTags)
+      ? value.dietaryTags.filter(
+          (tag): tag is DietaryTag =>
+            typeof tag === 'string' && DIETARY_TAG_VALUES.includes(tag as DietaryTag),
+        )
+      : [],
+    hashtags: Array.isArray(value.hashtags)
+      ? value.hashtags.filter((tag): tag is string => typeof tag === 'string').slice(0, 20)
+      : [],
+    coverImageUri: null,
   };
+}
+
+export async function downloadRecipeImportCover(url: string): Promise<string | null> {
+  try {
+    const parsedUrl = new URL(url);
+    const hostname = parsedUrl.hostname.toLowerCase();
+    if (
+      parsedUrl.protocol !== 'https:' ||
+      (hostname !== 'cdninstagram.com' &&
+        !hostname.endsWith('.cdninstagram.com') &&
+        hostname !== 'fbcdn.net' &&
+        !hostname.endsWith('.fbcdn.net'))
+    )
+      return null;
+
+    const directory = new Directory(Paths.cache, 'recipe-import-covers');
+    directory.create({ intermediates: true, idempotent: true });
+    const destination = new File(directory, `cover-${Date.now()}.jpg`);
+    const downloaded = await File.downloadFileAsync(url, destination, { idempotent: true });
+    if (!downloaded.exists || !downloaded.size || downloaded.size > 5_500_000) {
+      downloaded.delete();
+      return null;
+    }
+    return downloaded.uri;
+  } catch {
+    return null;
+  }
 }
 
 async function encodeMedia(
@@ -244,6 +299,8 @@ export async function importRecipeSource(input: RecipeImportInput): Promise<Reci
     const result = {
       draft: parseRecipeImportDraft(data.result),
       method: data.source,
+      coverImageUrl:
+        isRecord(data) && typeof data.coverImageUrl === 'string' ? data.coverImageUrl : null,
     } satisfies RecipeImportResult;
     trackAnalyticsEvent('recipe_import.completed', {
       method: result.method,

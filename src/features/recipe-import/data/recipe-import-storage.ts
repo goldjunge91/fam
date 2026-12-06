@@ -1,4 +1,12 @@
 import { normalizeIngredientMappingReview } from '@/features/recipes/domain/ingredient-mapping';
+import {
+  DIETARY_TAG_VALUES,
+  DIFFICULTY_VALUES,
+  DISH_TYPE_VALUES,
+  type DietaryTag,
+  type Difficulty,
+  type DishType,
+} from '@/features/recipes/wizard/recipe-metadata-options';
 import { getEncryptedAccountStorage } from '@/lib/storage/local-account-storage';
 import {
   normalizeRecipeImportIngredient,
@@ -63,6 +71,25 @@ function normalizeRecipeImportDraft(value: unknown): RecipeImportDraft | null {
     steps: value.steps,
     notes: value.notes,
     warnings: value.warnings,
+    difficulty: DIFFICULTY_VALUES.includes(value.difficulty as Difficulty)
+      ? (value.difficulty as Difficulty)
+      : null,
+    dishTypes: Array.isArray(value.dishTypes)
+      ? value.dishTypes.filter(
+          (tag): tag is DishType =>
+            typeof tag === 'string' && DISH_TYPE_VALUES.includes(tag as DishType),
+        )
+      : [],
+    dietaryTags: Array.isArray(value.dietaryTags)
+      ? value.dietaryTags.filter(
+          (tag): tag is DietaryTag =>
+            typeof tag === 'string' && DIETARY_TAG_VALUES.includes(tag as DietaryTag),
+        )
+      : [],
+    hashtags: Array.isArray(value.hashtags)
+      ? value.hashtags.filter((tag): tag is string => typeof tag === 'string').slice(0, 20)
+      : [],
+    coverImageUri: typeof value.coverImageUri === 'string' ? value.coverImageUri : null,
   };
 }
 

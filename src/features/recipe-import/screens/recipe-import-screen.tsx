@@ -18,7 +18,11 @@ import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { usePremium } from '@/features/premium/premium-provider';
 import { extractVideoRecipeFrames } from '../data/extract-video-recipe-frames';
-import { importRecipeSource, isRecipeImportError } from '../data/recipe-import-api';
+import {
+  downloadRecipeImportCover,
+  importRecipeSource,
+  isRecipeImportError,
+} from '../data/recipe-import-api';
 import {
   findSavedRecipeImportSource,
   loadRecipeImportDrafts,
@@ -544,6 +548,9 @@ export function RecipeImportScreen() {
         ...(input.sourceUrl ? { sourceUrl: input.sourceUrl } : {}),
         ...(input.media ? { media: input.media } : {}),
       });
+      const coverImageUri = result.coverImageUrl
+        ? await downloadRecipeImportCover(result.coverImageUrl)
+        : null;
       const record: RecipeImportDraftRecord = {
         id: createLocalId('recipe-import'),
         sourceType: input.sourceType,
@@ -552,7 +559,7 @@ export function RecipeImportScreen() {
         originalText: input.sourceType === 'text' ? (input.sourceText ?? null) : null,
         mediaUris: input.media?.map((asset) => asset.uri) ?? [],
         method: result.method,
-        draft: result.draft,
+        draft: { ...result.draft, coverImageUri },
         createdAt: new Date().toISOString(),
       };
       await saveRecipeImportDraft(userId, record);
