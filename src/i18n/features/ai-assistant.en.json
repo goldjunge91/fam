@@ -28,11 +28,23 @@
     "shoppingList": "Checked shopping list",
     "mealPlan": "Created weekly suggestion",
     "ingredientSwap": "Checked ingredient",
-    "shoppingItem": "Suggested shopping item"
+    "shoppingItem": "Suggested shopping item",
+    "recipeDraft": "Created recipe draft"
   },
   "context": {
     "recipe": "Recipe page context",
     "week": "Week starting {{weekStartDate}}"
+  },
+  "recipeDraft": {
+    "reference": "recipe draft",
+    "title": "Recipe draft",
+    "notSaved": "Not saved yet",
+    "servings_one": "{{count}} serving",
+    "servings_other": "{{count}} servings",
+    "ingredients": "Ingredients",
+    "steps": "Method",
+    "notes": "Note",
+    "warnings": "Please note"
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} servings",
@@ -145,6 +157,7 @@
   "history": {
     "title": "Conversation history",
     "conversation": "Conversation",
+    "startedOn": "Started on {{date}}",
     "deleteAccessibility": "Delete conversation {{title}}",
     "deleteTitle": "Delete conversation?",
     "deleteMessage": "The locally saved history will be removed from this account.",
@@ -192,6 +205,7 @@
     "foodRuleSnapshotUnavailable": "The food rules for everyone sharing the meal could not be checked completely. The Assistant is therefore not creating a meal suggestion right now.",
     "foodRuleSnapshotChanged": "Household members or food rules changed during the request. Please send it again.",
     "modelNotAllowed": "This AI model is currently unavailable.",
+    "modelOverrideUnavailable": "This model selection is disabled for the hosted Assistant. Turn off the model override in developer settings.",
     "providerInvalidJson": "The AI could not create a suitable response right now.",
     "invalidReply": "The AI returned an invalid response. Please try again.",
     "providerNotConfigured": "The selected AI provider is not configured on the server. Please choose another model.",
@@ -199,6 +213,7 @@
     "providerRateLimited": "The AI is currently busy. Please try again later.",
     "providerRequestFailed": "The request could not be processed right now. Please try again later.",
     "assistantUnavailable": "The Assistant is currently unreachable. Check your connection and try again.",
+    "chatSyncFailed": "The chat could not sync with your household. Check your connection and try again.",
     "invalidAssistantResponse": "The Assistant response had an invalid format."
   }
 }

@@ -1,15 +1,37 @@
 import { getEncryptedAccountStorage } from '@/lib/storage/local-account-storage';
 import type { AssistantThread } from '../types';
-import { loadAssistantThreads, saveAssistantThreads } from './assistant-storage';
+import {
+  deleteAssistantThread,
+  loadAssistantThreads,
+  saveAssistantThreads,
+} from './assistant-storage';
 
 const values = new Map<string, string>();
+const mockCloudRows: unknown[] = [];
 const mockStorage = {
   getString: jest.fn((key: string) => values.get(key)),
   set: jest.fn((key: string, value: string) => values.set(key, value)),
+  remove: jest.fn((key: string) => values.delete(key)),
 };
+const mockEqSecond = jest.fn(async () => ({ error: null }));
+const mockEq = jest.fn(() => ({ order: mockOrder, eq: mockEqSecond }));
+const mockOrder = jest.fn(async () => ({ data: mockCloudRows, error: null }));
+const mockSelect = jest.fn(() => ({ eq: mockEq }));
+const mockUpsert = jest.fn(async () => ({ error: null }));
+const mockDelete = jest.fn(() => ({ eq: mockEq }));
+const mockUpdate = jest.fn(() => ({ eq: mockEq }));
+const mockFrom = jest.fn(() => ({
+  select: mockSelect,
+  upsert: mockUpsert,
+  delete: mockDelete,
+  update: mockUpdate,
+}));
 
 jest.mock('@/lib/storage/local-account-storage', () => ({
   getEncryptedAccountStorage: jest.fn(async () => mockStorage),
+}));
+jest.mock('@/lib/backend/supabase/remote-client', () => ({
+  getSupabase: () => ({ from: mockFrom }),
 }));
 
 const validProposal = {
@@ -56,16 +78,17 @@ function thread(
 describe('assistant account storage', () => {
   beforeEach(() => {
     values.clear();
+    mockCloudRows.length = 0;
     jest.clearAllMocks();
     jest.mocked(getEncryptedAccountStorage).mockResolvedValue(mockStorage as never);
   });
 
   it('returns empty history when there is no saved value or it cannot be parsed', async () => {
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([]);
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([]);
     values.set('ai-assistant.threads.v1', '{bad');
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([]);
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([]);
     values.set('ai-assistant.threads.v1', JSON.stringify({ not: 'an array' }));
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([]);
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([]);
   });
 
   it('keeps only valid threads and caps the restored history', async () => {
@@ -114,7 +137,10 @@ describe('assistant account storage', () => {
     ];
     values.set('ai-assistant.threads.v1', JSON.stringify(records));
 
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([records[0], records[1]]);
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([
+      records[1],
+      records[0],
+    ]);
   });
 
   it('rejects malformed meal proposals and accepts valid ingredient-swap history', async () => {
@@ -176,7 +202,7 @@ describe('assistant account storage', () => {
       ]),
     );
 
-    const restored = await loadAssistantThreads('user-1');
+    const restored = await loadAssistantThreads('user-1', 'household-1');
     expect(restored.map(({ id }) => id)).toEqual(['valid-swap']);
   });
 
@@ -225,7 +251,7 @@ describe('assistant account storage', () => {
       JSON.stringify([valid, ...invalid, ...invalidAppliedIndexes]),
     );
 
-    const restored = await loadAssistantThreads('user-1');
+    const restored = await loadAssistantThreads('user-1', 'household-1');
     expect(restored).toEqual([valid]);
     expect(restored[0]?.messages[0]?.appliedProposalIndexes).toEqual([0]);
   });
@@ -259,17 +285,111 @@ describe('assistant account storage', () => {
       ]),
     );
 
-    await expect(loadAssistantThreads('user-1')).resolves.toEqual([valid]);
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([valid]);
   });
 
   it('sorts and caps saved threads to the 20 most recently updated', async () => {
     const threads = Array.from({ length: 25 }, (_, index) =>
       thread(`thread-${index}`, `2026-11-${String(index + 1).padStart(2, '0')}`),
     );
-    await saveAssistantThreads('user-1', threads);
-    const saved = JSON.parse(values.get('ai-assistant.threads.v1') ?? '[]') as AssistantThread[];
+    await saveAssistantThreads('user-1', 'household-1', threads);
+    const saved = JSON.parse(
+      values.get('ai-assistant.threads.v2.household-1') ?? '[]',
+    ) as AssistantThread[];
     expect(saved).toHaveLength(20);
     expect(saved[0]?.id).toBe('thread-24');
     expect(saved.at(-1)?.id).toBe('thread-5');
+  });
+
+  it('merges saved household chats with the local cache and keeps household caches separate', async () => {
+    const localThread = thread('local-chat', '2026-12-05T10:00:00.000Z');
+    const householdThread = thread('shared-chat', '2026-12-06T10:00:00.000Z');
+    values.set('ai-assistant.threads.v2.household-1', JSON.stringify([localThread]));
+    mockCloudRows.push({
+      thread_id: householdThread.id,
+      title: householdThread.title,
+      model: householdThread.model,
+      messages: householdThread.messages,
+      created_at: householdThread.createdAt,
+      updated_at: householdThread.updatedAt,
+      deleted_at: null,
+    });
+
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([
+      householdThread,
+      localThread,
+    ]);
+    expect(values.has('ai-assistant.threads.v2.household-2')).toBe(false);
+    expect(mockFrom).toHaveBeenCalledWith('assistant_threads');
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ household_id: 'household-1', thread_id: 'shared-chat' }),
+      ]),
+      { onConflict: 'household_id,thread_id' },
+    );
+  });
+
+  it('migrates the old local chat list into only the first active household', async () => {
+    const oldThread = thread('legacy-chat', '2026-12-05T10:00:00.000Z');
+    values.set('ai-assistant.threads.v1', JSON.stringify([oldThread]));
+
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([oldThread]);
+    await expect(loadAssistantThreads('user-1', 'household-2')).resolves.toEqual([]);
+    expect(values.get('ai-assistant.threads.v2.legacy-household')).toBe('household-1');
+    expect(values.has('ai-assistant.threads.v1')).toBe(false);
+  });
+
+  it('does not restore a locally cached chat deleted by another household member', async () => {
+    const deletedThread = thread('deleted-chat', '2026-12-05T10:00:00.000Z');
+    values.set('ai-assistant.threads.v2.household-1', JSON.stringify([deletedThread]));
+    mockCloudRows.push({
+      thread_id: deletedThread.id,
+      title: '',
+      model: '',
+      messages: [],
+      created_at: deletedThread.createdAt,
+      updated_at: '2026-12-06T10:00:00.000Z',
+      deleted_at: '2026-12-06T10:00:00.000Z',
+    });
+
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([]);
+    expect(values.get('ai-assistant.threads.v2.household-1')).toBe('[]');
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('stores a household-wide deletion marker and clears deleted chat content', async () => {
+    await deleteAssistantThread('household-1', 'chat-1');
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deleted_at: expect.any(String),
+        title: '',
+        model: '',
+        messages: [],
+      }),
+    );
+    expect(mockEq).toHaveBeenCalledWith('household_id', 'household-1');
+    expect(mockEqSecond).toHaveBeenCalledWith('thread_id', 'chat-1');
+  });
+
+  it('keeps the legacy migration in the first household when Supabase is offline', async () => {
+    const oldThread = thread('offline-legacy-chat', '2026-12-05T10:00:00.000Z');
+    values.set('ai-assistant.threads.v1', JSON.stringify([oldThread]));
+    mockOrder.mockRejectedValueOnce(new Error('network unavailable'));
+
+    await expect(loadAssistantThreads('user-1', 'household-1')).resolves.toEqual([oldThread]);
+    expect(values.get('ai-assistant.threads.v2.household-1')).toContain('offline-legacy-chat');
+    expect(values.has('ai-assistant.threads.v1')).toBe(false);
+    await expect(loadAssistantThreads('user-1', 'household-2')).resolves.toEqual([]);
+  });
+
+  it('keeps the encrypted local copy if the household save fails', async () => {
+    const pendingThread = thread('pending-chat', '2026-12-06T11:00:00.000Z');
+    mockUpsert.mockRejectedValueOnce(new Error('network unavailable'));
+
+    await expect(
+      saveAssistantThreads('user-1', 'household-1', [pendingThread]),
+    ).rejects.toMatchObject({ message: 'assistant_threads_sync_failed', retryable: true });
+    expect(values.get('ai-assistant.threads.v2.household-1')).toContain('pending-chat');
   });
 });

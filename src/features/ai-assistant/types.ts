@@ -55,7 +55,8 @@ export type AssistantToolName =
   | 'propose_meal_plan'
   | 'suggest_ingredient_swap'
   | 'propose_shopping_list_item'
-  | 'propose_shopping_list_items';
+  | 'propose_shopping_list_items'
+  | 'propose_recipe';
 
 export type AssistantProposalFoodRuleCoverage = {
   status: 'clear';

@@ -9,12 +9,16 @@ import {
 } from './assistant-api';
 
 const mockInvoke = jest.fn();
+const mockDebugWarn = jest.fn();
 const mockDevModelSelection = jest.fn<
   { provider: 'openrouter' | 'groq'; model: string } | null,
   []
 >();
 
 jest.mock('@/lib/backend/supabase/remote-client', () => ({ getSupabase: jest.fn() }));
+jest.mock('@/lib/observability/debug-log', () => ({
+  debugWarn: (...args: unknown[]) => mockDebugWarn(...args),
+}));
 jest.mock('./dev-ai-model-selection', () => ({
   getDevAiModelSelection: () => mockDevModelSelection(),
 }));
@@ -47,6 +51,19 @@ const shoppingItemProposal = {
   quantity: 2,
   unit: 'package',
   foodRuleStatus: 'unknown',
+};
+
+const recipeDraftProposal = {
+  kind: 'recipe_proposal.v1',
+  title: 'Gemüsepfanne',
+  servings: 2,
+  ingredients: [
+    { name: 'Zucchini', quantity: 1, unit: 'piece', confidence: 'high' },
+    { name: 'Öl', quantity: null, unit: null, confidence: 'medium' },
+  ],
+  steps: ['Gemüse schneiden.', 'In einer Pfanne garen.'],
+  notes: 'Nach Geschmack würzen.',
+  warnings: ['Mengen prüfen.'],
 };
 
 function reply(overrides: Record<string, unknown> = {}) {
@@ -90,6 +107,7 @@ describe('assistant API', () => {
       message: 'Was essen wir?',
       history,
       includeHouseholdContext: true,
+      focusedInventoryLotIds: ['lot-selected'],
     });
 
     expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
@@ -99,10 +117,34 @@ describe('assistant API', () => {
         message: 'Was essen wir?',
         history: history.slice(-12),
         includeHouseholdContext: true,
+        focusedInventoryLotIds: ['lot-selected'],
       },
     });
     expect(result.result.proposals).toEqual([mealPlanProposal]);
     expect(result.usage).toEqual({ total_tokens: 124, cost: 0.002 });
+  });
+
+  it('passes automatic soon-to-use inventory focus to the gateway', async () => {
+    mockInvoke.mockResolvedValue({ data: reply(), error: null });
+
+    await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich heute kochen?',
+      history: [],
+      includeHouseholdContext: true,
+      inventoryFocus: 'soon_to_use',
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
+      body: {
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      },
+    });
   });
 
   it('parses a bounded shopping item proposal and its tool trace', async () => {
@@ -126,6 +168,38 @@ describe('assistant API', () => {
 
     expect(result.result.proposals).toEqual([shoppingItemProposal]);
     expect(result.result.toolTrace).toEqual(['propose_shopping_list_item']);
+  });
+
+  it('keeps gateway recipe drafts readable in the assistant reply', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          text: 'Der obige Entwurf bleibt also der Vorschlag.',
+          proposals: [recipeDraftProposal],
+          toolTrace: ['get_inventory', 'propose_recipe'],
+        },
+      }),
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich kochen?',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(result.result.text).toContain('Gemüsepfanne');
+    expect(result.result.text).toContain('Der Rezeptentwurf bleibt also der Vorschlag.');
+    expect(result.result.text).not.toContain('obige Entwurf');
+    expect(result.result.text).toMatch(/Noch nicht gespeichert|Not saved yet/);
+    expect(result.result.text).toContain('Zucchini');
+    expect(result.result.text).toContain('1 piece');
+    expect(result.result.text).toContain('Gemüse schneiden.');
+    expect(result.result.text).toContain('Mengen prüfen.');
+    expect(result.result.proposals).toEqual([]);
+    expect(result.result.toolTrace).toEqual(['get_inventory', 'propose_recipe']);
   });
 
   it('sends the optional recipe page reference with the household request', async () => {
@@ -201,6 +275,10 @@ describe('assistant API', () => {
       'Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.',
     ],
     ['model_not_allowed', 'Dieses AI-Modell ist derzeit nicht verfügbar.'],
+    [
+      'model_override_unavailable',
+      'Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.',
+    ],
     ['provider_invalid_json', 'Die KI konnte gerade keine passende Antwort erstellen.'],
     [
       'invalid_assistant_reply',
@@ -251,6 +329,14 @@ describe('assistant API', () => {
       message: 'Die KI konnte gerade keine passende Antwort erstellen.',
       retryable: true,
     });
+    expect(mockDebugWarn).toHaveBeenCalledWith(
+      '[Assistant] ai-gateway returned an unusable provider response',
+      {
+        code: 'provider_invalid_response',
+        status: null,
+        errorType: 'object',
+      },
+    );
   });
 
   it('distinguishes retryable invalid replies from a missing provider configuration', async () => {
@@ -454,6 +540,28 @@ describe('assistant API', () => {
         includeHouseholdContext: true,
       }),
     ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
+  });
+
+  it('reads a FunctionsHttpError body without relying on the global Response constructor', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: {
+        name: 'FunctionsHttpError',
+        context: {
+          status: 402,
+          json: async () => ({ error: 'ai_credit_limit_exceeded' }),
+        },
+      },
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Hallo',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow('Das monatliche AI-Credit-Limit ist erreicht.');
   });
 
   it('uses the locally selected provider and model only when the developer selection exists', async () => {

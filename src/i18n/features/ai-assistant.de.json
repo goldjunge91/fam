@@ -28,11 +28,23 @@
     "shoppingList": "Einkaufsliste geprüft",
     "mealPlan": "Wochenvorschlag erstellt",
     "ingredientSwap": "Zutat geprüft",
-    "shoppingItem": "Einkaufsartikel vorgeschlagen"
+    "shoppingItem": "Einkaufsartikel vorgeschlagen",
+    "recipeDraft": "Rezeptentwurf erstellt"
   },
   "context": {
     "recipe": "Rezept als Seitenkontext",
     "week": "Woche ab {{weekStartDate}}"
+  },
+  "recipeDraft": {
+    "reference": "Rezeptentwurf",
+    "title": "Rezeptentwurf",
+    "notSaved": "Noch nicht gespeichert",
+    "servings_one": "{{count}} Portion",
+    "servings_other": "{{count}} Portionen",
+    "ingredients": "Zutaten",
+    "steps": "Zubereitung",
+    "notes": "Hinweis",
+    "warnings": "Bitte beachten"
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} Portionen",
@@ -145,6 +157,7 @@
   "history": {
     "title": "Gesprächsverlauf",
     "conversation": "Gespräch",
+    "startedOn": "Begonnen am {{date}}",
     "deleteAccessibility": "Gespräch {{title}} löschen",
     "deleteTitle": "Gespräch löschen?",
     "deleteMessage": "Der lokal gespeicherte Verlauf wird aus diesem Account entfernt.",
@@ -192,6 +205,7 @@
     "foodRuleSnapshotUnavailable": "Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.",
     "foodRuleSnapshotChanged": "Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.",
     "modelNotAllowed": "Dieses AI-Modell ist derzeit nicht verfügbar.",
+    "modelOverrideUnavailable": "Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.",
     "providerInvalidJson": "Die KI konnte gerade keine passende Antwort erstellen.",
     "invalidReply": "Die KI hat gerade eine ungültige Antwort geliefert. Bitte versuche es erneut.",
     "providerNotConfigured": "Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.",
@@ -199,6 +213,7 @@
     "providerRateLimited": "Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.",
     "providerRequestFailed": "Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.",
     "assistantUnavailable": "Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.",
+    "chatSyncFailed": "Der Chat konnte nicht mit dem Haushalt synchronisiert werden. Bitte prüfe deine Verbindung und versuche es erneut.",
     "invalidAssistantResponse": "Die Antwort des Assistant hatte ein ungültiges Format."
   }
 }
