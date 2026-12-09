@@ -2,8 +2,8 @@ import { Feather } from '@expo/vector-icons';
 import { FlashList } from '@shopify/flash-list';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, KeyboardAvoidingView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
@@ -11,6 +11,7 @@ import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Divider, Press, TextField, Txt } from '@/constants/ui';
 import { getAiCreditStatus } from '@/features/ai-assistant/data/assistant-api';
 import { createLocalId } from '@/features/ai-assistant/types';
@@ -76,10 +77,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: 0,
     paddingTop: theme.space.xl,
     paddingBottom: theme.space.lg,
-  },
-  homeTitle: {
-    marginBottom: theme.space.sm,
-    textAlign: 'center',
   },
   homeSubtitle: {
     marginBottom: theme.space.xxl,
@@ -243,9 +240,6 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.radius.sm,
     backgroundColor: theme.backgroundElement,
   },
-  sectionTitle: {
-    marginTop: theme.space.md,
-  },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -341,6 +335,27 @@ function statusTone(item: QueueItem): 'secondary' | 'danger' {
   return item.status === 'failed' ? 'danger' : 'secondary';
 }
 
+function reconcileQueueDrafts(queue: QueueItem[], drafts: RecipeImportDraftRecord[]): QueueItem[] {
+  const draftIds = new Set(drafts.map((draft) => draft.id));
+  return queue.flatMap((item) => {
+    if (!item.draftId || draftIds.has(item.draftId)) return [item];
+    if (item.existingRecipeId) {
+      return [{ ...item, draftId: undefined, status: 'duplicate' as const }];
+    }
+    return item.status === 'imported' || item.status === 'duplicate' ? [] : [item];
+  });
+}
+
+function removeQueueDraftReference(queue: QueueItem[], draftId: string): QueueItem[] {
+  return queue.flatMap((item) => {
+    if (item.draftId !== draftId) return [item];
+    if (item.existingRecipeId) {
+      return [{ ...item, draftId: undefined, status: 'duplicate' as const }];
+    }
+    return [];
+  });
+}
+
 export function RecipeImportScreen() {
   const { colors } = useTheme();
   const { t, i18n } = useTranslation();
@@ -349,6 +364,8 @@ export function RecipeImportScreen() {
   const { activeHouseholdId } = useActiveHousehold();
   const { hasAI } = usePremium();
   const [drafts, setDrafts] = useState<RecipeImportDraftRecord[]>([]);
+  const draftMutationVersion = useRef(0);
+  const loadedDraftsForUser = useRef<string | null>(null);
   const [view, setView] = useState<ImportView>('home');
   const [sourceValue, setSourceValue] = useState('');
   const [media, setMedia] = useState<SelectedMedia[]>([]);
@@ -379,32 +396,41 @@ export function RecipeImportScreen() {
     };
   }, [activeHouseholdId, hasAI]);
 
-  useEffect(() => {
-    if (!userId) {
-      setIsLoading(false);
-      return;
-    }
-    let current = true;
-    setIsLoading(true);
-    void loadRecipeImportDrafts(userId)
-      .then((storedDrafts) => {
-        if (!current) return;
-        setDrafts(storedDrafts);
-      })
-      .catch((loadError: unknown) => {
-        if (current) {
-          setError(
-            loadError instanceof Error ? loadError.message : t('recipeImport.errors.draftLoad'),
-          );
-        }
-      })
-      .finally(() => {
-        if (current) setIsLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [userId, t]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) {
+        loadedDraftsForUser.current = null;
+        setDrafts([]);
+        setQueue([]);
+        setIsLoading(false);
+        return;
+      }
+
+      let current = true;
+      const requestVersion = draftMutationVersion.current;
+      if (loadedDraftsForUser.current !== userId) setIsLoading(true);
+      void loadRecipeImportDrafts(userId)
+        .then((storedDrafts) => {
+          if (!current || requestVersion !== draftMutationVersion.current) return;
+          setDrafts(storedDrafts);
+          setQueue((currentQueue) => reconcileQueueDrafts(currentQueue, storedDrafts));
+          loadedDraftsForUser.current = userId;
+        })
+        .catch((loadError: unknown) => {
+          if (current && requestVersion === draftMutationVersion.current) {
+            setError(
+              loadError instanceof Error ? loadError.message : t('recipeImport.errors.draftLoad'),
+            );
+          }
+        })
+        .finally(() => {
+          if (current) setIsLoading(false);
+        });
+      return () => {
+        current = false;
+      };
+    }, [userId, t]),
+  );
 
   const updateQueueItem = useCallback((id: string, update: Partial<QueueItem>) => {
     setQueue((current) => current.map((item) => (item.id === id ? { ...item, ...update } : item)));
@@ -563,6 +589,7 @@ export function RecipeImportScreen() {
         createdAt: new Date().toISOString(),
       };
       await saveRecipeImportDraft(userId, record);
+      draftMutationVersion.current += 1;
       setDrafts((current) =>
         [record, ...current.filter((draft) => draft.id !== record.id)].slice(0, 30),
       );
@@ -630,8 +657,16 @@ export function RecipeImportScreen() {
 
   async function handleDeleteDraft(draftId: string) {
     if (!userId) return;
-    await removeRecipeImportDraft(userId, draftId);
+    setError(null);
+    try {
+      await removeRecipeImportDraft(userId, draftId);
+    } catch {
+      setError(t('recipeImport.errors.draftRemove'));
+      return;
+    }
+    draftMutationVersion.current += 1;
     setDrafts((current) => current.filter((draft) => draft.id !== draftId));
+    setQueue((current) => removeQueueDraftReference(current, draftId));
   }
 
   function openDraft(draftId: string) {
@@ -684,9 +719,6 @@ export function RecipeImportScreen() {
     <View style={[styles.content, view === 'home' && styles.homeContent]}>
       {view === 'home' ? (
         <>
-          <Txt variant="title" weight="700" center style={styles.homeTitle}>
-            {t('recipeImport.screen.title')}
-          </Txt>
           <Txt variant="body" weight="500" center style={styles.homeSubtitle}>
             {t('recipeImport.screen.subtitle')}
           </Txt>
@@ -714,7 +746,7 @@ export function RecipeImportScreen() {
           </View>
           {submitButton}
           {error ? (
-            <Txt variant="caption" tone="danger">
+            <Txt variant="label" tone="danger">
               {error}
             </Txt>
           ) : null}
@@ -772,9 +804,6 @@ export function RecipeImportScreen() {
               {t('recipeImport.screen.back')}
             </Txt>
           </Press>
-          <Txt variant="title" weight="700">
-            {activeTitle}
-          </Txt>
           {view === 'multipleLinks' ? (
             <View style={styles.formSection}>
               <Txt variant="body" weight="700" style={styles.inputLabel}>
@@ -881,18 +910,18 @@ export function RecipeImportScreen() {
             </Txt>
           ) : null}
           {!hasAI && (view === 'text' || view === 'media') ? (
-            <Txt variant="caption" tone="secondary">
+            <Txt variant="label" tone="secondary">
               {t('recipeImport.screen.aiRequired')}
             </Txt>
           ) : null}
           {submitButton}
           {error ? (
-            <Txt variant="caption" tone="danger">
+            <Txt variant="label" tone="danger">
               {error}
             </Txt>
           ) : null}
           {credits?.blocked && isAiImportView ? (
-            <Txt variant="caption" tone="danger">
+            <Txt variant="label" tone="danger">
               {t('recipeImport.screen.creditLimit')}
             </Txt>
           ) : null}
@@ -905,10 +934,8 @@ export function RecipeImportScreen() {
           </Txt>
           {queue.map((item) => (
             <View key={item.id} style={styles.queueRow}>
-              <Txt variant="caption" numberOfLines={2}>
-                {item.label}
-              </Txt>
-              <Txt variant="caption" tone={statusTone(item)}>
+              <Txt variant="label">{item.label}</Txt>
+              <Txt variant="label" tone={statusTone(item)}>
                 {queueStatusText(item, t)}
               </Txt>
               {item.status === 'duplicate' || item.status === 'imported' ? (
@@ -916,7 +943,7 @@ export function RecipeImportScreen() {
                   accessibilityRole="button"
                   onPress={() => openQueueItem(item)}
                   style={styles.smallButton}>
-                  <Txt variant="caption" weight="700">
+                  <Txt variant="label" weight="700">
                     {item.status === 'duplicate'
                       ? t('recipeImport.screen.open')
                       : t('recipeImport.screen.reviewDraft')}
@@ -932,7 +959,7 @@ export function RecipeImportScreen() {
                     if (retryInput) void importOne(item.label, retryInput);
                   }}
                   style={styles.smallButton}>
-                  <Txt variant="caption" weight="700">
+                  <Txt variant="label" weight="700">
                     {t('recipeImport.screen.retry')}
                   </Txt>
                 </Press>
@@ -941,20 +968,14 @@ export function RecipeImportScreen() {
           ))}
         </View>
       ) : null}
-      {drafts.length > 0 ? (
-        <Txt variant="title" weight="700" style={styles.sectionTitle}>
-          {t('recipeImport.screen.drafts')}
-        </Txt>
-      ) : null}
+      {drafts.length > 0 ? <AccessibleHeading label={t('recipeImport.screen.drafts')} /> : null}
     </View>
   );
 
   return (
     <HubScreen
       header={{
-        title: 'fam',
-        titleVariant: 'brand',
-        align: 'center',
+        title: activeTitle,
         leading: (
           <BackButton
             label={t('recipeImport.screen.back')}
@@ -1002,7 +1023,7 @@ export function RecipeImportScreen() {
                 </Txt>
                 {item.draft.warnings.length > 0 ||
                 item.draft.ingredients.some((ingredient) => ingredient.confidence !== 'high') ? (
-                  <Txt variant="caption" tone="secondary">
+                  <Txt variant="label" tone="secondary">
                     {t('recipeImport.screen.draftWarning')}
                   </Txt>
                 ) : null}
@@ -1011,7 +1032,7 @@ export function RecipeImportScreen() {
                     accessibilityRole="button"
                     onPress={() => openDraft(item.id)}
                     style={styles.smallButton}>
-                    <Txt variant="caption" weight="700">
+                    <Txt variant="label" weight="700">
                       {t('recipeImport.screen.review')}
                     </Txt>
                   </Press>
@@ -1019,7 +1040,7 @@ export function RecipeImportScreen() {
                     accessibilityRole="button"
                     onPress={() => void handleDeleteDraft(item.id)}
                     style={styles.smallButton}>
-                    <Txt variant="caption">{t('recipeImport.screen.remove')}</Txt>
+                    <Txt variant="label">{t('recipeImport.screen.remove')}</Txt>
                   </Press>
                 </View>
               </View>

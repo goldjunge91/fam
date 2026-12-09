@@ -49,6 +49,7 @@
   "errors": {
     "generic": "Import failed.",
     "draftLoad": "Import drafts could not be loaded.",
+    "draftRemove": "The import draft could not be removed.",
     "photosPermission": "Allow photo access to choose recipe pages.",
     "videoPermission": "Allow photo access to choose a saved recipe video.",
     "imageTypes": "Choose JPEG, PNG, or WebP images.",

@@ -49,6 +49,7 @@
   "errors": {
     "generic": "Import fehlgeschlagen.",
     "draftLoad": "Importentwürfe konnten nicht geladen werden.",
+    "draftRemove": "Der Importentwurf konnte nicht entfernt werden.",
     "photosPermission": "Erlaube den Zugriff auf Fotos, um Rezeptseiten auszuwählen.",
     "videoPermission": "Erlaube den Zugriff auf Fotos, um ein gespeichertes Rezeptvideo auszuwählen.",
     "imageTypes": "Bitte wähle JPEG-, PNG- oder WebP-Bilder aus.",
