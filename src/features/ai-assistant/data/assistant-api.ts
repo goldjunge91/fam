@@ -313,6 +313,14 @@ function getGatewayErrorStatus(error: unknown): number | null {
   return typeof error.context.status === 'number' ? error.context.status : null;
 }
 
+function logProviderGatewayFailure(code: string, error: unknown): void {
+  debugWarn('[Assistant] ai-gateway provider request failed', {
+    code,
+    status: getGatewayErrorStatus(error),
+    errorType: error instanceof Error ? error.name : typeof error,
+  });
+}
+
 function parseAssistantReply(value: unknown): AssistantReply {
   if (
     !isRecord(value) ||
@@ -391,24 +399,12 @@ export async function sendAssistantMessage(
       ? { attachments: input.attachments }
       : {}),
   };
-  let { data, error } = await supabase.functions.invoke('ai-gateway', {
+  const { data, error } = await supabase.functions.invoke('ai-gateway', {
     body: {
       ...gatewayBody,
       ...(input.inventoryFocus ? { inventoryFocus: input.inventoryFocus } : {}),
     },
   });
-
-  if (
-    error &&
-    input.inventoryFocus === 'soon_to_use' &&
-    (await getGatewayErrorCode(error, data)) === 'invalid_request'
-  ) {
-    debugWarn('[Assistant] retrying without optional inventory focus', {
-      code: 'invalid_request',
-      status: getGatewayErrorStatus(error),
-    });
-    ({ data, error } = await supabase.functions.invoke('ai-gateway', { body: gatewayBody }));
-  }
 
   if (error) {
     const code = await getGatewayErrorCode(error, data);
@@ -466,18 +462,21 @@ export async function sendAssistantMessage(
       throw gatewayError('Die KI konnte gerade keine passende Antwort erstellen.', true);
     }
     if (code === 'provider_unavailable') {
+      logProviderGatewayFailure(code, error);
       throw gatewayError(
         'Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.',
         true,
       );
     }
     if (code === 'provider_rate_limited') {
+      logProviderGatewayFailure(code, error);
       throw gatewayError(
         'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.',
         true,
       );
     }
     if (code === 'provider_request_failed') {
+      logProviderGatewayFailure(code, error);
       throw gatewayError(
         'Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.',
       );

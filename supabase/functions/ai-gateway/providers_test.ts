@@ -427,38 +427,72 @@ Deno.test('logs safe metadata when a successful provider response is not JSON', 
 });
 
 Deno.test('normalizes fetch throws and upstream status failures without exposing provider details', async () => {
-  const thrown = createProviderCompleter({
-    defaultProvider: 'groq',
-    groqKey: 'groq-test-key',
-  }, () => Promise.reject(new Error('private upstream failure')));
-  assertEquals(
-    await thrown({
-      flow: AI_GATEWAY_FLOWS.assistant,
-      model: 'qwen/qwen3.8-27b',
-      messages: [{ role: 'user', content: 'Test' }],
-    }),
-    { ok: false, status: 502, error: 'provider_unavailable' },
-  );
-
-  for (
-    const [status, error] of [[429, 'provider_rate_limited'], [
-      503,
-      'provider_request_failed',
-    ]] as const
-  ) {
-    const complete = createProviderCompleter({
-      defaultProvider: 'openrouter',
-      openRouterKey: 'openrouter-test-key',
-    }, () => Promise.resolve(new Response('private upstream body', { status })));
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = ((...values: unknown[]) => {
+    warnings.push(values.map(String).join(' '));
+  }) as typeof console.warn;
+  try {
+    const thrown = createProviderCompleter({
+      defaultProvider: 'groq',
+      groqKey: 'groq-test-key',
+    }, () => Promise.reject(new Error('private upstream failure')));
     assertEquals(
-      await complete({
+      await thrown({
         flow: AI_GATEWAY_FLOWS.assistant,
-        model: 'z-ai/glm-5.3-flash',
-        messages: [{ role: 'user', content: 'Test' }],
+        model: 'qwen/qwen3.8-27b',
+        messages: [{ role: 'user', content: 'private prompt' }],
       }),
-      { ok: false, status: 502, error },
+      { ok: false, status: 502, error: 'provider_unavailable' },
     );
+
+    for (
+      const [status, error] of [[429, 'provider_rate_limited'], [
+        503,
+        'provider_request_failed',
+      ]] as const
+    ) {
+      const complete = createProviderCompleter({
+        defaultProvider: 'openrouter',
+        openRouterKey: 'openrouter-test-key',
+      }, () => Promise.resolve(new Response('private upstream body', { status })));
+      assertEquals(
+        await complete({
+          flow: AI_GATEWAY_FLOWS.assistant,
+          model: 'z-ai/glm-5.3-flash',
+          messages: [{ role: 'user', content: 'private prompt' }],
+        }),
+        { ok: false, status: 502, error },
+      );
+    }
+  } finally {
+    console.warn = originalWarn;
   }
+
+  assertEquals(warnings, [
+    JSON.stringify({
+      event: 'ai_provider_request_failed',
+      provider: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      reason: 'transport_error',
+      errorType: 'Error',
+    }),
+    JSON.stringify({
+      event: 'ai_provider_request_failed',
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3-flash',
+      reason: 'rate_limited',
+      upstreamStatus: 429,
+    }),
+    JSON.stringify({
+      event: 'ai_provider_request_failed',
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3-flash',
+      reason: 'upstream_http_error',
+      upstreamStatus: 503,
+    }),
+  ]);
+  assertEquals(warnings.some((warning) => warning.includes('private')), false);
 });
 
 Deno.test('fails closed for empty, non-object, and malformed tool-call responses', async () => {

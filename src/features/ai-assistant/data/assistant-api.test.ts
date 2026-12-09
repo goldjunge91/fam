@@ -147,6 +147,68 @@ describe('assistant API', () => {
     });
   });
 
+  it('does not retry an invalid gateway request without its inventory focus', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: {
+        message: 'gateway rejected request',
+        context: new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 }),
+      },
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      }),
+    ).rejects.toThrow(
+      'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
+    );
+
+    expect(mockDebugWarn).toHaveBeenCalledWith('[Assistant] ai-gateway request failed', {
+      code: 'invalid_request',
+      status: 400,
+      errorType: 'object',
+    });
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
+      body: {
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      },
+    });
+  });
+
+  it('logs provider failures with gateway code, status, and error type only', async () => {
+    const error = Object.assign(new Error('private request details'), {
+      context: new Response(JSON.stringify({ error: 'provider_unavailable' }), { status: 502 }),
+    });
+    mockInvoke.mockResolvedValueOnce({ data: null, error });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      }),
+    ).rejects.toThrow('Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.');
+
+    expect(mockDebugWarn).toHaveBeenCalledWith('[Assistant] ai-gateway provider request failed', {
+      code: 'provider_unavailable',
+      status: 502,
+      errorType: 'Error',
+    });
+  });
+
   it('parses a bounded shopping item proposal and its tool trace', async () => {
     mockInvoke.mockResolvedValue({
       data: reply({
