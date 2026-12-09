@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { rs } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, Pill, Press, Surface, Txt } from '@/constants/ui';
 import { useRecipeCoverUrl } from '@/features/recipes/data/household-recipe-images';
 import { getDatabase } from '@/lib/db/local-client';
@@ -238,9 +239,7 @@ export function AssistantProposalCard({
 
     return (
       <Card style={styles.card}>
-        <Txt variant="body" weight="700">
-          {t('aiAssistant.shoppingList.title')}
-        </Txt>
+        <AccessibleHeading label={t('aiAssistant.shoppingList.title')} />
         <Txt variant="body">
           {quantityLabel} · {proposal.name}
         </Txt>
@@ -285,9 +284,7 @@ export function AssistantProposalCard({
 
     return (
       <Card style={styles.card}>
-        <Txt variant="body" weight="700">
-          {t('aiAssistant.shoppingList.title')}
-        </Txt>
+        <AccessibleHeading label={t('aiAssistant.shoppingList.title')} />
         {proposal.items.map((item) => (
           <Txt key={`${item.name}-${item.unit}`} variant="body">
             {formatShoppingProposalItem(t, item)}
@@ -326,9 +323,7 @@ export function AssistantProposalCard({
 
   return (
     <Card style={styles.card}>
-      <Txt variant="body" weight="700">
-        {t('aiAssistant.ingredientSwap.title')}
-      </Txt>
+      <AccessibleHeading label={t('aiAssistant.ingredientSwap.title')} />
       <Txt variant="body">
         {t('aiAssistant.ingredientSwap.item', {
           recipeTitle: proposal.recipeTitle,

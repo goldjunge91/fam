@@ -1,6 +1,5 @@
 import {
   AI_GATEWAY_FLOWS,
-  DEFAULT_AI_GATEWAY_PROVIDER,
   MAX_GATEWAY_OUTPUT_TOKENS,
   resolveAiGatewayFlowConfig,
 } from './config.ts';
@@ -177,7 +176,7 @@ export function createOpenRouterChatBody(input: {
   temperature?: number;
 }) {
   const cookingConfig = resolveAiGatewayFlowConfig(AI_GATEWAY_FLOWS.cookingFromInventory, {
-    provider: DEFAULT_AI_GATEWAY_PROVIDER,
+    provider: 'openrouter',
     model: input.model,
   });
   const maxTokens = input.maxTokens ?? cookingConfig.maxTokens;

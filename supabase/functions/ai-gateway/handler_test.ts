@@ -107,6 +107,7 @@ function setup(
     entitlementUnavailable?: boolean;
     bookingAllowed?: boolean;
     providerFailed?: boolean;
+    providerEmptyResponses?: number;
     providerThrows?: boolean;
     refundThrows?: boolean;
     recipePage?:
@@ -138,6 +139,7 @@ function setup(
     user: string;
     transcript: string;
     roles: string[];
+    toolMessageNames: Array<string | null>;
     toolCallIds: string[];
     assistantToolCallIds: string[];
   }> = [];
@@ -172,6 +174,7 @@ function setup(
     pageContext: unknown;
     focusedInventoryLotIds: readonly string[] | undefined;
     householdRecipeSelection: HouseholdRecipeSelection | undefined;
+    inventoryFocus: 'soon_to_use' | undefined;
   }> = [];
   const handler = createAiGatewayHandler({
     authenticate: (request) =>
@@ -229,9 +232,15 @@ function setup(
       _clientOverride,
       focusedInventoryLotIds,
       householdRecipeSelection,
+      inventoryFocus,
     ) => {
       contextReads += 1;
-      contextCalls.push({ pageContext, focusedInventoryLotIds, householdRecipeSelection });
+      contextCalls.push({
+        pageContext,
+        focusedInventoryLotIds,
+        householdRecipeSelection,
+        inventoryFocus,
+      });
       return Promise.resolve(
         options.contextError ? { ok: false as const, ...options.contextError } : {
           ok: true as const,
@@ -272,6 +281,13 @@ function setup(
         user: contentAsText(messages[1]?.content),
         transcript: messages.map((message) => contentAsText(message.content)).join('\n'),
         roles: messages.map((message) => message.role),
+        toolMessageNames: messages.flatMap((message) =>
+          message.role === 'tool'
+            ? [
+              'name' in message && typeof message.name === 'string' ? message.name : null,
+            ]
+            : []
+        ),
         toolCallIds: messages.flatMap((message) =>
           message.role === 'tool' && message.tool_call_id ? [message.tool_call_id] : []
         ),
@@ -285,6 +301,13 @@ function setup(
           ok: false as const,
           status: 502,
           error: 'provider_unavailable',
+        });
+      }
+      if (callIndex < (options.providerEmptyResponses ?? 0)) {
+        return Promise.resolve({
+          ok: false as const,
+          status: 502,
+          error: 'provider_empty_response',
         });
       }
       if (callIndex === 0 && options.providerToolCalls) {
@@ -1768,6 +1791,48 @@ Deno.test('refunds the booking when the provider returns no result', async () =>
   assertEquals(refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
 });
 
+Deno.test('retries one empty provider response before refunding the assistant request', async () => {
+  const { handler, calls, bookings, refunds, usageRecords } = setup({
+    providerEmptyResponses: 1,
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Eine schnelle Linsenpfanne.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich kochen?',
+    history: [],
+    includeHouseholdContext: false,
+  }));
+
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).result.text, 'Eine schnelle Linsenpfanne.');
+  assertEquals(calls.length, 2);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+  assertEquals(usageRecords.length, 1);
+});
+
+Deno.test('refunds once when the provider stays empty after the single retry', async () => {
+  const { handler, calls, bookings, refunds } = setup({ providerEmptyResponses: 2 });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich kochen?',
+    history: [],
+    includeHouseholdContext: false,
+  }));
+
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: 'provider_empty_response' });
+  assertEquals(calls.length, 2);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
+});
+
 Deno.test('refunds credits when the provider throws or a refund itself fails', async () => {
   const providerFailure = setup({ providerThrows: true });
   const requestBody = {
@@ -2081,10 +2146,12 @@ Deno.test('assistant includes pantry stock and searches the catalog when househo
       message: 'Was kann ich heute essen?',
       history: [],
       includeHouseholdContext: true,
+      focusedInventoryLotIds: ['lot-tomato'],
     }),
   );
 
   assertEquals(response.status, 200);
+  assertEquals(getContextCalls()[0]?.focusedInventoryLotIds, ['lot-tomato']);
   assertEquals(getContextCalls()[0]?.householdRecipeSelection, { mode: 'all' });
   assertStringIncludes(calls[0].system, 'Beginne mit einer konkreten Idee');
   assertStringIncludes(
@@ -2092,6 +2159,12 @@ Deno.test('assistant includes pantry stock and searches the catalog when househo
     'vom Server bereitgestellten, passenden und begrenzten Katalogteilbestand',
   );
   assertStringIncludes(calls[0].system, '"foodRuleStatus":"clear"');
+  assertStringIncludes(calls[0].system, '"today":"2026-09-01"');
+  assertStringIncludes(calls[0].system, '"bestBefore":"2026-09-03"');
+  assertStringIncludes(
+    calls[0].system,
+    'Bei überschrittenem MHD nenne das Datum und warne: Das Lebensmittel ist dadurch nicht automatisch verdorben.',
+  );
   assertStringIncludes(calls[0].system, 'Reis');
   assertStringIncludes(calls[0].system, 'Tomatenpfanne');
   assertStringIncludes(calls[1].transcript, 'Reis');
@@ -2110,6 +2183,29 @@ Deno.test('assistant includes pantry stock and searches the catalog when househo
     slug: 'tomatenpfanne',
     coverImagePath: 'catalog/tomatenpfanne.jpg',
   }]);
+});
+
+Deno.test('assistant applies server-side soon-to-use inventory focus', async () => {
+  const { handler, calls, getContextCalls } = setup({
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Für die bald ablaufenden Tomaten passt eine Tomatenpfanne.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich heute kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    inventoryFocus: 'soon_to_use',
+  }));
+
+  assertEquals(response.status, 200);
+  assertEquals(getContextCalls()[0]?.inventoryFocus, 'soon_to_use');
+  assertEquals(getContextCalls()[0]?.focusedInventoryLotIds, undefined);
+  assertStringIncludes(calls[0]?.system ?? '', 'Priorisiere für diese Kochfrage');
 });
 
 Deno.test('returns an authoritative recipe reference when the final text names a known recipe', async () => {
@@ -2386,6 +2482,31 @@ Deno.test('assistant rejects invalid recipe proposals', async () => {
     assertEquals(body.result.proposals, []);
     assertEquals(body.result.toolTrace, []);
   }
+});
+
+Deno.test('assistant includes tool names in the provider follow-up messages', async () => {
+  const { handler, calls } = setup({
+    providerToolCalls: [{
+      id: 'recipe-search',
+      name: 'search_recipes',
+      arguments: '{"query":"Tomate"}',
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Ich habe passende Rezepte geprüft.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich kochen?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  assertEquals(calls[1]?.toolMessageNames, ['search_recipes']);
 });
 
 Deno.test('assistant blocks meal proposals when current allergy coverage is unknown', async () => {

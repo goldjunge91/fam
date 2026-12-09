@@ -153,7 +153,7 @@ export type AiCreditStatus = {
   blocked: boolean;
 };
 
-export const DEFAULT_AI_MODEL = 'z-ai/glm-5.3-flash';
+export const DEFAULT_AI_MODEL = 'qwen/qwen3.8-27b';
 
 export function createLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

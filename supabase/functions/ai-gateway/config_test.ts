@@ -3,13 +3,20 @@ import { assertEquals } from 'jsr:@std/assert@1';
 import {
   AI_GATEWAY_FLOW_PROFILES,
   AI_GATEWAY_FLOWS,
+  DEFAULT_AI_GATEWAY_PROVIDER,
   DEFAULT_MEDIA_FALLBACK,
   GROQ_TRANSCRIPTION_PROFILE,
+  PROVIDER_DEFAULT_MODELS,
   resolveAiGatewayFlowConfig,
   SHARED_COMPLETION_MAX_TOKENS,
 } from './config.ts';
 
 const FLOW_NAMES = Object.values(AI_GATEWAY_FLOWS);
+
+Deno.test('uses Groq with Qwen as the gateway default', () => {
+  assertEquals(DEFAULT_AI_GATEWAY_PROVIDER, 'groq');
+  assertEquals(PROVIDER_DEFAULT_MODELS[DEFAULT_AI_GATEWAY_PROVIDER], 'qwen/qwen3.8-27b');
+});
 
 Deno.test('defines one named profile for every gateway completion flow', () => {
   assertEquals(Object.keys(AI_GATEWAY_FLOW_PROFILES), FLOW_NAMES);

@@ -1,6 +1,6 @@
 export type GatewayProvider = 'openrouter' | 'groq';
 
-export const DEFAULT_AI_GATEWAY_PROVIDER: GatewayProvider = 'openrouter';
+export const DEFAULT_AI_GATEWAY_PROVIDER: GatewayProvider = 'groq';
 
 export const ALLOWED_MODELS = [
   'ibm-granite/granite-4.2-8b',

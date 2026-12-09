@@ -489,6 +489,63 @@ Deno.test('loads inventory by expiry relevance before applying the lot cap', asy
   );
 });
 
+Deno.test('limits soon-to-use focus to the five nearest dated lots', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const today = new Date();
+  const dateAtOffset = (days: number) => {
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+  const offsets = [-2, -1, 0, 1, 2, 3, 5, 11];
+  const rows = offsets.map((days) => ({
+    id: `lot-${days}`,
+    product_id: null,
+    name: `Lebensmittel ${days}`,
+    quantity: 1,
+    unit: 'piece',
+    expiry_date: dateAtOffset(days),
+    location_id: null,
+  }));
+  const { client, calls } = fakeClient({
+    fridge_items: [{ data: rows, error: null, count: rows.length }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+  });
+
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    undefined,
+    client as never,
+    undefined,
+    undefined,
+    'soon_to_use',
+  );
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  assertEquals(result.context.inventory.lots.map((lot) => lot.lotId), [
+    'lot--2',
+    'lot--1',
+    'lot-0',
+    'lot-1',
+    'lot-2',
+  ]);
+  assertEquals(result.context.inventory.omittedCount, 3);
+  const inventoryCall = calls.find((call) => call.table === 'fridge_items');
+  assertEquals(inventoryCall?.limit, 5);
+  assertEquals(
+    inventoryCall?.filters.find((filter) => filter.kind === 'lte'),
+    {
+      kind: 'lte',
+      column: 'expiry_date',
+      value: dateAtOffset(10),
+    },
+  );
+});
+
 Deno.test('omits meal-plan recipe references that are missing, soft-deleted, or incomplete', async () => {
   const { loadCookingContext } = await loadContextModule();
   const completeRows = recipeRows();

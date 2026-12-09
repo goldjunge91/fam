@@ -443,6 +443,8 @@ async function renderAssistant() {
       Boolean(
         screen.queryByText('AI-Abo erforderlich') ||
           screen.queryByText('AI subscription required') ||
+          screen.queryByRole('header', { name: 'AI-Abo erforderlich' }) ||
+          screen.queryByRole('header', { name: 'AI subscription required' }) ||
           screen.queryByText('Wähle zuerst einen aktiven Haushalt.') ||
           screen.queryByText('Choose an active household first.') ||
           screen.queryByLabelText('Nachricht an den Assistant') ||
@@ -518,7 +520,9 @@ describe('AssistantScreen', () => {
     mockAssistantLanguage = 'en';
     await renderAssistant();
 
-    expect(screen.getByText('What would you like to cook today?')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('header', { name: 'What would you like to cook today?' }),
+    ).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'What can I cook today?' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Message the Assistant')).toBeOnTheScreen();
 
@@ -621,7 +625,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
 
     expect(screen.getByText('Suggestion for 1 meals')).toBeOnTheScreen();
-    expect(screen.getByText('To shopping list')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'To shopping list' })).toBeOnTheScreen();
     expect(screen.getByText('2 packages · Hafermilch')).toBeOnTheScreen();
     expect(
       screen.getByRole('button', { name: 'Apply shopping item: Hafermilch' }),
@@ -1620,6 +1624,6 @@ describe('AssistantScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Gesprächsverlauf öffnen' }));
     await user.press(screen.getByRole('button', { name: 'Neuen Chat starten' }));
     await waitFor(() => expect(mockSaveThreads).toHaveBeenCalled());
-    expect(screen.getByText('Was möchtest du heute kochen?')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Was möchtest du heute kochen?' })).toBeOnTheScreen();
   });
 });

@@ -11,6 +11,7 @@ import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { controlSizes, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Badge, Button, Card, IconButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
@@ -582,8 +583,6 @@ export function AssistantScreen() {
     <HubScreen
       header={{
         title: 'fam',
-        titleVariant: 'brand',
-        align: 'center',
         leading: <BackButton label={t('aiAssistant.screen.back')} href="/(app)" variant="header" />,
         trailing: hasAI ? (
           <View style={styles.headerActions}>
@@ -630,9 +629,7 @@ export function AssistantScreen() {
           </View>
         ) : !hasAI ? (
           <View style={styles.centered}>
-            <Txt variant="title" weight="700">
-              {t('aiAssistant.paywall.title')}
-            </Txt>
+            <AccessibleHeading label={t('aiAssistant.paywall.title')} />
             <Txt variant="body" center>
               {t('aiAssistant.paywall.description')}
             </Txt>
@@ -833,9 +830,7 @@ export function AssistantScreen() {
               )}
               ListEmptyComponent={
                 <View style={styles.emptyState}>
-                  <Txt variant="heading" weight="700" center>
-                    {t('aiAssistant.screen.emptyTitle')}
-                  </Txt>
+                  <AccessibleHeading label={t('aiAssistant.screen.emptyTitle')} />
                   <View style={styles.starterPrompts}>
                     <Button
                       title={t('aiAssistant.screen.cookFromStock')}
