@@ -3,15 +3,13 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { MIN_TOUCH_SIZE, space } from '@/components/theme/index';
-import { Txt } from '@/constants/ui';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 
 type PageHeaderProps = {
   title: string;
   subtitle?: string;
-  titleVariant?: 'title' | 'brand';
   leading?: ReactNode;
   trailing?: ReactNode;
-  align?: 'start' | 'center';
 };
 
 const styles = StyleSheet.create({
@@ -33,48 +31,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  title: {
+  spacer: {
     flex: 1,
-    minWidth: 0,
-  },
-  titleCentered: {
-    alignItems: 'center',
   },
   trailing: {
     justifyContent: 'flex-end',
   },
-  subtitle: {
-    marginBottom: 0,
-  },
 });
 
 /** Kompakter Header fuer die zentralen App-Bereiche aus dem fam-Designsystem. */
-export function PageHeader({
-  title,
-  subtitle,
-  titleVariant = 'title',
-  leading,
-  trailing,
-  align = 'start',
-}: PageHeaderProps) {
+export function PageHeader({ title, subtitle, leading, trailing }: PageHeaderProps) {
   return (
     <View style={styles.header}>
+      <AccessibleHeading label={title} hint={subtitle} />
       <View style={styles.side}>{leading}</View>
-      <View style={[styles.title, align === 'center' && styles.titleCentered]}>
-        {subtitle ? (
-          <Txt
-            variant="label"
-            tone="secondary"
-            style={styles.subtitle}
-            weight="600"
-            numberOfLines={1}>
-            {subtitle}
-          </Txt>
-        ) : null}
-        <Txt variant={titleVariant} numberOfLines={1} accessibilityLabel={title}>
-          {title}
-        </Txt>
-      </View>
+      <View style={styles.spacer} />
       <View style={[styles.side, styles.trailing]}>{trailing}</View>
     </View>
   );

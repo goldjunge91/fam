@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Modal, type StyleProp, View, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { radius, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 
 type RecipeBottomSheetProps = {
@@ -43,11 +45,8 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.space.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     gap: theme.space.lg,
-  },
-  title: {
-    flex: 1,
   },
   // Der 32-Punkt-Kreis ist die sichtbare Flaeche, der 44-Punkt-Container der
   // Trefferbereich. Beide sind noetig, damit Close tastbar gross bleibt ohne
@@ -79,6 +78,7 @@ export function RecipeBottomSheet({
   children,
 }: RecipeBottomSheetProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   if (!visible) return null;
 
   const body = (
@@ -96,13 +96,11 @@ export function RecipeBottomSheet({
         onPress={(event) => event.stopPropagation()}>
         <View style={[styles.handle, { backgroundColor: colors.border }]} />
         <View style={styles.header}>
-          <Txt variant="heading" style={styles.title}>
-            {title}
-          </Txt>
+          <AccessibleHeading label={title} />
           <Press
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Schließen"
+            accessibilityLabel={t('recipes.detail.close')}
             style={styles.close}>
             <View style={[styles.closeFace, { backgroundColor: colors.backgroundSoft }]}>
               <Txt variant="subheading" tone="secondary" weight="500">

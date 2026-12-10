@@ -3,7 +3,6 @@ import { render, screen, userEvent, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { CONTENT_MAX_WIDTH } from '@/components/theme/index';
 import { UnsyncedLocalWritesError } from '@/features/auth/sign-out';
 import { SettingsScreen } from '@/features/settings/settings-screen';
 import { i18n } from '@/i18n';
@@ -184,13 +183,9 @@ describe('SettingsScreen', () => {
     // Die Einträge dürfen nicht nur im React-Baum existieren: Der ScrollView
     // braucht entlang der gesamten HubScreen-Kette einen echten Viewport.
     expect(settingsScrollView).toHaveStyle({ flex: 1 });
-    expect(settingsScrollView.parent).toHaveStyle({
-      flex: 1,
-      width: '100%',
-      maxWidth: CONTENT_MAX_WIDTH,
-      alignSelf: 'center',
-    });
+    expect(settingsScrollView.parent).toHaveStyle({ flex: 1 });
     expect(settingsScrollView.parent?.parent).toHaveStyle({ flex: 1 });
+    expect(screen.getByTestId('hub-screen-content')).toHaveStyle({ flex: 1 });
 
     const visibleMenu = within(settingsScrollView);
     for (const eintrag of ['Mitglieder', 'Lagerorte', 'Berechtigungen', 'Abmelden']) {
@@ -253,6 +248,17 @@ describe('SettingsScreen', () => {
     expect(getByText('Marco Müller')).toBeTruthy();
     expect(getByText('marco@example.com')).toBeTruthy();
     expect(getByText('Familie Tozzi')).toBeTruthy();
+  });
+
+  it('kürzt einen langen Haushaltsnamen in der Mitgliederzeile nicht ab', async () => {
+    const householdName = 'Eine außergewöhnlich lange Haushaltsgemeinschaft für die ganze Familie';
+    mockActiveHousehold = { id: 'hh-1', name: householdName };
+    mockHouseholds = [mockActiveHousehold];
+
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: `Mitglieder: ${householdName}` })).toBeOnTheScreen();
+    expect(screen.getByText(householdName)).not.toHaveProp('numberOfLines', 1);
   });
 
   it('ordnet Profilbild, Profildaten und Pfeil in einer gemeinsamen Kartenzeile an', async () => {
@@ -332,13 +338,15 @@ describe('SettingsScreen', () => {
     await renderScreen();
 
     const promoButton = screen.getByRole('button', {
-      name: /Plus & KI für den ganzen Haushalt/,
+      name: 'Plus & KI für den ganzen Haushalt. Kochmodus, KI-Vorschläge und weitere Automationen. Plus & KI ansehen',
     });
     const promoSurface = screen.getByTestId('plus-and-ai-promo-surface');
 
     expect(promoButton).toContainElement(promoSurface);
     expect(promoSurface).toHaveStyle({ overflow: 'hidden', flexShrink: 0 });
-    expect(within(promoSurface).getByText('Plus & KI für den ganzen Haushalt')).toBeVisible();
+    expect(
+      screen.queryByRole('header', { name: 'Plus & KI für den ganzen Haushalt' }),
+    ).not.toBeOnTheScreen();
     expect(within(promoSurface).getByText('Plus & KI ansehen')).toBeVisible();
   });
 

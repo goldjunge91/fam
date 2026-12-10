@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
+import { calculateDomainDayAtTimezone } from '@/features/gamification/domain/participation';
 import { useStorageLocations } from '@/features/inventory/use-storage-locations';
 import {
   createShoppingRunEvidenceRows,
@@ -20,7 +21,7 @@ import {
 import { isPositiveIntegerThousandths, toInventoryQuantityUnits } from '@/lib/inventory-quantity';
 import {
   gamificationCommandMutation,
-  loadLatestHouseholdTimezoneRevision,
+  loadHouseholdTimezoneVersionAt,
 } from '@/lib/sync/gamification-outbox';
 import { applyLocalMirrorWrite } from '@/lib/sync/mirror-write';
 import { normalizeUnit } from '@/lib/units';
@@ -186,8 +187,8 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
       if (input.checkedItems.length === 0) return;
 
       const db = await getDatabase();
-      const now = new Date().toISOString();
       const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
 
       // Lagerort-ID per kind nachschlagen
       function getLocationId(kind: string): string | null {
@@ -379,6 +380,11 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           });
         }
 
+        const timezone = await loadHouseholdTimezoneVersionAt(txn, input.householdId, now);
+        const domainDay = timezone
+          ? calculateDomainDayAtTimezone(now, timezone.timezoneName)
+          : now.slice(0, 10);
+        const timezoneRevision = timezone?.timezoneRevision ?? 1;
         const sourceCommand = createShoppingRunSourceCommand({
           action: 'complete',
           currentState: 'absent',
@@ -386,7 +392,7 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           shoppingRunId: identity.shoppingRunId,
           operationId: identity.operationId,
           occurredAt: now,
-          domainDay: now.slice(0, 10),
+          domainDay,
           evidenceIds: evidenceInputs.map(({ evidenceId }) => evidenceId),
           transferLegIds: evidenceInputs.map(({ transferLegId }) => transferLegId),
           inventoryItemIds: evidenceInputs.map(({ inventoryItemId }) => inventoryItemId),
@@ -425,7 +431,6 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
         // Gamification-Transport (Requirement 19.2/19.4): der Source Command
         // liegt mit Evidence und Inventory-Mutationen in derselben atomaren
         // Transaktion; der Push-Dispatcher ruft die registrierte RPC-Grenze.
-        const timezoneRevision = await loadLatestHouseholdTimezoneRevision(txn, input.householdId);
         await append(
           gamificationCommandMutation({
             operationId: sourceCommand.operationId,

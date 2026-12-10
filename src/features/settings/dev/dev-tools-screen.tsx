@@ -1,5 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { useTranslation } from 'react-i18next';
 import { Alert, Linking, Platform } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -8,64 +9,63 @@ import { SegmentedControl } from '@/constants/ui';
 import { SettingsGroup, SettingsRow } from '@/features/settings/settings-menu';
 import { useDevToolsAccess } from '@/hooks/use-dev-tools-access';
 import { debugLogEvent } from '@/lib/observability/debug-log';
+import { LanguageOverrideControl } from './language-override-control';
 
-const SPEECH_PROVIDER_OPTIONS = [
-  { value: 'native', label: 'Apple Speech' },
-  { value: 'whisper', label: 'Whisper' },
-] as const;
+const SPEECH_PROVIDER_OPTIONS = [{ value: 'native' }, { value: 'whisper' }] as const;
 
 const DEV_CATEGORIES = [
   {
     icon: '🔎',
-    label: 'OCR-Pipeline analysieren',
-    hint: 'Bild, Modellstatus, Bounding-Boxen und Rohtext',
+    labelKey: 'settings.developer.menu.ocr',
+    hintKey: 'settings.developer.menu.ocrHint',
     route: '/settings/dev-ocr-inspector',
   },
   {
     icon: '🧭',
-    label: 'Umgebung & Zugang',
-    hint: 'Build, Dienste, Session und Haushalt',
+    labelKey: 'settings.developer.menu.environment',
+    hintKey: 'settings.developer.menu.environmentHint',
     route: '/settings/dev-environment',
   },
   {
     icon: '⚙️',
-    label: 'Overrides & Feature-Konfiguration',
-    hint: 'Premium, Flags, Analytics und Tracking',
+    labelKey: 'settings.developer.menu.overrides',
+    hintKey: 'settings.developer.menu.overridesHint',
     route: '/settings/dev-overrides',
   },
   {
     icon: '🤖',
-    label: 'KI-Provider & Modelle',
-    hint: 'OpenRouter oder Groq auswählen und Modelle lokal vergleichen',
+    labelKey: 'settings.developer.menu.aiModels',
+    hintKey: 'settings.developer.menu.aiModelsHint',
     route: '/settings/dev-ai-models',
   },
   {
     icon: '💾',
-    label: 'Daten & Synchronisation',
-    hint: 'Lokale Datenbank, Dump und Outbox',
+    labelKey: 'settings.developer.menu.data',
+    hintKey: 'settings.developer.menu.dataHint',
     route: '/settings/dev-data',
   },
   {
     icon: '🫀',
-    label: 'Lifecycle & Background',
-    hint: 'Letzte Vordergrund-/Hintergrund-Wechsel und unsaubere Sessions',
+    labelKey: 'settings.developer.menu.lifecycle',
+    hintKey: 'settings.developer.menu.lifecycleHint',
     route: '/settings/dev-lifecycle',
   },
   {
     icon: '📡',
-    label: 'Telemetrie & Plattformtests',
-    hint: 'Testsignale, Benachrichtigungen und Logs',
+    labelKey: 'settings.developer.menu.telemetry',
+    hintKey: 'settings.developer.menu.telemetryHint',
     route: '/settings/dev-telemetry',
   },
   {
     icon: '🧪',
-    label: 'Vorschauen & Labs',
-    hint: 'Design-System, Auth, Drax und Paywalls',
+    labelKey: 'settings.developer.menu.previews',
+    hintKey: 'settings.developer.menu.previewsHint',
     route: '/settings/dev-previews',
   },
 ] as const;
 
 export function DevToolsScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const speechTestProvider = useDevSettingsStore((state) => state.speechTestProvider);
   const setSpeechTestProvider = useDevSettingsStore((state) => state.setSpeechTestProvider);
@@ -88,24 +88,30 @@ export function DevToolsScreen() {
       });
 
       if (permission.granted) {
-        Alert.alert('Mikrofon freigegeben', 'Die Spracheingabe kann das Mikrofon verwenden.');
+        Alert.alert(
+          t('settings.developer.micGrantedTitle'),
+          t('settings.developer.micGrantedMessage'),
+        );
         return;
       }
 
       if (permission.canAskAgain) {
         Alert.alert(
-          'Mikrofon nicht freigegeben',
-          'iOS hat den Zugriff noch nicht freigegeben. Tippe erneut, um die Abfrage zu öffnen.',
+          t('settings.developer.micDeniedTitle'),
+          t('settings.developer.micAskAgainMessage'),
         );
         return;
       }
 
       Alert.alert(
-        'Mikrofon nicht freigegeben',
-        'Die Berechtigung wurde dauerhaft abgelehnt. Öffne die iOS-Einstellungen und erlaube den Mikrofonzugriff für fam.',
+        t('settings.developer.micDeniedTitle'),
+        t('settings.developer.micSettingsMessage'),
         [
-          { text: 'Abbrechen', style: 'cancel' },
-          { text: 'Einstellungen öffnen', onPress: () => void Linking.openSettings() },
+          { text: t('common.actions.cancel'), style: 'cancel' },
+          {
+            text: t('settings.developer.openSettings'),
+            onPress: () => void Linking.openSettings(),
+          },
         ],
       );
     } catch (error) {
@@ -113,31 +119,41 @@ export function DevToolsScreen() {
         hasError: Boolean(error),
       });
       Alert.alert(
-        'Mikrofonberechtigung nicht verfügbar',
-        'Der aktuelle Build stellt das native Speech-Modul nicht bereit.',
+        t('settings.developer.micUnavailableTitle'),
+        t('settings.developer.micUnavailableMessage'),
       );
     }
   }
 
   return (
     <Screen
-      title="Entwickler"
-      subtitle="Wähle einen Bereich"
-      back={{ label: 'Einstellungen', href: '/settings' }}
+      title={t('settings.developer.title')}
+      subtitle={t('settings.developer.chooseArea')}
+      back={{ label: t('settings.title'), href: '/settings' }}
       backStyle="icon">
-      <SettingsGroup title="Native Berechtigungen">
+      <SettingsGroup title={t('common.appLanguage')}>
+        <LanguageOverrideControl />
+      </SettingsGroup>
+      <SettingsGroup title={t('settings.developer.nativePermissions')}>
         <SettingsRow
           icon="🎙️"
-          label="Mikrofon freigeben"
-          hint="Öffnet die iOS-Abfrage für die Spracheingabe"
+          label={t('settings.developer.microphonePermission')}
+          hint={t('settings.developer.microphonePermissionHint')}
           onPress={() => void requestMicrophonePermission()}
           last
         />
       </SettingsGroup>
-      <SettingsGroup title="Spracheingabe">
+      <SettingsGroup title={t('settings.groups.speechToText.title')}>
         <SegmentedControl
-          label="Speech-Testanbieter"
-          options={SPEECH_PROVIDER_OPTIONS}
+          label={t('settings.developer.speechProvider')}
+          options={SPEECH_PROVIDER_OPTIONS.map((option) => ({
+            ...option,
+            label: t(
+              option.value === 'native'
+                ? 'settings.developer.appleSpeech'
+                : 'settings.developer.whisper',
+            ),
+          }))}
           selected={speechTestProvider}
           onSelect={(provider) => setSpeechTestProvider(provider as SpeechTestProvider)}
           appearance="surface"
@@ -145,11 +161,15 @@ export function DevToolsScreen() {
         />
         <SettingsRow
           icon={speechTestProvider === 'native' ? '🗣️' : '⚡'}
-          label={speechTestProvider === 'native' ? 'Apple Speech testen' : 'Whisper testen'}
+          label={t(
+            speechTestProvider === 'native'
+              ? 'settings.developer.testAppleSpeech'
+              : 'settings.developer.testWhisper',
+          )}
           hint={
             speechTestProvider === 'native'
-              ? 'Direkten Referenzpfad des Pakets testen'
-              : 'Whisper Tiny lokal auf einem echten Gerät testen'
+              ? t('settings.developer.appleSpeechHint')
+              : t('settings.developer.whisperHint')
           }
           onPress={() =>
             router.push(
@@ -162,9 +182,9 @@ export function DevToolsScreen() {
         />
       </SettingsGroup>
       {Platform.OS === 'ios' ? (
-        <SettingsGroup title="Kassenbon-OCR">
+        <SettingsGroup title={t('settings.developer.receiptOcr')}>
           <SegmentedControl
-            label="OCR-Anbieter im Kassenbon-Upload"
+            label={t('settings.developer.receiptOcrProvider')}
             options={[
               { value: 'google-mlkit', label: 'ML Kit' },
               { value: 'apple-vision', label: 'Apple Vision' },
@@ -175,7 +195,7 @@ export function DevToolsScreen() {
             size="compact"
           />
           <SegmentedControl
-            label="OCR-Anbieterauswahl im Kassenbon-Upload"
+            label={t('settings.developer.receiptOcrProviderSelection')}
             options={[
               { value: 'disabled', label: 'Aus' },
               { value: 'enabled', label: 'An' },
@@ -192,8 +212,8 @@ export function DevToolsScreen() {
           <SettingsRow
             key={category.route}
             icon={category.icon}
-            label={category.label}
-            hint={category.hint}
+            label={t(category.labelKey)}
+            hint={t(category.hintKey)}
             onPress={() => router.push(category.route)}
             last={index === DEV_CATEGORIES.length - 1}
           />

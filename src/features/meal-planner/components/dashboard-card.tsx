@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FamIcon } from '@/components/icons/fam-icon';
-import { radius, space } from '@/components/theme/index';
+import { font, radius, space } from '@/components/theme/index';
 import { Txt } from '@/constants/ui';
 import { DashboardCardShell } from '@/features/dashboard/components/dashboard-card-shell';
 import { type DashboardCardProps, registerCard } from '@/features/dashboard/registry';
@@ -119,9 +119,16 @@ const styles = StyleSheet.create((theme) => ({
     gap: 0,
     padding: 0,
   },
+  largeCardStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   largeArtwork: {
     width: '50%',
     height: '100%',
+  },
+  largeArtworkHidden: {
+    display: 'none',
   },
   largeCopy: {
     minWidth: 0,
@@ -135,6 +142,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+  },
+  largeFooterStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
   },
 }));
 
@@ -177,7 +188,7 @@ function MealPlanEmptyArtwork({
           </View>
         </View>
         {showMessage ? (
-          <Txt variant="body" tone="primary" numberOfLines={2} style={styles.weeklyStripMessage}>
+          <Txt variant="body" tone="primary" style={styles.weeklyStripMessage}>
             {message}
           </Txt>
         ) : null}
@@ -199,6 +210,8 @@ function MealPlanEmptyArtwork({
 
 function MealPlanDashboardCard({ size, onLongPress, disabled }: DashboardCardProps) {
   const { t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= font.reflowAtScale;
   const { activeHouseholdId } = useActiveHousehold();
   const householdId = activeHouseholdId ?? undefined;
   const now = new Date();
@@ -258,7 +271,7 @@ function MealPlanDashboardCard({ size, onLongPress, disabled }: DashboardCardPro
                 />
               </View>
               <View style={styles.smallTitle}>
-                <Txt variant="body" tone="onAccent" numberOfLines={2}>
+                <Txt variant="body" tone="onAccent" numberOfLines={stacked ? undefined : 2}>
                   {nextMeal.recipe_title}
                 </Txt>
               </View>
@@ -283,8 +296,8 @@ function MealPlanDashboardCard({ size, onLongPress, disabled }: DashboardCardPro
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={t('dashboard.cards.mealPlan.accessibility')}
-      style={styles.largeCard}>
-      <View style={styles.largeArtwork}>
+      style={[styles.largeCard, stacked && styles.largeCardStacked]}>
+      <View style={[styles.largeArtwork, stacked && styles.largeArtworkHidden]}>
         {nextMeal ? (
           <RecipeArtwork
             testID="meal-plan-large-artwork"
@@ -302,10 +315,10 @@ function MealPlanDashboardCard({ size, onLongPress, disabled }: DashboardCardPro
             {t('dashboard.cards.mealPlan.plannedToday')}
           </Txt>
         ) : null}
-        <Txt variant="body" weight="700" numberOfLines={2}>
+        <Txt variant="body" weight="700">
           {nextMeal?.recipe_title ?? emptyMessage}
         </Txt>
-        <View style={styles.largeFooter}>
+        <View style={[styles.largeFooter, stacked && styles.largeFooterStacked]}>
           <Txt variant="caption" tone="secondary">
             {nextMeal
               ? t('dashboard.cards.mealPlan.portions', {
@@ -314,7 +327,7 @@ function MealPlanDashboardCard({ size, onLongPress, disabled }: DashboardCardPro
                 })
               : t('dashboard.cards.mealPlan.openWeek')}
           </Txt>
-          <FamIcon name="chevron" size={20} />
+          {stacked ? null : <FamIcon name="chevron" size={20} />}
         </View>
       </View>
     </DashboardCardShell>

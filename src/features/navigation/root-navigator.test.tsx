@@ -72,7 +72,6 @@ const privateRootRoutes = [
   'profile',
   'recipe',
   'settings',
-  'gamification',
   'add-item',
   'add-product',
   'add-food-entry',
@@ -171,6 +170,7 @@ describe('RootNavigator', () => {
     for (const route of privateRootRoutes) {
       expect(screen.getByText(route)).toBeOnTheScreen();
     }
+    expect(screen.queryByText('gamification')).not.toBeOnTheScreen();
     expect(screen.queryByText('onboarding')).not.toBeOnTheScreen();
     expect(screen.queryByText('meal-planner')).not.toBeOnTheScreen();
     expect(screen.queryByText('(auth)')).not.toBeOnTheScreen();
@@ -251,7 +251,7 @@ describe('RootNavigator', () => {
 
     await render(<RootNavigator />);
 
-    expect(screen.getByText('App konnte nicht gestartet werden')).toBeOnTheScreen();
+    expect(screen.getByRole('alert')).toHaveTextContent('App konnte nicht gestartet werden');
     expect(screen.queryByText('household')).not.toBeOnTheScreen();
   });
 

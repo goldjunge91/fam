@@ -94,10 +94,11 @@ describe('CalorieDashboardCard', () => {
   it('zeigt im kleinen Format den Zustand ohne Tagesziel', async () => {
     await renderCard('small');
 
-    expect(screen.getByText('dashboard.cards.calories.titleSmall')).toBeOnTheScreen();
+    expect(screen.queryByText('dashboard.cards.calories.titleSmall')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText('dashboard.cards.calories.titleSmall')).toBeOnTheScreen();
     expect(screen.getByText('—')).toBeOnTheScreen();
     expect(screen.getByText('dashboard.cards.calories.noGoal')).toBeOnTheScreen();
-    expect(screen.getByText('0/0:kcal:count')).toBeOnTheScreen();
+    expect(screen.getByText('0/0:calorieTracking.units.kcal:count')).toBeOnTheScreen();
   });
 
   it('zeigt verbleibende oder überschrittene Kalorien im kleinen Format', async () => {
@@ -111,7 +112,8 @@ describe('CalorieDashboardCard', () => {
     mockData(2000, 500);
     await renderCard('large');
 
-    expect(screen.getByText('dashboard.cards.calories.today')).toBeOnTheScreen();
+    expect(screen.queryByText('dashboard.cards.calories.today')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText('dashboard.cards.calories.today')).toBeOnTheScreen();
     expect(screen.getByText('500')).toBeOnTheScreen();
     expect(screen.getByText('dashboard.cards.calories.remainingLong:1500')).toBeOnTheScreen();
     expect(

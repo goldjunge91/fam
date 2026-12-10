@@ -28,6 +28,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   activeLabel: {
     maxWidth: 130,
+    flexShrink: 1,
   },
   backdrop: {
     flex: 1,
@@ -117,7 +118,7 @@ export function StorePickerMenu({
           fallbackStyle={styles.pickerLayout}
           glassStyle={styles.pickerLayout}>
           <View style={[styles.activeDot, { backgroundColor: activeDotColor }]} />
-          <Txt variant="body" weight="700" numberOfLines={1} style={styles.activeLabel}>
+          <Txt variant="body" weight="700" style={styles.activeLabel}>
             {activeLabel}
           </Txt>
         </GlassCard>
@@ -167,7 +168,7 @@ export function StorePickerMenu({
                   selected={activeFilter === store.id}
                   style={styles.row}>
                   <View style={[styles.activeDot, { backgroundColor: store.color }]} />
-                  <Txt variant="body" weight="600" numberOfLines={1} style={styles.rowLabel}>
+                  <Txt variant="body" weight="600" style={styles.rowLabel}>
                     {store.name}
                   </Txt>
                   <Txt variant="caption" tone="secondary">

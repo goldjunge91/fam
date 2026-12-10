@@ -1,3 +1,5 @@
+import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import type { Json } from '@/lib/database.types';
 import { getEncryptedAccountStorage } from '@/lib/storage/local-account-storage';
 import type {
   AssistantAttachmentMetadata,
@@ -6,8 +8,19 @@ import type {
   AssistantThread,
 } from '../types';
 
-const THREADS_KEY = 'ai-assistant.threads.v1';
+const LEGACY_THREADS_KEY = 'ai-assistant.threads.v1';
+const LEGACY_MIGRATION_KEY = 'ai-assistant.threads.v2.legacy-household';
+const THREADS_KEY_PREFIX = 'ai-assistant.threads.v2.';
+const THREADS_TABLE = 'assistant_threads';
 const MAX_THREADS = 20;
+
+class AssistantThreadSyncError extends Error {
+  readonly retryable = true;
+
+  constructor(cause: unknown) {
+    super('assistant_threads_sync_failed', { cause });
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -115,45 +128,6 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
       ['clear', 'unknown'].includes(String(value.foodRuleStatus))
     );
   }
-  if (value.kind === 'recipe_proposal.v1') {
-    return (
-      typeof value.title === 'string' &&
-      value.title.trim().length > 0 &&
-      value.title.length <= 160 &&
-      (value.servings === null ||
-        (typeof value.servings === 'number' &&
-          Number.isInteger(value.servings) &&
-          value.servings > 0)) &&
-      Array.isArray(value.ingredients) &&
-      value.ingredients.length > 0 &&
-      value.ingredients.length <= 60 &&
-      value.ingredients.every(
-        (ingredient) =>
-          isRecord(ingredient) &&
-          Object.keys(ingredient).length === 4 &&
-          typeof ingredient.name === 'string' &&
-          ingredient.name.trim().length > 0 &&
-          ingredient.name.length <= 300 &&
-          (ingredient.quantity === null ||
-            (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity))) &&
-          (ingredient.unit === null ||
-            (typeof ingredient.unit === 'string' &&
-              ingredient.unit.trim().length > 0 &&
-              ingredient.unit.length <= 20)) &&
-          ['high', 'medium', 'low'].includes(String(ingredient.confidence)),
-      ) &&
-      Array.isArray(value.steps) &&
-      value.steps.length > 0 &&
-      value.steps.length <= 40 &&
-      value.steps.every(
-        (step) => typeof step === 'string' && step.trim().length > 0 && step.length <= 2_000,
-      ) &&
-      (value.notes === null || (typeof value.notes === 'string' && value.notes.length <= 2_000)) &&
-      Array.isArray(value.warnings) &&
-      value.warnings.length <= 20 &&
-      value.warnings.every((warning) => typeof warning === 'string')
-    );
-  }
   return (
     value.kind === 'ingredient_swap_proposal.v1' &&
     (typeof value.foodRulesUpdatedAt === 'string' || value.foodRulesUpdatedAt === null) &&
@@ -230,11 +204,60 @@ function isAssistantThread(value: unknown): value is AssistantThread {
   );
 }
 
-export async function loadAssistantThreads(userId: string): Promise<AssistantThread[]> {
+export async function loadAssistantThreads(
+  userId: string,
+  householdId: string,
+): Promise<AssistantThread[]> {
   const storage = await getEncryptedAccountStorage(userId);
-  const stored = storage.getString(THREADS_KEY);
-  if (!stored) return [];
+  const cacheKey = `${THREADS_KEY_PREFIX}${householdId}`;
+  const stored = storage.getString(cacheKey);
+  const migrationHouseholdId = storage.getString(LEGACY_MIGRATION_KEY);
+  const legacyStored =
+    stored || migrationHouseholdId ? null : storage.getString(LEGACY_THREADS_KEY);
+  const localThreads = parseThreads(stored ?? legacyStored ?? null);
+  if (legacyStored) {
+    storage.set(cacheKey, JSON.stringify(localThreads));
+    storage.set(LEGACY_MIGRATION_KEY, householdId);
+    storage.remove(LEGACY_THREADS_KEY);
+  }
 
+  let cloudThreads: AssistantThread[] = [];
+  try {
+    const { data, error } = await getSupabase()
+      .from(THREADS_TABLE)
+      .select('thread_id, title, model, messages, created_at, updated_at, deleted_at')
+      .eq('household_id', householdId)
+      .order('updated_at', { ascending: false });
+    if (error) throw error;
+    const deletedThreadIds = new Set(
+      data.filter((thread) => thread.deleted_at !== null).map((thread) => thread.thread_id),
+    );
+    cloudThreads = data
+      .filter((thread) => thread.deleted_at === null)
+      .map((thread) => ({
+        id: thread.thread_id,
+        title: thread.title,
+        model: thread.model,
+        messages: thread.messages,
+        createdAt: thread.created_at,
+        updatedAt: thread.updated_at,
+      }))
+      .filter(isAssistantThread);
+    const mergedThreads = mergeAssistantThreads(localThreads, cloudThreads, deletedThreadIds);
+    storage.set(cacheKey, JSON.stringify(mergedThreads));
+    try {
+      await saveCloudAssistantThreads(householdId, mergedThreads);
+    } catch {
+      // Keep the encrypted local copy available when the household is offline.
+    }
+    return mergedThreads;
+  } catch {
+    return localThreads;
+  }
+}
+
+function parseThreads(stored: string | null): AssistantThread[] {
+  if (!stored) return [];
   try {
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [];
@@ -244,17 +267,70 @@ export async function loadAssistantThreads(userId: string): Promise<AssistantThr
   }
 }
 
+function mergeAssistantThreads(
+  localThreads: readonly AssistantThread[],
+  cloudThreads: readonly AssistantThread[],
+  deletedThreadIds: ReadonlySet<string>,
+): AssistantThread[] {
+  const byId = new Map<string, AssistantThread>();
+  for (const thread of [...cloudThreads, ...localThreads]) {
+    if (deletedThreadIds.has(thread.id)) continue;
+    const previous = byId.get(thread.id);
+    if (!previous || thread.updatedAt > previous.updatedAt) byId.set(thread.id, thread);
+  }
+  return [...byId.values()]
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    .slice(0, MAX_THREADS);
+}
+
+async function saveCloudAssistantThreads(
+  householdId: string,
+  threads: readonly AssistantThread[],
+): Promise<void> {
+  if (threads.length === 0) return;
+  const rows = threads.map((thread) => ({
+    household_id: householdId,
+    thread_id: thread.id,
+    title: thread.title,
+    model: thread.model,
+    messages: JSON.parse(JSON.stringify(thread.messages)) as NonNullable<Json>,
+    created_at: thread.createdAt,
+    updated_at: thread.updatedAt,
+    deleted_at: null,
+  }));
+  const { error } = await getSupabase()
+    .from(THREADS_TABLE)
+    .upsert(rows, { onConflict: 'household_id,thread_id' });
+  if (error) throw error;
+}
+
 export async function saveAssistantThreads(
   userId: string,
+  householdId: string,
   threads: readonly AssistantThread[],
 ): Promise<void> {
   const storage = await getEncryptedAccountStorage(userId);
-  storage.set(
-    THREADS_KEY,
-    JSON.stringify(
-      [...threads]
-        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-        .slice(0, MAX_THREADS),
-    ),
-  );
+  const sortedThreads = [...threads]
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    .slice(0, MAX_THREADS);
+  storage.set(`${THREADS_KEY_PREFIX}${householdId}`, JSON.stringify(sortedThreads));
+  try {
+    await saveCloudAssistantThreads(householdId, sortedThreads);
+  } catch (error) {
+    throw new AssistantThreadSyncError(error);
+  }
+}
+
+export async function deleteAssistantThread(householdId: string, threadId: string): Promise<void> {
+  const { error } = await getSupabase()
+    .from(THREADS_TABLE)
+    .update({
+      deleted_at: new Date().toISOString(),
+      title: '',
+      model: '',
+      messages: [],
+    })
+    .eq('household_id', householdId)
+    .eq('thread_id', threadId);
+  if (error) throw new AssistantThreadSyncError(error);
 }

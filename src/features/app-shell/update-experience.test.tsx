@@ -68,7 +68,7 @@ describe('UpdateExperience', () => {
   it('shows and dismisses its config-enabled preview even when OTA updates are disabled', async () => {
     await render(<UpdateExperience />);
 
-    expect(screen.getByText('Fam wird gerade aktualisiert.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Fam wird gerade aktualisiert.' })).toBeOnTheScreen();
 
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Update weiterladen und Fam öffnen' }));
@@ -129,7 +129,7 @@ describe('UpdateExperience', () => {
 
     await render(<UpdateExperience />);
 
-    expect(screen.getByText('Fam ist bereit.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Fam ist bereit.' })).toBeOnTheScreen();
     expect(screen.getByText('100%')).toBeOnTheScreen();
     const restart = screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' });
     await user.press(restart);
@@ -153,7 +153,9 @@ describe('UpdateExperience', () => {
     await render(<UpdateExperience />);
     await user.press(screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }));
 
-    expect(await screen.findByText('Das Update wartet noch.')).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('header', { name: 'Das Update wartet noch.' }),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Update angehalten')).toBeOnTheScreen();
     expect(
       screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }),
@@ -161,7 +163,7 @@ describe('UpdateExperience', () => {
 
     await user.press(screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }));
     expect(mockReloadAsync).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('Fam ist bereit.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Fam ist bereit.' })).toBeOnTheScreen();
   });
 
   it('hides OTA updates without the manifest opt-in or an active update', async () => {
@@ -195,7 +197,7 @@ describe('UpdateExperience', () => {
 
     await render(<UpdateExperience />);
 
-    expect(screen.getByText('Das Update wartet noch.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Das Update wartet noch.' })).toBeOnTheScreen();
     expect(screen.getByText('Update angehalten')).toBeOnTheScreen();
     expect(screen.getByText('···')).toBeOnTheScreen();
   });

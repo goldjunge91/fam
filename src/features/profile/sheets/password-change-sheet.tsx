@@ -1,8 +1,10 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, View } from 'react-native';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, TextField, Txt } from '@/constants/ui';
 import { profileSheetStyles } from '@/features/profile/sheets/profile-sheet-styles';
 
@@ -33,6 +35,7 @@ export function PasswordChangeSheet({
   onApply,
   onClose,
 }: PasswordChangeSheetProps) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
@@ -49,7 +52,7 @@ export function PasswordChangeSheet({
         onPress={onPress}
         haptic="none"
         accessibilityRole="togglebutton"
-        accessibilityLabel={`${label} ${visibleValue ? 'verbergen' : 'anzeigen'}`}
+        accessibilityLabel={`${label} ${visibleValue ? t('profile.password.hide') : t('profile.password.show')}`}
         accessibilityState={{ checked: visibleValue }}
         hitSlop={4}
         style={profileSheetStyles.visibilityButton}>
@@ -78,39 +81,39 @@ export function PasswordChangeSheet({
           <View style={profileSheetStyles.handle} />
           <View style={profileSheetStyles.header}>
             <View style={profileSheetStyles.headerCopy}>
-              <Txt variant="title">Passwort ändern</Txt>
+              <AccessibleHeading label={t('profile.password.title')} />
               <Txt variant="caption" tone="secondary">
-                Speichere dein neues Passwort direkt hier.
+                {t('profile.password.hint')}
               </Txt>
             </View>
-            <CloseButton onPress={onClose} accessibilityLabel="Passwort ändern schließen" />
+            <CloseButton onPress={onClose} accessibilityLabel={t('profile.password.close')} />
           </View>
 
           <View style={profileSheetStyles.passwordFields}>
             <TextField
-              label="Neues Passwort"
+              label={t('profile.password.new')}
               value={password}
               onChangeText={onPasswordChange}
               error={passwordError}
               secureTextEntry={!passwordVisible}
-              trailing={visibilityButton('Neues Passwort', passwordVisible, () =>
+              trailing={visibilityButton(t('profile.password.new'), passwordVisible, () =>
                 setPasswordVisible((current) => !current),
               )}
-              placeholder="Mindestens 8 Zeichen"
+              placeholder={t('profile.password.minPlaceholder')}
               autoCapitalize="none"
               autoComplete="new-password"
               textContentType="newPassword"
             />
             <TextField
-              label="Neues Passwort bestätigen"
+              label={t('profile.password.confirm')}
               value={passwordConfirmation}
               onChangeText={onPasswordConfirmationChange}
               error={passwordConfirmationError}
               secureTextEntry={!confirmationVisible}
-              trailing={visibilityButton('Passwortbestätigung', confirmationVisible, () =>
+              trailing={visibilityButton(t('profile.password.confirm'), confirmationVisible, () =>
                 setConfirmationVisible((current) => !current),
               )}
-              placeholder="Passwort wiederholen"
+              placeholder={t('profile.password.repeatPlaceholder')}
               autoCapitalize="none"
               autoComplete="new-password"
               textContentType="newPassword"
@@ -125,7 +128,7 @@ export function PasswordChangeSheet({
             </Txt>
           ) : null}
 
-          <Button title="Passwort speichern" onPress={onApply} loading={saving} />
+          <Button title={t('profile.password.save')} onPress={onApply} loading={saving} />
         </View>
       </View>
     </Modal>

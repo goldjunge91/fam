@@ -85,7 +85,7 @@ describe('DeleteAccountScreen', () => {
   it('rendert Warnhinweise und Lösch-Button', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Konto löschen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Konto löschen' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Account löschen' })).toBeTruthy();
   });
 

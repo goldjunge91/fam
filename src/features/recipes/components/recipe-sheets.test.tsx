@@ -76,7 +76,7 @@ describe('RecipeRatingSheet', () => {
 
     await render(<RecipeRatingSheet recipeId="rec-1" visible={true} onClose={onClose} />);
 
-    expect(screen.getByText('Rezept bewerten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Rezept bewerten' })).toBeTruthy();
   });
 
   it('zeigt beim Rezeptwechsel keine Bewertung des vorherigen Rezepts', async () => {
@@ -179,7 +179,7 @@ describe('RecipeShoppingSheet', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText('Fehlende Zutaten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Fehlende Zutaten' })).toBeTruthy();
   });
 
   it('zeigt bereits gedeckte Zutaten mit "benötigt / Vorrat" statt der fehlenden Menge', async () => {
@@ -198,7 +198,7 @@ describe('RecipeShoppingSheet', () => {
     await renderSheet();
 
     expect(screen.getByText('Salz')).toBeTruthy();
-    expect(screen.getByText('50g / 50g')).toBeTruthy();
+    expect(screen.getByText('50 g / 50 g')).toBeTruthy();
   });
 
   it('waehlt nur Zutaten mit echtem Fehlbetrag vor, gedeckte Zutaten bleiben abgewaehlt', async () => {

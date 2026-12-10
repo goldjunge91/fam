@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -31,6 +32,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export function AiModelTestScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const { activeHouseholdId } = useActiveHousehold();
   const provider = useDevSettingsStore((state) => state.aiProvider);
@@ -39,9 +41,7 @@ export function AiModelTestScreen() {
   const setModel = useDevSettingsStore((state) => state.setAiModel);
   const overrideEnabled = useDevSettingsStore((state) => state.aiModelOverrideEnabled);
   const setOverrideEnabled = useDevSettingsStore((state) => state.setAiModelOverrideEnabled);
-  const [prompt, setPrompt] = useState(
-    'Schlage ein schnelles Abendessen mit Kartoffeln und Linsen vor.',
-  );
+  const [prompt, setPrompt] = useState(() => t('settings.developer.aiModelTest.defaultPrompt'));
   const [modelIdDraft, setModelIdDraft] = useState(model);
   const [isTesting, setIsTesting] = useState(false);
   const [result, setResult] = useState<AiModelTestResult | null>(null);
@@ -55,7 +55,7 @@ export function AiModelTestScreen() {
   const selectedModel = options.find((option) => option.id === model) ?? {
     id: model,
     label: model,
-    description: 'Manuelle Modell-ID',
+    descriptionKey: 'manualModelId',
     supportsImages: null,
   };
   const providerLabel = AI_PROVIDER_LABELS[provider];
@@ -63,12 +63,12 @@ export function AiModelTestScreen() {
 
   async function runModelTest() {
     if (!activeHouseholdId) {
-      setError('Wähle zuerst einen aktiven Haushalt aus.');
+      setError(t('settings.developer.aiModelTest.activeHouseholdRequired'));
       setResult(null);
       return;
     }
     if (!prompt.trim()) {
-      setError('Gib einen Testprompt ein.');
+      setError(t('settings.developer.aiModelTest.promptRequired'));
       setResult(null);
       return;
     }
@@ -85,7 +85,9 @@ export function AiModelTestScreen() {
       setResult(nextResult);
     } catch (testError: unknown) {
       setError(
-        testError instanceof Error ? testError.message : 'Der Modelltest ist fehlgeschlagen.',
+        testError instanceof Error
+          ? testError.message
+          : t('settings.developer.aiModelTest.testFailed'),
       );
     } finally {
       setIsTesting(false);
@@ -94,14 +96,14 @@ export function AiModelTestScreen() {
 
   return (
     <Screen
-      title="KI-Modell testen"
-      subtitle="Die Auswahl gilt für lokale KI-Abläufe dieses Geräts."
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.aiModelTest.title')}
+      subtitle={t('settings.developer.aiModelTest.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
       <View style={styles.content}>
-        <ContentCard title="Provider">
+        <ContentCard title={t('settings.developer.aiModelTest.providerSection')}>
           <SegmentedControl
-            label="AI-Provider"
+            label={t('settings.developer.aiModelTest.provider')}
             options={PROVIDER_OPTIONS}
             selected={provider}
             onSelect={(nextProvider) => {
@@ -113,10 +115,10 @@ export function AiModelTestScreen() {
             size="compact"
           />
           <SegmentedControl
-            label="Modellauswahl an Assistant und Import senden"
+            label={t('settings.developer.aiModelTest.sendSelectionLabel')}
             options={[
-              { value: 'disabled', label: 'Aus' },
-              { value: 'enabled', label: 'An' },
+              { value: 'disabled', label: t('settings.developer.aiModelTest.off') },
+              { value: 'enabled', label: t('settings.developer.aiModelTest.on') },
             ]}
             selected={overrideEnabled ? 'enabled' : 'disabled'}
             onSelect={(value) => setOverrideEnabled(value === 'enabled')}
@@ -125,19 +127,19 @@ export function AiModelTestScreen() {
           />
           <View style={styles.modelInfo}>
             <Txt variant="caption" tone="secondary">
-              Aus: Assistant und Import nutzen das Server-Standardmodell. An: Diese Auswahl geht als
-              Override an die AI-Gateway.
+              {t('settings.developer.aiModelTest.overrideDescription')}
             </Txt>
           </View>
         </ContentCard>
 
-        <SettingsGroup title={`Modelle · ${providerLabel}`}>
+        <SettingsGroup
+          title={t('settings.developer.aiModelTest.modelsTitle', { provider: providerLabel })}>
           {options.map((option, index) => (
             <SettingsRow
               key={option.id}
               label={option.label}
-              value={option.id === model ? 'Ausgewählt' : undefined}
-              hint={`${option.id} · ${option.description}`}
+              value={option.id === model ? t('settings.developer.aiModelTest.selected') : undefined}
+              hint={`${option.id} · ${t(`settings.developer.aiModelTest.models.${option.descriptionKey}`)}`}
               onPress={() => {
                 setModel(option.id);
                 setModelIdDraft(option.id);
@@ -149,25 +151,23 @@ export function AiModelTestScreen() {
           ))}
         </SettingsGroup>
 
-        <ContentCard title="Modell-ID">
+        <ContentCard title={t('settings.developer.aiModelTest.modelId')}>
           <View style={styles.modelInfo}>
             <Txt variant="caption" tone="secondary">
-              Du kannst ein Katalogmodell antippen oder eine andere Modell-ID für {providerLabel}
-              eintragen. Für eigene IDs muss das Modell in der lokalen AI-Gateway-Allowlist des
-              Providers stehen.
+              {t('settings.developer.aiModelTest.modelIdDescription', { provider: providerLabel })}
             </Txt>
           </View>
           <TextField
-            label={`${providerLabel} Modell-ID`}
+            label={t('settings.developer.aiModelTest.modelIdLabel', { provider: providerLabel })}
             value={modelIdDraft}
             onChangeText={setModelIdDraft}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="anbieter/modell-id"
+            placeholder={t('settings.developer.aiModelTest.modelIdPlaceholder')}
             maxLength={160}
           />
           <Button
-            title="Modell-ID übernehmen"
+            title={t('settings.developer.aiModelTest.applyModelId')}
             onPress={() => {
               setModel(modelIdDraft.trim());
               setResult(null);
@@ -179,25 +179,22 @@ export function AiModelTestScreen() {
         </ContentCard>
 
         {selectedModel ? (
-          <ContentCard title="Modellprompt testen">
+          <ContentCard title={t('settings.developer.aiModelTest.testPromptTitle')}>
             <View style={styles.modelInfo}>
               <Txt variant="caption" tone="secondary">
-                Der Test nutzt keine Vorräte, Rezepte oder persönlichen Haushaltsdaten und belastet
-                keine AI-Credits. Die Anfrage ist auf die lokale Supabase-Instanz beschränkt.
+                {t('settings.developer.aiModelTest.testSafety')}
               </Txt>
               <Txt variant="caption" tone="secondary">
-                PDF- und Videoimporte sowie Quellen, die das gewählte Modell nicht unterstützt,
-                werden über das multimodale OpenRouter-Fallback verarbeitet.
+                {t('settings.developer.aiModelTest.multimodalFallback')}
               </Txt>
               {selectedModel.supportsImages === false ? (
                 <Txt variant="caption" tone="secondary">
-                  Dieses Modell verarbeitet Text. Bildimporte verwenden das multimodale
-                  OpenRouter-Fallback.
+                  {t('settings.developer.aiModelTest.textOnlyModel')}
                 </Txt>
               ) : null}
             </View>
             <TextField
-              label="Testprompt"
+              label={t('settings.developer.aiModelTest.prompt')}
               value={prompt}
               onChangeText={setPrompt}
               multiline
@@ -206,7 +203,11 @@ export function AiModelTestScreen() {
               textAlignVertical="top"
             />
             <Button
-              title={isTesting ? 'Modell wird getestet …' : `${selectedModel.label} testen`}
+              title={
+                isTesting
+                  ? t('settings.developer.aiModelTest.testing')
+                  : t('settings.developer.aiModelTest.testModel', { model: selectedModel.label })
+              }
               onPress={() => void runModelTest()}
               disabled={isTesting || prompt.trim().length === 0 || modelIdDraft.trim() !== model}
               loading={isTesting}
@@ -216,7 +217,7 @@ export function AiModelTestScreen() {
         ) : null}
 
         {error ? (
-          <ContentCard title="Modelltest fehlgeschlagen">
+          <ContentCard title={t('settings.developer.aiModelTest.testFailed')}>
             <Txt variant="body" tone="danger">
               {error}
             </Txt>
@@ -224,10 +225,15 @@ export function AiModelTestScreen() {
         ) : null}
 
         {result ? (
-          <ContentCard
-            title={`${result.provider === 'groq' ? 'Groq' : 'OpenRouter'} · ${result.model}`}>
+          <ContentCard title={`${AI_PROVIDER_LABELS[result.provider]} · ${result.model}`}>
             <Txt variant="caption" tone="secondary">
-              {`${result.durationMs} ms${result.usage?.total_tokens === undefined ? '' : ` · ${result.usage.total_tokens} Tokens`}`}
+              {t('settings.developer.aiModelTest.resultMetrics', {
+                duration: result.durationMs,
+                usage:
+                  result.usage?.total_tokens === undefined
+                    ? ''
+                    : ` · ${t('settings.developer.aiModelTest.tokenCount', { count: result.usage.total_tokens })}`,
+              })}
             </Txt>
             <Txt variant="body" style={styles.resultText}>
               {result.text}

@@ -9,12 +9,16 @@ import {
 } from './assistant-api';
 
 const mockInvoke = jest.fn();
+const mockDebugWarn = jest.fn();
 const mockDevModelSelection = jest.fn<
   { provider: 'openrouter' | 'groq'; model: string } | null,
   []
 >();
 
 jest.mock('@/lib/backend/supabase/remote-client', () => ({ getSupabase: jest.fn() }));
+jest.mock('@/lib/observability/debug-log', () => ({
+  debugWarn: (...args: unknown[]) => mockDebugWarn(...args),
+}));
 jest.mock('./dev-ai-model-selection', () => ({
   getDevAiModelSelection: () => mockDevModelSelection(),
 }));
@@ -47,6 +51,19 @@ const shoppingItemProposal = {
   quantity: 2,
   unit: 'package',
   foodRuleStatus: 'unknown',
+};
+
+const recipeDraftProposal = {
+  kind: 'recipe_proposal.v1',
+  title: 'Gemüsepfanne',
+  servings: 2,
+  ingredients: [
+    { name: 'Zucchini', quantity: 1, unit: 'piece', confidence: 'high' },
+    { name: 'Öl', quantity: null, unit: null, confidence: 'medium' },
+  ],
+  steps: ['Gemüse schneiden.', 'In einer Pfanne garen.'],
+  notes: 'Nach Geschmack würzen.',
+  warnings: ['Mengen prüfen.'],
 };
 
 function reply(overrides: Record<string, unknown> = {}) {
@@ -90,6 +107,7 @@ describe('assistant API', () => {
       message: 'Was essen wir?',
       history,
       includeHouseholdContext: true,
+      focusedInventoryLotIds: ['lot-selected'],
     });
 
     expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
@@ -99,10 +117,96 @@ describe('assistant API', () => {
         message: 'Was essen wir?',
         history: history.slice(-12),
         includeHouseholdContext: true,
+        focusedInventoryLotIds: ['lot-selected'],
       },
     });
     expect(result.result.proposals).toEqual([mealPlanProposal]);
     expect(result.usage).toEqual({ total_tokens: 124, cost: 0.002 });
+  });
+
+  it('passes automatic soon-to-use inventory focus to the gateway', async () => {
+    mockInvoke.mockResolvedValue({ data: reply(), error: null });
+
+    await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich heute kochen?',
+      history: [],
+      includeHouseholdContext: true,
+      inventoryFocus: 'soon_to_use',
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
+      body: {
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      },
+    });
+  });
+
+  it('does not retry an invalid gateway request without its inventory focus', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: {
+        message: 'gateway rejected request',
+        context: new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 }),
+      },
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      }),
+    ).rejects.toThrow(
+      'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
+    );
+
+    expect(mockDebugWarn).toHaveBeenCalledWith('[Assistant] ai-gateway request failed', {
+      code: 'invalid_request',
+      status: 400,
+      errorType: 'object',
+    });
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
+      body: {
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      },
+    });
+  });
+
+  it('logs provider failures with gateway code, status, and error type only', async () => {
+    const error = Object.assign(new Error('private request details'), {
+      context: new Response(JSON.stringify({ error: 'provider_unavailable' }), { status: 502 }),
+    });
+    mockInvoke.mockResolvedValueOnce({ data: null, error });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich heute kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        inventoryFocus: 'soon_to_use',
+      }),
+    ).rejects.toThrow('Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.');
+
+    expect(mockDebugWarn).toHaveBeenCalledWith('[Assistant] ai-gateway provider request failed', {
+      code: 'provider_unavailable',
+      status: 502,
+      errorType: 'Error',
+    });
   });
 
   it('parses a bounded shopping item proposal and its tool trace', async () => {
@@ -128,6 +232,38 @@ describe('assistant API', () => {
     expect(result.result.toolTrace).toEqual(['propose_shopping_list_item']);
   });
 
+  it('keeps gateway recipe drafts readable in the assistant reply', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          text: 'Der obige Entwurf bleibt also der Vorschlag.',
+          proposals: [recipeDraftProposal],
+          toolTrace: ['get_inventory', 'propose_recipe'],
+        },
+      }),
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich kochen?',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(result.result.text).toContain('Gemüsepfanne');
+    expect(result.result.text).toContain('Der Rezeptentwurf bleibt also der Vorschlag.');
+    expect(result.result.text).not.toContain('obige Entwurf');
+    expect(result.result.text).toMatch(/Noch nicht gespeichert|Not saved yet/);
+    expect(result.result.text).toContain('Zucchini');
+    expect(result.result.text).toContain('1 piece');
+    expect(result.result.text).toContain('Gemüse schneiden.');
+    expect(result.result.text).toContain('Mengen prüfen.');
+    expect(result.result.proposals).toEqual([]);
+    expect(result.result.toolTrace).toEqual(['get_inventory', 'propose_recipe']);
+  });
+
   it('sends the optional recipe page reference with the household request', async () => {
     mockInvoke.mockResolvedValue({ data: reply(), error: null });
 
@@ -146,49 +282,6 @@ describe('assistant API', () => {
         pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
       }),
     });
-  });
-
-  it('accepts bounded household and catalog recipe references', async () => {
-    const references = [
-      { recipeId: 'recipe-1', title: 'Suppe', source: 'household' },
-      { recipeId: 'catalog-1', title: 'Brot', source: 'catalog', slug: 'brot' },
-    ];
-    mockInvoke.mockResolvedValue({
-      data: reply({ result: { ...reply().result, recipeReferences: references } }),
-      error: null,
-    });
-
-    const result = await sendAssistantMessage({
-      householdId: 'household-1',
-      message: 'Rezepte?',
-      history: [],
-      includeHouseholdContext: true,
-    });
-
-    expect(result.result.recipeReferences).toEqual(references);
-  });
-
-  it.each([
-    [{ recipeId: '', title: 'Suppe', source: 'household' }],
-    [{ recipeId: 'recipe-1', title: '', source: 'household' }],
-    [{ recipeId: 'catalog-1', title: 'Brot', source: 'catalog' }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'unknown' }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', slug: 1 }],
-    [{ recipeId: 'recipe-1', title: 'Suppe', source: 'household', coverImagePath: false }],
-  ])('rejects malformed recipe references %p', async (recipeReference) => {
-    mockInvoke.mockResolvedValue({
-      data: reply({ result: { ...reply().result, recipeReferences: [recipeReference] } }),
-      error: null,
-    });
-
-    await expect(
-      sendAssistantMessage({
-        householdId: 'household-1',
-        message: 'Rezepte?',
-        history: [],
-        includeHouseholdContext: true,
-      }),
-    ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
   });
 
   it('omits usage when the provider returned no token or cost data', async () => {
@@ -232,6 +325,10 @@ describe('assistant API', () => {
     ['ai_subscription_required', 'Für den Assistant brauchst du das AI-Abo dieses Haushalts.'],
     ['ai_credit_limit_exceeded', 'Das monatliche AI-Credit-Limit ist erreicht.'],
     [
+      'food_rule_snapshot_incomplete',
+      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
+    ],
+    [
       'food_rule_snapshot_unavailable',
       'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
     ],
@@ -240,6 +337,10 @@ describe('assistant API', () => {
       'Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.',
     ],
     ['model_not_allowed', 'Dieses AI-Modell ist derzeit nicht verfügbar.'],
+    [
+      'model_override_unavailable',
+      'Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.',
+    ],
     ['provider_invalid_json', 'Die KI konnte gerade keine passende Antwort erstellen.'],
     [
       'invalid_assistant_reply',
@@ -290,6 +391,14 @@ describe('assistant API', () => {
       message: 'Die KI konnte gerade keine passende Antwort erstellen.',
       retryable: true,
     });
+    expect(mockDebugWarn).toHaveBeenCalledWith(
+      '[Assistant] ai-gateway returned an unusable provider response',
+      {
+        code: 'provider_invalid_response',
+        status: null,
+        errorType: 'object',
+      },
+    );
   });
 
   it('distinguishes retryable invalid replies from a missing provider configuration', async () => {
@@ -367,37 +476,6 @@ describe('assistant API', () => {
       }),
     ).rejects.toThrow(
       'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
-    );
-  });
-
-  it('maps the gateway error from a Response-like context that is not the global Response class', async () => {
-    // expo/fetch liefert im echten Client eine eigene FetchResponse (plus Timeout-Proxy),
-    // die nicht die globale Response-Klasse ist. Der Code darf sich deshalb nur auf
-    // die json()-Methode verlassen.
-    const fetchResponseLike = {
-      status: 503,
-      statusText: 'Service Unavailable',
-      json: async (): Promise<unknown> => ({ error: 'food_rule_snapshot_unavailable' }),
-    };
-    expect(fetchResponseLike instanceof Response).toBe(false);
-    mockInvoke.mockResolvedValueOnce({
-      data: null,
-      error: {
-        name: 'FunctionsHttpError',
-        message: 'Edge Function returned a non-2xx status code',
-        context: fetchResponseLike,
-      },
-    });
-
-    await expect(
-      sendAssistantMessage({
-        householdId: 'household-1',
-        message: 'Plane unsere Woche.',
-        history: [],
-        includeHouseholdContext: true,
-      }),
-    ).rejects.toThrow(
-      'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
     );
   });
 
@@ -524,6 +602,28 @@ describe('assistant API', () => {
         includeHouseholdContext: true,
       }),
     ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
+  });
+
+  it('reads a FunctionsHttpError body without relying on the global Response constructor', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: {
+        name: 'FunctionsHttpError',
+        context: {
+          status: 402,
+          json: async () => ({ error: 'ai_credit_limit_exceeded' }),
+        },
+      },
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Hallo',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow('Das monatliche AI-Credit-Limit ist erreicht.');
   });
 
   it('uses the locally selected provider and model only when the developer selection exists', async () => {

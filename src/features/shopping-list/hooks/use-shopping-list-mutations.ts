@@ -14,6 +14,7 @@ import type { CategorySource } from '../classification/types';
 import type { CategoryPreferenceMutation } from '../preferences/api';
 import type { CategoryFeedbackDraft, CategoryFeedbackInput } from '../preferences/feedback';
 import { saveShoppingItemAtomically } from '../preferences/save-shopping-item';
+import { invalidateShoppingListQueries } from './shopping-list-query-invalidation';
 
 export type UpdateItemInput = {
   id: string;
@@ -87,10 +88,7 @@ export function useAddShoppingItem() {
     },
     onSuccess: (_, variables) => {
       trackAnalyticsEvent('shopping_item.create.completed');
-      queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.household_id] });
-      queryClient.invalidateQueries({ queryKey: ['meal-plan-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      invalidateShoppingListQueries(queryClient, variables.household_id);
     },
   });
 }
@@ -159,10 +157,7 @@ export function useUpdateShoppingItem() {
     },
     onSuccess: (_, variables) => {
       trackAnalyticsEvent('shopping_item.update.completed');
-      queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.household_id] });
-      queryClient.invalidateQueries({ queryKey: ['meal-plan-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      invalidateShoppingListQueries(queryClient, variables.household_id);
     },
   });
 }
@@ -205,11 +200,9 @@ export function useMoveShoppingItems() {
       );
     },
     onSuccess: (_, variables) => {
+      if (variables.item_ids.length === 0) return;
       trackAnalyticsEvent('shopping_item.update.completed');
-      queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.household_id] });
-      queryClient.invalidateQueries({ queryKey: ['meal-plan-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      invalidateShoppingListQueries(queryClient, variables.household_id);
     },
   });
 }
@@ -255,9 +248,7 @@ export function useToggleShoppingItem() {
       trackAnalyticsEvent(
         variables.checked_at ? 'shopping_item.check.completed' : 'shopping_item.uncheck.completed',
       );
-      queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.household_id] });
-      queryClient.invalidateQueries({ queryKey: ['meal-plan-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-shopping-needs'] });
+      invalidateShoppingListQueries(queryClient, variables.household_id);
     },
   });
 }
@@ -288,10 +279,7 @@ export function useDeleteShoppingItem() {
     },
     onSuccess: (_, variables) => {
       trackAnalyticsEvent('shopping_item.delete.completed');
-      queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.household_id] });
-      queryClient.invalidateQueries({ queryKey: ['meal-plan-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-shopping-needs'] });
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      invalidateShoppingListQueries(queryClient, variables.household_id);
     },
   });
 }

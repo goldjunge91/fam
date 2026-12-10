@@ -9,21 +9,50 @@ Gate verhindert, dass neue oder geänderte Texte nur in einer Sprache vorhanden
 sind oder dass der Produktionscode auf nicht existierende Übersetzungsschlüssel
 zeigt.
 
-Der Gate deckt drei eng zusammengehörige Prüfungen ab:
+Der Gate deckt vier eng zusammengehörige Prüfungen ab:
 
 1. Katalog-Parität zwischen allen unterstützten Sprachen.
 2. Missing-Key-Erkennung für literale `t(...)`- und `i18n.t(...)`-Referenzen im
    Produktionscode.
 3. Missing-Key-Erkennung für dynamische Übersetzungsschlüssel mit einer
    endlichen, im Produktionscode deklarierten Wertemenge.
+4. Blockierende Erkennung statischer, hartcodierter UI-Texte.
 
-Aktueller Bestand:
+Bestand auf `feat/i18n-migration` am 5. Dezember 2026:
 
 - Unterstützte Sprachen sind `de` und `en`.
 - Die Laufzeit-Registrierung liegt in `src/i18n/index.ts`.
 - Die Kataloge liegen unter `src/i18n/features/`.
-- Der Katalog enthält aktuell vier Namespaces und 354 Blatt-Schlüssel.
-- Die bisher geprüften 303 literalen Übersetzungsreferenzen lösen auf.
+- Es gibt 22 Feature-Kataloge mit je einer Datei pro Sprache.
+- Jedes Sprachpaket enthält 3.662 Blatt-Schlüssel.
+- Der Produktionscode enthält 3.963 literale und 141 dynamische Übersetzungsreferenzen.
+- Der Hardcode-Scan findet 0 sichtbare statische UI-Texte unter `src/`.
+- Rezepte und Rezeptimport sind enthalten (`recipes.*`, `recipe-import.*`).
+- Der Konventions-Test prüft Katalog- und Platzhalter-Parität, alle statischen
+  und endlichen dynamischen Schlüsselreferenzen sowie alle sichtbaren statischen
+  UI-Texte im gesamten Produktionscode.
+
+## Übersetzungsumfang
+
+Übersetzt werden alle Ansichten und Texte der App. Dazu gehören auch Rezepte,
+Rezeptimport, Onboarding, Haushalt, Bestände, Essensplanung, Assistent,
+Premium-Texte, Entwickler-Werkzeuge, Diagnose und Showcase-Ansichten.
+
+`src/features/settings/dev/` und
+`src/features/settings/sync-debug-screen.tsx` gehören zum Umfang. Diese
+Ansichten prüfen ihren Zugang über `useDevToolsAccess()`. Das Feature-Flag
+`dev-tools` kann sie auch in Preview und Produktion freigeben. Deshalb müssen
+ihre sichtbaren Texte ebenfalls in Deutsch und Englisch vorliegen.
+
+Der Hardcode-Scanner erfasst Produktionsdateien unter `src/`. Der aktuelle
+Bestand enthält keine Fundstellen. Der Konventions-Test blockiert jede neue
+statische Fundstelle im gesamten Scanbereich. Es gibt keine Pfad-Allowlist und
+keine Ausnahme für Entwickler-, Diagnose- oder Showcase-Dateien.
+
+Die Locale-Auswahl besitzt derzeit keine reguläre Nutzereinstellung. Die App
+verwendet die Gerätesprache, wenn sie Deutsch oder Englisch unterstützt.
+Andernfalls fällt die App auf Deutsch zurück. Entwickler können die Sprache
+über den bestehenden Debug-Pfad übersteuern.
 
 Der Gate soll neue Sprachdateien und neue Schlüssel automatisch entdecken. Eine
 Übersetzung oder ein einzelner Schlüssel darf nicht zusätzlich in einer Testdatei
@@ -32,11 +61,9 @@ Jeder dynamische Key muss über eine endliche Wertemenge auf konkrete Keys
 expandierbar sein. Beliebige Laufzeit-Strings aus Server- oder Nutzerdaten sind
 für i18n-Keys nicht zulässig und werden als untestbar gemeldet.
 
-Hardcodierte sichtbare UI-Texte gehören ebenfalls zum Übersetzungsqualitätsziel.
-Da der aktuelle Bestand noch nicht vollständig migriert ist, meldet ein späterer
-Hardcoded-UI-Text-Check bestehende Fundstellen zunächst nur. Neue Fundstellen
-sollen nach Einführung des Checks blockierend werden. Das ist eine gestufte
-Durchsetzung innerhalb desselben Qualitäts-Gates, kein separates Qualitätsziel.
+Hardcodierte sichtbare UI-Texte gehören zum Übersetzungsqualitätsziel. Der Gate
+blockiert solche Texte im gesamten Produktionsumfang. Bei einem Fehler liefert
+der Diagnoseformatter Pfad, Zeile, UI-Position und Text.
 
 ## Tech Stack
 
@@ -59,7 +86,7 @@ Gezielter Gate:
 bun run test --runInBand --no-watchman test/conventions/i18n-convention.test.ts
 ```
 
-Alle Unit-Tests, einschließlich des Gates:
+Vollständige Unit-Test-Suite:
 
 ```bash
 bun run test
@@ -204,8 +231,8 @@ Prüfgrenzfall.
 
 ### 4. Hardcodierte UI-Texte
 
-Der Bericht untersucht Produktionsdateien unter `src/` und ignoriert Testdateien.
-Er meldet:
+Der Gate untersucht Produktionsdateien unter `src/` und ignoriert Testdateien.
+Er findet:
 
 - nicht-leeren JSX-Text,
 - statische Werte der Attribute `title`, `label`, `placeholder`,
@@ -218,9 +245,10 @@ UI-Position und Text. Die vollständige Fundstellenliste bleibt strukturiert
 verfügbar; die Jest-Konsolenausgabe wird bei großen Beständen auf eine
 begrenzte Stichprobe gekürzt.
 
-In der aktuellen Migrationsphase ist diese Prüfung report-only. Sie darf den
-Testlauf nicht wegen bestehender Funde fehlschlagen. Die Umstellung auf einen
-blockierenden Check ist eine spätere, explizite Migrationsentscheidung.
+Jede Fundstelle blockiert den Test. Der aktuelle Scan hat null Fundstellen.
+Entwickler-, Diagnose- und Showcase-Texte zählen vollständig mit. Der
+Diagnoseformatter zeigt bei einem Fehlschlag eine kompakte Übersicht oder mit
+`I18N_CONVENTION_VERBOSE=1` bis zu 100 Einzelbefunde.
 
 ### 5. Regressionen
 
@@ -237,7 +265,9 @@ Der Test muss mindestens diese Fälle abdecken:
   erkannt werden,
 - statischer JSX-Text, ausgewählte sichtbare Attribute und `Alert.alert` werden
   mit UI-Position erkannt, während dynamische Werte und technische Props
-  ignoriert werden.
+  ignoriert werden,
+- eine neue sichtbare statische UI-Zeichenfolge im Produktionscode lässt den
+  vollständigen Hardcode-Test fehlschlagen.
 
 Die Testfixtures bleiben klein und werden innerhalb der Testdatei oder in einem
 konventionseigenen Fixture-Bereich gehalten. Es werden keine echten Kataloge
@@ -255,14 +285,12 @@ Always:
 - Den Gate über die bestehende Jest-/Bun-Pipeline ausführen.
 - Neue Sprachen automatisch in den Paritätsvergleich aufnehmen, sobald sie in
   der Runtime unterstützt und als Katalogdateien registriert sind.
-- Hardcodierte UI-Funde in der ersten Migrationsphase nur reporten und nicht als
-  gelöste Übersetzungen behandeln.
+- Hardcodierte UI-Funde über den vollständigen Produktionsumfang prüfen.
 
 Ask first:
 
 - Eine neue unterstützte Sprache oder ein anderes Dateinamensschema.
 - Ein neues dynamisches Key-Konstrukt ohne endliche Wertemenge.
-- Die Umstellung des Hardcoded-UI-Berichts auf einen blockierenden Gate.
 - Neue Test- oder Parser-Abhängigkeiten.
 - Änderungen an CI-Triggern oder der bestehenden Testpipeline.
 
@@ -293,8 +321,8 @@ Die Spec gilt als implementiert, wenn:
 5. Neue gültige Katalogschlüssel keine Teständerung benötigen.
 6. Der aktuelle Katalog ohne Allowlist und ohne Sonderfall-Ausnahmen grün ist.
 7. Der Test unter `bun run test` in der bestehenden CI automatisch läuft.
-8. Hardcodierte UI-Texte mit Datei, Zeile und UI-Position reportet werden,
-   ohne den aktuellen Testlauf zu blockieren.
+8. Der Hardcode-Scan im gesamten Produktionsumfang null Fundstellen hat und
+   neue Fundstellen den Test blockieren.
 9. `bun run check` und `bun run typecheck` erfolgreich bleiben.
 10. Keine Runtime- oder UI-Verhaltensänderung durch den Gate entsteht.
 
@@ -302,13 +330,15 @@ Die Spec gilt als implementiert, wenn:
 
 1. Dynamische Übersetzungsschlüssel müssen testbar sein. Endliche Wertemengen
    werden automatisch expandiert; unbeschränkte dynamische Keys sind Fehler.
-2. Hardcodierte UI-Texte gehören zum selben Qualitätsziel, werden wegen des
-   bestehenden Rückstands zunächst nur gemeldet und später blockierend geprüft.
+2. Hartcodierte UI-Texte gehören zum selben Qualitätsziel. Der Gate blockiert
+   neue Fundstellen im gesamten Produktionsumfang.
 3. Ein neues Locale ist nur gültig, wenn es in `SUPPORTED_LANGUAGES` registriert
    ist. Ein Dateipaar allein aktiviert keine Sprache.
 
 ## Approval Gate
 
 Scope und Prüfgrenzen wurden vom Maintainer bestätigt. Die Implementierung ist
-mit den Commits für Katalog-Parität, statische Keys, dynamische Keys und den
-report-only Hardcoded-UI-Check abgeschlossen.
+mit Katalog-Parität, statischen und dynamischen Keys sowie dem blockierenden
+Hardcode-Gate abgeschlossen. Alle 22 Feature-Kataloge enthalten 3.662
+Blatt-Schlüssel pro Sprache. Der vollständige Produktionsscan hat null statische
+Hardcode-Funde.

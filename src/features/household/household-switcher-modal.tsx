@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 
@@ -22,7 +23,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   householdList: {
     gap: theme.space.xs,
@@ -64,6 +65,7 @@ export function HouseholdSwitcherModal({
   onSelectHousehold,
   onClose,
 }: HouseholdSwitcherModalProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { activeHouseholdId, households, setActiveHouseholdId } = useActiveHousehold();
 
@@ -83,20 +85,18 @@ export function HouseholdSwitcherModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Txt variant="title" weight="600">
-              Haushalt wechseln
-            </Txt>
+            <AccessibleHeading label={t('household.switcher.title')} />
             <CloseButton
               onPress={onClose}
               hitSlop={10}
-              accessibilityLabel="Haushalt wechseln schließen"
+              accessibilityLabel={t('household.switcher.close')}
             />
           </View>
 
           <View
             style={styles.householdList}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Haushalte">
+            accessibilityLabel={t('household.switcher.list')}>
             {households.map((hh) => {
               const isSelected = hh.id === currentSelectedId;
               return (
@@ -115,7 +115,7 @@ export function HouseholdSwitcherModal({
                   </View>
                   {isSelected && (
                     <Txt variant="body" tone="success" weight="700">
-                      ✓ Aktiv
+                      ✓ {t('household.switcher.active')}
                     </Txt>
                   )}
                 </Press>
@@ -125,14 +125,14 @@ export function HouseholdSwitcherModal({
 
           <View style={styles.actions}>
             <Button
-              title="+ Neuen Haushalt erstellen"
+              title={t('household.switcher.create')}
               onPress={() => {
                 onClose();
                 router.push('/household/create');
               }}
             />
             <Button
-              title="Haushalt beitreten (Code/Link)"
+              title={t('household.switcher.join')}
               variant="secondary"
               onPress={() => {
                 onClose();

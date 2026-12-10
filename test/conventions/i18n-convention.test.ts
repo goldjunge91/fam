@@ -263,17 +263,18 @@ describe('i18n-Konventionen', () => {
     ]);
   });
 
-  it('gibt bestehende Hardcode-Funde report-only aus', () => {
+  it('blockiert hartcodierte UI-Texte im gesamten Produktionsumfang', () => {
     const references = findProductionHardcodedUiTextReferences();
 
-    expect(Array.isArray(references)).toBe(true);
     if (references.length > 0) {
       const detailed = process.env.I18N_CONVENTION_VERBOSE === '1';
       console.info(formatHardcodedUiTextReport(references, { detailed }));
     }
+
+    expect(references).toEqual([]);
   });
 
-  it('aggregiert report-only Funde deterministisch nach Kategorie und Pfad', () => {
+  it('aggregiert Hardcode-Diagnosen deterministisch nach Kategorie und Pfad', () => {
     const report = formatHardcodedUiTextReport([
       {
         text: 'Titel',
@@ -297,7 +298,7 @@ describe('i18n-Konventionen', () => {
 
     expect(report).toBe(
       [
-        'Hardcoded UI text report (report-only): 3 finding(s)',
+        'Hardcoded UI text diagnostics: 3 finding(s)',
         'By position:',
         '- attribute:title: 2',
         '- jsx-text: 1',
@@ -323,13 +324,5 @@ describe('i18n-Konventionen', () => {
     );
 
     expect(report).toContain('- src/a-screen.tsx:8 [attribute:title] "Speichern"');
-  });
-
-  it('blockiert reportbare Hardcode-Funde im abgeschlossenen Auth-Produktionsscope', () => {
-    const references = findProductionHardcodedUiTextReferences().filter((reference) =>
-      reference.path.startsWith('src/features/auth/'),
-    );
-
-    expect(references).toEqual([]);
   });
 });

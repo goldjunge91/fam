@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Einheitliche Seitentitel bei großer Schrift</title>
+    <style>
+      :root {
+        --page: #f0e9e9;
+        --background: #f8f4ef;
+        --surface: #fbf7f2;
+        --soft: #e9e1e7;
+        --text: #2d2830;
+        --muted: #786f79;
+        --border: #e4dde3;
+        --accent: #8b5e63;
+        --font-body: 20px;
+        --font-label: 18px;
+        --font-title: 42px;
+        --font-detail: 36px;
+        --font-normal-title: 28px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background: var(--page);
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px 20px 56px; }
+      main { max-width: 1160px; margin: auto; }
+      h1 { font-size: 30px; line-height: 1.15; margin: 0 0 10px; }
+      p { font-size: 16px; line-height: 1.4; margin: 0; }
+      .intro { max-width: 780px; margin-bottom: 30px; color: var(--muted); }
+      .option { margin-top: 40px; }
+      .option-head { margin-bottom: 16px; }
+      .option-head h2 { font-size: 23px; margin: 0 0 5px; }
+      .option-head p { color: var(--muted); }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 320px)); gap: 20px; }
+      figure { margin: 0; }
+      figcaption { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+      .phone {
+        width: 320px;
+        height: 610px;
+        border: 7px solid #211d23;
+        border-radius: 32px;
+        overflow: hidden;
+        background: var(--background);
+        box-shadow: 0 12px 30px #59405920;
+      }
+      .status { height: 28px; padding: 8px 18px 0; font-size: 11px; font-weight: 700; }
+      .bar { min-height: 70px; padding: 8px 12px; display: flex; align-items: center; gap: 6px; }
+      .bar .spacer { flex: 1; }
+      .icon {
+        flex: 0 0 42px;
+        height: 42px;
+        border: 1px solid var(--border);
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .icon.plain { border-color: transparent; background: transparent; }
+      .avatar {
+        flex: 0 0 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: white;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .title-block { padding: 0 16px 14px; }
+      .title-block h3 {
+        font-size: var(--font-title);
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .title-block.detail h3 { font-size: var(--font-detail); }
+      .title-block .date { font-size: var(--font-label); margin-top: 8px; color: var(--muted); }
+      .content { padding: 12px 16px 22px; }
+      .content h4 { font-size: 23px; margin: 0 0 16px; }
+      .content p { font-size: var(--font-body); line-height: 1.32; }
+      .content .meta { font-size: var(--font-label); color: var(--muted); }
+      .tabs { display: flex; gap: 8px; margin: 14px 0 20px; }
+      .tab { flex: 1; min-height: 52px; border-radius: 12px; padding: 8px; text-align: center; background: var(--soft); font-size: var(--font-label); font-weight: 700; }
+      .tab.active { background: var(--accent); color: white; }
+      .list { border-top: 1px solid var(--border); }
+      .row { padding: 14px 0; border-bottom: 1px solid var(--border); font-size: var(--font-body); font-weight: 650; }
+      .row small { display: block; color: var(--muted); font-size: var(--font-label); font-weight: 400; margin-top: 4px; }
+      .art { height: 112px; border-radius: 14px; background: linear-gradient(125deg, #7a927c, #d2c89b); margin-bottom: 15px; }
+      .field-label { font-size: var(--font-label); font-weight: 700; margin: 0 0 8px; }
+      .field { min-height: 56px; border: 1px solid var(--border); border-radius: 13px; padding: 14px; font-size: var(--font-body); color: var(--muted); background: var(--surface); }
+      .button { margin-top: 16px; border-radius: 13px; padding: 14px 10px; text-align: center; background: var(--accent); color: white; font-size: var(--font-body); font-weight: 700; }
+      .after { margin: 18px 0 0; padding: 12px 16px; background: white; border: 1px solid var(--border); border-radius: 13px; max-width: 680px; }
+      .normal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 320px)); gap: 20px; margin-top: 20px; }
+      .normal-grid figure { width: 320px; }
+      .normal-preview { min-height: 120px; border: 1px solid var(--border); border-radius: 16px; background: var(--background); overflow: hidden; }
+      .normal-preview .bar { min-height: 56px; padding: 6px 12px; }
+      .normal-preview .icon, .normal-preview .avatar { flex-basis: 36px; height: 36px; font-size: 19px; }
+      .normal-preview .avatar { font-size: 13px; }
+      .normal-preview h3 { margin: 0; padding: 0 14px 12px; font-size: var(--font-normal-title); line-height: 1.1; overflow-wrap: anywhere; }
+      .normal-grid figcaption { font-weight: 500; }
+      .after strong { display: block; margin-bottom: 6px; font-size: 15px; }
+      .after .sample { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; }
+      .after .sample span:first-child { color: var(--accent); }
+      .after .sample span:last-child { color: var(--muted); font-size: 15px; font-weight: 400; }
+      .fixed .title-block { border-bottom: 1px solid var(--border); }
+      .flow .title-block { padding-top: 16px; }
+      .flow .bar { border-bottom: 1px solid var(--border); }
+      .note { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.35; }
+      .scope { margin-top: 32px; border-top: 1px solid var(--border); padding-top: 18px; max-width: 900px; }
+      .scope h2 { font-size: 19px; margin: 0 0 8px; }
+      .scope ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+      @media (max-width: 1080px) { .grid { grid-template-columns: repeat(2, minmax(0, 320px)); } }
+      @media (max-width: 1080px) { .normal-grid { grid-template-columns: repeat(2, minmax(0, 320px)); } }
+      @media (max-width: 700px) { .grid { grid-template-columns: 320px; } body { padding: 18px 12px 40px; } }
+      @media (max-width: 700px) { .normal-grid { grid-template-columns: 320px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ein Seitentitel für jede Ansicht</h1>
+      <p class="intro">Beide Varianten nutzen dieselbe Regel auf Hauptseiten, Detailseiten und Formularen. Alle Beispiele zeigen 320 Punkt Breite und dreimal erhöhte Systemschrift.</p>
+
+      <section class="option fixed" aria-labelledby="fixed-title">
+        <div class="option-head">
+          <h2 id="fixed-title">A · Titel bleibt oben</h2>
+          <p>Aktionen stehen in der ersten Zeile. Der Titel darf darunter umbrechen und bleibt beim Scrollen sichtbar.</p>
+        </div>
+        <div class="grid">
+          <figure>
+            <figcaption>Hauptseite · Rezepte</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">⌕</span><span class="icon">≡</span><span class="avatar">FA</span></div>
+              <div class="title-block"><h3>Rezepte</h3></div>
+              <div class="content">
+                <div class="tabs"><div class="tab active">Entdecken</div><div class="tab">Eigene<br />Rezepte</div></div>
+                <h4>Kategorien</h4>
+                <div class="list"><div class="row">Frühstück <small>20 Rezepte</small></div><div class="row">Mittagessen <small>20 Rezepte</small></div><div class="row">Abendessen <small>20 Rezepte</small></div></div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption>Detailseite · Eigenes Rezept</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">‹</span><span class="spacer"></span><span class="icon">♡</span><span class="icon">✦</span><span class="icon">⋯</span><span class="avatar">FA</span></div>
+              <div class="title-block detail"><h3>Hackfleisch-Kartoffel-Auflauf mit Spinat</h3></div>
+              <div class="content"><div class="art"></div><p>4 Portionen</p><p class="meta">Zutaten und Zubereitung</p></div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption>Formular · Rezept hinzufügen</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">‹</span><span class="spacer"></span></div>
+              <div class="title-block"><h3>Rezept hinzufügen</h3></div>
+              <div class="content"><p>Rezeptlink einfügen oder eine andere Quelle wählen.</p><div style="height: 20px"></div><div class="field-label">Rezeptlink</div><div class="field">https://…</div><div class="button">Link importieren</div></div>
+            </div>
+          </figure>
+        </div>
+        <div class="normal-grid" aria-label="Variante A bei normaler Schriftgröße">
+          <figure><figcaption>Normale Schrift · Hauptseite</figcaption><div class="normal-preview"><div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">⌕</span><span class="avatar">FA</span></div><h3>Rezepte</h3></div></figure>
+          <figure><figcaption>Normale Schrift · Detail</figcaption><div class="normal-preview"><div class="bar"><span class="icon">‹</span><span class="spacer"></span><span class="icon">♡</span><span class="icon">⋯</span></div><h3>Hackfleisch-Kartoffel-Auflauf mit Spinat</h3></div></figure>
+          <figure><figcaption>Normale Schrift · Formular</figcaption><div class="normal-preview"><div class="bar"><span class="icon">‹</span><span class="spacer"></span></div><h3>Rezept hinzufügen</h3></div></figure>
+        </div>
+        <div class="after"><strong>Nach dem Scrollen</strong><div class="sample"><span>☰</span><span>Rezepte</span><span>Aktionen und Titel bleiben sichtbar.</span></div></div>
+        <p class="note">Bei langen Detailtiteln beansprucht der feste Bereich mehrere Zeilen.</p>
+      </section>
+
+      <section class="option flow" aria-labelledby="flow-title">
+        <div class="option-head">
+          <h2 id="flow-title">B · Titel scrollt mit</h2>
+          <p>Aktionen bleiben oben. Der Titel beginnt jeden Inhalt und verschwindet beim Scrollen mit der Seite.</p>
+        </div>
+        <div class="grid">
+          <figure>
+            <figcaption>Hauptseite · Rezepte</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">⌕</span><span class="icon">≡</span><span class="avatar">FA</span></div>
+              <div class="title-block"><h3>Rezepte</h3></div>
+              <div class="content">
+                <div class="tabs"><div class="tab active">Entdecken</div><div class="tab">Eigene<br />Rezepte</div></div>
+                <h4>Kategorien</h4>
+                <div class="list"><div class="row">Frühstück <small>20 Rezepte</small></div><div class="row">Mittagessen <small>20 Rezepte</small></div><div class="row">Abendessen <small>20 Rezepte</small></div></div>
+              </div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption>Detailseite · Eigenes Rezept</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">‹</span><span class="spacer"></span><span class="icon">♡</span><span class="icon">✦</span><span class="icon">⋯</span><span class="avatar">FA</span></div>
+              <div class="title-block detail"><h3>Hackfleisch-Kartoffel-Auflauf mit Spinat</h3></div>
+              <div class="content"><div class="art"></div><p>4 Portionen</p><p class="meta">Zutaten und Zubereitung</p></div>
+            </div>
+          </figure>
+          <figure>
+            <figcaption>Formular · Rezept hinzufügen</figcaption>
+            <div class="phone">
+              <div class="status">9:41</div>
+              <div class="bar"><span class="icon">‹</span><span class="spacer"></span></div>
+              <div class="title-block"><h3>Rezept hinzufügen</h3></div>
+              <div class="content"><p>Rezeptlink einfügen oder eine andere Quelle wählen.</p><div style="height: 20px"></div><div class="field-label">Rezeptlink</div><div class="field">https://…</div><div class="button">Link importieren</div></div>
+            </div>
+          </figure>
+        </div>
+        <div class="normal-grid" aria-label="Variante B bei normaler Schriftgröße">
+          <figure><figcaption>Normale Schrift · Hauptseite</figcaption><div class="normal-preview"><div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">⌕</span><span class="avatar">FA</span></div><h3>Rezepte</h3></div></figure>
+          <figure><figcaption>Normale Schrift · Detail</figcaption><div class="normal-preview"><div class="bar"><span class="icon">‹</span><span class="spacer"></span><span class="icon">♡</span><span class="icon">⋯</span></div><h3>Hackfleisch-Kartoffel-Auflauf mit Spinat</h3></div></figure>
+          <figure><figcaption>Normale Schrift · Formular</figcaption><div class="normal-preview"><div class="bar"><span class="icon">‹</span><span class="spacer"></span></div><h3>Rezept hinzufügen</h3></div></figure>
+        </div>
+        <div class="after"><strong>Nach dem Scrollen</strong><div class="sample"><span>☰</span><span>⌕ &nbsp; ≡ &nbsp; FA</span><span>Der Inhalt nutzt den Platz unter der Aktionszeile.</span></div></div>
+        <p class="note">Auch lange Titel nehmen beim ersten Öffnen mehrere Zeilen ein. Danach geben sie den Platz frei.</p>
+      </section>
+
+      <section class="scope">
+        <h2>Gemeinsame Regel für die App</h2>
+        <ul>
+          <li>Hauptseiten, Details, Formulare, Auth und Onboarding nutzen denselben Aufbau.</li>
+          <li>Der sichtbare Titel nennt die Seite oder den konkreten Inhalt. Ein zusätzlicher Gattungstitel entfällt.</li>
+          <li>Der Titel darf umbrechen. Aktionen und Profil bleiben erreichbar.</li>
+          <li>Kamera und Vollbildmedien behalten ihre eigene Bedienfläche. Ihr zugänglicher Seitentitel bleibt erhalten.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

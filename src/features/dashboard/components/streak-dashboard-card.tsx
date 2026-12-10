@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-
 import { borderWidth, radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Txt } from '@/constants/ui';
 import { DashboardCardShell } from '@/features/dashboard/components/dashboard-card-shell';
 import { type DashboardCardProps, registerCard } from '@/features/dashboard/registry';
@@ -111,9 +111,7 @@ function StreakDashboardCard({ size, onLongPress, disabled }: DashboardCardProps
       accessibilityLabel={accessibilityLabel}
       style={isSmall ? styles.smallCard : undefined}>
       <View style={styles.header}>
-        <Txt variant="eyebrow" tone="accent" weight="700">
-          {t('dashboard.cards.streak.title')}
-        </Txt>
+        <AccessibleHeading label={t('dashboard.cards.streak.title')} />
         {!isSmall ? (
           <Txt variant="caption" tone="secondary">
             {hasStreak

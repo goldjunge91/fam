@@ -126,6 +126,23 @@ grant delete, insert, maintain, references, select, trigger, truncate, update
 create index if not exists gamification_protection_grants_cursor_idx
   on public.gamification_protection_grants (owner_account_id, projection_revision, id);
 
+-- Run the legacy protection backfill once per account. Without this marker,
+-- every streak fold would turn newly protected days into additional grants.
+create table if not exists private.gamification_protection_grant_backfills (
+  owner_account_id uuid primary key references public.profiles (id) on delete cascade
+);
+
+alter table private.gamification_protection_grant_backfills enable row level security;
+drop policy if exists gamification_protection_grant_backfills_deny
+  on private.gamification_protection_grant_backfills;
+create policy gamification_protection_grant_backfills_deny
+  on private.gamification_protection_grant_backfills
+  for all
+  using (false)
+  with check (false);
+revoke all on table private.gamification_protection_grant_backfills
+  from public, anon, authenticated, service_role;
+
 create or replace function private.grant_gamification_protection_day(
   p_owner_account_id uuid,
   p_source_type text,
@@ -191,10 +208,23 @@ create or replace function private.backfill_gamification_protection_grants(
   p_timezone_name text
 )
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+begin
+  if p_owner_account_id is null then
+    return;
+  end if;
+
+  insert into private.gamification_protection_grant_backfills (owner_account_id)
+  values (p_owner_account_id)
+  on conflict (owner_account_id) do nothing;
+
+  if not found then
+    return;
+  end if;
+
   insert into public.gamification_protection_grants (
     owner_account_id, source_type, source_key, source_date, state, created_at
   )
@@ -205,6 +235,7 @@ as $$
   where protection_day.owner_account_id = p_owner_account_id
     and protection_day.state = 'protected'
   on conflict (owner_account_id, source_type, source_key) do nothing;
+end;
 $$;
 
 revoke all on function private.backfill_gamification_protection_grants(uuid, text)

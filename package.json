@@ -184,7 +184,7 @@
     "release:preview:edge": "bash scripts/preview-release.sh edge",
     "release:preview:ota": "bash scripts/preview-release.sh ota",
     "release:preview:all": "bash scripts/preview-release.sh all",
-    "test:db": "bash scripts/check-clean-db.sh && supabase test db --local supabase/tests/*.test.sql",
+    "test:db": "bash scripts/run-test-db.sh",
     "test:integration": "bun --env-file=.env.development.local run jest --config jest.integration.config.js",
     "harness:run": "FAM_HARNESS_UI=1 react-native-harness --config jest.harness.config.mjs",
     "build:picker": "bun scripts/build-picker.ts",

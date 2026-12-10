@@ -68,7 +68,7 @@ describe('AddItemModal', () => {
     );
 
     expect(screen.getByText('household-1:none')).toBeOnTheScreen();
-    fireEvent.press(screen.getByText('Artikel hinzufügen'));
+    fireEvent.press(screen.getByRole('header', { name: 'Artikel hinzufügen' }));
     expect(mockCloseSearch).toHaveBeenCalledTimes(1);
 
     await user.press(screen.getByRole('button', { name: 'Artikel hinzugefügt' }));

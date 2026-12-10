@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Surface, Txt } from '@/constants/ui';
 import { useHouseholds } from '@/features/household/api';
+import { getOnboardingErrorMessage } from '../onboarding-errors';
 import { useOnboarding } from '../onboarding-store';
 
 // Die 96px-Erfolgskugel bleibt als lokale Illustration-Geometrie erhalten;
@@ -31,6 +34,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export function CompleteStepForm() {
+  const { t } = useTranslation();
   const { state, completeOnboarding, isLoading, error } = useOnboarding();
   const { data: households } = useHouseholds();
 
@@ -45,10 +49,10 @@ export function CompleteStepForm() {
   const householdName =
     households?.[0]?.name ||
     (state.household.choice === 'create'
-      ? state.household.name || 'deinen neuen Haushalt'
+      ? state.household.name || t('onboarding.complete.newHousehold')
       : state.household.choice === 'join'
-        ? 'deinen Haushalt'
-        : 'deinen persönlichen Bereich');
+        ? t('onboarding.complete.household')
+        : t('onboarding.complete.personal'));
 
   return (
     <View style={styles.root}>
@@ -58,22 +62,20 @@ export function CompleteStepForm() {
         </Txt>
       </Surface>
 
-      <Txt variant="title" weight="700" center>
-        Alles bereit!
-      </Txt>
+      <AccessibleHeading label={t('onboarding.complete.title')} />
       <Txt variant="body" tone="secondary" center style={styles.subtitle}>
-        {`Dein Profil ist eingerichtet und du bist startklar für ${householdName}.`}
+        {t('onboarding.complete.description', { household: householdName })}
       </Txt>
 
       {error ? (
         <Txt variant="label" tone="danger" center>
-          {error}
+          {getOnboardingErrorMessage(error, t)}
         </Txt>
       ) : null}
 
       <View style={styles.buttonContainer}>
         <Button
-          title={isLoading ? 'Speichern...' : 'Zum Dashboard'}
+          title={isLoading ? t('onboarding.complete.save') : t('onboarding.complete.dashboard')}
           onPress={handleFinish}
           loading={isLoading}
         />

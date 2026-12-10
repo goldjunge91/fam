@@ -124,12 +124,12 @@ describe('Onboarding Components', () => {
       const onStart = jest.fn();
       await render(<WelcomeCarousel onStart={onStart} />);
 
-      expect(screen.getByText('Haushalt & Vorrat an einem Ort')).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'Haushalt & Vorrat an einem Ort' })).toBeTruthy();
 
       const nextBtn = screen.getByRole('button', { name: 'Weiter' });
       await fireEvent.press(nextBtn);
 
-      expect(await screen.findByText('Geteilte Einkaufsliste')).toBeTruthy();
+      expect(await screen.findByRole('header', { name: 'Geteilte Einkaufsliste' })).toBeTruthy();
     });
   });
 
@@ -139,7 +139,9 @@ describe('Onboarding Components', () => {
       const onSkip = jest.fn();
       await render(<ModuleSelectorForm onNext={onNext} onSkip={onSkip} />);
 
-      expect(screen.getByText('Welche Module möchtest du nutzen?')).toBeTruthy();
+      expect(
+        screen.getByRole('header', { name: 'Welche Module möchtest du nutzen?' }),
+      ).toBeTruthy();
       expect(screen.getByText(/Kühlschrank & Vorrat/)).toBeTruthy();
       expect(screen.getByText(/Geteilte Einkaufsliste/)).toBeTruthy();
       expect(screen.getByText(/Rezepte/)).toBeTruthy();

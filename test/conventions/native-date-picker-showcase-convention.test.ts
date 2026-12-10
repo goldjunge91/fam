@@ -12,7 +12,9 @@ describe('native date picker showcase convention', () => {
     const source = fs.readFileSync(showcasePath, 'utf8');
     const contract = fs.readFileSync(contractPath, 'utf8');
 
-    expect(source).toContain('<Subsection title="Native iOS-DatePicker">');
+    expect(source).toContain(
+      "<Subsection title={t('settings.developer.designSystem.components.controls.nativeDatePicker')}>",
+    );
     expect(source).toContain('<NativeDatePickerExample />');
     expect(source).toContain('<SwiftUIDatePicker');
     expect(source).toContain('selection={selectedDate}');

@@ -9,26 +9,31 @@ const DEV_MENU_PATH = path.join(DEV_FEATURE_DIR, 'dev-tools-screen.tsx');
 
 const CATEGORY_SPECS = [
   {
-    label: 'OCR-Pipeline analysieren',
-    screenTitle: 'OCR-Pipeline',
+    labelKey: 'settings.developer.menu.ocr',
+    screenTitleKey: 'settings.developer.ocr.title',
     route: '/settings/dev-ocr-inspector',
     screenFile: 'ocr/ocr-inspector-screen.tsx',
     routeFile: 'dev-ocr-inspector.tsx',
     componentName: 'OcrInspectorScreen',
     sourceFiles: ['ocr/ocr-inspector-screen.tsx'],
-    markers: ['title="Bild für OCR auswählen"', 'title="Modellstatus aktualisieren"'],
+    markers: ['settings.developer.ocr.selectImage', 'settings.developer.ocr.refreshModelStatus'],
   },
   {
-    label: 'Umgebung & Zugang',
+    labelKey: 'settings.developer.menu.environment',
+    screenTitleKey: 'settings.developer.environment.title',
     route: '/settings/dev-environment',
     screenFile: 'dev-environment-screen.tsx',
     routeFile: 'dev-environment.tsx',
     componentName: 'DevEnvironmentScreen',
     sourceFiles: ['dev-environment-screen.tsx'],
-    markers: ['<ContentCard title="Umgebung">', '<ContentCard title="Session">'],
+    markers: [
+      'settings.developer.environment.sectionTitle',
+      'settings.developer.environment.session',
+    ],
   },
   {
-    label: 'Overrides & Feature-Konfiguration',
+    labelKey: 'settings.developer.menu.overrides',
+    screenTitleKey: 'settings.developer.overrides.title',
     route: '/settings/dev-overrides',
     screenFile: 'dev-overrides-screen.tsx',
     routeFile: 'dev-overrides.tsx',
@@ -39,94 +44,92 @@ const CATEGORY_SPECS = [
       'tracking-method-controls.tsx',
     ],
     markers: [
-      '<ContentCard title="Plus, KI & Werbung">',
-      '<ContentCard title="Feature-Status">',
+      'settings.developer.overrides.premiumAndAds',
+      'settings.developer.overrides.featureStatus',
       '<FeatureFlagControls />',
-      '<ContentCard title="Analytics-Steuerung">',
+      'settings.developer.overrides.analytics.title',
       '<TrackingMethodControls />',
-      '<ContentCard title="Feature-Flags">',
-      'title="Feature-Flag-Overrides zurücksetzen"',
-      '<ContentCard title="Tracking-Methoden-Steuerung">',
-      'title="Tracking-Methoden-Overrides zurücksetzen"',
+      'settings.developer.overrides.analytics.reset',
+      'settings.developer.overrides.toggleTitle',
     ],
   },
   {
-    label: 'KI-Provider & Modelle',
-    screenTitle: 'KI-Modell testen',
+    labelKey: 'settings.developer.menu.aiModels',
+    screenTitleKey: 'settings.developer.aiModelTest.title',
     route: '/settings/dev-ai-models',
     screenFile: 'ai-model-test-screen.tsx',
     routeFile: 'dev-ai-models.tsx',
     componentName: 'AiModelTestScreen',
     sourceFiles: ['ai-model-test-screen.tsx'],
     markers: [
-      '<ContentCard title="Provider">',
-      '<ContentCard title="Modell-ID">',
-      '<ContentCard title="Modellprompt testen">',
+      'settings.developer.aiModelTest.providerSection',
+      'settings.developer.aiModelTest.modelId',
+      'settings.developer.aiModelTest.testPromptTitle',
     ],
   },
   {
-    label: 'Daten & Synchronisation',
+    labelKey: 'settings.developer.menu.data',
+    screenTitleKey: 'settings.developer.data.title',
     route: '/settings/dev-data',
     screenFile: 'dev-data-screen.tsx',
     routeFile: 'dev-data.tsx',
     componentName: 'DevDataScreen',
     sourceFiles: ['dev-data-screen.tsx'],
     markers: [
-      '<ContentCard title="Lokale Datenbank">',
-      '<ContentCard title="OpenFoodFacts-Dump">',
-      'title="Neu einlesen"',
-      'title="Lokale Datenbank löschen"',
-      'title="Jetzt aktualisieren"',
-      'title="Baseline neu installieren"',
-      'title="Integrität prüfen"',
-      'title="Sync-Diagnose & Outbox öffnen"',
+      'settings.developer.data.localDatabase',
+      'settings.developer.data.offDump',
+      'settings.developer.data.reload',
+      'settings.developer.data.deleteDatabase',
+      'settings.developer.data.refreshNow',
+      'settings.developer.data.reinstallBaseline',
+      'settings.developer.data.checkIntegrity',
+      'settings.developer.data.openSyncDiagnostics',
       "router.push('/settings/sync-debug')",
     ],
   },
   {
-    label: 'Lifecycle & Background',
+    labelKey: 'settings.developer.menu.lifecycle',
+    screenTitleKey: 'settings.developer.lifecycle.title',
     route: '/settings/dev-lifecycle',
     screenFile: 'dev-lifecycle-screen.tsx',
     routeFile: 'dev-lifecycle.tsx',
     componentName: 'DevLifecycleScreen',
     sourceFiles: ['dev-lifecycle-screen.tsx'],
-    markers: [
-      'title="Lifecycle & Background"',
-      '<ContentCard title="Aktuelle Session">',
-      'Noch keine Lifecycle-Ereignisse aufgezeichnet.',
-    ],
+    markers: ['settings.developer.lifecycle.session', 'settings.developer.lifecycle.events'],
   },
   {
-    label: 'Telemetrie & Plattformtests',
+    labelKey: 'settings.developer.menu.telemetry',
+    screenTitleKey: 'settings.developer.menu.telemetry',
     route: '/settings/dev-telemetry',
     screenFile: 'dev-telemetry-screen.tsx',
     routeFile: 'dev-telemetry.tsx',
     componentName: 'DevTelemetryScreen',
     sourceFiles: ['dev-telemetry-screen.tsx'],
     markers: [
-      '<ContentCard title="Testsignale">',
-      'title="Sentry-Testfehler senden"',
-      'title="Test-Benachrichtigung senden"',
-      'title="EAS-Observe-Testevent senden"',
-      'title="PostHog-Verbindung prüfen"',
-      'title="Telemetrie-Testevent senden"',
+      'settings.developer.telemetry.testSignals',
+      'settings.developer.telemetry.sendSentryTestError',
+      'settings.developer.telemetry.sendTestNotification',
+      'settings.developer.telemetry.sendObserveTestEvent',
+      'settings.developer.telemetry.checkPosthogConnection',
+      'settings.developer.telemetry.sendTelemetryTestEvent',
     ],
   },
   {
-    label: 'Vorschauen & Labs',
+    labelKey: 'settings.developer.menu.previews',
+    screenTitleKey: 'settings.developer.previews.title',
     route: '/settings/dev-previews',
     screenFile: 'dev-previews-screen.tsx',
     routeFile: 'dev-previews.tsx',
     componentName: 'DevPreviewsScreen',
     sourceFiles: ['dev-previews-screen.tsx'],
     markers: [
-      '<ContentCard title="Vorschauen">',
-      'title="Design-System-Referenz öffnen"',
-      'title="Drax-Drag-Demo öffnen"',
-      'title="Auth-Seiten testen"',
-      'title="Beleg-Scanner-Dummy öffnen"',
-      'title="Plus-Paywall öffnen (Test Store)"',
-      'title="KI-Paywall öffnen (Test Store)"',
+      'settings.developer.previews.sectionTitle',
+      'settings.developer.previews.designSystem',
+      'settings.developer.previews.draxDemo',
+      'settings.developer.previews.authPreview',
+      'settings.developer.previews.receiptScanner',
+      'settings.developer.previews.plusPaywall',
+      'settings.developer.previews.aiPaywall',
       "router.push('/settings/design-system')",
       "router.push('/settings/drax-demo')",
       "router.push('/settings/auth-preview')",
@@ -161,7 +164,7 @@ function getStringProperty(object: ts.ObjectLiteralExpression, name: string): st
   return initializer && ts.isStringLiteral(initializer) ? initializer.text : undefined;
 }
 
-function parseCategoryEntries(source: string): Array<{ label: string; route: string }> {
+function parseCategoryEntries(source: string): Array<{ labelKey: string; route: string }> {
   const sourceFile = ts.createSourceFile(
     DEV_MENU_PATH,
     source,
@@ -180,9 +183,9 @@ function parseCategoryEntries(source: string): Array<{ label: string; route: str
 
   return initializer.elements.flatMap((element) => {
     if (!ts.isObjectLiteralExpression(element)) return [];
-    const label = getStringProperty(element, 'label');
+    const labelKey = getStringProperty(element, 'labelKey');
     const route = getStringProperty(element, 'route');
-    return label && route ? [{ label, route }] : [];
+    return labelKey && route ? [{ labelKey, route }] : [];
   });
 }
 
@@ -190,7 +193,9 @@ const categoryEntries = parseCategoryEntries(menuSource);
 
 describe('Dev-Menü-Kategorien', () => {
   it('definiert acht Kategorien mit gültigen Route-Wrappern', () => {
-    expect(categoryEntries).toEqual(CATEGORY_SPECS.map(({ label, route }) => ({ label, route })));
+    expect(categoryEntries).toEqual(
+      CATEGORY_SPECS.map(({ labelKey, route }) => ({ labelKey, route })),
+    );
 
     for (const category of CATEGORY_SPECS) {
       const routeSource = fs.readFileSync(path.join(APP_SETTINGS_DIR, category.routeFile), 'utf8');
@@ -224,10 +229,10 @@ describe('Dev-Menü-Kategorien', () => {
     for (const category of CATEGORY_SPECS) {
       const sources = categorySources.get(category) ?? [];
       const source = sources.join('\n');
+      expect(source).toContain(`title={t('${category.screenTitleKey}')}`);
       expect(source).toContain(
-        `title="${'screenTitle' in category ? category.screenTitle : category.label}"`,
+        "back={{ label: t('settings.developer.title'), href: '/settings/dev' }}",
       );
-      expect(source).toContain("back={{ label: 'Entwickler', href: '/settings/dev' }}");
       expect(source).not.toContain('<ContentCard title="Aktionen">');
 
       for (const marker of category.markers) {

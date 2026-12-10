@@ -17,10 +17,11 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { radius, space, withAlpha } from '@/components/theme/index';
+import { font, radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { CompactActionButton } from '@/components/ui/compact-action-button';
 import { ContentCard } from '@/components/ui/content-card';
@@ -62,13 +63,8 @@ import {
 export type ComponentCategory = 'surfaces' | 'controls' | 'feedback';
 
 type ShowcaseSegment = 'all' | 'soon';
-
-const SHOWCASE_SEGMENT_OPTIONS: { label: string; value: ShowcaseSegment }[] = [
-  { label: 'Alle', value: 'all' },
-  { label: 'Bald fällig', value: 'soon' },
-];
-
-const SHOWCASE_SEGMENT_VALUES = SHOWCASE_SEGMENT_OPTIONS.map(({ label }) => label);
+type SettingsShowcaseRow = 'notifications' | 'permissions';
+type SettingsShowcaseSource = 'fam' | 'expo';
 
 const NATIVE_DESTRUCTIVE_ROLE = 'destructive';
 const NATIVE_CANCEL_ROLE = 'cancel';
@@ -82,18 +78,31 @@ const CHEVRON = Icon.select({
 
 // Referenz für die volle Typoskala, in Kartenform statt als flache Liste
 // (die reine Token-Referenz lebt unter Foundations → Typografie).
-const TYPE_SCALE: { variant: TxtVariant; sample: string }[] = [
-  { variant: 'display', sample: '1.420 kcal' },
-  { variant: 'title', sample: 'Wocheneinkauf' },
-  { variant: 'brand', sample: 'fam' },
-  { variant: 'heading', sample: 'Vorrat' },
-  { variant: 'subheading', sample: 'Lagerorte' },
-  { variant: 'body', sample: '12 Produkte im Kühlschrank' },
-  { variant: 'navigation', sample: 'Einstellungen' },
-  { variant: 'label', sample: 'STATUS' },
-  { variant: 'caption', sample: 'Zuletzt aktualisiert vor 2 Minuten' },
-  { variant: 'eyebrow', sample: 'WOCHENZIEL' },
-  { variant: 'glyph', sample: '★' },
+type TypeScaleSample =
+  | 'calories'
+  | 'weeklyShop'
+  | 'brand'
+  | 'inventory'
+  | 'storageLocations'
+  | 'productCount'
+  | 'settings'
+  | 'status'
+  | 'lastUpdated'
+  | 'weeklyGoal'
+  | 'star';
+
+const TYPE_SCALE: { variant: TxtVariant; sampleKey: TypeScaleSample }[] = [
+  { variant: 'display', sampleKey: 'calories' },
+  { variant: 'title', sampleKey: 'weeklyShop' },
+  { variant: 'brand', sampleKey: 'brand' },
+  { variant: 'heading', sampleKey: 'inventory' },
+  { variant: 'subheading', sampleKey: 'storageLocations' },
+  { variant: 'body', sampleKey: 'productCount' },
+  { variant: 'navigation', sampleKey: 'settings' },
+  { variant: 'label', sampleKey: 'status' },
+  { variant: 'caption', sampleKey: 'lastUpdated' },
+  { variant: 'eyebrow', sampleKey: 'weeklyGoal' },
+  { variant: 'glyph', sampleKey: 'star' },
 ];
 
 // These examples render the shared app shadow styles without local geometry.
@@ -107,25 +116,10 @@ type ShadowVariant = keyof typeof SHADOW_STYLES;
 
 type ToneKind = 'success' | 'warning' | 'danger';
 
-const TONE_CARDS: { tone: ToneKind; icon: string; title: string; caption: string }[] = [
-  {
-    tone: 'success',
-    icon: '✓',
-    title: 'Synchronisiert',
-    caption: 'Alle Änderungen sind gespeichert.',
-  },
-  {
-    tone: 'warning',
-    icon: '!',
-    title: 'Läuft bald ab',
-    caption: '2 Artikel laufen in 3 Tagen ab.',
-  },
-  {
-    tone: 'danger',
-    icon: '✕',
-    title: 'Synchronisierung fehlgeschlagen',
-    caption: 'Erneut versuchen oder Verbindung prüfen.',
-  },
+const TONE_CARDS: { tone: ToneKind; icon: string; copyKey: ToneKind }[] = [
+  { tone: 'success', icon: '✓', copyKey: 'success' },
+  { tone: 'warning', icon: '!', copyKey: 'warning' },
+  { tone: 'danger', icon: '✕', copyKey: 'danger' },
 ];
 
 export function ComponentsShowcase({ category }: { category: ComponentCategory }) {
@@ -136,16 +130,17 @@ export function ComponentsShowcase({ category }: { category: ComponentCategory }
 
 function SurfaceShowcase() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [tappedCard, setTappedCard] = useState<string | null>(null);
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Oberflächen und Karten"
-        contract="Surface bestimmt nur eine semantische Hintergrundrolle. Card gruppiert zusammengehörende Inhalte. Reines Layout bleibt ein View."
-        source="ui.tsx: Surface und components/ui/card.tsx"
+        title={t('settings.developer.designSystem.components.surfaces.title')}
+        contract={t('settings.developer.designSystem.components.surfaces.contract')}
+        source={t('settings.developer.designSystem.components.surfaces.source')}
       />
-      <Subsection title="Surface-Töne">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.tones')}>
         <View style={styles.stack}>
           {(['page', 'surface', 'soft', 'accent'] as const).map((tone) => (
             <Surface
@@ -153,39 +148,48 @@ function SurfaceShowcase() {
               tone={tone}
               style={[styles.surfaceSample, { borderColor: colors.border }]}>
               <Txt variant="label" tone={tone === 'accent' ? 'onAccent' : 'primary'}>
-                tone="{tone}"
+                {t('settings.developer.designSystem.components.surfaces.toneValue', { tone })}
               </Txt>
             </Surface>
           ))}
         </View>
       </Subsection>
-      <Subsection title="Feature-Card">
-        <ContentCard title="Vorrat">
-          <Txt tone="secondary">12 Produkte, 2 laufen bald ab</Txt>
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.featureCard')}>
+        <ContentCard title={t('settings.developer.designSystem.components.surfaces.inventory')}>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.inventorySummary')}
+          </Txt>
           <ProgressBar value={0.68} />
         </ContentCard>
       </Subsection>
-      <Subsection title="Cards mit Schatten und Progress-Ringen">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.progressCards')}>
         <PrimitiveCard style={styles.progressCard}>
           <View style={styles.progressCardRow}>
             <View style={styles.progressCardCopy}>
               <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-                KALORIEN HEUTE
+                {t('settings.developer.designSystem.components.surfaces.caloriesToday')}
               </Txt>
-              <Txt variant="title">1.420 kcal</Txt>
-              <Txt tone="secondary">580 kcal übrig</Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.calories')}
+              </Txt>
+              <Txt tone="secondary">
+                {t('settings.developer.designSystem.components.surfaces.caloriesRemaining')}
+              </Txt>
             </View>
             <ProgressRing
               value={1420}
               target={2000}
               preset="compact"
-              label="Kalorien"
+              label={t('settings.developer.designSystem.components.surfaces.caloriesLabel')}
               displayMode="percent"
               animated={false}
             />
           </View>
           <Txt variant="caption" tone="secondary">
-            preset="compact" · ohne Schatten
+            {t('settings.developer.designSystem.components.surfaces.progressPreset', {
+              preset: 'compact',
+              shadow: t('settings.developer.designSystem.components.surfaces.noShadow'),
+            })}
           </Txt>
         </PrimitiveCard>
         <PrimitiveCard style={styles.progressCard}>
@@ -194,49 +198,62 @@ function SurfaceShowcase() {
               value={7}
               target={10}
               preset="dashboard"
-              label="Aufgaben"
-              unit="Aufgaben"
+              label={t('settings.developer.designSystem.components.surfaces.tasks')}
+              unit={t('settings.developer.designSystem.components.surfaces.tasks')}
               displayMode="percent"
               animated={false}
             />
             <View style={styles.progressCardCopy}>
               <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-                WOCHENZIEL
+                {t('settings.developer.designSystem.components.surfaces.weeklyGoal')}
               </Txt>
-              <Txt variant="title">7 von 10</Txt>
-              <Txt tone="secondary">Drei Aufgaben verbleiben</Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.taskProgress')}
+              </Txt>
+              <Txt tone="secondary">
+                {t('settings.developer.designSystem.components.surfaces.tasksRemaining')}
+              </Txt>
             </View>
           </View>
           <Txt variant="caption" tone="secondary">
-            preset="dashboard" · ohne Schatten
+            {t('settings.developer.designSystem.components.surfaces.progressPreset', {
+              preset: 'dashboard',
+              shadow: t('settings.developer.designSystem.components.surfaces.noShadow'),
+            })}
           </Txt>
         </PrimitiveCard>
       </Subsection>
-      <Subsection title="Schattenrollen aus der App">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.shadowRoles')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">cardBottom · normale Karten</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowCard')}
+            </Txt>
             <ShadowProgressCard variant="card" />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">floatingPanelBottom · Auswahlpanels</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowPanel')}
+            </Txt>
             <ShadowProgressCard variant="floatingPanel" />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">prominentCard · Dashboard-Karten</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowDashboard')}
+            </Txt>
             <ShadowProgressCard variant="prominent" />
           </View>
         </View>
         <CodeSample>
-          {
-            'Jede Fläche bleibt ohne Schatten. Es gibt keine lokale Schatten-Geometrie oder Schattenfarbe.'
-          }
+          {t('settings.developer.designSystem.components.surfaces.shadowCodeHint')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Interaktive Karten">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.interactiveCards')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">cardBottom, antippbar</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowCardInteractive')}
+            </Txt>
             <ShadowProgressCard
               variant="card"
               interactive
@@ -244,7 +261,9 @@ function SurfaceShowcase() {
             />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">prominentCard, antippbar</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.shadowDashboardInteractive')}
+            </Txt>
             <ShadowProgressCard
               variant="prominent"
               interactive
@@ -253,85 +272,121 @@ function SurfaceShowcase() {
           </View>
         </View>
         <Txt variant="caption" tone="secondary">
-          {tappedCard ? `Zuletzt angetippt: ${tappedCard}` : 'Noch keine Karte angetippt.'}
+          {tappedCard
+            ? t('settings.developer.designSystem.components.surfaces.lastTappedCard', {
+                card: tappedCard,
+              })
+            : t('settings.developer.designSystem.components.surfaces.noCardTapped')}
         </Txt>
         <CodeSample>
-          {
-            '<Press onPress={...} accessibilityRole="button">\n  <ContentCard>…</ContentCard>\n</Press>\nPress (constants/ui.tsx) liefert Scale- und Haptik-Feedback — die Karte bleibt ohne Schatten.'
-          }
+          {t('settings.developer.designSystem.components.surfaces.interactiveCardCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Karten mit unterschiedlicher Typografie">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.typographyCards')}>
         <PrimitiveCard style={styles.typographyCard}>
-          {TYPE_SCALE.map(({ variant, sample }) => (
+          {TYPE_SCALE.map(({ variant, sampleKey }) => (
             <View key={variant} style={styles.typographyRow}>
               <Txt variant="caption" tone="secondary" style={styles.typographyVariantLabel}>
                 {variant}
               </Txt>
               <Txt variant={variant} numberOfLines={1} style={styles.typographySample}>
-                {sample}
+                {t(`settings.developer.designSystem.components.surfaces.typeSamples.${sampleKey}`)}
               </Txt>
             </View>
           ))}
         </PrimitiveCard>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Große Hierarchie</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.largeHierarchy')}
+            </Txt>
             <PrimitiveCard style={styles.typographyCompositionCard}>
-              <Txt variant="eyebrow">WOCHENZIEL</Txt>
-              <Txt variant="title">7 von 10 Aufgaben</Txt>
+              <Txt variant="eyebrow">
+                {t('settings.developer.designSystem.components.surfaces.weeklyGoal')}
+              </Txt>
+              <Txt variant="title">
+                {t('settings.developer.designSystem.components.surfaces.tasksProgressTitle')}
+              </Txt>
               <Txt variant="body" tone="secondary">
-                Drei Aufgaben verbleiben bis Sonntag.
+                {t('settings.developer.designSystem.components.surfaces.weeklyTasksRemaining')}
               </Txt>
             </PrimitiveCard>
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Kompakte Hierarchie</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.surfaces.compactHierarchy')}
+            </Txt>
             <PrimitiveCard style={styles.typographyCompositionCard}>
               <Txt variant="label" tone="secondary">
-                STATUS
+                {t('settings.developer.designSystem.components.surfaces.status')}
               </Txt>
-              <Txt variant="heading">Vorrat aktualisiert</Txt>
+              <Txt variant="heading">
+                {t('settings.developer.designSystem.components.surfaces.inventoryUpdated')}
+              </Txt>
               <Txt variant="caption" tone="secondary">
-                Vor 2 Minuten synchronisiert.
+                {t('settings.developer.designSystem.components.surfaces.syncedAgo')}
               </Txt>
             </PrimitiveCard>
           </View>
         </View>
       </Subsection>
-      <Subsection title="Karten nach Ton (Status)">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.cardsByTone')}>
         <View style={styles.stack}>
           {TONE_CARDS.map((item) => (
-            <ToneCard key={item.tone} {...item} />
+            <ToneCard
+              key={item.tone}
+              tone={item.tone}
+              icon={item.icon}
+              title={t(
+                `settings.developer.designSystem.components.surfaces.toneCards.${item.copyKey}.title`,
+              )}
+              caption={t(
+                `settings.developer.designSystem.components.surfaces.toneCards.${item.copyKey}.caption`,
+              )}
+            />
           ))}
         </View>
       </Subsection>
-      <Subsection title="Layout- und Basisprimitiven">
+      <Subsection title={t('settings.developer.designSystem.components.surfaces.layoutPrimitives')}>
         <PrimitiveCard>
           <Row justify="space-between">
-            <Txt weight="700">Row</Txt>
-            <Txt tone="secondary">flex-row</Txt>
+            <Txt weight="700">
+              {t('settings.developer.designSystem.components.surfaces.rowComponent')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.surfaces.rowLayoutToken')}
+            </Txt>
           </Row>
           <Spacer h={space.sm} />
           <Divider />
           <Spacer h={space.sm} />
-          <Txt tone="secondary">Card, Spacer und Divider aus der Foundation-API.</Txt>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.primitiveComponents')}
+          </Txt>
         </PrimitiveCard>
       </Subsection>
       <ExamplePair
         correct={
           <Surface tone="surface" style={styles.correctGroup}>
-            <Txt variant="subheading">Zusammengehörender Inhalt</Txt>
-            <Txt tone="secondary">Eine semantische Oberfläche, ein klarer Zweck.</Txt>
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.components.surfaces.relatedContent')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.surfaces.onePurpose')}
+            </Txt>
           </Surface>
         }
         incorrect={
           <View style={styles.decorativeCards}>
             <View style={styles.randomCard}>
-              <Txt color="#111111">Karte in Karte</Txt>
+              <Txt color="#111111">
+                {t('settings.developer.designSystem.components.surfaces.cardInsideCard')}
+              </Txt>
             </View>
             <View style={styles.randomPill}>
-              <Txt color="#111111">Dekoration ohne Bedeutung</Txt>
+              <Txt color="#111111">
+                {t('settings.developer.designSystem.components.surfaces.decorationWithoutMeaning')}
+              </Txt>
             </View>
           </View>
         }
@@ -352,24 +407,29 @@ function ShadowProgressCard({
   interactive?: boolean;
   onPress?: () => void;
 }) {
+  const { t } = useTranslation();
   const { name: shadowName } = SHADOW_STYLES[variant];
-  const tokenName = `${shadowName} · ohne Schatten`;
+  const tokenName = `${shadowName} · ${t('settings.developer.designSystem.components.surfaces.noShadow')}`;
 
   const card = (
     <PrimitiveCard style={styles.progressCard}>
       <View style={styles.progressCardRow}>
         <View style={styles.progressCardCopy}>
           <Txt variant="label" tone="secondary" style={styles.progressCardLabel}>
-            KALORIEN HEUTE
+            {t('settings.developer.designSystem.components.surfaces.caloriesToday')}
           </Txt>
-          <Txt variant="title">1.420 kcal</Txt>
-          <Txt tone="secondary">580 kcal übrig</Txt>
+          <Txt variant="title">
+            {t('settings.developer.designSystem.components.surfaces.calories')}
+          </Txt>
+          <Txt tone="secondary">
+            {t('settings.developer.designSystem.components.surfaces.caloriesRemaining')}
+          </Txt>
         </View>
         <ProgressRing
           value={1420}
           target={2000}
           preset="compact"
-          label="Kalorien"
+          label={t('settings.developer.designSystem.components.surfaces.caloriesLabel')}
           displayMode="percent"
           animated={false}
         />
@@ -386,7 +446,10 @@ function ShadowProgressCard({
     <Press
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Beispielkarte mit ${tokenName}, antippen`}>
+      accessibilityLabel={t(
+        'settings.developer.designSystem.components.surfaces.shadowCardAccessibility',
+        { tokenName },
+      )}>
       {card}
     </Press>
   );
@@ -430,60 +493,118 @@ function ToneCard({
 }
 
 function ControlShowcase() {
+  const { t } = useTranslation();
   const [selectedPill, setSelectedPill] = useState(false);
   const [segment, setSegment] = useState<ShowcaseSegment>('all');
   const [quantity, setQuantity] = useState(2);
-  const [tappedRow, setTappedRow] = useState<string | null>(null);
+  const [tappedRow, setTappedRow] = useState<{
+    row: SettingsShowcaseRow;
+    source: SettingsShowcaseSource;
+  } | null>(null);
   const { colors } = useTheme();
-  const selectedSegmentIndex = SHOWCASE_SEGMENT_OPTIONS.findIndex(
-    (option) => option.value === segment,
-  );
+  const segmentOptions: { label: string; value: ShowcaseSegment }[] = [
+    { label: t('settings.developer.designSystem.components.controls.all'), value: 'all' },
+    {
+      label: t('settings.developer.designSystem.components.controls.expiringSoon'),
+      value: 'soon',
+    },
+  ];
+  const segmentValues = segmentOptions.map(({ label }) => label);
+  const settingsRows: Record<SettingsShowcaseRow, string> = {
+    notifications: t('settings.developer.designSystem.components.controls.notifications'),
+    permissions: t('settings.developer.designSystem.components.controls.permissions'),
+  };
+  const settingsSources: Record<SettingsShowcaseSource, string> = {
+    fam: t('settings.developer.designSystem.components.controls.famUi'),
+    expo: t('settings.developer.designSystem.components.controls.expoUi'),
+  };
+  const selectedSegmentIndex = segmentOptions.findIndex((option) => option.value === segment);
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Buttons, Felder und Auswahl"
-        contract="Produkt-Screens verwenden die Feature-facing Komponenten. Varianten drücken Bedeutung aus; Größen und 3D-Tiefe werden nicht pro Screen nachgebaut."
-        source="components/ui und ui.tsx"
+        title={t('settings.developer.designSystem.components.controls.title')}
+        contract={t('settings.developer.designSystem.components.controls.contract')}
+        source={t('settings.developer.designSystem.components.controls.source')}
       />
-      <Subsection title="Buttonvarianten">
+      <Subsection title={t('settings.developer.designSystem.components.controls.buttonVariants')}>
         <View style={styles.stack}>
-          <Button title="Primäre Aktion" onPress={() => undefined} />
-          <Button title="Sekundäre Aktion" variant="secondary" onPress={() => undefined} />
-          <Button title="Gefährliche Aktion" variant="danger" onPress={() => undefined} />
-          <Button title="Ghost-Aktion" variant="ghost" onPress={() => undefined} />
           <Button
-            title="Akzentbereich"
+            title={t('settings.developer.designSystem.components.controls.primaryAction')}
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.secondaryAction')}
+            variant="secondary"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.dangerAction')}
+            variant="danger"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.ghostAction')}
+            variant="ghost"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.accentArea')}
             variant="accent"
             accentKey="nourish"
             onPress={() => undefined}
           />
-          <Button title="Als Link" variant="link" onPress={() => undefined} />
-          <Button title="Großer Button" size="lg" onPress={() => undefined} />
           <Button
-            title="Kompakter Button"
+            title={t('settings.developer.designSystem.components.controls.asLink')}
+            variant="link"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.largeButton')}
+            size="lg"
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.compactButton')}
             size="sm"
             variant="secondary"
             onPress={() => undefined}
           />
-          <Button title="Wird geladen" loading onPress={() => undefined} />
-          <Button title="Deaktiviert" disabled onPress={() => undefined} />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.loading')}
+            loading
+            onPress={() => undefined}
+          />
+          <Button
+            title={t('settings.developer.designSystem.components.controls.disabled')}
+            disabled
+            onPress={() => undefined}
+          />
         </View>
       </Subsection>
-      <Subsection title="Native Pressed-Style-Funktion prüfen">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.pressedStyleTitle')}>
         <PressableCallbackProbe />
         <CodeSample>
-          {'style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}'}
+          {t('settings.developer.designSystem.components.controls.pressedStyleCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Kompakte Aktionen">
+      <Subsection title={t('settings.developer.designSystem.components.controls.compactActions')}>
         <View style={styles.stack}>
-          <CompactActionButton label="Sortierung" expanded={false} onPress={() => undefined} />
+          <CompactActionButton
+            label={t('settings.developer.designSystem.components.controls.sort')}
+            expanded={false}
+            onPress={() => undefined}
+          />
           <View style={styles.iconActions}>
-            <HeaderIconButton label="Filter öffnen" onPress={() => undefined}>
+            <HeaderIconButton
+              label={t('settings.developer.designSystem.components.controls.openFilter')}
+              onPress={() => undefined}>
               <Txt variant="body">⌕</Txt>
             </HeaderIconButton>
-            <FloatingActionButton label="Eintrag hinzufügen" onPress={() => undefined}>
+            <FloatingActionButton
+              label={t('settings.developer.designSystem.components.controls.addEntry')}
+              onPress={() => undefined}>
               <Txt variant="subheading" tone="onAccent">
                 +
               </Txt>
@@ -491,65 +612,105 @@ function ControlShowcase() {
           </View>
         </View>
       </Subsection>
-      <Subsection title="Foundation-Aktionen für gemeinsame Komponenten">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.foundationActions')}>
         <View style={styles.stack}>
-          <SectionHeading title="Abschnitt" action="Alle zeigen" onAction={() => undefined} />
-          <PrimitiveButton title="Foundation Button" icon="check" full onPress={() => undefined} />
+          <SectionHeading
+            title={t('settings.developer.designSystem.components.controls.section')}
+            action={t('settings.developer.designSystem.components.controls.showAll')}
+            onAction={() => undefined}
+          />
+          <PrimitiveButton
+            title={t('settings.developer.designSystem.components.controls.foundationButton')}
+            icon="check"
+            full
+            onPress={() => undefined}
+          />
           <Row>
-            <IconButton icon="heart" accessibilityLabel="Favorit" onPress={() => undefined} />
+            <IconButton
+              icon="heart"
+              accessibilityLabel={t('settings.developer.designSystem.components.controls.favorite')}
+              onPress={() => undefined}
+            />
             <Press
               accessibilityRole="button"
-              accessibilityLabel="Press-Primitiv"
+              accessibilityLabel={t(
+                'settings.developer.designSystem.components.controls.pressPrimitive',
+              )}
               onPress={() => undefined}
               style={[styles.pressPrimitive, { backgroundColor: colors.backgroundSoft }]}>
-              <Txt weight="700">Press</Txt>
+              <Txt weight="700">
+                {t('settings.developer.designSystem.components.controls.press')}
+              </Txt>
             </Press>
           </Row>
         </View>
       </Subsection>
-      <Subsection title="Eingabe und Auswahl">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.inputAndSelection')}>
         <View style={styles.stack}>
-          <TextField label="Produktname" placeholder="Zum Beispiel Hafermilch" />
+          <TextField
+            label={t('settings.developer.designSystem.components.controls.productName')}
+            placeholder={t(
+              'settings.developer.designSystem.components.controls.productPlaceholder',
+            )}
+          />
           <View style={styles.wrap}>
             <Pill
-              label="Alle"
+              label={t('settings.developer.designSystem.components.controls.all')}
               selected={selectedPill}
               onPress={() => setSelectedPill((value) => !value)}
             />
-            <Badge label="Vorrat" tone="pantry" icon="archive" />
-            <Badge label="Warnung" tone="nourish" icon="alert-circle" solid />
+            <Badge
+              label={t('settings.developer.designSystem.components.controls.pantry')}
+              tone="pantry"
+              icon="archive"
+            />
+            <Badge
+              label={t('settings.developer.designSystem.components.controls.warning')}
+              tone="nourish"
+              icon="alert-circle"
+              solid
+            />
           </View>
           <QuantityStepper value={quantity} onChange={setQuantity} min={0} max={20} />
         </View>
       </Subsection>
-      <Subsection title="Native iOS-DatePicker">
+      <Subsection title={t('settings.developer.designSystem.components.controls.nativeDatePicker')}>
         <View style={styles.stack}>
-          <Txt variant="label">SwiftUI: kontrollierte Datumsauswahl</Txt>
+          <Txt variant="label">
+            {t('settings.developer.designSystem.components.controls.controlledDateSelection')}
+          </Txt>
           <NativeDatePickerExample />
         </View>
         <CodeSample>
-          {"DatePicker: selection + onDateChange + datePickerStyle('compact')"}
+          {t('settings.developer.designSystem.components.controls.datePickerCode')}
         </CodeSample>
       </Subsection>
-      <Subsection title="SegmentedControl-Varianten">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.segmentedControlVariants')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Fam UI: constants/ui.tsx (kanonisch)</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.famSegmentedControl')}
+            </Txt>
             <FamSegmentedControl
-              label="Ansicht"
-              options={SHOWCASE_SEGMENT_OPTIONS}
+              label={t('settings.developer.designSystem.components.controls.view')}
+              options={segmentOptions}
               selected={segment}
               onSelect={setSegment}
               selectionRole="tab"
             />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Expo UI: @expo/ui/community/segmented-control</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.expoSegmentedControl')}
+            </Txt>
             <ExpoSegmentedControl
-              values={SHOWCASE_SEGMENT_VALUES}
+              values={segmentValues}
               selectedIndex={selectedSegmentIndex}
               onChange={(event) => {
-                const next = SHOWCASE_SEGMENT_OPTIONS[event.nativeEvent.selectedSegmentIndex];
+                const next = segmentOptions[event.nativeEvent.selectedSegmentIndex];
                 if (next) setSegment(next.value);
               }}
               style={styles.expoSegmentedControl}
@@ -557,65 +718,80 @@ function ControlShowcase() {
           </View>
         </View>
       </Subsection>
-      <Subsection title="Modal und Sheets">
+      <Subsection title={t('settings.developer.designSystem.components.controls.modalAndSheets')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">RN-Modal: Center-Dialog (Sonderfall)</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.centerDialog')}
+            </Txt>
             <ClassicModalDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">RN-Modal: Bottom-Sheet-Eigenbau</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.customBottomSheet')}
+            </Txt>
             <ClassicBottomSheetDemo />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">SwiftUI: echtes Bottom Sheet</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.nativeBottomSheet')}
+            </Txt>
             <NativeBottomSheetExample />
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">SwiftUI: echtes iOS-Action-Sheet</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.nativeActionSheet')}
+            </Txt>
             <NativeActionSheetExample />
           </View>
         </View>
         <CodeSample>
-          {
-            'RN-Modal bleibt auf begründete Center-/Fullscreen-/System-Sonderfälle begrenzt. Für Inhaltsfluss nutzt die iOS-Referenz SwiftUI BottomSheet mit kontrolliertem isPresented-State und nativen Detents. ConfirmationDialog ist die native Action-Sheet-Semantik mit cancel und destructive-Rolle.'
-          }
+          {t('settings.developer.designSystem.components.controls.modalCodeHint')}
         </CodeSample>
       </Subsection>
-      <Subsection title="Gruppierte Liste (Settings-Stil)">
+      <Subsection
+        title={t('settings.developer.designSystem.components.controls.groupedSettingsList')}>
         <View style={styles.comparisonGroup}>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Fam UI: settings-menu.tsx (kanonisch)</Txt>
-            <SettingsGroup title="Beispielgruppe">
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.famSettingsMenu')}
+            </Txt>
+            <SettingsGroup
+              title={t('settings.developer.designSystem.components.controls.exampleGroup')}>
               <SettingsRow
                 icon="🔔"
-                label="Benachrichtigungen"
-                hint="Push & E-Mail"
-                onPress={() => setTappedRow('Benachrichtigungen (Fam UI)')}
+                label={settingsRows.notifications}
+                hint={t('settings.developer.designSystem.components.controls.pushEmail')}
+                onPress={() => setTappedRow({ row: 'notifications', source: 'fam' })}
               />
               <SettingsRow
                 icon="🔐"
-                label="Berechtigungen"
-                onPress={() => setTappedRow('Berechtigungen (Fam UI)')}
+                label={settingsRows.permissions}
+                onPress={() => setTappedRow({ row: 'permissions', source: 'fam' })}
                 last
               />
             </SettingsGroup>
           </View>
           <View style={styles.comparisonExample}>
-            <Txt variant="label">Expo UI: FieldGroup + ListItem</Txt>
+            <Txt variant="label">
+              {t('settings.developer.designSystem.components.controls.expoFieldGroup')}
+            </Txt>
             <Host style={styles.expoFieldGroupHost}>
               <FieldGroup>
-                <FieldGroup.Section title="Beispielgruppe">
+                <FieldGroup.Section
+                  title={t('settings.developer.designSystem.components.controls.exampleGroup')}>
                   <ListItem
-                    supportingText="Push & E-Mail"
+                    supportingText={t(
+                      'settings.developer.designSystem.components.controls.pushEmail',
+                    )}
                     trailing={<Icon name={CHEVRON} size={14} color={colors.textSecondary} />}
-                    onPress={() => setTappedRow('Benachrichtigungen (Expo UI)')}>
-                    Benachrichtigungen
+                    onPress={() => setTappedRow({ row: 'notifications', source: 'expo' })}>
+                    {settingsRows.notifications}
                   </ListItem>
                   <ListItem
                     trailing={<Icon name={CHEVRON} size={14} color={colors.textSecondary} />}
-                    onPress={() => setTappedRow('Berechtigungen (Expo UI)')}>
-                    Berechtigungen
+                    onPress={() => setTappedRow({ row: 'permissions', source: 'expo' })}>
+                    {settingsRows.permissions}
                   </ListItem>
                 </FieldGroup.Section>
               </FieldGroup>
@@ -623,29 +799,37 @@ function ControlShowcase() {
           </View>
         </View>
         <Txt variant="caption" tone="secondary">
-          {tappedRow ? `Zuletzt angetippt: ${tappedRow}` : 'Noch keine Zeile angetippt.'}
+          {tappedRow
+            ? t('settings.developer.designSystem.components.controls.lastTappedRow', {
+                row: settingsRows[tappedRow.row],
+                source: settingsSources[tappedRow.source],
+              })
+            : t('settings.developer.designSystem.components.controls.noRowTapped')}
         </Txt>
         <CodeSample>
-          {
-            'Eigenbau: eigene Icon-Kacheln, Trennlinien und Theme-Farben (settings-menu.tsx) — auf iOS und Android optisch identisch, volle Kontrolle über jede Zeile.\nExpo UI: FieldGroup rendert echtes SwiftUI Form (iOS) bzw. Compose-LazyColumn (Android) — natives Look-and-feel je Plattform. Chevron per Icon.select (SF Symbol auf iOS, @expo/material-symbols-XML auf Android) statt Emoji-Kachel; kein Icon-Tile-Slot, jede Zeile ein natives Node auf dem JS-Thread (nicht virtualisiert, nur für kurze feste Listen wie Settings-Menüs geeignet).'
-          }
+          {t('settings.developer.designSystem.components.controls.settingsListCodeHint')}
         </CodeSample>
       </Subsection>
       <ExamplePair
-        correct={<Button title="Speichern" onPress={() => undefined} />}
+        correct={
+          <Button
+            title={t('settings.developer.designSystem.components.controls.save')}
+            onPress={() => undefined}
+          />
+        }
         incorrect={
           <Pressable
-            accessibilityLabel="Absichtlich falsches Button-Beispiel"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.badButtonExample',
+            )}
             style={[styles.fakeButton, { backgroundColor: '#2FBF71', borderColor: colors.border }]}>
-            <Txt color="#FFFFFF" style={{ fontSize: 15 }}>
-              Speichern
+            <Txt color="#FFFFFF" style={{ fontSize: font.sizes.sm }}>
+              {t('settings.developer.designSystem.components.controls.save')}
             </Txt>
           </Pressable>
         }
-        correctCode={'<Button title="Speichern" onPress={save} />'}
-        incorrectCode={
-          "<Pressable style={{ backgroundColor: '#2FBF71', height: 37 }}>…</Pressable>"
-        }
+        correctCode={t('settings.developer.designSystem.components.controls.saveButtonCode')}
+        incorrectCode={t('settings.developer.designSystem.components.controls.badButtonCode')}
       />
     </View>
   );
@@ -653,13 +837,19 @@ function ControlShowcase() {
 
 /** Eigenbau-Sheet: Modal + Backdrop + Handle-Bar, wie in den meisten bestehenden `*-sheet.tsx`-Dateien. */
 function ClassicModalDemo() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const modalStyle = useSheetShadowStyle();
   const [visible, setVisible] = useState(false);
 
   return (
     <View style={styles.sheetTrigger}>
-      <Button title="Modal öffnen" variant="secondary" size="sm" onPress={() => setVisible(true)} />
+      <Button
+        title={t('settings.developer.designSystem.components.controls.openModal')}
+        variant="secondary"
+        size="sm"
+        onPress={() => setVisible(true)}
+      />
       <Modal
         visible={visible}
         transparent
@@ -670,14 +860,21 @@ function ClassicModalDemo() {
             style={StyleSheet.absoluteFill}
             onPress={() => setVisible(false)}
             accessibilityRole="button"
-            accessibilityLabel="Beispiel-Modal schließen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.closeModalAccessibility',
+            )}
           />
           <View style={[styles.classicModal, modalStyle, { backgroundColor: colors.background }]}>
             <Txt variant="heading" weight="700">
-              Beispiel-Modal
+              {t('settings.developer.designSystem.components.controls.modalTitle')}
             </Txt>
-            <Txt tone="secondary">Für kurze Bestätigungen und fokussierte Interaktionen.</Txt>
-            <Button title="Modal schließen" onPress={() => setVisible(false)} />
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.controls.modalDescription')}
+            </Txt>
+            <Button
+              title={t('settings.developer.designSystem.components.controls.closeModal')}
+              onPress={() => setVisible(false)}
+            />
           </View>
         </View>
       </Modal>
@@ -687,6 +884,7 @@ function ClassicModalDemo() {
 
 /** Eigenbau-Sheet: Modal + Backdrop + Handle-Bar, wie in den meisten bestehenden `*-sheet.tsx`-Dateien. */
 function ClassicBottomSheetDemo() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const sheetStyle = useSheetShadowStyle();
   const [visible, setVisible] = useState(false);
@@ -694,7 +892,7 @@ function ClassicBottomSheetDemo() {
   return (
     <View style={styles.sheetTrigger}>
       <Button
-        title="Öffnen (Eigenbau)"
+        title={t('settings.developer.designSystem.components.controls.openCustomSheet')}
         variant="secondary"
         size="sm"
         onPress={() => setVisible(true)}
@@ -709,22 +907,26 @@ function ClassicBottomSheetDemo() {
             style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(colors.text, 0.35) }]}
             onPress={() => setVisible(false)}
             accessibilityRole="button"
-            accessibilityLabel="Beispiel-Sheet schließen"
+            accessibilityLabel={t(
+              'settings.developer.designSystem.components.controls.closeSheetAccessibility',
+            )}
           />
           <View style={[styles.classicSheet, sheetStyle, { backgroundColor: colors.background }]}>
             <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
             <View style={styles.sheetHeaderRow}>
               <Txt variant="heading" weight="700">
-                Beispiel-Sheet
+                {t('settings.developer.designSystem.components.controls.sheetTitle')}
               </Txt>
               <Pressable
                 onPress={() => setVisible(false)}
                 accessibilityRole="button"
-                accessibilityLabel="Schließen">
+                accessibilityLabel={t('settings.developer.designSystem.components.controls.close')}>
                 <Txt>✕</Txt>
               </Pressable>
             </View>
-            <Txt tone="secondary">Modal(transparent, slide) + Pressable-Backdrop + Handle-Bar.</Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.controls.customSheetDescription')}
+            </Txt>
           </View>
         </View>
       </Modal>
@@ -733,6 +935,7 @@ function ClassicBottomSheetDemo() {
 }
 
 function NativeBottomSheetExample() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [isPresented, setIsPresented] = useState(false);
 
@@ -747,7 +950,7 @@ function NativeBottomSheetExample() {
             anchor={
               <RNHostView matchContents>
                 <Button
-                  title="Bottom Sheet öffnen"
+                  title={t('settings.developer.designSystem.components.controls.openBottomSheet')}
                   variant="secondary"
                   size="sm"
                   onPress={() => setIsPresented(true)}
@@ -759,9 +962,16 @@ function NativeBottomSheetExample() {
                 presentationDetents([{ fraction: 0.5 }, { fraction: 0.9 }]),
                 presentationDragIndicator('visible'),
               ]}>
-              <SwiftUIText>Vorrat-Details</SwiftUIText>
-              <SwiftUIText>Detailinhalte mit nativen iOS-Höhen.</SwiftUIText>
-              <SwiftUIButton label="Sheet schließen" onPress={() => setIsPresented(false)} />
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.pantryDetails')}
+              </SwiftUIText>
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.nativeSheetDescription')}
+              </SwiftUIText>
+              <SwiftUIButton
+                label={t('settings.developer.designSystem.components.controls.closeSheet')}
+                onPress={() => setIsPresented(false)}
+              />
             </SwiftUIGroup>
           </SwiftUIBottomSheet>
         </SwiftUIVStack>
@@ -771,12 +981,19 @@ function NativeBottomSheetExample() {
 }
 
 function NativeActionSheetExample() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [isPresented, setIsPresented] = useState(false);
-  const [lastAction, setLastAction] = useState('Noch keine Aktion gewählt.');
+  const [lastAction, setLastAction] = useState<'none' | 'edit' | 'share' | 'delete'>('none');
 
-  function chooseAction(action: string) {
-    setLastAction(`${action} gewählt.`);
+  const actionLabels = {
+    edit: t('settings.developer.designSystem.components.controls.edit'),
+    share: t('settings.developer.designSystem.components.controls.share'),
+    delete: t('settings.developer.designSystem.components.controls.delete'),
+  };
+
+  function chooseAction(action: keyof typeof actionLabels) {
+    setLastAction(action);
     setIsPresented(false);
   }
 
@@ -785,14 +1002,14 @@ function NativeActionSheetExample() {
       <SwiftUIHost style={styles.nativeHost} seedColor={colors.accent}>
         <SwiftUIVStack>
           <ConfirmationDialog
-            title="Eintrag verwalten"
+            title={t('settings.developer.designSystem.components.controls.manageEntry')}
             isPresented={isPresented}
             onIsPresentedChange={setIsPresented}
             titleVisibility="visible">
             <ConfirmationDialog.Trigger>
               <RNHostView matchContents>
                 <Button
-                  title="Action Sheet öffnen"
+                  title={t('settings.developer.designSystem.components.controls.openActionSheet')}
                   variant="secondary"
                   size="sm"
                   onPress={() => setIsPresented(true)}
@@ -800,23 +1017,32 @@ function NativeActionSheetExample() {
               </RNHostView>
             </ConfirmationDialog.Trigger>
             <ConfirmationDialog.Message>
-              <SwiftUIText>Eine Aktion auswählen.</SwiftUIText>
+              <SwiftUIText>
+                {t('settings.developer.designSystem.components.controls.selectAction')}
+              </SwiftUIText>
             </ConfirmationDialog.Message>
             <ConfirmationDialog.Actions>
-              <SwiftUIButton label="Bearbeiten" onPress={() => chooseAction('Bearbeiten')} />
-              <SwiftUIButton label="Teilen" onPress={() => chooseAction('Teilen')} />
+              <SwiftUIButton label={actionLabels.edit} onPress={() => chooseAction('edit')} />
+              <SwiftUIButton label={actionLabels.share} onPress={() => chooseAction('share')} />
               <SwiftUIButton
-                label="Löschen"
+                label={actionLabels.delete}
                 role={NATIVE_DESTRUCTIVE_ROLE}
-                onPress={() => chooseAction('Löschen')}
+                onPress={() => chooseAction('delete')}
               />
-              <SwiftUIButton label="Abbrechen" role={NATIVE_CANCEL_ROLE} />
+              <SwiftUIButton
+                label={t('settings.developer.designSystem.components.controls.cancel')}
+                role={NATIVE_CANCEL_ROLE}
+              />
             </ConfirmationDialog.Actions>
           </ConfirmationDialog>
         </SwiftUIVStack>
       </SwiftUIHost>
       <Txt variant="caption" tone="secondary">
-        {lastAction}
+        {lastAction === 'none'
+          ? t('settings.developer.designSystem.components.controls.noActionChosen')
+          : t('settings.developer.designSystem.components.controls.actionChosen', {
+              action: actionLabels[lastAction],
+            })}
       </Txt>
     </View>
   );
@@ -824,13 +1050,15 @@ function NativeActionSheetExample() {
 
 function NativeDatePickerExample() {
   const { colors } = useTheme();
+  const { t, i18n } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(() => new Date(2026, 8, 15, 12));
+  const formattedDate = new Intl.DateTimeFormat(i18n.language).format(selectedDate);
 
   return (
     <View style={styles.nativeDatePickerExample}>
       <SwiftUIHost style={styles.datePickerHost} seedColor={colors.accent}>
         <SwiftUIDatePicker
-          title="Datum"
+          title={t('settings.developer.designSystem.components.controls.datePickerTitle')}
           selection={selectedDate}
           displayedComponents={['date']}
           onDateChange={setSelectedDate}
@@ -838,35 +1066,39 @@ function NativeDatePickerExample() {
         />
       </SwiftUIHost>
       <Txt variant="caption" tone="secondary">
-        Auswahl: {selectedDate.toLocaleDateString('de-DE')}
+        {t('settings.developer.designSystem.components.controls.selectedDate', {
+          date: formattedDate,
+        })}
       </Txt>
     </View>
   );
 }
 
 function FeedbackShowcase() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Status und Feedback"
-        contract="Erfolg, Warnung und Fehler verwenden semantische Töne. Loading, leer und Fortschritt geben Zustand und nächsten Schritt sichtbar an."
-        source="Txt-Töne, Progress-Komponenten und EmptyState"
+        title={t('settings.developer.designSystem.components.feedback.title')}
+        contract={t('settings.developer.designSystem.components.feedback.contract')}
+        source={t('settings.developer.designSystem.components.feedback.source')}
       />
-      <Subsection title="Semantische Status">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.semanticStatus')}>
         <View style={styles.stack}>
           <Txt tone="success" weight="700">
-            Erfolgreich gespeichert
+            {t('settings.developer.designSystem.components.feedback.savedSuccessfully')}
           </Txt>
           <Txt tone="warning" weight="700">
-            Läuft in zwei Tagen ab
+            {t('settings.developer.designSystem.components.feedback.expiringInTwoDays')}
           </Txt>
           <Txt tone="danger" weight="700">
-            Synchronisierung fehlgeschlagen
+            {t('settings.developer.designSystem.components.feedback.syncFailed')}
           </Txt>
           <ProgressBar value={0.72} />
         </View>
       </Subsection>
-      <Subsection title="Fortschritt">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.progress')}>
         <View style={styles.centered}>
           <ProgressRing
             value={1420}
@@ -874,31 +1106,53 @@ function FeedbackShowcase() {
             preset="dashboard"
             displayMode="remaining"
             animated={false}
-            label="Kalorien heute"
+            label={t('settings.developer.designSystem.components.feedback.caloriesToday')}
           />
         </View>
       </Subsection>
-      <Subsection title="Leerer Zustand">
-        <ExamplePanel kind="neutral" label="Echte EmptyState-Komponente">
+      <Subsection title={t('settings.developer.designSystem.components.feedback.emptyState')}>
+        <ExamplePanel
+          kind="neutral"
+          label={t('settings.developer.designSystem.components.feedback.emptyStateComponent')}>
           <EmptyState
             symbol="archivebox"
-            title="Noch nichts im Vorrat"
-            hint="Füge dein erstes Produkt hinzu."
-            action={<PrimitiveButton title="Eintrag anlegen" size="sm" onPress={() => undefined} />}
+            title={t('settings.developer.designSystem.components.feedback.noPantryItems')}
+            hint={t('settings.developer.designSystem.components.feedback.addFirstProduct')}
+            action={
+              <PrimitiveButton
+                title={t('settings.developer.designSystem.components.feedback.createEntry')}
+                size="sm"
+                onPress={() => undefined}
+              />
+            }
           />
         </ExamplePanel>
       </Subsection>
       <ExamplePair
         correct={
           <View style={styles.stack}>
-            <Txt variant="subheading">Keine Treffer</Txt>
-            <Txt tone="secondary">Passe den Suchbegriff an oder füge ein Produkt hinzu.</Txt>
-            <Button title="Produkt hinzufügen" variant="secondary" onPress={() => undefined} />
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.components.feedback.noResults')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.components.feedback.adjustSearch')}
+            </Txt>
+            <Button
+              title={t('settings.developer.designSystem.components.feedback.addProduct')}
+              variant="secondary"
+              onPress={() => undefined}
+            />
           </View>
         }
-        incorrect={<Txt color="#999999">Leer.</Txt>}
-        correctCode={'<EmptyState title="Keine Treffer" hint="…" />'}
-        incorrectCode={'{items.length === 0 ? <Text>Leer.</Text> : null}'}
+        incorrect={
+          <Txt color="#999999">
+            {t('settings.developer.designSystem.components.feedback.emptyLabel')}
+          </Txt>
+        }
+        correctCode={t('settings.developer.designSystem.components.feedback.emptyStateCode')}
+        incorrectCode={t(
+          'settings.developer.designSystem.components.feedback.emptyConditionalCode',
+        )}
       />
     </View>
   );

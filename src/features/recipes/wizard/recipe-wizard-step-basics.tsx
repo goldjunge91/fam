@@ -1,28 +1,30 @@
 import { Image } from 'expo-image';
 import { type Control, Controller, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { StyleSheet } from 'react-native-unistyles';
 import { WheelPickerField } from '@/components/forms/wheel-picker-field';
 import { font, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, TextField, Txt } from '@/constants/ui';
 import { ProductSearchDropdown } from '@/features/inventory/product-search-dropdown';
 import type { CatalogProduct } from '@/features/product-search/types';
 import type { RecipeFormValues } from '@/lib/db/zod/recipe-form-schema.zod';
-import { UNIT_OPTIONS } from '@/lib/units';
+import { getUnitOptions } from '@/lib/units';
 import { IngredientMappingEditor } from '../components/ingredient-mapping-editor';
 import type { IngredientMappingReview } from '../domain/ingredient-mapping';
-import { DIETARY_TAGS, DIFFICULTIES, DISH_TYPES } from './recipe-metadata-options';
+import {
+  getDietaryTagOptions,
+  getDifficultyOptions,
+  getDishTypeOptions,
+} from './recipe-metadata-options';
 import type { IngredientComponentGroup } from './types';
 
 const styles = StyleSheet.create((theme) => ({
   eyebrow: {
     paddingTop: theme.space.md,
-  },
-  heading: {
-    paddingTop: theme.space.md,
-    paddingBottom: theme.space.lg,
   },
   cover: {
     width: '100%',
@@ -57,7 +59,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.space.xxl,
   },
   descriptionField: {
-    height: rs(76),
+    minHeight: rs(76),
   },
   detailsRow: {
     flexDirection: 'row',
@@ -75,7 +77,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: theme.radius.sm,
-    height: rs(44),
+    minHeight: theme.controlSizes.touchTarget,
     paddingHorizontal: theme.space.xxl,
     minWidth: rs(100),
   },
@@ -140,7 +142,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   addGroup: {
     width: '100%',
-    height: rs(42),
+    minHeight: theme.controlSizes.touchTarget,
     borderRadius: theme.radius.famLarge,
     alignItems: 'center',
     justifyContent: 'center',
@@ -170,7 +172,7 @@ function toggle<T>(list: T[], value: T): T[] {
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <Txt variant="caption" tone="danger" accessibilityRole="alert">
+    <Txt variant="body" tone="danger" accessibilityRole="alert">
       {message}
     </Txt>
   );
@@ -232,16 +234,21 @@ export function RecipeWizardStepBasics({
   onNext,
 }: RecipeWizardStepBasicsProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const title = useWatch({ control, name: 'title' });
+  const difficulties = getDifficultyOptions(t);
+  const dishTypes = getDishTypeOptions(t);
+  const dietaryTags = getDietaryTagOptions(t);
+  const unitOptions = getUnitOptions(t);
 
   return (
     <>
-      <Txt variant="eyebrow" tone="secondary" style={styles.eyebrow} weight="500">
-        SCHRITT {mode === 'details' ? '1' : '2'} VON 4
+      <Txt variant="label" tone="secondary" style={styles.eyebrow} weight="500">
+        {t('recipes.wizard.stepOf', { current: mode === 'details' ? 1 : 2 })}
       </Txt>
-      <Txt variant="heading" style={styles.heading}>
-        {mode === 'details' ? 'Rezeptdetails' : 'Gruppen und Zutaten'}
-      </Txt>
+      <AccessibleHeading
+        label={mode === 'details' ? t('recipes.wizard.details') : t('recipes.wizard.groups')}
+      />
 
       {mode === 'details' ? (
         <>
@@ -264,27 +271,28 @@ export function RecipeWizardStepBasics({
                   </Svg>
                 </View>
                 <Txt variant="body" weight="500" style={styles.coverActionText}>
-                  Titelbild hinzufügen
+                  {t('recipes.wizard.coverAdd')}
                 </Txt>
               </View>
             )}
           </Press>
 
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Titel
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.title')}
             </Txt>
             <Controller
               control={control}
               name="title"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
-                  accessibilityLabel="Titel"
+                  size="large"
+                  accessibilityLabel={t('recipes.wizard.titleLabel')}
                   style={styles.inputLayout}
                   value={value}
                   onBlur={onBlur}
                   onChangeText={onChange}
-                  placeholder="Rezepttitel"
+                  placeholder={t('recipes.wizard.titlePlaceholder')}
                   error={error?.message}
                 />
               )}
@@ -292,20 +300,21 @@ export function RecipeWizardStepBasics({
           </View>
 
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Beschreibung
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.description')}
             </Txt>
             <Controller
               control={control}
               name="description"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
-                  accessibilityLabel="Beschreibung"
+                  size="large"
+                  accessibilityLabel={t('recipes.wizard.descriptionLabel')}
                   style={[styles.inputLayout, styles.descriptionField]}
                   value={value}
                   onBlur={onBlur}
                   onChangeText={onChange}
-                  placeholder="Kurze Beschreibung des Rezepts"
+                  placeholder={t('recipes.wizard.descriptionPlaceholder')}
                   multiline
                   numberOfLines={3}
                   textAlignVertical="top"
@@ -317,20 +326,21 @@ export function RecipeWizardStepBasics({
 
           <View style={styles.detailsRow}>
             <View style={styles.detailsColumn}>
-              <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-                Kochzeit (Minuten)
+              <Txt variant="body" weight="700" style={styles.fieldLabel}>
+                {t('recipes.wizard.cookTime')}
               </Txt>
               <Controller
                 control={control}
                 name="cookTimeMinutes"
                 render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                   <TextField
-                    accessibilityLabel="Kochzeit in Minuten"
+                    size="large"
+                    accessibilityLabel={t('recipes.wizard.cookTimeLabel')}
                     style={styles.inputLayout}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="30"
+                    placeholder={t('recipes.wizard.cookTimePlaceholder')}
                     keyboardType="numeric"
                     error={error?.message}
                   />
@@ -339,8 +349,8 @@ export function RecipeWizardStepBasics({
             </View>
 
             <View style={styles.servingsColumn}>
-              <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-                Portionen
+              <Txt variant="body" weight="700" style={styles.fieldLabel}>
+                {t('recipes.wizard.servings')}
               </Txt>
               <Controller
                 control={control}
@@ -354,7 +364,7 @@ export function RecipeWizardStepBasics({
                       ]}>
                       <Press
                         accessibilityRole="button"
-                        accessibilityLabel="Eine Portion weniger"
+                        accessibilityLabel={t('recipes.wizard.lessServing')}
                         onPress={() => onChange(Math.max(1, value - 1))}>
                         <Txt variant="heading" tone="secondary" weight="700">
                           −
@@ -365,7 +375,7 @@ export function RecipeWizardStepBasics({
                       </Txt>
                       <Press
                         accessibilityRole="button"
-                        accessibilityLabel="Eine Portion mehr"
+                        accessibilityLabel={t('recipes.wizard.moreServing')}
                         onPress={() => onChange(value + 1)}>
                         <Txt variant="heading" tone="secondary" weight="700">
                           +
@@ -381,15 +391,15 @@ export function RecipeWizardStepBasics({
 
           {/* Schwierigkeit */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Schwierigkeit
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.difficulty')}
             </Txt>
             <Controller
               control={control}
               name="difficulty"
               render={({ field: { onChange, value } }) => (
                 <View style={styles.tagWrap}>
-                  {DIFFICULTIES.map((difficulty) => {
+                  {difficulties.map((difficulty) => {
                     const selected = value === difficulty.value;
                     return (
                       <Press
@@ -404,10 +414,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(selected ? null : difficulty.value)}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {difficulty.label}
                         </Txt>
                       </Press>
@@ -420,15 +427,15 @@ export function RecipeWizardStepBasics({
 
           {/* Rezepttyp */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Art des Gerichts
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.dishType')}
             </Txt>
             <Controller
               control={control}
               name="dishTypes"
               render={({ field: { onChange, value } }) => (
                 <View style={styles.tagWrap}>
-                  {DISH_TYPES.map((dishType) => {
+                  {dishTypes.map((dishType) => {
                     const selected = value.includes(dishType.value);
                     return (
                       <Press
@@ -443,10 +450,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(toggle(value, dishType.value))}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {dishType.label}
                         </Txt>
                       </Press>
@@ -459,15 +463,15 @@ export function RecipeWizardStepBasics({
 
           {/* Ernaehrung */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Ernährung
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.dietary')}
             </Txt>
             <Controller
               control={control}
               name="dietaryTags"
               render={({ field: { onChange, value } }) => (
                 <View style={styles.tagWrap}>
-                  {DIETARY_TAGS.map((dietaryTag) => {
+                  {dietaryTags.map((dietaryTag) => {
                     const selected = value.includes(dietaryTag.value);
                     return (
                       <Press
@@ -482,10 +486,7 @@ export function RecipeWizardStepBasics({
                           },
                         ]}
                         onPress={() => onChange(toggle(value, dietaryTag.value))}>
-                        <Txt
-                          variant="caption"
-                          tone={selected ? 'onAccent' : 'primary'}
-                          weight="600">
+                        <Txt variant="body" tone={selected ? 'onAccent' : 'primary'} weight="600">
                           {dietaryTag.label}
                         </Txt>
                       </Press>
@@ -498,20 +499,21 @@ export function RecipeWizardStepBasics({
 
           {/* Hashtags */}
           <View style={styles.fieldGroup}>
-            <Txt variant="caption" weight="700" style={styles.fieldLabel}>
-              Hashtags
+            <Txt variant="body" weight="700" style={styles.fieldLabel}>
+              {t('recipes.wizard.hashtags')}
             </Txt>
             <Controller
               control={control}
               name="hashtagsInput"
               render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
                 <TextField
-                  accessibilityLabel="Hashtags"
+                  size="large"
+                  accessibilityLabel={t('recipes.wizard.hashtags')}
                   style={styles.inputLayout}
                   value={value}
                   onBlur={onBlur}
                   onChangeText={onChange}
-                  placeholder="#vegan #schnell"
+                  placeholder={t('recipes.wizard.hashtagsPlaceholder')}
                   error={error?.message}
                 />
               )}
@@ -528,11 +530,12 @@ export function RecipeWizardStepBasics({
               <View style={styles.componentHeader}>
                 <View style={styles.componentTitle}>
                   <TextField
-                    accessibilityLabel="Gruppenname"
+                    size="large"
+                    accessibilityLabel={t('recipes.wizard.groupName')}
                     weight={font.weight.bold}
                     value={comp.title}
                     onChangeText={(val) => onUpdateComponentTitle(comp.id, val)}
-                    placeholder="Gruppenname, z. B. Für den Teig"
+                    placeholder={t('recipes.wizard.groupPlaceholder')}
                   />
                 </View>
                 {components.length > 1 ? (
@@ -540,7 +543,7 @@ export function RecipeWizardStepBasics({
                     style={styles.squareButton}
                     onPress={() => onRemoveComponentGroup(comp.id)}
                     accessibilityRole="button"
-                    accessibilityLabel="Zutaten-Gruppe entfernen">
+                    accessibilityLabel={t('recipes.wizard.removeGroup')}>
                     <View
                       style={[styles.squareButtonFace, { backgroundColor: colors.backgroundSoft }]}>
                       <Txt variant="subheading" tone="secondary" weight="500">
@@ -554,8 +557,8 @@ export function RecipeWizardStepBasics({
               {comp.items.map((item) => (
                 <View key={item.id} style={styles.ingredientRow}>
                   <ProductSearchDropdown
-                    label="Zutat"
-                    placeholder="Zutat suchen…"
+                    label={t('recipes.wizard.ingredient')}
+                    placeholder={t('recipes.wizard.ingredientSearch')}
                     value={item.productQuery}
                     onChangeText={(val) => onUpdateIngredientQuery(comp.id, item.id, val)}
                     onSelectProduct={(product) => onSelectProduct(comp.id, item.id, product)}
@@ -586,17 +589,18 @@ export function RecipeWizardStepBasics({
                   <View style={styles.ingredientFields}>
                     <View style={styles.ingredientInput}>
                       <TextField
-                        accessibilityLabel="Menge"
+                        size="large"
+                        accessibilityLabel={t('recipes.wizard.quantity')}
                         value={item.quantity}
                         onChangeText={(val) => onUpdateQuantity(comp.id, item.id, val)}
-                        placeholder="Menge"
+                        placeholder={t('recipes.wizard.quantity')}
                         keyboardType="numeric"
                       />
                     </View>
                     <View style={styles.unitField}>
                       <WheelPickerField
                         value={item.unit}
-                        options={UNIT_OPTIONS}
+                        options={unitOptions}
                         onChange={(unit) => onUpdateUnit(comp.id, item.id, unit)}
                       />
                     </View>
@@ -604,7 +608,7 @@ export function RecipeWizardStepBasics({
                       style={styles.squareButton}
                       onPress={() => onRemoveIngredient(comp.id, item.id)}
                       accessibilityRole="button"
-                      accessibilityLabel="Delete ingredient">
+                      accessibilityLabel={t('recipes.wizard.deleteIngredient')}>
                       <View
                         style={[
                           styles.squareButtonFace,
@@ -623,17 +627,16 @@ export function RecipeWizardStepBasics({
                     </Press>
                   </View>
                   {item.notConvertible ? (
-                    <Txt variant="caption" tone="danger">
-                      Automatische Umrechnung in Gramm für diese Einheit nicht möglich (Produkt hat
-                      kein bekanntes Stückgewicht) — diese Zutat wurde beim Speichern übersprungen.
+                    <Txt variant="body" tone="danger">
+                      {t('recipes.wizard.conversionWarning')}
                     </Txt>
                   ) : null}
                 </View>
               ))}
 
               <Press style={styles.addIngredient} onPress={() => onAddIngredient(comp.id)}>
-                <Txt variant="caption" tone="primary" weight="600">
-                  + Zutat hinzufügen
+                <Txt variant="body" tone="primary" weight="600">
+                  {t('recipes.wizard.addIngredient')}
                 </Txt>
               </Press>
             </View>
@@ -643,9 +646,9 @@ export function RecipeWizardStepBasics({
             style={[styles.addGroup, { backgroundColor: colors.backgroundElement }]}
             onPress={onAddComponentGroup}
             accessibilityRole="button"
-            accessibilityLabel="Add Componente">
-            <Txt variant="caption" tone="primary" weight="600">
-              + Zutaten-Gruppe hinzufügen
+            accessibilityLabel={t('recipes.wizard.addGroup')}>
+            <Txt variant="body" tone="primary" weight="600">
+              {t('recipes.wizard.addGroup')}
             </Txt>
           </Press>
         </>
@@ -656,8 +659,8 @@ export function RecipeWizardStepBasics({
           containerStyle={styles.actionContainer}
           style={[styles.action, { backgroundColor: colors.backgroundElement }]}
           onPress={onCancel}>
-          <Txt variant="caption" tone="primary" weight="600">
-            {mode === 'details' ? 'Abbrechen' : 'Zurück'}
+          <Txt variant="body" tone="primary" weight="600">
+            {mode === 'details' ? t('recipes.wizard.cancel') : t('recipes.wizard.back')}
           </Txt>
         </Press>
         <Press
@@ -672,12 +675,12 @@ export function RecipeWizardStepBasics({
           onPress={onNext}
           accessibilityRole="button"
           disabled={!title.trim() || saving}>
-          <Txt variant="caption" tone="onAccent" weight="600">
+          <Txt variant="body" tone="onAccent" weight="600">
             {saving
-              ? 'Speichert…'
+              ? t('recipes.wizard.saving')
               : mode === 'details'
-                ? 'Weiter zu den Zutaten'
-                : 'Weiter zu den Schritten'}
+                ? t('recipes.wizard.nextIngredients')
+                : t('recipes.wizard.nextSteps')}
           </Txt>
         </Press>
       </View>

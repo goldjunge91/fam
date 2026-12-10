@@ -56,6 +56,7 @@ beforeEach(() => {
 
 it('sendet managedBy beim Anlegen eines Kinder-Profils (RLS verlangt managed_by = auth.uid())', async () => {
   await renderScreen();
+  expect(screen.getByRole('text', { name: 'Zuhause' })).toBeOnTheScreen();
   await userEvent.setup().press(screen.getByRole('button', { name: '+ Kinder-Profil anlegen' }));
   await userEvent.setup().type(screen.getByPlaceholderText('z. B. Paul'), 'Paul');
   await userEvent.setup().press(screen.getByRole('button', { name: 'Speichern' }));

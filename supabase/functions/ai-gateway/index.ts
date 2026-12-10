@@ -396,6 +396,10 @@ export async function loadHouseholdFoodRules(
   };
 }
 
+// Matches the app's due-soon expiry window.
+const SOON_TO_USE_EXPIRY_WINDOW_DAYS = 10;
+const SOON_TO_USE_INVENTORY_LIMIT = 5;
+
 export async function loadCookingContext(
   householdId: string,
   authorization: string,
@@ -405,6 +409,7 @@ export async function loadCookingContext(
   clientOverride?: unknown,
   focusedInventoryLotIds?: readonly string[],
   householdRecipeSelection?: HouseholdRecipeSelection,
+  inventoryFocus?: 'soon_to_use',
 ) {
   const client = clientOverride === undefined
     ? createClient(supabaseUrl, anonKey, {
@@ -488,11 +493,25 @@ export async function loadCookingContext(
   if (focusedInventoryLotIds !== undefined) {
     inventoryQuery = inventoryQuery.in('id', [...focusedInventoryLotIds]);
   }
+  if (inventoryFocus === 'soon_to_use') {
+    const soonToUseCutoff = new Date();
+    soonToUseCutoff.setUTCDate(
+      soonToUseCutoff.getUTCDate() + SOON_TO_USE_EXPIRY_WINDOW_DAYS,
+    );
+    inventoryQuery = inventoryQuery.lte(
+      'expiry_date',
+      soonToUseCutoff.toISOString().slice(0, 10),
+    );
+  }
   inventoryQuery = inventoryQuery
     .order('expiry_date', { ascending: true, nullsFirst: false })
     .order('name', { ascending: true })
     .order('id', { ascending: true })
-    .limit(CONTEXT_LIMITS.inventoryLots + 1);
+    .limit(
+      inventoryFocus === 'soon_to_use'
+        ? SOON_TO_USE_INVENTORY_LIMIT
+        : CONTEXT_LIMITS.inventoryLots + 1,
+    );
   const {
     data: inventoryRows,
     error: inventoryError,

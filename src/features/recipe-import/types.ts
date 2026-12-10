@@ -1,4 +1,9 @@
 import type { IngredientMappingReview } from '@/features/recipes/domain/ingredient-mapping';
+import type {
+  DietaryTag,
+  Difficulty,
+  DishType,
+} from '@/features/recipes/wizard/recipe-metadata-options';
 
 export type RecipeImportSourceType = 'url' | 'text' | 'image' | 'pdf' | 'video';
 export type RecipeImportMethod = 'structured' | 'ai';
@@ -106,6 +111,11 @@ export type RecipeImportDraft = {
   steps: string[];
   notes: string | null;
   warnings: string[];
+  difficulty?: Difficulty | null;
+  dishTypes?: DishType[];
+  dietaryTags?: DietaryTag[];
+  hashtags?: string[];
+  coverImageUri?: string | null;
 };
 
 export type RecipeImportDraftRecord = {

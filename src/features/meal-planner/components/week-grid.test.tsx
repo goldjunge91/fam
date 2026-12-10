@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
-
+import { View } from 'react-native';
 import { MIN_TOUCH_SIZE } from '@/constants/ui';
+import { i18n } from '@/i18n';
 import type { MealPlanEntry } from '../use-meal-plans';
 import { weekDates } from '../week';
 import { WeekGrid } from './week-grid';
@@ -25,6 +26,10 @@ function makeEntry(overrides: Partial<MealPlanEntry>): MealPlanEntry {
 const WEEK = weekDates('2026-08-17');
 
 describe('WeekGrid', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('de');
+  });
+
   it('zeigt die drei Mahlzeiten-Slots als Spaltenkoepfe, ohne Snack', async () => {
     await render(
       <WeekGrid dates={WEEK} entries={[]} onTapEntry={jest.fn()} onTapEmptyCell={jest.fn()} />,
@@ -85,6 +90,36 @@ describe('WeekGrid', () => {
     expect(screen.getByText('4 Portionen')).toBeOnTheScreen();
   });
 
+  it('hält lange Rezepttitel, Portionen und Aktionen bei 320 Punkten erreichbar', async () => {
+    const user = userEvent.setup();
+    const recipeTitle = 'Kartoffelauflauf mit Spinat und gerösteten Pinienkernen';
+    const entry = makeEntry({ recipe_title: recipeTitle });
+    const onTapEntry = jest.fn();
+    const onTapEmptyCell = jest.fn();
+
+    await render(
+      <View style={{ width: 320 }}>
+        <WeekGrid
+          dates={['2026-08-17']}
+          entries={[entry]}
+          onTapEntry={onTapEntry}
+          onTapEmptyCell={onTapEmptyCell}
+        />
+      </View>,
+    );
+
+    expect(screen.getByText(recipeTitle).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('4 Portionen')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: `${recipeTitle}, 4 Portionen` }));
+    await user.press(
+      screen.getByRole('button', { name: 'Frühstück am Montag, Gericht hinzufügen' }),
+    );
+
+    expect(onTapEntry).toHaveBeenCalledWith(entry);
+    expect(onTapEmptyCell).toHaveBeenCalledWith('2026-08-17', 'breakfast');
+  });
+
   it('ruft onTapEntry auf, wenn ein zugeordneter Eintrag angetippt wird', async () => {
     const user = userEvent.setup();
     const entry = makeEntry({});
@@ -133,5 +168,24 @@ describe('WeekGrid', () => {
     expect(screen.getByText('Mittag')).toBeOnTheScreen();
     expect(screen.getByText('Abendessen')).toBeOnTheScreen();
     expect(screen.getAllByText('+ Gericht').length).toBe(3);
+  });
+
+  it('renders meal slots, dates, and portions in English', async () => {
+    await i18n.changeLanguage('en');
+    await render(
+      <WeekGrid
+        dates={['2026-08-17']}
+        entries={[makeEntry({})]}
+        onTapEntry={jest.fn()}
+        onTapEmptyCell={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Monday')).toBeOnTheScreen();
+    expect(screen.getByText('Breakfast')).toBeOnTheScreen();
+    expect(screen.getByText('4 servings')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Add a dish for Breakfast on Monday' }),
+    ).toBeOnTheScreen();
   });
 });

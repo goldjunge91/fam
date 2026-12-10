@@ -78,9 +78,6 @@ function CalorieDashboardCard({ size, onLongPress, disabled }: DashboardCardProp
         accessibilityLabel={t('dashboard.cards.calories.titleSmall')}
         style={styles.smallCard}>
         <View style={styles.row}>
-          <Txt variant="eyebrow" tone="secondary" weight="700">
-            {t('dashboard.cards.calories.titleSmall')}
-          </Txt>
           <Txt variant="label" tone={ziel === 0 ? 'secondary' : 'primary'}>
             {ziel === 0 ? '—' : `${Math.round((aufgenommen / (ziel || 1)) * 100)}%`}
           </Txt>
@@ -91,7 +88,7 @@ function CalorieDashboardCard({ size, onLongPress, disabled }: DashboardCardProp
             value={aufgenommen}
             target={ziel}
             preset="compact"
-            label="kcal"
+            label={t('calorieTracking.units.kcal')}
             displayMode="count"
             progressColor={colors.danger}
             trackColor={colors.border}
@@ -134,9 +131,6 @@ function CalorieDashboardCard({ size, onLongPress, disabled }: DashboardCardProp
         />
       </View>
       <View style={styles.copy}>
-        <Txt variant="label" tone="secondary">
-          {t('dashboard.cards.calories.today')}
-        </Txt>
         <Txt variant="title">
           {new Intl.NumberFormat(i18n.language).format(Math.round(aufgenommen))}
         </Txt>

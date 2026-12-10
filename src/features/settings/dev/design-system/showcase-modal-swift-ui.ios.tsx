@@ -7,6 +7,7 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -16,6 +17,7 @@ import { ModalComparisonHostedContent, type ModalComparisonMode } from './showca
 
 export function SwiftUIBottomSheetDemo() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [mode, setMode] = useState<ModalComparisonMode | null>(null);
   const dismiss = () => setMode(null);
 
@@ -23,14 +25,14 @@ export function SwiftUIBottomSheetDemo() {
     <View style={styles.example}>
       <View style={styles.actionRow}>
         <Button
-          title="Voice"
+          title={t('settings.developer.designSystem.modalComparison.openVoiceFlow')}
           variant="secondary"
           size="sm"
           icon="mic"
           onPress={() => setMode('input')}
         />
         <Button
-          title="Modal öffnen"
+          title={t('settings.developer.designSystem.modalComparison.openModal')}
           variant="secondary"
           size="sm"
           onPress={() => setMode('preview')}

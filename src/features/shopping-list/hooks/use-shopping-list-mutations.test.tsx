@@ -15,6 +15,18 @@ const implementations: readonly (readonly [string, typeof sharedMutations])[] = 
   ['Android', androidMutations],
 ];
 
+function expectShoppingListInvalidations(
+  calls: readonly Parameters<QueryClient['invalidateQueries']>[],
+  householdId: string,
+): void {
+  expect(calls.map(([filter]) => filter?.queryKey)).toEqual([
+    ['shopping_list_items', householdId],
+    ['meal-plan-shopping-needs'],
+    ['recipe-shopping-needs'],
+    ['sync-status'],
+  ]);
+}
+
 const mockDbRunAsync = jest.fn().mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
 const mockLocalTxn: SqlDatabase = {
   execAsync: jest.fn().mockResolvedValue(undefined),
@@ -100,6 +112,7 @@ for (const [platform, mutations] of implementations) {
     });
 
     it('toggelt den checked-Status eines Eintrags', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useToggleShoppingItem(), { wrapper });
 
       await act(async () => {
@@ -122,9 +135,11 @@ for (const [platform, mutations] of implementations) {
           entityId: 'item-1',
         }),
       );
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('löscht einen Eintrag per Soft-Delete', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useDeleteShoppingItem(), { wrapper });
 
       await act(async () => {
@@ -148,9 +163,11 @@ for (const [platform, mutations] of implementations) {
       if (!mutation) throw new Error('Die Outbox-Mutation fehlt.');
       await mutation.applyLocally(mockLocalTxn);
       expect(mockDbRunAsync).toHaveBeenCalled();
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('aktualisiert Name und Menge eines Eintrags', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useUpdateShoppingItem(), { wrapper });
 
       await act(async () => {
@@ -189,9 +206,11 @@ for (const [platform, mutations] of implementations) {
       if (!saveInput) throw new Error('Der atomare Speicheraufruf fehlt.');
       await saveInput.itemMutation.applyLocally(mockLocalTxn);
       expect(mockDbRunAsync).toHaveBeenCalled();
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('verschiebt mehrere Einträge als eine Outbox-Transaktion', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useMoveShoppingItems(), { wrapper });
 
       await act(async () => {
@@ -223,9 +242,11 @@ for (const [platform, mutations] of implementations) {
       if (!mutations) throw new Error('Die Outbox-Mutationen fehlen.');
       await Promise.all(mutations.map((mutation) => mutation.applyLocally(mockLocalTxn)));
       expect(mockDbRunAsync).toHaveBeenCalledTimes(2);
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('fügt einen Artikel mit einer generierten ID hinzu', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useAddShoppingItem(), { wrapper });
 
       await act(async () => {
@@ -243,6 +264,7 @@ for (const [platform, mutations] of implementations) {
         expect.anything(),
         expect.objectContaining({ entityId: 'generated-item-id', op: 'insert' }),
       );
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('reicht optionale Vorgaben und Feedback an den atomaren Save weiter', async () => {
@@ -333,6 +355,7 @@ for (const [platform, mutations] of implementations) {
     it.each([new Error('Speichern fehlgeschlagen'), 'unbekannter Fehler'])(
       'reicht atomare Speicherfehler unverändert weiter: %s',
       async (error) => {
+        const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
         jest.mocked(saveShoppingItemAtomically).mockRejectedValueOnce(error);
         const { result } = await renderHook(() => useAddShoppingItem(), { wrapper });
 
@@ -358,10 +381,12 @@ for (const [platform, mutations] of implementations) {
           ).rejects.toBe(error);
         });
         await waitFor(() => expect(result.current.isError).toBe(true));
+        expect(invalidateQueries).not.toHaveBeenCalled();
       },
     );
 
     it('reicht einen leeren Verschiebeauftrag ohne Datenbankzugriff durch', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useMoveShoppingItems(), { wrapper });
 
       await act(async () => {
@@ -370,9 +395,12 @@ for (const [platform, mutations] of implementations) {
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(getDatabase).not.toHaveBeenCalled();
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(trackAnalyticsEvent).not.toHaveBeenCalled();
     });
 
     it('schreibt das logische Gegenstück zum Abhaken in die Outbox', async () => {
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
       const { result } = await renderHook(() => useToggleShoppingItem(), { wrapper });
 
       await act(async () => {
@@ -397,6 +425,7 @@ for (const [platform, mutations] of implementations) {
       if (!mutation) throw new Error('Die Outbox-Mutation fehlt.');
       await mutation.applyLocally(mockLocalTxn);
       expect(mockDbRunAsync).toHaveBeenCalled();
+      expectShoppingListInvalidations(invalidateQueries.mock.calls, 'hh-1');
     });
 
     it('gibt einen Fehler beim Laden der Datenbank zurück', async () => {

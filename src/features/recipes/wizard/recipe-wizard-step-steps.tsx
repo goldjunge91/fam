@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { memo, type Ref, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { TextInput, useWindowDimensions, View } from 'react-native';
 import ReorderableList, {
   type ReorderableListReorderEvent,
   reorderItems,
@@ -8,8 +9,9 @@ import ReorderableList, {
 } from 'react-native-reorderable-list';
 import Svg, { Path } from 'react-native-svg';
 import { StyleSheet } from 'react-native-unistyles';
-import { rs } from '@/components/theme/index';
+import { font, rs, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import { StepMentionText } from '@/features/recipes/components/step-mention-text';
 import {
@@ -146,7 +148,7 @@ const styles = StyleSheet.create((theme) => ({
   timerInput: {
     width: rs(70),
     borderRadius: theme.radius.md,
-    paddingHorizontal: theme.space.xxl,
+    paddingHorizontal: theme.space.xl,
     paddingVertical: theme.space.sm,
   },
   screen: {
@@ -156,9 +158,6 @@ const styles = StyleSheet.create((theme) => ({
   screenEyebrow: {
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.md,
-  },
-  screenTitle: {
-    marginBottom: theme.space.xs,
   },
   screenHint: {
     marginBottom: theme.space.sm,
@@ -171,7 +170,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   addStep: {
     width: '100%',
-    height: rs(42),
+    minHeight: theme.controlSizes.touchTarget,
     borderRadius: theme.radius.famLarge,
     alignItems: 'center',
     justifyContent: 'center',
@@ -237,6 +236,7 @@ interface IngredientLedgerProps {
 
 function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   if (ingredients.length === 0) return null;
 
@@ -250,14 +250,19 @@ function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
         style={styles.ledgerToggle}
         onPress={() => setExpanded((prev) => !prev)}
         accessibilityRole="button"
-        accessibilityLabel={expanded ? 'Zutatenliste einklappen' : 'Zutatenliste ausklappen'}>
-        <Txt variant="eyebrow" tone="secondary" weight="700">
-          ZUTATEN
+        accessibilityLabel={
+          expanded ? t('recipes.wizard.collapseIngredients') : t('recipes.wizard.expandIngredients')
+        }>
+        <Txt variant="label" tone="secondary" weight="700">
+          {t('recipes.wizard.ingredientLedger')}
         </Txt>
         <View style={styles.ledgerSummary}>
           {!expanded ? (
-            <Txt variant="caption" tone="secondary">
-              {doneCount}/{ingredients.length} aufgebraucht
+            <Txt variant="label" tone="secondary">
+              {t('recipes.wizard.remainingCount', {
+                used: doneCount,
+                total: ingredients.length,
+              })}
             </Txt>
           ) : null}
           <Txt variant="caption" tone="secondary">
@@ -278,8 +283,6 @@ function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
             const full = usableQuantity !== null && usedAmount >= usableQuantity;
             const remaining =
               usableQuantity === null ? null : Math.max(0, usableQuantity - usedAmount);
-            const rawAmount =
-              ing.quantity === null ? ing.unit : `${ing.quantity}${ing.unit ? ` ${ing.unit}` : ''}`;
             return (
               <View key={ing.itemId}>
                 <View style={styles.ledgerRow}>
@@ -294,14 +297,20 @@ function IngredientLedger({ ingredients, used }: IngredientLedgerProps) {
                     {ing.name}
                   </Txt>
                   <Txt
-                    variant="caption"
+                    variant="label"
                     tone={full ? 'success' : 'secondary'}
                     weight={full ? '600' : undefined}>
                     {full
-                      ? 'aufgebraucht'
+                      ? t('recipes.wizard.used')
                       : remaining !== null
-                        ? `${remaining}${ing.unit ?? ''} übrig`
-                        : rawAmount}
+                        ? t('recipes.wizard.remaining', {
+                            amount: remaining,
+                            unit: ing.unit ?? '',
+                          })
+                        : t('recipes.wizard.amount', {
+                            amount: ing.quantity === null ? '' : ing.quantity,
+                            unit: ing.unit ?? '',
+                          })}
                   </Txt>
                 </View>
                 <View style={[styles.progress, { backgroundColor: colors.border }]}>
@@ -353,6 +362,7 @@ const StepCard = memo(function StepCard({
 }: StepCardProps) {
   const drag = useReorderableDrag();
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const autocomplete = pendingAutocomplete(step.text, ingredients);
   const [selection, setSelection] = useState({ start: step.text.length, end: step.text.length });
 
@@ -400,19 +410,19 @@ const StepCard = memo(function StepCard({
         <Press
           onLongPress={drag}
           style={styles.dragButton}
-          accessibilityLabel="Schritt verschieben">
+          accessibilityLabel={t('recipes.wizard.moveStep')}>
           <Txt variant="heading" tone="secondary">
             ≡
           </Txt>
         </Press>
-        <Txt variant="label" tone="primary" weight="700" style={styles.stepTitle}>
-          Schritt {index + 1}
+        <Txt variant="body" tone="primary" weight="700" style={styles.stepTitle}>
+          {t('recipes.wizard.stepLabel', { step: index + 1 })}
         </Txt>
         <Press
           onPress={() => onRemoveStep(step.id)}
           style={styles.deleteStep}
           accessibilityRole="button"
-          accessibilityLabel="Delete step">
+          accessibilityLabel={t('recipes.wizard.deleteStep')}>
           <View style={[styles.deleteStepFace, { backgroundColor: colors.backgroundSoft }]}>
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path
@@ -429,6 +439,7 @@ const StepCard = memo(function StepCard({
 
       <View style={styles.editorWrap}>
         <TextInput
+          testID="recipe-step-text-input"
           style={[
             styles.editor,
             inputTextStyles.recipeStep,
@@ -437,7 +448,7 @@ const StepCard = memo(function StepCard({
           value={step.text}
           onChangeText={handleChangeText}
           onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-          placeholder={`Was ist in Schritt ${index + 1} zu tun? Zutat mit @ einfügen, z. B. @Wurst50`}
+          placeholder={t('recipes.wizard.stepPlaceholder', { step: index + 1 })}
           placeholderTextColor={colors.textSecondary}
           multiline
           textAlignVertical="top"
@@ -454,10 +465,14 @@ const StepCard = memo(function StepCard({
                 style={[styles.mentionRow, { borderBottomColor: colors.border }]}
                 onPress={() => insertMention(ing)}
                 accessibilityRole="button"
-                accessibilityLabel={`${ing.name} · ${ing.quantity}${ing.unit ?? ''}`}>
+                accessibilityLabel={t('recipes.wizard.mentionAccessibility', {
+                  name: ing.name,
+                  quantity: ing.quantity,
+                  unit: ing.unit ?? '',
+                })}>
                 <Txt variant="body" weight="700">
                   {ing.name}{' '}
-                  <Txt variant="caption" tone="secondary">
+                  <Txt variant="label" tone="secondary">
                     · {ing.quantity}
                     {ing.unit}
                   </Txt>
@@ -465,8 +480,8 @@ const StepCard = memo(function StepCard({
               </Press>
             ))}
             <View style={styles.mentionHint}>
-              <Txt variant="caption" tone="secondary">
-                Danach direkt eine Zahl tippen, z. B. „{autocomplete.matches[0].name}50“
+              <Txt variant="label" tone="secondary">
+                {t('recipes.wizard.mentionHint', { name: autocomplete.matches[0].name })}
               </Txt>
             </View>
           </View>
@@ -477,7 +492,7 @@ const StepCard = memo(function StepCard({
         <StepMentionText
           text={stripStepImageMarkers(step.text)}
           ingredients={ingredients}
-          variant="caption"
+          variant="label"
           tone="secondary"
           style={styles.mentionPreview}
         />
@@ -513,8 +528,8 @@ const StepCard = memo(function StepCard({
       ) : null}
       {step.existingImages.length + step.localImageUris.length < MAX_RECIPE_STEP_IMAGES ? (
         <Press style={styles.inlineLink} onPress={() => onPickImage(step.id)}>
-          <Txt variant="label" tone="primary" weight="600">
-            + Bild hinzufügen
+          <Txt variant="body" tone="primary" weight="600">
+            {t('recipes.wizard.addImage')}
           </Txt>
         </Press>
       ) : null}
@@ -542,6 +557,7 @@ function StepImage({
   testID?: string;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   const { data: signedUrl } = useRecipeStepImageUrl(uri ? null : path);
   const imageUri = uri ?? signedUrl;
   if (!imageUri) return null;
@@ -555,13 +571,13 @@ function StepImage({
         contentFit="cover"
       />
       <Press style={styles.inlineLink} onPress={onInsert}>
-        <Txt variant="label" tone="primary" weight="600">
-          Bild {imageIndex + 1} im Text einfügen
+        <Txt variant="body" tone="primary" weight="600">
+          {t('recipes.wizard.insertImage', { image: imageIndex + 1 })}
         </Txt>
       </Press>
       <Press style={styles.inlineLink} onPress={onRemove}>
-        <Txt variant="label" tone="primary" weight="600">
-          Bild entfernen
+        <Txt variant="body" tone="primary" weight="600">
+          {t('recipes.wizard.removeImage')}
         </Txt>
       </Press>
     </View>
@@ -575,18 +591,25 @@ interface StepTimerFieldProps {
 
 function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const timerMinutesLabel = t('recipes.wizard.timerMinutes');
+  const timerInputWidth = Math.max(
+    rs(70),
+    space.xxxl + timerMinutesLabel.length * font.sizes.md * 0.55 * fontScale,
+  );
 
   if (minutes !== null) {
     return (
       <View style={styles.timerRow}>
         <Txt variant="label" tone="primary" weight="600">
-          ⏱ {minutes} Min. Timer
+          {t('recipes.wizard.timer', { count: minutes })}
         </Txt>
         <Press onPress={() => onChange(null)}>
-          <Txt variant="label" tone="primary" weight="600">
-            Entfernen
+          <Txt variant="body" tone="primary" weight="600">
+            {t('recipes.wizard.removeTimer')}
           </Txt>
         </Press>
       </View>
@@ -598,15 +621,16 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
       <View style={styles.timerRow}>
         <TextInput
           testID="recipe-step-timer-input"
-          accessibilityLabel="Min."
+          accessibilityLabel={t('recipes.wizard.timerMinutes')}
           style={[
             styles.timerInput,
+            { width: timerInputWidth },
             inputTextStyles.recipeStep,
             { backgroundColor: colors.background, color: colors.text },
           ]}
           value={draft}
           onChangeText={setDraft}
-          placeholder="Min."
+          placeholder={timerMinutesLabel}
           placeholderTextColor={colors.textSecondary}
           keyboardType="number-pad"
           autoFocus
@@ -624,8 +648,8 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
             setDraft('');
             setEditing(false);
           }}>
-          <Txt variant="label" tone="primary" weight="600">
-            Übernehmen
+          <Txt variant="body" tone="primary" weight="600">
+            {t('recipes.wizard.applyTimer')}
           </Txt>
         </Press>
         <Press
@@ -633,8 +657,8 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
             setDraft('');
             setEditing(false);
           }}>
-          <Txt variant="label" tone="secondary" weight="600">
-            Abbrechen
+          <Txt variant="body" tone="secondary" weight="600">
+            {t('recipes.wizard.cancelTimer')}
           </Txt>
         </Press>
       </View>
@@ -643,8 +667,8 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
 
   return (
     <Press style={styles.inlineLink} onPress={() => setEditing(true)}>
-      <Txt variant="label" tone="primary" weight="600">
-        + Timer hinzufügen
+      <Txt variant="body" tone="primary" weight="600">
+        {t('recipes.wizard.addTimer')}
       </Txt>
     </Press>
   );
@@ -659,6 +683,7 @@ export function RecipeWizardStepSteps({
   listRef,
 }: RecipeWizardStepStepsProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const ingredients = flattenIngredients(components);
   const used = computeMentionUsage(
     steps.map((s) => s.text),
@@ -706,15 +731,12 @@ export function RecipeWizardStepSteps({
 
   return (
     <View style={styles.screen}>
-      <Txt variant="eyebrow" tone="secondary" style={styles.screenEyebrow} weight="500">
-        SCHRITT 3 VON 4
+      <Txt variant="label" tone="secondary" style={styles.screenEyebrow} weight="500">
+        {t('recipes.wizard.stepOf', { current: 3 })}
       </Txt>
-      <Txt variant="heading" style={styles.screenTitle}>
-        Zubereitungsschritte
-      </Txt>
+      <AccessibleHeading label={t('recipes.wizard.steps')} />
       <Txt variant="label" tone="secondary" style={styles.screenHint}>
-        Zutat mit @ einfügen (z. B. @Wurst50 = 50 g Wurst). Zum Umsortieren einen Schritt gedrückt
-        halten und ziehen.
+        {t('recipes.wizard.stepHint')}
       </Txt>
 
       <IngredientLedger ingredients={ingredients} used={used} />
@@ -753,8 +775,8 @@ export function RecipeWizardStepSteps({
             <Press
               style={[styles.addStep, { backgroundColor: colors.backgroundElement }]}
               onPress={addStep}>
-              <Txt variant="caption" tone="primary" weight="600">
-                + Schritt hinzufügen
+              <Txt variant="body" tone="primary" weight="600">
+                {t('recipes.wizard.addStep')}
               </Txt>
             </Press>
 
@@ -763,8 +785,8 @@ export function RecipeWizardStepSteps({
                 containerStyle={styles.actionContainer}
                 style={[styles.action, { backgroundColor: colors.backgroundElement }]}
                 onPress={onBack}>
-                <Txt variant="caption" tone="primary" weight="600">
-                  Zurück
+                <Txt variant="body" tone="primary" weight="600">
+                  {t('recipes.wizard.back')}
                 </Txt>
               </Press>
               <Press
@@ -772,8 +794,8 @@ export function RecipeWizardStepSteps({
                 style={[styles.action, { backgroundColor: colors.accent }]}
                 accessibilityRole="button"
                 onPress={onNext}>
-                <Txt variant="caption" tone="onAccent" weight="600">
-                  Weiter
+                <Txt variant="body" tone="onAccent" weight="600">
+                  {t('recipes.wizard.next')}
                 </Txt>
               </Press>
             </View>

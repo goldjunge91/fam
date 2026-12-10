@@ -116,7 +116,7 @@ describe('NaturalLanguageAdditionSwiftUIPreview', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Dismiss host' }));
     expect(onRequestClose).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Passt das so?')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Passt das so?' })).toBeOnTheScreen();
   });
 
   it('uses the hidden index when the preview is closed', async () => {

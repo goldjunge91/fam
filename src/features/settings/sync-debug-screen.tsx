@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Screen } from '@/components/layout/screen';
@@ -173,6 +174,7 @@ function historyName(row: OutboxHistoryEntry, entityNames: Map<string, string>):
 }
 
 export function SyncDebugScreen() {
+  const { t, i18n } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const queryClient = useQueryClient();
   const { activeHousehold } = useActiveHousehold();
@@ -210,13 +212,24 @@ export function SyncDebugScreen() {
 
   async function handleTestNotification() {
     const result = await sendTestNotification();
-    Alert.alert(result.success ? 'Erfolg' : 'Hinweis', result.message);
+    Alert.alert(
+      result.success
+        ? t('settings.developer.syncDebug.success')
+        : t('settings.developer.syncDebug.notice'),
+      result.message,
+    );
   }
 
   function handleProductScanned(product: CatalogProduct) {
     Alert.alert(
-      'Produkt erkannt! 📷',
-      `Name: ${product.name}\nMarke: ${product.brand ?? '—'}\nBarcode: ${product.barcode}\nMenge: ${product.quantity} ${product.unit}`,
+      t('settings.developer.syncDebug.productFound'),
+      t('settings.developer.syncDebug.productDetails', {
+        name: product.name,
+        brand: product.brand ?? '—',
+        barcode: product.barcode,
+        quantity: product.quantity,
+        unit: product.unit,
+      }),
     );
   }
 
@@ -280,12 +293,12 @@ export function SyncDebugScreen() {
 
   async function handleClearOutbox() {
     Alert.alert(
-      'Outbox leeren?',
-      'Dies löscht ungesendete lokale Änderungen aus der Warteschlange.',
+      t('settings.developer.syncDebug.clearOutboxTitle'),
+      t('settings.developer.syncDebug.clearOutboxMessage'),
       [
-        { text: 'Abbrechen', style: 'cancel' },
+        { text: t('common.actions.cancel'), style: 'cancel' },
         {
-          text: 'Leeren',
+          text: t('settings.developer.syncDebug.clear'),
           style: 'destructive',
           onPress: async () => {
             const db = await getDatabase();
@@ -306,8 +319,23 @@ export function SyncDebugScreen() {
 
   async function handleCopyOutbox(row: OutboxRow) {
     const textToCopy = row.last_error
-      ? `Outbox #${row.id} ${row.op.toUpperCase()} ${row.entity}\nID: ${row.entity_id} | Versuche: ${row.attempts}\nFehler: ${row.last_error}\nPayload: ${row.payload}`
-      : `Outbox #${row.id} ${row.op.toUpperCase()} ${row.entity}\nID: ${row.entity_id} | Versuche: ${row.attempts}\nPayload: ${row.payload}`;
+      ? t('settings.developer.syncDebug.outboxWithError', {
+          id: row.id,
+          operation: row.op.toUpperCase(),
+          entity: row.entity,
+          entityId: row.entity_id,
+          attempts: row.attempts,
+          error: row.last_error,
+          payload: row.payload,
+        })
+      : t('settings.developer.syncDebug.outbox', {
+          id: row.id,
+          operation: row.op.toUpperCase(),
+          entity: row.entity,
+          entityId: row.entity_id,
+          attempts: row.attempts,
+          payload: row.payload,
+        });
     await Clipboard.setStringAsync(textToCopy);
     setCopiedRowId(row.id);
     setTimeout(() => setCopiedRowId(null), 2000);
@@ -315,12 +343,12 @@ export function SyncDebugScreen() {
 
   function handleDeleteOutboxEntry(row: OutboxRow) {
     Alert.alert(
-      `Eintrag #${row.id} löschen?`,
-      'Diese einzelne fehlgeschlagene Änderung wird verworfen und nicht mehr synchronisiert.',
+      t('settings.developer.syncDebug.deleteEntryTitle', { id: row.id }),
+      t('settings.developer.syncDebug.deleteEntryMessage'),
       [
-        { text: 'Abbrechen', style: 'cancel' },
+        { text: t('common.actions.cancel'), style: 'cancel' },
         {
-          text: 'Löschen',
+          text: t('common.actions.delete'),
           style: 'destructive',
           onPress: async () => {
             const db = await getDatabase();
@@ -334,8 +362,8 @@ export function SyncDebugScreen() {
   }
 
   const formattedLastSync = lastSyncInfo?.timestamp
-    ? new Date(lastSyncInfo.timestamp).toLocaleTimeString('de-DE')
-    : 'Noch nicht synchronisiert';
+    ? new Date(lastSyncInfo.timestamp).toLocaleTimeString(i18n.language)
+    : t('settings.developer.syncDebug.notSyncedYet');
 
   if (!hasAccess) {
     return <Redirect href="/settings" />;
@@ -343,40 +371,46 @@ export function SyncDebugScreen() {
 
   return (
     <Screen
-      title="Sync-Diagnose"
-      back={{ label: 'Synchronisation', href: '/settings/sync' }}
+      title={t('settings.developer.syncDebug.title')}
+      back={{ label: t('settings.sync.title'), href: '/settings/sync' }}
       backStyle="icon">
-      <ContentCard title="Letzter Synchronisations-Lauf">
-        <DebugRow label="Uhrzeit:">{formattedLastSync}</DebugRow>
+      <ContentCard title={t('settings.developer.syncDebug.latestRun')}>
+        <DebugRow label={t('settings.developer.syncDebug.time')}>{formattedLastSync}</DebugRow>
         {lastSyncInfo && (
           <>
-            <DebugRow label="Hochgeladen (Pushed):">{lastSyncInfo.pushedCount} Einträge</DebugRow>
-            <DebugRow label="Empfangen (Pulled):">{lastSyncInfo.pulledCount} Zeilen</DebugRow>
+            <DebugRow label={t('settings.developer.syncDebug.pushed')}>
+              {t('settings.developer.syncDebug.entries', { count: lastSyncInfo.pushedCount })}
+            </DebugRow>
+            <DebugRow label={t('settings.developer.syncDebug.pulled')}>
+              {t('settings.developer.syncDebug.rows', { count: lastSyncInfo.pulledCount })}
+            </DebugRow>
           </>
         )}
-        <DebugRow label="Aktueller Sync-Status:">{syncStatus.kind.toUpperCase()}</DebugRow>
-        <DebugRow
-          label="Realtime-Verbindung:"
-          tone={realtimeStatus === 'SUBSCRIBED' ? 'success' : 'danger'}>
-          {realtimeStatus ?? 'nie verbunden'}
+        <DebugRow label={t('settings.developer.syncDebug.currentSyncStatus')}>
+          {syncStatus.kind.toUpperCase()}
         </DebugRow>
         <DebugRow
-          label="Aktive Poll-Intervalle:"
+          label={t('settings.developer.syncDebug.realtimeConnection')}
+          tone={realtimeStatus === 'SUBSCRIBED' ? 'success' : 'danger'}>
+          {realtimeStatus ?? t('settings.developer.syncDebug.neverConnected')}
+        </DebugRow>
+        <DebugRow
+          label={t('settings.developer.syncDebug.activePollIntervals')}
           tone={activeIntervalCount > 1 ? 'danger' : 'success'}>
           {activeIntervalCount}
-          {activeIntervalCount > 1 ? ' — sollte 1 sein!' : ''}
+          {activeIntervalCount > 1 ? ` · ${t('settings.developer.syncDebug.shouldBeOne')}` : ''}
         </DebugRow>
-        <DebugRow label="Realtime Status-Wechsel gesamt:">
+        <DebugRow label={t('settings.developer.syncDebug.realtimeStatusChanges')}>
           {realtimeDiagnostics.statusChangeCount}
         </DebugRow>
         <DebugRow
-          label="Realtime Reconnects gesamt:"
+          label={t('settings.developer.syncDebug.realtimeReconnects')}
           tone={realtimeDiagnostics.reconnectCount > 0 ? 'danger' : 'success'}>
           {realtimeDiagnostics.reconnectCount}
         </DebugRow>
         <View style={styles.actionStack}>
           <Button
-            title="Jetzt synchronisieren & prüfen"
+            title={t('settings.developer.syncDebug.syncAndCheck')}
             onPress={handleSyncNow}
             loading={loading}
           />
@@ -384,25 +418,28 @@ export function SyncDebugScreen() {
       </ContentCard>
 
       {/* Realtime-Latenzmessungen & Samples */}
-      <ContentCard title={`Realtime-Latenz (letzte ${latencySamples.length} Zeilen)`}>
+      <ContentCard
+        title={t('settings.developer.syncDebug.realtimeLatency', { count: latencySamples.length })}>
         {latencySamples.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Noch keine ueber Realtime empfangene Zeile in dieser Sitzung. Auf einem zweiten Geraet
-            etwas aendern, um Messwerte zu sammeln.
+            {t('settings.developer.syncDebug.noLatencySamples')}
           </Txt>
         ) : (
           <>
             <DebugRow
-              label="Letzte Latenz:"
+              label={t('settings.developer.syncDebug.latestLatency')}
               tone={
                 (latencySamples[latencySamples.length - 1].latencyMs ?? 0) > 2000
                   ? 'danger'
                   : 'success'
               }>
-              {latencySamples[latencySamples.length - 1].latencyMs ?? '—'} ms
+              {latencySamples[latencySamples.length - 1].latencyMs ?? '—'}{' '}
+              {t('settings.developer.syncDebug.milliseconds')}
             </DebugRow>
-            <DebugRow label="Durchschnitt:">
-              {averageLatencyMs === null ? '—' : `${averageLatencyMs} ms`}
+            <DebugRow label={t('settings.developer.syncDebug.average')}>
+              {averageLatencyMs === null
+                ? '—'
+                : `${averageLatencyMs} ${t('settings.developer.syncDebug.milliseconds')}`}
             </DebugRow>
             {latencySamples
               .slice()
@@ -411,8 +448,9 @@ export function SyncDebugScreen() {
                 // biome-ignore lint/suspicious/noArrayIndexKey: Ringpuffer ohne stabile Id, Reihenfolge aendert sich nicht rueckwirkend
                 <DebugItem key={i}>
                   <Txt variant="caption" tone="secondary">
-                    {new Date(sample.timestamp).toLocaleTimeString('de-DE')} —{' '}
-                    {sample.op.toUpperCase()} {sample.entity}: {sample.latencyMs ?? '—'} ms
+                    {new Date(sample.timestamp).toLocaleTimeString(i18n.language)} ·{' '}
+                    {sample.op.toUpperCase()} {sample.entity}: {sample.latencyMs ?? '—'}{' '}
+                    {t('settings.developer.syncDebug.milliseconds')}
                   </Txt>
                 </DebugItem>
               ))}
@@ -421,15 +459,18 @@ export function SyncDebugScreen() {
       </ContentCard>
 
       {/* Live-Tests für Push-Mitteilungen und Barcode-Scanner */}
-      <ContentCard title="Live-Test (Hardware & Push)">
+      <ContentCard title={t('settings.developer.syncDebug.liveTest')}>
         <Txt variant="caption" tone="secondary">
-          Test-Aktionen für lokale Mitteilungen und die Kamera-Barcode-Erkennung.
+          {t('settings.developer.syncDebug.liveTestDescription')}
         </Txt>
 
         <View style={styles.actionStack}>
-          <Button title="🔔 Test-Benachrichtigung senden" onPress={handleTestNotification} />
           <Button
-            title="📷 Barcode-Scanner testen"
+            title={t('settings.developer.syncDebug.sendTestNotification')}
+            onPress={handleTestNotification}
+          />
+          <Button
+            title={t('settings.developer.syncDebug.testBarcodeScanner')}
             variant="secondary"
             onPress={() => setShowScannerTest(true)}
           />
@@ -437,20 +478,21 @@ export function SyncDebugScreen() {
       </ContentCard>
 
       {/* Aktiver Haushalt in der lokalen SQLite-DB */}
-      <ContentCard title="Aktueller Haushalt in DB">
-        <DebugRow label="Haushalts-Name:">
-          {currentHousehold?.name ?? 'Kein Haushalt geladen'}
+      <ContentCard title={t('settings.developer.syncDebug.currentHouseholdDb')}>
+        <DebugRow label={t('settings.developer.syncDebug.householdName')}>
+          {currentHousehold?.name ?? t('settings.developer.syncDebug.noHouseholdLoaded')}
         </DebugRow>
-        <DebugRow label="Haushalts-ID:" tone="secondary">
+        <DebugRow label={t('settings.developer.syncDebug.householdId')} tone="secondary">
           {currentHousehold?.id ?? '—'}
         </DebugRow>
       </ContentCard>
 
       {/* Lokale Outbox-Warteschlange mit Mutations-Payloads und Fehlern */}
-      <ContentCard title={`Lokale Outbox (${outboxRows.length} Einträge)`}>
+      <ContentCard
+        title={t('settings.developer.syncDebug.localOutbox', { count: outboxRows.length })}>
         {outboxRows.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Outbox ist leer. Alle lokalen Änderungen sind synchronisiert!
+            {t('settings.developer.syncDebug.outboxEmpty')}
           </Txt>
         ) : (
           outboxRows.map((row) => (
@@ -459,16 +501,19 @@ export function SyncDebugScreen() {
                 #{row.id} {row.op.toUpperCase()} {row.entity}
               </Txt>
               <Txt variant="caption" tone="secondary">
-                ID: {row.entity_id} | Versuche: {row.attempts}
+                {t('settings.developer.syncDebug.entryAttempts', {
+                  id: row.entity_id,
+                  count: row.attempts,
+                })}
               </Txt>
               {row.last_error && (
                 <Press
                   onPress={() => void handleCopyOutbox(row)}
                   accessibilityRole="button"
-                  accessibilityLabel="Fehler kopieren"
+                  accessibilityLabel={t('settings.developer.syncDebug.copyError')}
                   style={styles.debugAction}>
                   <Txt variant="caption" tone="danger">
-                    Fehler: {row.last_error}
+                    {t('settings.developer.syncDebug.errorValue', { error: row.last_error })}
                   </Txt>
                 </Press>
               )}
@@ -476,23 +521,27 @@ export function SyncDebugScreen() {
               <Press
                 onPress={() => void handleCopyOutbox(row)}
                 accessibilityRole="button"
-                accessibilityLabel="Payload kopieren"
+                accessibilityLabel={t('settings.developer.syncDebug.copyPayload')}
                 style={styles.debugAction}>
                 <Txt variant="caption" style={styles.payload}>
-                  Payload: {row.payload}
+                  {t('settings.developer.syncDebug.payloadValue', { payload: row.payload })}
                 </Txt>
               </Press>
               <Row style={styles.copyActions}>
                 <View style={styles.flex}>
                   <Button
-                    title={copiedRowId === row.id ? '✓ Kopiert' : '📋 Kopieren'}
+                    title={
+                      copiedRowId === row.id
+                        ? t('settings.developer.syncDebug.copied')
+                        : t('settings.developer.syncDebug.copy')
+                    }
                     variant="secondary"
                     onPress={() => handleCopyOutbox(row)}
                   />
                 </View>
                 <View style={styles.flex}>
                   <Button
-                    title="Eintrag löschen"
+                    title={t('settings.developer.syncDebug.deleteEntry')}
                     variant="secondary"
                     onPress={() => handleDeleteOutboxEntry(row)}
                   />
@@ -504,23 +553,30 @@ export function SyncDebugScreen() {
 
         {outboxRows.length > 0 && (
           <View style={styles.actionStack}>
-            <Button title="Outbox leeren (Notfall)" variant="danger" onPress={handleClearOutbox} />
+            <Button
+              title={t('settings.developer.syncDebug.clearOutboxEmergency')}
+              variant="danger"
+              onPress={handleClearOutbox}
+            />
           </View>
         )}
       </ContentCard>
 
-      <ContentCard title={`Outbox-Historie (${outboxHistoryRows.length} Einträge)`}>
+      <ContentCard
+        title={t('settings.developer.syncDebug.outboxHistory', {
+          count: outboxHistoryRows.length,
+        })}>
         {outboxHistoryRows.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Noch keine lokale Outbox-Aktion aufgezeichnet.
+            {t('settings.developer.syncDebug.noOutboxHistory')}
           </Txt>
         ) : (
           outboxHistoryRows.map((row) => {
             const statusLabel = {
-              queued: 'offen',
-              failed: 'fehlgeschlagen',
-              pushed: 'synchronisiert',
-              discarded: 'verworfen',
+              queued: t('settings.developer.syncDebug.statusQueued'),
+              failed: t('settings.developer.syncDebug.statusFailed'),
+              pushed: t('settings.developer.syncDebug.statusPushed'),
+              discarded: t('settings.developer.syncDebug.statusDiscarded'),
             }[row.status];
             const statusTone: TxtTone =
               row.status === 'pushed'
@@ -542,18 +598,18 @@ export function SyncDebugScreen() {
                   </Txt>
                 </Row>
                 <Txt variant="caption" tone="secondary">
-                  {new Date(row.created_at).toLocaleString('de-DE')} ·{' '}
+                  {new Date(row.created_at).toLocaleString(i18n.language)} ·{' '}
                   {historyName(row, entityNames)}
                 </Txt>
                 <Txt variant="caption" tone="secondary">
-                  Versuche: {row.attempts}
+                  {t('settings.developer.syncDebug.attempts', { count: row.attempts })}
                   {row.completed_at
-                    ? ` · Abschluss: ${new Date(row.completed_at).toLocaleString('de-DE')}`
+                    ? ` · ${t('settings.developer.syncDebug.completed')}: ${new Date(row.completed_at).toLocaleString(i18n.language)}`
                     : ''}
                 </Txt>
                 {row.last_error ? (
                   <Txt variant="caption" tone="danger">
-                    Fehler: {row.last_error}
+                    {t('settings.developer.syncDebug.errorValue', { error: row.last_error })}
                   </Txt>
                 ) : null}
               </DebugItem>
@@ -563,10 +619,11 @@ export function SyncDebugScreen() {
       </ContentCard>
 
       {/* Lokale Lagerorte aus SQLite */}
-      <ContentCard title={`Lokale Lagerorte (${locationRows.length} Orte)`}>
+      <ContentCard
+        title={t('settings.developer.syncDebug.localLocations', { count: locationRows.length })}>
         {locationRows.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Keine Lagerorte lokal in SQLite gefunden.
+            {t('settings.developer.syncDebug.noLocalLocations')}
           </Txt>
         ) : (
           locationRows.map((loc) => (
@@ -575,7 +632,7 @@ export function SyncDebugScreen() {
                 {loc.name}
               </Txt>
               <Txt variant="caption" tone="secondary">
-                Typ: {loc.kind} | ID: {loc.id}
+                {t('settings.developer.syncDebug.locationDetails', { kind: loc.kind, id: loc.id })}
               </Txt>
             </DebugItem>
           ))
@@ -583,10 +640,10 @@ export function SyncDebugScreen() {
       </ContentCard>
 
       {/* Lokale Lebensmittel aus SQLite */}
-      <ContentCard title={`Lokale Lebensmittel (${itemRows.length} Artikel)`}>
+      <ContentCard title={t('settings.developer.syncDebug.localItems', { count: itemRows.length })}>
         {itemRows.length === 0 ? (
           <Txt variant="caption" tone="secondary">
-            Keine Artikel lokal in SQLite gefunden.
+            {t('settings.developer.syncDebug.noLocalItems')}
           </Txt>
         ) : (
           itemRows.map((item) => (
@@ -595,7 +652,10 @@ export function SyncDebugScreen() {
                 {item.name} ({item.quantity} {item.unit})
               </Txt>
               <Txt variant="caption" tone="secondary">
-                Lagerort-ID: {item.location_id ?? 'Keiner'} | Artikel-ID: {item.id}
+                {t('settings.developer.syncDebug.itemDetails', {
+                  locationId: item.location_id ?? t('settings.developer.syncDebug.none'),
+                  itemId: item.id,
+                })}
               </Txt>
             </DebugItem>
           ))

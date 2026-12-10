@@ -362,6 +362,25 @@ export async function loadLatestHouseholdTimezoneRevision(
   return row?.timezone_revision ?? 1;
 }
 
+export async function loadHouseholdTimezoneVersionAt(
+  txn: SqlDatabase,
+  householdId: string,
+  occurredAt: string,
+): Promise<{ timezoneName: string; timezoneRevision: number } | null> {
+  const row = await txn.getFirstAsync<{
+    timezone_name: string;
+    timezone_revision: number;
+  }>(
+    `select timezone_name, timezone_revision from gamification_household_timezone_versions
+      where household_id = ? and effective_at <= ?
+      order by effective_at desc, timezone_revision desc
+      limit 1`,
+    [householdId, occurredAt],
+  );
+  if (row === null) return null;
+  return { timezoneName: row.timezone_name, timezoneRevision: row.timezone_revision };
+}
+
 /** Liest die aktuell bekannte Timezone-Revision des Accounts aus dem lokalen Spiegel. */
 export async function loadLatestAccountTimezoneRevision(
   txn: SqlDatabase,

@@ -46,14 +46,14 @@ describe('legal-urls', () => {
     const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined);
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 
-    await openExternalUrl('https://scrappy.tozzi-test.de/datenschutz');
+    await openExternalUrl('https://scrappy.tozzi-test.de/datenschutz', 'Could not open link');
     expect(openSpy).toHaveBeenCalledWith('https://scrappy.tozzi-test.de/datenschutz');
     expect(alertSpy).not.toHaveBeenCalled();
 
     openSpy.mockRejectedValueOnce(new Error('cannot open'));
-    await openExternalUrl('https://scrappy.tozzi-test.de/agb');
+    await openExternalUrl('https://scrappy.tozzi-test.de/agb', 'Could not open link');
     expect(alertSpy).toHaveBeenCalledWith(
-      'Link konnte nicht geöffnet werden',
+      'Could not open link',
       'https://scrappy.tozzi-test.de/agb',
     );
   });

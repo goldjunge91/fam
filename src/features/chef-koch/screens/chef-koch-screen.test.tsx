@@ -1,5 +1,6 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { Alert } from 'react-native';
 
 import { ChefKochScreen } from './chef-koch-screen';
 
@@ -65,7 +66,18 @@ jest.mock('expo-router', () => ({
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number }) => {
+    i18n: { language: 'de-DE' },
+    t: (
+      key: string,
+      options?: {
+        count?: number;
+        items?: string;
+        name?: string;
+        quantity?: number;
+        unit?: string;
+        date?: string;
+      },
+    ) => {
       const values: Record<string, string> = {
         'dashboard.chefKoch.title': 'Aus Vorrat kochen',
         'dashboard.chefKoch.entry': 'Aus Vorrat kochen',
@@ -75,7 +87,19 @@ jest.mock('react-i18next', () => ({
         'dashboard.chefKoch.empty': 'Keine passenden Lebensmittel im Vorrat.',
         'dashboard.chefKoch.noHousehold': 'Wähle zuerst einen Haushalt aus.',
         'dashboard.chefKoch.noAi': 'Für Chef-Koch ist ein aktives Fam KI-Abo erforderlich.',
+        'dashboard.chefKoch.expiredWarning.title': 'MHD überschritten',
+        'dashboard.chefKoch.expiredWarning.cancel': 'Zurück',
+        'dashboard.chefKoch.expiredWarning.continue': 'Trotzdem fortfahren',
+        'dashboard.chefKoch.expiredWarning.acknowledgement':
+          'Ich möchte trotz des Hinweises damit kochen.',
+        'dashboard.chefKoch.handover.question': 'Was kann ich aus diesen Vorräten kochen?',
       };
+      if (key === 'dashboard.chefKoch.expiredWarning.message') {
+        return `Das MHD dieser Artikel ist überschritten: ${options?.items}. Ein überschrittenes MHD bedeutet nicht automatisch, dass Lebensmittel verdorben sind. Prüfe Aussehen, Geruch und Konsistenz. Du kannst trotzdem fortfahren.`;
+      }
+      if (key === 'dashboard.chefKoch.handover.items') {
+        return options?.items ?? '';
+      }
       if (key === 'dashboard.chefKoch.selected') return `${String(options?.count ?? 0)} ausgewählt`;
       return values[key] ?? key;
     },
@@ -184,8 +208,39 @@ describe('ChefKochScreen', () => {
 
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/assistant',
-      params: { initialMessage: 'Was kann ich aus Tomate kochen?', newThread: '1' },
+      params: {
+        initialMessage: 'Was kann ich aus diesen Vorräten kochen?\nTomate',
+        newThread: '1',
+        focusedInventoryLotIds: 'lot-tomato',
+      },
     });
+  });
+
+  it('warnt lokalisiert bei überschrittenem MHD und übergibt nach Bestätigung', async () => {
+    mockInventory = mockInventory.map((item) => ({ ...item, expiry_date: '2000-01-01' }));
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const user = userEvent.setup();
+    await render(<ChefKochScreen />);
+
+    await user.press(screen.getByRole('checkbox', { name: /Tomate/ }));
+    await user.press(screen.getByRole('button', { name: 'An Chef-Koch übergeben' }));
+
+    const [title, message, buttons] = alertSpy.mock.calls.at(-1) ?? [];
+    expect(title).toBe('MHD überschritten');
+    expect(message).toContain('Das MHD dieser Artikel ist überschritten: Tomate (2000-01-01).');
+    expect(mockRouterPush).not.toHaveBeenCalled();
+
+    const continueButton = buttons?.find((button) => button.text === 'Trotzdem fortfahren');
+    await act(async () => continueButton?.onPress?.());
+
+    expect(mockRouterPush).toHaveBeenCalledWith({
+      pathname: '/assistant',
+      params: expect.objectContaining({
+        focusedInventoryLotIds: 'lot-tomato',
+        initialMessage: expect.stringContaining('Ich möchte trotz des Hinweises damit kochen.'),
+      }),
+    });
+    alertSpy.mockRestore();
   });
 
   it('hält die Übergabe ohne Auswahl deaktiviert', async () => {

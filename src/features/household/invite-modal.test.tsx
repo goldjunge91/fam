@@ -82,7 +82,7 @@ describe('InviteModal & QR Code Component', () => {
       />,
     );
 
-    expect(screen.getByText('Mitglied einladen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mitglied einladen' })).toBeOnTheScreen();
     expect(screen.getAllByText('AB12CD').length).toBeGreaterThan(0);
   });
 
@@ -119,7 +119,7 @@ describe('InviteModal & QR Code Component', () => {
     const qrIconBtn = screen.getByLabelText('QR-Code anzeigen');
     await fireEvent.press(qrIconBtn);
 
-    expect(screen.getByText('Einladungs-Code & QR-Code')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Einladungs-Code & QR-Code' })).toBeOnTheScreen();
     expect(screen.getByText('Code kopieren')).toBeTruthy();
     expect(screen.getByText('Link kopieren')).toBeTruthy();
   });

@@ -7,6 +7,7 @@ import { InventoryScreen } from '@/features/inventory/inventory-screen';
 import type { LocalInventoryItem } from '@/features/inventory/use-inventory-items';
 import type { LocalInventoryTransaction } from '@/features/inventory/use-inventory-transactions';
 import type { StorageLocation } from '@/features/inventory/use-storage-locations';
+import { i18n } from '@/i18n';
 import type { SyncStatusView } from '@/lib/sync/sync-status';
 
 const mockUpdateQtyMutate = jest.fn();
@@ -248,6 +249,7 @@ afterEach(async () => {
   if (originalPlatformOSDescriptor) {
     Object.defineProperty(Platform, 'OS', originalPlatformOSDescriptor);
   }
+  await i18n.changeLanguage('de');
 });
 
 beforeEach(() => {
@@ -288,6 +290,19 @@ beforeEach(() => {
   mockUndoMutate.mockClear();
   mockRedoMutate.mockClear();
   mockTransactionsRefetch.mockClear();
+});
+
+it('renders inventory controls in English', async () => {
+  await i18n.changeLanguage('en');
+  await renderScreen();
+
+  expect(screen.getByRole('header', { name: 'Pantry' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Search items' })).toBeOnTheScreen();
+  expect(screen.queryByText('By shelf life')).not.toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: 'Change sorting, currently by shelf life' }),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Milch, 2 L' })).toBeOnTheScreen();
 });
 
 it('öffnet beim kurzen Tap die MHD-Auswahl und ändert danach die Losmenge', async () => {
@@ -333,7 +348,7 @@ it('öffnet den Option-C-Flow und protokolliert die gewählte Menge', async () =
   await openLotActions(user);
   await user.press(screen.getByRole('button', { name: 'Öffnen' }));
 
-  expect(screen.getByText('Milch öffnen')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Milch öffnen' })).toBeOnTheScreen();
   expect(screen.getByText('Geöffnete Menge')).toBeOnTheScreen();
   expect(screen.getByText('Versiegelt bleibt')).toBeOnTheScreen();
   expect(screen.getByText('Neu: geöffnet')).toBeOnTheScreen();
@@ -343,12 +358,12 @@ it('öffnet den Option-C-Flow und protokolliert die gewählte Menge', async () =
     expect.objectContaining({ item: expect.objectContaining({ id: 'item-1' }), quantity: 1 }),
     expect.any(Object),
   );
-  expect(screen.getByText('Milch öffnen')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Milch öffnen' })).toBeOnTheScreen();
 
   const onSuccess = mockOpenMutate.mock.calls[0]?.[1]?.onSuccess;
   expect(onSuccess).toEqual(expect.any(Function));
   await act(() => onSuccess?.());
-  expect(screen.queryByText('Milch öffnen')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Milch öffnen' })).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Milch Verlauf öffnen' })).toBeOnTheScreen();
 });
 
@@ -499,9 +514,9 @@ it('öffnet das iOS-Bearbeitungssheet erst nach dem Losaktionen-Sheet und kann e
   expect(actionSheetModal).toBeDefined();
   await user.press(screen.getByRole('button', { name: 'Bearbeiten' }));
 
-  expect(screen.queryByText('Artikel bearbeiten')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Artikel bearbeiten' })).not.toBeOnTheScreen();
   await act(() => actionSheetModal?.props.onDismiss());
-  expect(screen.getByText('Artikel bearbeiten')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Artikel bearbeiten' })).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Artikel bearbeiten schließen' }));
 
   expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeOnTheScreen();
@@ -519,7 +534,7 @@ it('öffnet unter Android die Losaktionen und direkt danach die Artikelbearbeitu
   expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Bearbeiten' }));
 
-  expect(screen.getByText('Artikel bearbeiten')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Artikel bearbeiten' })).toBeOnTheScreen();
 });
 
 it('zeigt den leeren Vorratszustand wenn kein Haushalt ausgewählt ist und schreibt nichts', async () => {
@@ -672,9 +687,9 @@ it('bearbeitet einen Vorratsartikel im eigenen Bottom Sheet', async () => {
   expect(actionSheetModal).toBeDefined();
   await user.press(screen.getByRole('button', { name: 'Bearbeiten' }));
 
-  expect(screen.queryByText('Artikel bearbeiten')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Artikel bearbeiten' })).not.toBeOnTheScreen();
   await act(() => actionSheetModal?.props.onDismiss());
-  expect(screen.getByText('Artikel bearbeiten')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Artikel bearbeiten' })).toBeOnTheScreen();
   await fireEvent.changeText(screen.getByLabelText('Artikelname'), 'Haferdrink');
   await user.press(screen.getByRole('button', { name: 'Menge erhöhen' }));
   await user.press(screen.getByRole('button', { name: 'Änderungen speichern' }));
@@ -961,10 +976,7 @@ describe('Sortier-Toggle MHD/Name (#71)', () => {
   it('schaltet den Sortiermodus per Toggle auf alphabetisch um', async () => {
     const user = userEvent.setup();
     await renderScreen();
-    expect(screen.getByText('Nach Haltbarkeit').parent).toHaveStyle({
-      flexDirection: 'row',
-      alignItems: 'center',
-    });
+    expect(screen.queryByText('Nach Haltbarkeit')).not.toBeOnTheScreen();
     expect(screen.getByText('Sortieren')).toHaveStyle({
       fontSize: font.sizes.base,
       lineHeight: font.lineHeights.body,

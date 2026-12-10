@@ -72,6 +72,10 @@ reports/
 # Codex SDD citation cache; origin validators are local runtime state.
 .codex/sdd-cache/
 
+# Local test and Node runtime caches
+/jest_dx/
+/node-compile-cache/
+
 # Python (scripts/dump_data)
 __pycache__/
 *.pyc

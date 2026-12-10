@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { i18n } from '@/i18n';
 import { debugError, debugLog } from '../observability/debug-log';
 
 const NOTIF_SETTINGS_KEY = 'fam_notification_settings_v1';
@@ -289,15 +290,14 @@ export async function sendTestNotification(): Promise<TestNotificationResult> {
   if (Platform.OS === 'web') {
     return {
       success: false,
-      message: 'Benachrichtigungen werden im Web-Browser nicht unterstützt.',
+      message: i18n.t('settings.developer.notificationTest.webUnsupported'),
     };
   }
 
   if (!NotificationsModule) {
     return {
       success: false,
-      message:
-        'Das `expo-notifications` Modul steht in diesem Build nicht zur Verfügung. Bitte erstelle einen Native Dev Build (`bun run ios` / `bun run android`).',
+      message: i18n.t('settings.developer.notificationTest.nativeModuleUnavailable'),
     };
   }
 
@@ -306,24 +306,29 @@ export async function sendTestNotification(): Promise<TestNotificationResult> {
     if (!hasPermission) {
       return {
         success: false,
-        message:
-          'Kamera/Push-Berechtigung wurde verweigert oder ist in den Systemeinstellungen deaktiviert.',
+        message: i18n.t('settings.developer.notificationTest.permissionDenied'),
       };
     }
 
     await NotificationsModule.scheduleNotificationAsync({
       content: {
-        title: '🔔 Test-Benachrichtigung (Fam App)',
-        body: 'Super! Die lokalen Push-Benachrichtigungen funktionieren einwandfrei.',
+        title: i18n.t('settings.developer.notificationTest.title'),
+        body: i18n.t('settings.developer.notificationTest.body'),
         sound: true,
       },
       trigger: null, // Sofortige Auslösung
     });
-    return { success: true, message: 'Test-Benachrichtigung wurde erfolgreich gesendet!' };
+    return {
+      success: true,
+      message: i18n.t('settings.developer.notificationTest.sent'),
+    };
   } catch (err) {
     return {
       success: false,
-      message: err instanceof Error ? err.message : 'Fehler beim Senden der Benachrichtigung.',
+      message:
+        err instanceof Error
+          ? err.message
+          : i18n.t('settings.developer.notificationTest.sendFailed'),
     };
   }
 }

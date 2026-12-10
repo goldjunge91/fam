@@ -82,7 +82,7 @@ describe('CompleteRunSheet Android', () => {
     );
 
     expect(screen.getByText('Hafermilch')).toBeTruthy();
-    expect(screen.getByText('In Vorrat übernehmen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'In Vorrat übernehmen' })).toBeOnTheScreen();
     expect(screen.getByText('MHD wählen')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Kühl' }));

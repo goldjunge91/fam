@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { space } from '@/components/theme';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Txt } from '@/constants/ui';
 
 /**
@@ -38,11 +39,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   stripNumber: {
     fontVariant: ['tabular-nums'],
-  },
-  section: {
-    marginTop: space.lg,
-    marginBottom: space.xs,
-    paddingHorizontal: space.sm,
   },
   row: {
     flexDirection: 'row',
@@ -125,13 +121,7 @@ export function HubStrip({ items }: { items: readonly { n: string | number; c: s
 }
 
 export function HubSectionTitle({ title }: { title: string }) {
-  return (
-    <View style={styles.section}>
-      <Txt variant="body" tone="secondary" weight="700">
-        {title.toUpperCase()}
-      </Txt>
-    </View>
-  );
+  return <AccessibleHeading label={title} />;
 }
 
 export type HubPillTone = 'ok' | 'warn' | 'off';

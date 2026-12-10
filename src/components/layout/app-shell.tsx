@@ -60,7 +60,7 @@ export default function AppShell() {
     <View style={styles.root}>
       <SyncBannerVisibilityProvider enabled={syncEnabled}>
         <SyncStatusBanner />
-        <View style={styles.navigator}>
+        <View testID="app-shell-navigator" style={styles.navigator}>
           <Stack screenOptions={{ headerShown: false }} />
         </View>
         <NavigationDrawer />

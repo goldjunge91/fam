@@ -1,5 +1,6 @@
 {
   "title": "Overview",
+  "back": "Back",
   "customizeCards": "Customize cards",
   "exitEditMode": "Exit editing mode",
   "edit": {
@@ -111,6 +112,17 @@
       "inDays": "in {{days}} days",
       "expired_one": "expired since yesterday",
       "expired_other": "expired for {{count}} days"
+    },
+    "expiredWarning": {
+      "title": "Best-before date passed",
+      "message": "The best-before date has passed for: {{items}}. A passed best-before date does not automatically mean food is spoiled. Check its appearance, smell, and texture. You can still continue.",
+      "cancel": "Go back",
+      "continue": "Continue anyway",
+      "acknowledgement": "I still want to cook with these items despite the warning."
+    },
+    "handover": {
+      "question": "What can I cook with these pantry items?",
+      "items": "{{items}}"
     }
   },
   "gallery": {

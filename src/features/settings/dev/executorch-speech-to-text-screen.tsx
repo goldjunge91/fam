@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import {
   models,
@@ -26,6 +27,7 @@ import { useExecuTorchAudioRecorder } from './use-executorch-audio-recorder';
 const MODEL = models.speechToText.WHISPER.TINY.DEFAULT;
 
 export function ExecuTorchSpeechToTextScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const speechLocale = getDeviceSpeechLocale();
   const [modelRequested, setModelRequested] = useState(false);
@@ -95,12 +97,12 @@ export function ExecuTorchSpeechToTextScreen() {
   };
 
   const modelStatus = !modelRequested
-    ? 'Nicht geladen'
+    ? t('settings.developer.execuTorch.notLoaded')
     : stt.error
-      ? `Fehler: ${stt.error.message}`
+      ? t('settings.developer.execuTorch.error', { error: stt.error.message })
       : stt.isReady
-        ? 'Bereit'
-        : `Lade Modell: ${stt.downloadProgress.toFixed(0)} %`;
+        ? t('settings.developer.execuTorch.ready')
+        : t('settings.developer.execuTorch.loading', { progress: stt.downloadProgress.toFixed(0) });
 
   if (!hasAccess) {
     return <Redirect href="/settings" />;
@@ -108,33 +110,44 @@ export function ExecuTorchSpeechToTextScreen() {
 
   return (
     <Screen
-      title="ExecuTorch Speech-to-Text"
-      subtitle={`Whisper Tiny · lokal auf dem Gerät · ${speechLocale}`}
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.execuTorch.title')}
+      subtitle={t('settings.developer.execuTorch.subtitle', { locale: speechLocale })}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Modell">
+      <ContentCard title={t('settings.developer.execuTorch.model')}>
         <View style={{ gap: space.md }}>
           <Txt variant="body">{modelStatus}</Txt>
           {!modelRequested ? (
-            <Button title="Whisper-Modell laden" onPress={() => setModelRequested(true)} full />
+            <Button
+              title={t('settings.developer.execuTorch.loadModel')}
+              onPress={() => setModelRequested(true)}
+              full
+            />
           ) : null}
         </View>
       </ContentCard>
 
-      <ContentCard title="Transkript">
+      <ContentCard title={t('settings.developer.execuTorch.transcript')}>
         <Txt variant="body">
-          {combineSpeechTranscript(committedText, nonCommittedText) || 'Noch keine Sprache erkannt'}
+          {combineSpeechTranscript(committedText, nonCommittedText) ||
+            t('settings.developer.execuTorch.noSpeech')}
         </Txt>
       </ContentCard>
 
-      <ContentCard title="Mikrofon">
+      <ContentCard title={t('settings.developer.execuTorch.microphone')}>
         <View style={{ gap: space.md }}>
           {error ? <Txt variant="body">{error}</Txt> : null}
           <Txt variant="body">
-            Whisper verwendet den Gerätesprachcode „{speechLocaleToLanguageCode(speechLocale)}“.
+            {t('settings.developer.execuTorch.languageCode', {
+              language: speechLocaleToLanguageCode(speechLocale),
+            })}
           </Txt>
           <Button
-            title={recorder.isRecording ? 'Aufnahme stoppen' : 'Aufnahme starten'}
+            title={t(
+              recorder.isRecording
+                ? 'settings.developer.execuTorch.stopRecording'
+                : 'settings.developer.execuTorch.startRecording',
+            )}
             disabled={!stt.isReady}
             onPress={() => void (recorder.isRecording ? stopStreaming() : startStreaming())}
             full

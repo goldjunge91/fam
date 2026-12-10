@@ -1,4 +1,5 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
 import type { PatternCategory } from './showcase-patterns';
 import { PatternsShowcase } from './showcase-patterns';
 
@@ -21,3 +22,20 @@ it.each([
     }
   },
 );
+
+it('localizes screen and accessibility patterns', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<PatternsShowcase category="screens" />);
+
+    expect(screen.getByText('Screens and navigation')).toBeOnTheScreen();
+    expect(screen.getByText('Shared household')).toBeOnTheScreen();
+    expect(screen.getByText('Edit product')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});

@@ -1,6 +1,6 @@
 import { PostgrestError } from '@supabase/postgrest-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -241,7 +241,9 @@ describe('EditProfileScreen', () => {
       width: 80,
       height: 80,
     });
-    expect(screen.getByLabelText('Profilbild bearbeiten')).toHaveStyle({
+    expect(
+      within(screen.getByTestId('profile-avatar')).getByLabelText(i18n.t('common.profile.image')),
+    ).toHaveStyle({
       width: '100%',
       height: '100%',
     });

@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { type ComponentProps, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { font } from '@/components/theme/index';
 import type { CatalogProduct } from '@/features/product-search/types';
 import { RECIPE_FORM_DEFAULTS, type RecipeFormValues } from '@/lib/db/zod/recipe-form-schema.zod';
 import { RecipeWizardStepBasics } from './recipe-wizard-step-basics';
@@ -180,6 +181,19 @@ function renderBasics(overrides: Partial<BasicsProps> = {}) {
 }
 
 describe('RecipeWizardStepBasics', () => {
+  it('uses the large text role for recipe detail fields', async () => {
+    await renderBasics();
+
+    const largeInputStyle = {
+      fontSize: font.sizes.md,
+      lineHeight: font.lineHeights.subheading,
+    };
+
+    for (const label of ['Titel', 'Beschreibung', 'Kochzeit in Minuten', 'Hashtags']) {
+      expect(screen.getByLabelText(label)).toHaveStyle(largeInputStyle);
+    }
+  });
+
   it('edits details, toggles tags, bounds servings, and calls its actions', async () => {
     const user = userEvent.setup();
     const onPickCover = jest.fn();
@@ -200,7 +214,7 @@ describe('RecipeWizardStepBasics', () => {
     expect(screen.getByText('1', { exact: true })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Eine Portion mehr' }));
     await user.press(screen.getByText('Abbrechen'));
-    await user.press(screen.getByRole('button', { name: 'Weiter zu den Zutaten' }));
+    await user.press(screen.getByRole('button', { name: 'Weiter' }));
 
     expect(onPickCover).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -242,19 +256,26 @@ describe('RecipeWizardStepBasics', () => {
 
     expect(screen.getAllByText(/Automatische Umrechnung/)).toHaveLength(2);
     const groupName = screen.getAllByLabelText('Gruppenname')[0];
+    const largeInputStyle = {
+      fontSize: font.sizes.md,
+      lineHeight: font.lineHeights.subheading,
+    };
+    expect(groupName).toHaveStyle(largeInputStyle);
     await user.clear(groupName);
     await user.type(groupName, 'Teig');
     const productQuery = screen.getAllByLabelText('Zutat')[0];
     await user.clear(productQuery);
     await user.type(productQuery, 'Basilikum');
-    await user.type(screen.getAllByLabelText('Menge')[0], '25');
+    const quantity = screen.getAllByLabelText('Menge')[0];
+    expect(quantity).toHaveStyle(largeInputStyle);
+    await user.type(quantity, '25');
     await user.press(screen.getAllByRole('button', { name: 'Einheit ändern' })[0]);
     await user.press(screen.getAllByRole('button', { name: 'Produkt auswählen' })[0]);
     await user.press(screen.getAllByText('+ Zutat hinzufügen')[0]);
-    await user.press(screen.getAllByRole('button', { name: 'Delete ingredient' })[0]);
+    await user.press(screen.getAllByRole('button', { name: 'Zutat löschen' })[0]);
     await user.press(screen.getAllByRole('button', { name: 'Zutaten-Gruppe entfernen' })[0]);
-    await user.press(screen.getByRole('button', { name: 'Add Componente' }));
-    await user.press(screen.getByText('Weiter zu den Schritten'));
+    await user.press(screen.getByRole('button', { name: 'Gruppe hinzufügen' }));
+    await user.press(screen.getByText('Weiter'));
 
     expect(onUpdateComponentTitle).toHaveBeenCalledWith('group-1', 'Teig');
     expect(onUpdateIngredientQuery).toHaveBeenCalledWith('group-1', 'ingredient-1', 'Basilikum');

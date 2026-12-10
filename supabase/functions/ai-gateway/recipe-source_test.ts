@@ -178,6 +178,10 @@ Deno.test('extracts structured recipes from JSON-LD graphs and instruction varia
         ],
         notes: 'Eine schnelle Suppe.',
         warnings: [],
+        difficulty: null,
+        dishTypes: [],
+        dietaryTags: [],
+        hashtags: [],
       });
       assertEquals(result.videoUrl, null);
     },

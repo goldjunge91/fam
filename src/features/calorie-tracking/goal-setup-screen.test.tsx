@@ -76,7 +76,7 @@ describe('GoalSetupScreen', () => {
   it('zeigt einen Hinweis statt Formular, wenn Profildaten fehlen', async () => {
     mockProfile = { sex: null, birth_date: null, height_cm: null, activity_level: null };
     await renderScreen();
-    expect(screen.getByText('Profil vervollständigen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Profil vervollständigen' })).toBeOnTheScreen();
     expect(screen.queryByText('Ziel speichern')).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe('GoalSetupScreen', () => {
     };
     await renderScreen();
 
-    expect(screen.getByText('1900 kcal / Tag')).toBeTruthy();
+    expect(screen.getByText('1.900 kcal / Tag')).toBeTruthy();
     expect(screen.getByText('Ziel anpassen')).toBeTruthy();
     expect(screen.queryByText('Ziel speichern')).toBeNull();
 

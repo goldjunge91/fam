@@ -87,7 +87,7 @@ describe('NotificationSettingsCard', () => {
   it('sollte Titel und Zeitplan-Optionen direkt rendern, ohne Berechtigungs-Schalter', async () => {
     await render(<NotificationSettingsCard />);
 
-    expect(screen.getByText('Benachrichtigungen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Benachrichtigungen' })).toBeTruthy();
     expect(screen.getByText('Erinnern ab (Tage im Voraus):')).toBeTruthy();
     expect(screen.getByText('Uhrzeit der Erinnerung:')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();

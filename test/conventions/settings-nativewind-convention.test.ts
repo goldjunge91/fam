@@ -36,8 +36,10 @@ describe('design-system showcase categories', () => {
       'utf8',
     );
 
-    expect(source).toContain("{ value: 'reanimated', label: 'Reanimated' }");
-    expect(source).toContain("{ value: 'modal-comparison', label: 'Modale' }");
+    expect(source).toContain("reanimated: 'settings.developer.designSystem.categoryReanimated'");
+    expect(source).toContain(
+      "'modal-comparison': 'settings.developer.designSystem.categoryModals'",
+    );
     expect(source).toContain('<ReanimatedShowcase />');
     expect(source).toContain('<ModalsShowcase />');
   });

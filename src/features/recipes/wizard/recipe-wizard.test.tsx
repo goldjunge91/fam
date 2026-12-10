@@ -139,7 +139,7 @@ describe('Recipe Wizard Steps', () => {
       expect(screen.getByDisplayValue('Linsensuppe')).toBeTruthy();
       expect(screen.getByDisplayValue('30')).toBeTruthy();
 
-      const nextBtn = screen.getByRole('button', { name: 'Weiter zu den Zutaten' });
+      const nextBtn = screen.getByRole('button', { name: 'Weiter' });
       await user.press(nextBtn);
 
       expect(onNext).toHaveBeenCalled();
@@ -209,7 +209,7 @@ describe('Recipe Wizard Steps', () => {
         />,
       );
 
-      expect(screen.getByText('Zubereitungsschritte')).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'Zubereitungsschritte' })).toBeTruthy();
       expect(screen.getByDisplayValue('Zwiebeln schneiden')).toBeTruthy();
 
       const nextBtn = screen.getByText('Weiter');
@@ -280,7 +280,7 @@ describe('Recipe Wizard Steps', () => {
         />,
       );
 
-      expect(screen.getByText('Linsensuppe')).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'Linsensuppe' })).toBeTruthy();
       expect(screen.getByText('Klassische Linsensuppe')).toBeTruthy();
 
       const saveBtn = screen.getByText('Speichern');

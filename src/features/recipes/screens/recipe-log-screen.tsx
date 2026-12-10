@@ -1,11 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { radius, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { FilterChipBar } from '@/components/ui/filter-chip-bar';
 import { Button, inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import type { MealType } from '@/features/calorie-tracking/api';
@@ -14,12 +23,18 @@ import { calculateAdjustedServingNutrition } from '../domain/nutrition';
 import { useUpdateComponentMutation } from '../hooks/use-recipe-components';
 import { useRecipeDetail } from '../hooks/use-recipes';
 
-const MEAL_OPTIONS: { value: MealType; label: string }[] = [
-  { value: 'breakfast', label: 'Frühstück' },
-  { value: 'lunch', label: 'Mittag' },
-  { value: 'dinner', label: 'Abend' },
-  { value: 'snack', label: 'Snacks' },
-];
+type RecipeLogMealLabelKey =
+  | 'recipes.log.mealBreakfast'
+  | 'recipes.log.mealLunch'
+  | 'recipes.log.mealDinner'
+  | 'recipes.log.mealSnack';
+
+const MEAL_OPTIONS = [
+  { value: 'breakfast', labelKey: 'recipes.log.mealBreakfast' },
+  { value: 'lunch', labelKey: 'recipes.log.mealLunch' },
+  { value: 'dinner', labelKey: 'recipes.log.mealDinner' },
+  { value: 'snack', labelKey: 'recipes.log.mealSnack' },
+] as const satisfies readonly { value: MealType; labelKey: RecipeLogMealLabelKey }[];
 
 const styles = StyleSheet.create((theme) => ({
   keyboard: {
@@ -37,9 +52,6 @@ const styles = StyleSheet.create((theme) => ({
     width: rs(82),
     height: rs(82),
     borderRadius: theme.radius.famLarge,
-  },
-  heroTitle: {
-    paddingTop: theme.space.xl,
   },
   heroSubtitle: {
     paddingTop: theme.space.md,
@@ -103,15 +115,17 @@ const styles = StyleSheet.create((theme) => ({
   componentRow: {
     minHeight: rs(40),
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.space.md,
   },
   componentName: {
     flex: 1,
+    minWidth: '40%',
   },
   gramsField: {
     width: rs(90),
-    height: rs(40),
+    minHeight: rs(40),
     borderWidth: theme.borderWidth.base,
     borderRadius: theme.radius.sm,
     flexDirection: 'row',
@@ -120,7 +134,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   gramsInput: {
     flex: 1,
-    height: '100%',
     paddingVertical: 0,
     textAlign: 'right',
   },
@@ -146,6 +159,8 @@ function round(value: number): number {
 
 export function RecipeLogScreen() {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const { t, i18n } = useTranslation();
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const isWeighMode = mode === 'weigh';
   const { data, isLoading } = useRecipeDetail(id);
@@ -157,6 +172,7 @@ export function RecipeLogScreen() {
     () => (data ? data.components.filter((component) => component.serving_grams !== null) : []),
     [data],
   );
+  const gramsFieldWidth = rs(90) * fontScale;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Initialwerte nur einmal übernehmen.
   useEffect(() => {
@@ -182,6 +198,8 @@ export function RecipeLogScreen() {
     [data, gramsMap],
   );
 
+  const formatNumber = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
+
   function updateGrams(componentId: string, raw: string) {
     const value = raw.trim() === '' ? 0 : Number(raw.replace(',', '.'));
     if (Number.isNaN(value) || value < 0) return;
@@ -204,8 +222,8 @@ export function RecipeLogScreen() {
         router.back();
       } catch (error) {
         Alert.alert(
-          'Gewichte konnten nicht gespeichert werden',
-          error instanceof Error ? error.message : 'Bitte versuche es erneut.',
+          t('recipes.log.saveErrorTitle'),
+          error instanceof Error ? error.message : t('recipes.detail.copyError'),
         );
       }
       return;
@@ -229,20 +247,19 @@ export function RecipeLogScreen() {
 
   return (
     <HubScreen
-      header={{ title: 'Fertig', leading: <BackButton label="Zurück" variant="header" /> }}>
+      header={{
+        title: t('recipes.log.title'),
+        leading: <BackButton label={t('recipes.log.back')} variant="header" />,
+      }}>
       <KeyboardAvoidingView
         style={styles.keyboard}
         behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined}>
         {/* Hintergrund-Header (Erfolgs-Icon & Glückwunsch-Text) */}
         <View style={styles.hero}>
           <View style={[styles.heroIcon, { backgroundColor: colors.backgroundSoft }]} />
-          <Txt variant="heading" style={styles.heroTitle}>
-            Guten Appetit!
-          </Txt>
+          <AccessibleHeading label={t('recipes.log.appetite')} />
           <Txt variant="caption" tone="secondary" style={styles.heroSubtitle} weight="500">
-            {isWeighMode
-              ? 'Verbessere die Mengen deines Haushaltsrezepts.'
-              : 'Trage deine tatsächliche Portion ins Tagebuch ein.'}
+            {isWeighMode ? t('recipes.log.weighHint') : t('recipes.log.diaryHint')}
           </Txt>
         </View>
 
@@ -251,19 +268,17 @@ export function RecipeLogScreen() {
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
-              <Txt variant="heading">
-                {isWeighMode ? 'Zubereitete Gewichte' : 'Ins Tagebuch eintragen'}
-              </Txt>
+              <AccessibleHeading
+                label={isWeighMode ? t('recipes.log.weighTitle') : t('recipes.log.diaryTitle')}
+              />
               <Txt variant="caption" tone="secondary" style={styles.sheetSubtitle} weight="500">
-                {isWeighMode
-                  ? 'Diese Werte verbessern die Berechnung in deinem Haushaltsrezept.'
-                  : 'Wie viel davon war auf deinem Teller?'}
+                {isWeighMode ? t('recipes.log.weighSubtitle') : t('recipes.log.diarySubtitle')}
               </Txt>
             </View>
             <Press
               onPress={() => router.back()}
               accessibilityRole="button"
-              accessibilityLabel="Schließen"
+              accessibilityLabel={t('recipes.detail.close')}
               style={styles.close}>
               <View style={[styles.closeFace, { backgroundColor: colors.backgroundSoft }]}>
                 <Txt variant="body" tone="secondary" weight="500">
@@ -276,7 +291,7 @@ export function RecipeLogScreen() {
           {isLoading || !data ? (
             /* Ladezustand */
             <Txt variant="body" tone="secondary" style={styles.loading}>
-              Rezept wird geladen…
+              {t('recipes.detail.loading')}
             </Txt>
           ) : (
             <ScrollView
@@ -286,8 +301,11 @@ export function RecipeLogScreen() {
               {/* Mahlzeitenfilter (Frühstück, Mittag, Abend, Snacks) im Tagebuch-Modus */}
               {!isWeighMode ? (
                 <FilterChipBar
-                  label="Mahlzeit"
-                  options={MEAL_OPTIONS}
+                  label={t('recipes.log.meal')}
+                  options={MEAL_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey),
+                  }))}
                   selected={mealType}
                   onSelect={setMealType}
                 />
@@ -296,21 +314,29 @@ export function RecipeLogScreen() {
               {/* Liste aller Rezept-Komponenten mit Gramm-Eingabefeldern */}
               <View style={styles.componentList}>
                 {topLevelComponents.map((component) => (
-                  <View key={component.id} style={styles.componentRow}>
-                    <Txt variant="caption" weight="700" style={styles.componentName}>
+                  <View
+                    key={component.id}
+                    testID={`recipe-log-component-row-${component.id}`}
+                    style={styles.componentRow}>
+                    <Txt variant="label" weight="700" style={styles.componentName}>
                       {component.name}
                     </Txt>
-                    <View style={[styles.gramsField, { borderColor: colors.border }]}>
+                    <View
+                      testID={`recipe-log-grams-field-${component.id}`}
+                      style={[
+                        styles.gramsField,
+                        { borderColor: colors.border, width: gramsFieldWidth, maxWidth: '100%' },
+                      ]}>
                       <TextInput
                         value={String(gramsById?.[component.id] ?? component.serving_grams ?? 0)}
                         onChangeText={(value) => updateGrams(component.id, value)}
                         keyboardType="decimal-pad"
-                        accessibilityLabel={`Grammmenge für ${component.name}`}
+                        accessibilityLabel={t('recipes.log.gramsFor', { name: component.name })}
                         style={[styles.gramsInput, inputTextStyles.grams, { color: colors.text }]}
                         placeholderTextColor={colors.textSecondary}
                       />
-                      <Txt variant="caption" tone="secondary" style={styles.gramsUnit}>
-                        g
+                      <Txt variant="label" tone="secondary" style={styles.gramsUnit}>
+                        {t('recipes.log.grams')}
                       </Txt>
                     </View>
                   </View>
@@ -320,18 +346,21 @@ export function RecipeLogScreen() {
               {total && !isWeighMode ? (
                 <View style={[styles.total, { backgroundColor: colors.backgroundSoft }]}>
                   <Txt variant="body" weight="700">
-                    {round(total.kcal)} kcal
+                    {t('recipes.log.kcal', { value: formatNumber(round(total.kcal)) })}
                   </Txt>
                   <Txt variant="caption" tone="secondary" style={styles.totalDetails} weight="500">
-                    {round(total.protein_g)} g Protein · {round(total.carbs_g)} g Kohlenhydrate ·{' '}
-                    {round(total.fat_g)} g Fett
+                    {t('recipes.log.nutrition', {
+                      protein: formatNumber(round(total.protein_g)),
+                      carbs: formatNumber(round(total.carbs_g)),
+                      fat: formatNumber(round(total.fat_g)),
+                    })}
                   </Txt>
                 </View>
               ) : null}
 
               {/* Übernehmen-/Speichern-Aktionsbutton */}
               <Button
-                title={isWeighMode ? 'Gewichte speichern' : 'Ins Tagebuch übernehmen'}
+                title={isWeighMode ? t('recipes.log.saveWeights') : t('recipes.log.addToDiary')}
                 onPress={handleSubmit}
                 disabled={!total || updateComponent.isPending}
                 loading={updateComponent.isPending}

@@ -65,7 +65,10 @@ export function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <Screen title={t('auth.passwordReset.sentTitle')} back={backTarget}>
+      <Screen title={t('auth.passwordReset.title')} back={backTarget}>
+        <Txt variant="label" weight="700" accessibilityRole="alert">
+          {t('auth.passwordReset.sentTitle')}
+        </Txt>
         {/* Bestätigungskarte nach E-Mail-Versand */}
         <ContentCard>
           {/* Bewusst neutral formuliert: Eine Bestaetigung, dass genau diese

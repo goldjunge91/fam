@@ -1,6 +1,7 @@
 import { getDevAiModelSelection } from './dev-ai-model-selection';
 
 const mockGetState = jest.fn();
+const originalSupabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 
 jest.mock('@/constants/dev-settings', () => ({
   useDevSettingsStore: {
@@ -14,15 +15,18 @@ describe('getDevAiModelSelection', () => {
 
   afterEach(() => {
     devGlobal.__DEV__ = originalDev;
+    if (originalSupabaseUrl === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+    else process.env.EXPO_PUBLIC_SUPABASE_URL = originalSupabaseUrl;
     mockGetState.mockReset();
   });
 
-  it('returns the valid development provider and model when the override is active', () => {
+  it('returns the valid development provider and model', () => {
     devGlobal.__DEV__ = true;
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'http://localhost:54321';
     mockGetState.mockReturnValue({
-      aiModelOverrideEnabled: true,
       aiProvider: 'groq',
       aiModel: 'qwen/qwen3.8-27b',
+      aiModelOverrideEnabled: true,
     });
 
     expect(getDevAiModelSelection()).toEqual({
@@ -31,10 +35,33 @@ describe('getDevAiModelSelection', () => {
     });
   });
 
+  it('does not send the selection when the override is disabled', () => {
+    devGlobal.__DEV__ = true;
+    mockGetState.mockReturnValue({
+      aiProvider: 'groq',
+      aiModel: 'qwen/qwen3.8-27b',
+      aiModelOverrideEnabled: false,
+    });
+
+    expect(getDevAiModelSelection()).toBeNull();
+  });
+
+  it('does not send a local override to the hosted gateway', () => {
+    devGlobal.__DEV__ = true;
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    mockGetState.mockReturnValue({
+      aiProvider: 'groq',
+      aiModel: 'qwen/qwen3.8-27b',
+      aiModelOverrideEnabled: true,
+    });
+
+    expect(getDevAiModelSelection()).toBeNull();
+  });
+
   it.each([
-    { aiModelOverrideEnabled: true, aiProvider: 'unknown', aiModel: 'qwen/qwen3.8-27b' },
-    { aiModelOverrideEnabled: true, aiProvider: 'groq', aiModel: '' },
-    { aiModelOverrideEnabled: true, aiProvider: 'groq', aiModel: 'not valid' },
+    { aiProvider: 'unknown', aiModel: 'qwen/qwen3.8-27b', aiModelOverrideEnabled: true },
+    { aiProvider: 'groq', aiModel: '', aiModelOverrideEnabled: true },
+    { aiProvider: 'groq', aiModel: 'not valid', aiModelOverrideEnabled: true },
   ])('rejects an invalid selection: %o', (selection) => {
     devGlobal.__DEV__ = true;
     mockGetState.mockReturnValue(selection);
@@ -42,23 +69,12 @@ describe('getDevAiModelSelection', () => {
     expect(getDevAiModelSelection()).toBeNull();
   });
 
-  it('returns null while the dev override is not explicitly enabled', () => {
-    devGlobal.__DEV__ = true;
-    mockGetState.mockReturnValue({
-      aiModelOverrideEnabled: false,
-      aiProvider: 'groq',
-      aiModel: 'qwen/qwen3.8-27b',
-    });
-
-    expect(getDevAiModelSelection()).toBeNull();
-  });
-
   it('returns null outside development builds', () => {
     devGlobal.__DEV__ = false;
     mockGetState.mockReturnValue({
-      aiModelOverrideEnabled: true,
       aiProvider: 'groq',
       aiModel: 'qwen/qwen3.8-27b',
+      aiModelOverrideEnabled: true,
     });
 
     expect(getDevAiModelSelection()).toBeNull();

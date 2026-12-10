@@ -1,13 +1,19 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { StepRichContent } from '@/features/recipes/components/step-rich-content';
 import type { DietaryTag, Difficulty, DishType } from '@/features/recipes/hooks/use-recipes';
-import { DIETARY_TAGS, DIFFICULTIES, DISH_TYPES } from './recipe-metadata-options';
+import {
+  getDietaryTagOptions,
+  getDifficultyOptions,
+  getDishTypeOptions,
+} from './recipe-metadata-options';
 import type { IngredientComponentGroup, WizardStepItem } from './types';
 
 function labelFor<T extends string>(
@@ -46,11 +52,12 @@ function RecipeStepPreview({
   ingredientLabelById: Map<string, string>;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={[styles.stepCard, { backgroundColor: colors.backgroundElement }]}>
       <Txt variant="label" tone="primary" weight="700">
-        Schritt {index + 1}
+        {t('recipes.wizard.stepLabel', { step: index + 1 })}
       </Txt>
       <StepRichContent
         text={step.text}
@@ -72,8 +79,8 @@ function RecipeStepPreview({
         variant="body"
       />
       {step.timerMinutes !== null ? (
-        <Txt variant="caption" tone="secondary">
-          ⏱ {step.timerMinutes} Min. Timer
+        <Txt variant="label" tone="secondary">
+          {t('recipes.wizard.timer', { count: step.timerMinutes })}
         </Txt>
       ) : null}
       {step.ingredientIds.length > 0 ? (
@@ -82,7 +89,7 @@ function RecipeStepPreview({
             <View
               key={id}
               style={[styles.stepIngredient, { backgroundColor: colors.backgroundElement }]}>
-              <Txt variant="caption" tone="primary" weight="600">
+              <Txt variant="label" tone="primary" weight="600">
                 {ingredientLabelById.get(id) ?? id}
               </Txt>
             </View>
@@ -104,10 +111,6 @@ const styles = StyleSheet.create((theme) => ({
   eyebrow: {
     paddingTop: theme.space.md,
   },
-  heading: {
-    paddingTop: theme.space.md,
-    paddingBottom: theme.space.lg,
-  },
   cover: {
     width: '100%',
     height: rs(200),
@@ -116,9 +119,6 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: theme.space.xxl,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  title: {
-    marginBottom: theme.space.xxl,
   },
   tabs: {
     flexDirection: 'row',
@@ -210,6 +210,10 @@ export function RecipeWizardStepPreview({
   onSave,
 }: RecipeWizardStepPreviewProps) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
+  const difficulties = getDifficultyOptions(t);
+  const dishTypesOptions = getDishTypeOptions(t);
+  const dietaryTagsOptions = getDietaryTagOptions(t);
   const [tab, setTab] = useState<PreviewTab>('ingredients');
 
   // Schluessel ist die lokale IngredientItem.id, nicht die (erst beim
@@ -235,12 +239,10 @@ export function RecipeWizardStepPreview({
       style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <Txt variant="eyebrow" tone="secondary" style={styles.eyebrow} weight="500">
-        SCHRITT 4 VON 4
+      <Txt variant="label" tone="secondary" style={styles.eyebrow} weight="500">
+        {t('recipes.wizard.stepOf', { current: 4 })}
       </Txt>
-      <Txt variant="heading" style={styles.heading}>
-        Vorschau
-      </Txt>
+      <AccessibleHeading label={t('recipes.wizard.preview')} />
       <View style={[styles.cover, { backgroundColor: colors.backgroundElement }]}>
         {coverPreviewUri ? (
           <Image
@@ -251,14 +253,12 @@ export function RecipeWizardStepPreview({
           />
         ) : (
           <Txt variant="body" tone="secondary">
-            Kein Titelbild
+            {t('recipes.wizard.noCover')}
           </Txt>
         )}
       </View>
 
-      <Txt variant="heading" style={styles.title}>
-        {title || 'Ohne Titel'}
-      </Txt>
+      <AccessibleHeading label={title || t('recipes.wizard.withoutTitle')} />
 
       <View style={[styles.tabs, { backgroundColor: colors.backgroundElement }]}>
         <Press
@@ -271,7 +271,7 @@ export function RecipeWizardStepPreview({
             { backgroundColor: tab === 'ingredients' ? colors.accent : 'transparent' },
           ]}>
           <Txt variant="body" tone={tab === 'ingredients' ? 'onAccent' : 'primary'} weight="600">
-            Zutaten
+            {t('recipes.wizard.ingredientsTab')}
           </Txt>
         </Press>
         <Press
@@ -284,7 +284,7 @@ export function RecipeWizardStepPreview({
             { backgroundColor: tab === 'instructions' ? colors.accent : 'transparent' },
           ]}>
           <Txt variant="body" tone={tab === 'instructions' ? 'onAccent' : 'primary'} weight="600">
-            Anleitung
+            {t('recipes.wizard.instructionsTab')}
           </Txt>
         </Press>
       </View>
@@ -297,19 +297,19 @@ export function RecipeWizardStepPreview({
             {cookTimeMinutes ? (
               <View style={[styles.infoChip, { backgroundColor: colors.backgroundElement }]}>
                 <Txt variant="label" weight="600">
-                  ⏱ {cookTimeMinutes} Min.
+                  {t('recipes.wizard.minutes', { count: cookTimeMinutes })}
                 </Txt>
               </View>
             ) : null}
             <View style={[styles.infoChip, { backgroundColor: colors.backgroundElement }]}>
               <Txt variant="label" weight="600">
-                🍽 {defaultServings} Portionen
+                {t('recipes.wizard.servingsSummary', { count: defaultServings })}
               </Txt>
             </View>
             {difficulty ? (
               <View style={[styles.infoChip, { backgroundColor: colors.backgroundElement }]}>
                 <Txt variant="label" weight="600">
-                  {labelFor(DIFFICULTIES, difficulty)}
+                  {labelFor(difficulties, difficulty)}
                 </Txt>
               </View>
             ) : null}
@@ -319,15 +319,15 @@ export function RecipeWizardStepPreview({
             <View style={styles.wrap}>
               {dishTypes.map((d) => (
                 <View key={d} style={[styles.tagChip, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt variant="caption" tone="primary" weight="600">
-                    {labelFor(DISH_TYPES, d)}
+                  <Txt variant="label" tone="primary" weight="600">
+                    {labelFor(dishTypesOptions, d)}
                   </Txt>
                 </View>
               ))}
               {dietaryTags.map((d) => (
                 <View key={d} style={[styles.tagChip, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt variant="caption" tone="primary" weight="600">
-                    {labelFor(DIETARY_TAGS, d)}
+                  <Txt variant="label" tone="primary" weight="600">
+                    {labelFor(dietaryTagsOptions, d)}
                   </Txt>
                 </View>
               ))}
@@ -355,7 +355,9 @@ export function RecipeWizardStepPreview({
                 .map((item) => {
                   const name =
                     item.product?.name ??
-                    (item.productQuery.trim() || item.sourceText?.trim() || 'Zutat');
+                    (item.productQuery.trim() ||
+                      item.sourceText?.trim() ||
+                      t('recipes.detail.ingredientFallback'));
                   const amount = item.quantity.trim();
                   const unit = item.unit.trim();
                   const amountLabel = [amount, unit].filter(Boolean).join(' ');
@@ -389,8 +391,8 @@ export function RecipeWizardStepPreview({
           containerStyle={styles.actionContainer}
           style={[styles.action, { backgroundColor: colors.backgroundElement }]}
           onPress={onBack}>
-          <Txt variant="caption" tone="primary" weight="600">
-            Zurück
+          <Txt variant="body" tone="primary" weight="600">
+            {t('recipes.wizard.back')}
           </Txt>
         </Press>
         <Press
@@ -399,8 +401,8 @@ export function RecipeWizardStepPreview({
           accessibilityRole="button"
           onPress={onSave}
           disabled={saving}>
-          <Txt variant="caption" tone="onAccent" weight="600">
-            {saving ? 'Speichert…' : 'Speichern'}
+          <Txt variant="body" tone="onAccent" weight="600">
+            {saving ? t('recipes.wizard.saving') : t('recipes.wizard.save')}
           </Txt>
         </Press>
       </View>

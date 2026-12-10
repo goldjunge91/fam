@@ -103,7 +103,7 @@ describe('CategoryOrderSheet Android', () => {
     mockIsActive.current = true;
     await render(<CategoryOrderSheet isOpen store={store} onClose={onClose} />);
 
-    expect(screen.getByText('Reihenfolge bearbeiten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reihenfolge bearbeiten' })).toBeOnTheScreen();
     expect(screen.getByTestId('category-order-store-color')).toHaveStyle({
       backgroundColor: store.color,
     });

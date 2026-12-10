@@ -1,5 +1,6 @@
 {
   "title": "Übersicht",
+  "back": "Zurück",
   "customizeCards": "Karten anpassen",
   "exitEditMode": "Bearbeitungsmodus beenden",
   "edit": {
@@ -111,6 +112,17 @@
       "inDays": "in {{days}} Tagen",
       "expired_one": "seit gestern abgelaufen",
       "expired_other": "seit {{count}} Tagen abgelaufen"
+    },
+    "expiredWarning": {
+      "title": "MHD überschritten",
+      "message": "Das MHD dieser Artikel ist überschritten: {{items}}. Ein überschrittenes MHD bedeutet nicht automatisch, dass Lebensmittel verdorben sind. Prüfe Aussehen, Geruch und Konsistenz. Du kannst trotzdem fortfahren.",
+      "cancel": "Zurück",
+      "continue": "Trotzdem fortfahren",
+      "acknowledgement": "Ich möchte trotz des Hinweises damit kochen."
+    },
+    "handover": {
+      "question": "Was kann ich aus diesen Vorräten kochen?",
+      "items": "{{items}}"
     }
   },
   "gallery": {

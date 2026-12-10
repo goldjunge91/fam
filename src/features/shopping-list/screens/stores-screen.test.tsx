@@ -116,12 +116,13 @@ describe('StoresScreen', () => {
   it('rendert Titel und Formular', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Einkaufsliste')).toBeTruthy();
+    expect(screen.getByRole('text', { name: 'Familie Test' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Einkaufsliste' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Preis in der Marktansicht anzeigen' })).toHaveProp(
       'value',
       false,
     );
-    expect(screen.getByText('Neuen Markt hinzufügen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Neuen Markt hinzufügen' })).toBeTruthy();
   });
 
   it('ändert die persönliche Preisansicht über die Einstellung', async () => {

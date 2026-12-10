@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Txt } from '@/constants/ui';
 import { DashboardCardShell } from '@/features/dashboard/components/dashboard-card-shell';
 import { type DashboardCardProps, registerCard } from '@/features/dashboard/registry';
@@ -58,10 +59,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     minWidth: 82,
     textAlign: 'right',
-  },
-  headerTitle: {
-    flex: 1,
-    minWidth: 0,
   },
 });
 
@@ -118,14 +115,7 @@ function ExpiryDashboardCard({ size, onLongPress, disabled }: DashboardCardProps
               {expiringCount}
             </Txt>
           </View>
-          <Txt
-            variant="body"
-            weight="700"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={styles.headerTitle}>
-            {t('dashboard.cards.inventory.title')}
-          </Txt>
+          <AccessibleHeading label={t('dashboard.cards.inventory.title')} />
         </View>
         <View style={styles.content}>
           {topItems.length > 0 ? (

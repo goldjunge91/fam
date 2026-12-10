@@ -1,14 +1,14 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactElement, ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
 import { captureReceipt, createExpoFileSystemAdapter } from '@/features/ocr/capture/api';
 import {
   getReceiptOcrAvailability,
   prepareReceiptOcr,
   recognizeReceiptOcr,
 } from '@/features/ocr/processing/native';
+import { i18n } from '@/i18n';
 import { OcrInspectorScreen } from './ocr-inspector-screen';
 
 const mockHasDevToolsAccess = jest.fn(() => true);
@@ -196,11 +196,38 @@ describe('OcrInspectorScreen', () => {
     expect(screen.getByText('OCR-Modell')).toBeOnTheScreen();
   });
 
+  it('keeps section names accessible without showing section headings', async () => {
+    await renderScreen();
+
+    for (const name of ['Lauf-Konfiguration', 'Bildvorverarbeitung', 'Pipeline-Diagnose']) {
+      expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+      expect(screen.queryByText(name)).not.toBeOnTheScreen();
+    }
+  });
+
+  it('localizes the OCR inspector controls and options', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    try {
+      await renderScreen();
+
+      expect(screen.getByRole('button', { name: 'Choose an image for OCR' })).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: 'Run configuration' })).toBeOnTheScreen();
+      expect(screen.getByRole('radio', { name: 'Accurate' })).toBeOnTheScreen();
+      expect(screen.getByText('OCR model')).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('de');
+      });
+    }
+  });
+
   it('shows dev-only controls for image preparation and native OCR options', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Lauf-Konfiguration')).toBeOnTheScreen();
-    expect(screen.getByText('Bildvorverarbeitung')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Lauf-Konfiguration' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bildvorverarbeitung' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Genau' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Schnell' })).toBeOnTheScreen();
     expect(screen.getByText('OCR-Sprache')).toBeOnTheScreen();
@@ -211,7 +238,7 @@ describe('OcrInspectorScreen', () => {
     [{ status: 'available' }, 'bereit'],
     [{ status: 'downloadable' }, 'Download erforderlich'],
     [{ status: 'downloading' }, 'wird geladen'],
-    [{ status: 'unavailable', reason: 'not-enabled' }, 'nicht verfügbar (not-enabled)'],
+    [{ status: 'unavailable', reason: 'not-enabled' }, 'nicht verfügbar (nicht aktiviert)'],
   ] as const)('describes the model state %s', async (availability, label) => {
     mockGetReceiptOcrAvailability.mockResolvedValue(availability);
     await renderScreen();
@@ -405,7 +432,8 @@ describe('OcrInspectorScreen', () => {
     expect(screen.getByLabelText('OCR-Segment 2: Milch 1,99')).toBeOnTheScreen();
     expect(screen.getByLabelText('OCR-Segment 3: Backwaren')).toBeOnTheScreen();
     expect(screen.getByLabelText('OCR-Segment 4: Pfand')).toBeOnTheScreen();
-    expect(screen.getAllByText('Erkannte Segmente')).toHaveLength(2);
+    expect(screen.getByRole('header', { name: 'Erkannte Segmente' })).toBeOnTheScreen();
+    expect(screen.getAllByText('Erkannte Segmente')).toHaveLength(1);
     expect(mockRecognizeReceiptOcr).toHaveBeenCalledWith(
       'file:///documents/dev-ocr-1.jpg',
       undefined,

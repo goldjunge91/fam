@@ -85,7 +85,7 @@ describe('Screen — Zurueck-Knopf', () => {
     );
 
     mockCanGoBack = true;
-    fireEvent.press(getByLabelText('Zurück zu Einstellungen'));
+    await fireEvent.press(getByLabelText('Zurück zu Einstellungen'));
 
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe('Screen — Zurueck-Knopf', () => {
     );
 
     mockCanGoBack = false;
-    fireEvent.press(getByLabelText('Zurück zu Einstellungen'));
+    await fireEvent.press(getByLabelText('Zurück zu Einstellungen'));
 
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/settings');
@@ -140,14 +140,39 @@ describe('Screen layout variants', () => {
       <ScreenHeader title="Einkauf" subtitle="Diese Woche" back right={<Text>Bearbeiten</Text>} />,
     );
 
-    expect(header.getByText('Einkauf')).toBeTruthy();
-    expect(header.getByText('Diese Woche')).toBeTruthy();
+    expect(header.queryByText('Einkauf')).toBeNull();
+    expect(header.queryByText('Diese Woche')).toBeNull();
+    expect(header.getByRole('header', { name: 'Einkauf' })).toBeOnTheScreen();
     expect(header.getByText('Bearbeiten')).toBeTruthy();
-    fireEvent.press(header.getByLabelText('Zurück'));
+    await fireEvent.press(header.getByLabelText('Zurück'));
     expect(mockBack).toHaveBeenCalledTimes(1);
 
+    await header.unmount();
     const plain = await renderScreen(<ScreenHeader title="Profil" />);
-    expect(plain.getByText('Profil')).toBeTruthy();
+    expect(plain.queryByText('Profil')).toBeNull();
+    expect(plain.getByRole('header', { name: 'Profil' })).toBeOnTheScreen();
     expect(plain.queryByLabelText('Zurück')).toBeNull();
+  });
+
+  it('keeps a ScreenHeader action on the right without a back button', async () => {
+    const header = await renderScreen(
+      <ScreenHeader title="Profil" right={<Text>Speichern</Text>} />,
+    );
+
+    expect(header.getByText('Speichern').parent).toHaveStyle({ justifyContent: 'flex-end' });
+  });
+
+  it('hides the page title and subtitle but keeps the screen action', async () => {
+    const result = await renderScreen(
+      <Screen title="Rezept erstellen" subtitle="Import per Link" action={<Text>Speichern</Text>}>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+
+    expect(result.queryByText('Rezept erstellen')).toBeNull();
+    expect(result.queryByText('Import per Link')).toBeNull();
+    expect(result.getByLabelText('Rezept erstellen')).toBeOnTheScreen();
+    expect(result.getByRole('header', { name: 'Rezept erstellen' })).toBeOnTheScreen();
+    expect(result.getByText('Speichern')).toBeOnTheScreen();
   });
 });

@@ -300,15 +300,15 @@ describe('CookingModeScreen', () => {
     mockLoading = true;
     await renderScreen();
 
-    expect(screen.getByText('Kochmodus')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Kochmodus' })).toBeOnTheScreen();
   });
 
   it('zeigt die Zutatenliste', async () => {
     mockDetail = makeDetail();
     await renderScreen();
 
-    expect(screen.getByText('Soße')).toBeOnTheScreen();
-    expect(screen.getByText('Beilage')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Soße' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Beilage' })).toBeOnTheScreen();
     expect(screen.getByText('Tomaten')).toBeOnTheScreen();
     expect(screen.getByText('Hackfleisch')).toBeOnTheScreen();
     expect(screen.getByText('Nudeln')).toBeOnTheScreen();
@@ -320,7 +320,7 @@ describe('CookingModeScreen', () => {
     mockDetail = makeDetail();
     await renderScreen();
 
-    expect(screen.getByText('Spaghetti Bolognese')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Spaghetti Bolognese' })).toBeOnTheScreen();
     expect(screen.getByText('Tomaten')).toBeOnTheScreen();
     expect(screen.getByText('Wasser aufsetzen')).toBeOnTheScreen();
   });
@@ -331,9 +331,9 @@ describe('CookingModeScreen', () => {
     mockDetail = makeDetailWithoutGroupWeights();
     await renderScreen();
 
-    expect(screen.getByText('Soße')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Soße' })).toBeOnTheScreen();
     expect(screen.getByText('Tomaten')).toBeOnTheScreen();
-    expect(screen.getByText('Beilage')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Beilage' })).toBeOnTheScreen();
     expect(screen.getByText('Nudeln')).toBeOnTheScreen();
   });
 
@@ -423,7 +423,7 @@ describe('CookingModeScreen', () => {
     await renderScreen();
 
     expect(screen.getByText('Voice bereit')).toBeOnTheScreen();
-    expect(screen.getByText('50 g Tomaten')).toBeOnTheScreen();
+    expect(screen.getByText('50 Gramm (g) Tomaten')).toBeOnTheScreen();
     expect(screen.queryByText('300 g Hackfleisch')).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Vorlesen' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Zuhören' })).toBeOnTheScreen();
@@ -449,7 +449,7 @@ describe('CookingModeScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
 
-    expect(await screen.findByText('Guten Appetit!')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Guten Appetit!' })).toBeOnTheScreen();
     expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledTimes(1);
     expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledWith({
       sessionId: 'session-1',
@@ -462,7 +462,7 @@ describe('CookingModeScreen', () => {
     mockIsPremium = true;
     const view = await renderScreen();
 
-    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Guten Appetit!' })).not.toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Nächster Schritt' }));
     await user.press(screen.getByRole('button', { name: 'Vorheriger Schritt' }));
     await view.unmount();
@@ -472,7 +472,7 @@ describe('CookingModeScreen', () => {
     expect(mockCookingSessionDomain.completeSession).not.toHaveBeenCalled();
     expect(mockCookingSessionDomain.reopenSession).not.toHaveBeenCalled();
     expect(mockCookingSessionDomain.recompleteSession).not.toHaveBeenCalled();
-    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Guten Appetit!' })).not.toBeOnTheScreen();
   });
 
   it('zeigt ohne persistierte Completion-Evidence keinen Finished Screen', async () => {
@@ -490,7 +490,7 @@ describe('CookingModeScreen', () => {
     expect(mockCookingSessionDomain.completeSession).toHaveBeenCalledWith({
       sessionId: 'session-1',
     });
-    expect(screen.queryByText('Guten Appetit!')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Guten Appetit!' })).not.toBeOnTheScreen();
     expect(mockCookingSessionDomain.reopenSession).not.toHaveBeenCalled();
   });
 
@@ -544,7 +544,7 @@ describe('CookingModeScreen', () => {
       screen.getByText('Für dieses Rezept sind noch keine Schritte hinterlegt.'),
     ).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
-    expect(await screen.findByText('Guten Appetit!')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Guten Appetit!' })).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Zurück zum letzten Schritt' }));
 

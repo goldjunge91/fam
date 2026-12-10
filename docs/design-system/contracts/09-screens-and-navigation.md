@@ -13,24 +13,25 @@ nativen Container verwenden.
 
 ## Header und Navigation
 
-chrome ist der Hauptbereich mit Menü, Titel, Aktionen und Profil; back ist eine
-Unterseite mit Historie und optionalem Fallback. Ein normaler Titel ist für
-einfache Screens. ScreenHeader kann denselben Vertrag gezielt manuell
-komponieren. chrome und back werden nicht gleichzeitig verwendet. Navigationswege
-und Aktionen bleiben erhalten; diese Regeln schreiben keine neue
-Informationsarchitektur vor.
+chrome ist der Hauptbereich mit Menü, Aktionen und Profil. back bezeichnet eine
+Unterseite mit Rückweg und optionalem Fallback. ScreenHeader kann dieselben
+Elemente gezielt manuell komponieren. chrome und back werden nicht gleichzeitig
+verwendet. Navigationswege und Aktionen bleiben erhalten.
 
-SectionHeading kommt ausschließlich aus ui.tsx. Es bietet title, optional
-eyebrow, titleVariant, action/onAction und lokales style. Der Default ist
-heading; body ist eine bewusste Wahl für bestehende Hierarchie. Eine Aktion ist
-nur mit sichtbarem Namen und Callback interaktiv, hat Button-Semantik und einen
+Seitentitel und Inhaltsüberschriften erscheinen nicht als sichtbarer Text.
+Ein zugänglicher Heading-Knoten erhält ihren Namen für Screenreader.
+Auch der große Rezeptname auf Detailseiten ist eine solche Überschrift.
+Feldnamen, Listeneinträge, Aktionsnamen, Status und Messwerte bleiben sichtbar.
+
+SectionHeading kommt ausschließlich aus ui.tsx. Es bietet einen zugänglichen
+Abschnittsnamen und optional eine sichtbare Aktion. Eine Aktion ist nur mit
+sichtbarem Namen und Callback interaktiv. Sie hat Button-Semantik und einen
 wirksamen Touchbereich. Pressed- und Reduced-Motion-Feedback verwenden Press.
 Consumers erfinden keine semantische Farbe, Typografie oder Pressable-Darstellung.
 
-Lange Titel und große Schrift dürfen umbrechen. Aktionen bleiben erreichbar und
-drücken Titel nicht unlesbar zusammen. Neue dekorative Untertitel werden nicht
-eingeführt. Änderungen an konkreter Header-Copy oder Anordnung benötigen die
-Mockauswahl nach AGENTS.md.
+Große Schrift darf Inhalte umbrechen. Aktionen bleiben erreichbar.
+Neue dekorative Untertitel werden nicht eingeführt. Änderungen an konkreter
+Header-Copy oder Anordnung benötigen die Mockauswahl nach AGENTS.md.
 
 ## Scrollen, Insets und Tastatur
 
@@ -64,6 +65,6 @@ ist kein leerer Datenbestand; lokal vorhandene Daten bleiben offline nutzbar.
 ## Nachweis
 
 Gezielte Prüfungen bewerten Header, Scrollen, Insets und betroffene Aktionen.
-Native Prüfung umfasst Tastatur, Sheet, Sync-Banner, lange Listen, Titel und
+Native Prüfung umfasst Tastatur, Sheet, Sync-Banner, lange Listen, Aktionen und
 große Schrift. Web-Resize und native Rotation sind getrennte Fälle. Ein
 Web-Screenshot belegt kein natives Verhalten.

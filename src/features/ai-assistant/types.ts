@@ -58,14 +58,6 @@ export type AssistantToolName =
   | 'propose_shopping_list_items'
   | 'propose_recipe';
 
-/** Zutat eines KI-Rezeptentwurfs, dieselbe Payload wie recipe_import_draft.v1. */
-export type AssistantRecipeProposalIngredient = {
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  confidence: 'high' | 'medium' | 'low';
-};
-
 export type AssistantProposalFoodRuleCoverage = {
   status: 'clear';
   rulesUpdatedAt: string | null;
@@ -122,15 +114,6 @@ export type AssistantProposal =
       quantity: number;
       unit: 'g' | 'kg' | 'ml' | 'l' | 'piece' | 'package' | 'portion';
       foodRuleStatus: 'clear' | 'unknown';
-    }
-  | {
-      kind: 'recipe_proposal.v1';
-      title: string;
-      servings: number | null;
-      ingredients: AssistantRecipeProposalIngredient[];
-      steps: string[];
-      notes: string | null;
-      warnings: string[];
     };
 
 export type AssistantThread = {
@@ -170,7 +153,7 @@ export type AiCreditStatus = {
   blocked: boolean;
 };
 
-export const DEFAULT_AI_MODEL = 'z-ai/glm-5.3-flash';
+export const DEFAULT_AI_MODEL = 'qwen/qwen3.8-27b';
 
 export function createLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

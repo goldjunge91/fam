@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fam · Kleine Textrollen bei 320 Punkten</title>
+    <style>
+      :root {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #2d2830;
+        background: #f0eae5;
+        font-synthesis: none;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+      h1 { font-size: 24px; line-height: 1.2; margin: 0 0 8px; }
+      .intro { font-size: 14px; color: #786f79; margin: 0 0 28px; line-height: 1.5; }
+      .case { margin: 0 0 36px; }
+      .case h2 { font-size: 18px; line-height: 1.3; margin: 0 0 4px; }
+      .case p { font-size: 13px; color: #786f79; margin: 0 0 14px; }
+      .pair { display: grid; grid-template-columns: repeat(2, 320px); gap: 16px; align-items: start; }
+      .label { font-size: 13px; font-weight: 700; margin: 0 0 7px; }
+      .label span { color: #786f79; font-weight: 400; }
+      .phone {
+        width: 320px;
+        min-height: 265px;
+        padding: 18px 16px;
+        border: 1px solid #e4dde3;
+        border-radius: 18px;
+        background: #f8f4ef;
+        overflow: hidden;
+      }
+      .screen-title { font-size: 24px; line-height: 1.15; font-weight: 750; margin: 0 0 18px; }
+      .section-title { font-size: 17px; line-height: 1.3; font-weight: 700; margin: 0 0 5px; }
+      .body { font-size: 16px; line-height: 22px; }
+      .meta { font-size: 11px; line-height: 15px; color: #786f79; }
+      .rule { height: 1px; background: #e4dde3; margin: 15px 0; }
+      .mauve { color: #8b5e63; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+      .week-hint { font-size: 11px; line-height: 15px; text-align: center; color: #786f79; margin: 0 0 13px; }
+      .week { display: flex; justify-content: space-between; gap: 2px; padding: 0 0 5px; }
+      .day { width: 38px; min-height: 62px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+      .weekday { font-weight: 700; color: #786f79; line-height: 1.2; }
+      .selected .weekday { color: #8b5e63; }
+      .old .weekday { font-size: 8px; }
+      .new .weekday { font-size: 12px; }
+      .bar { width: 5px; height: 34px; background: #e9e1e7; display: flex; align-items: end; border-radius: 3px; overflow: hidden; }
+      .bar i { display: block; width: 5px; background: #8b5e63; border-radius: 3px; }
+      .dot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+      .selected .dot { background: #8b5e63; }
+      .today { text-align: center; margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #8b5e63; }
+      .date { text-align: center; font-size: 11px; color: #786f79; margin: 4px 0 0; }
+      .meal { margin-top: 21px; }
+      .food { font-weight: 700; max-width: 210px; }
+      .kcal { font-size: 14px; color: #786f79; white-space: nowrap; }
+
+      .summary { border-bottom: 1px solid #e4dde3; padding-bottom: 13px; }
+      .summary-value { font-size: 21px; font-weight: 700; margin: 4px 0; }
+      .chart-title { margin-top: 17px; }
+      .chart { height: 105px; display: flex; align-items: end; justify-content: space-between; gap: 6px; margin: 10px 0 0; }
+      .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 5px; height: 100%; }
+      .chart-bar { width: 60%; background: #8b5e63; border-radius: 5px 5px 0 0; }
+      .chart-day { color: #786f79; line-height: 1.2; }
+      .old .chart-day { font-size: 8px; }
+      .new .chart-day { font-size: 12px; }
+
+      .log-copy { font-size: 11px; color: #786f79; margin: -7px 0 16px; }
+      .component-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid #e4dde3; }
+      .component-name { flex: 1; font-weight: 700; line-height: 1.3; }
+      .old .component-name, .old .grams-unit { font-size: 11px; }
+      .new .component-name, .new .grams-unit { font-size: 14px; }
+      .grams-field { min-width: 90px; min-height: 40px; padding: 6px 9px; display: flex; align-items: center; justify-content: end; gap: 5px; border: 1px solid #e4dde3; border-radius: 9px; background: #fbf7f2; }
+      .old .grams-value { font-size: 11px; }
+      .new .grams-value { font-size: 16px; }
+      .grams-unit { color: #786f79; }
+      .nutrition { font-size: 11px; color: #786f79; margin: 15px 0 0; }
+
+      .field-label { font-size: 17px; font-weight: 700; margin: 0 0 7px; }
+      .url-field { min-height: 46px; padding: 12px; border: 1px solid #e4dde3; border-radius: 10px; background: #fbf7f2; color: #786f79; font-size: 16px; }
+      .action { margin: 11px 0 7px; background: #8b5e63; border-radius: 10px; color: #fff; padding: 12px 14px; text-align: center; font-size: 16px; font-weight: 700; }
+      .error { color: #a7414a; line-height: 1.35; margin: 0 0 18px; }
+      .old .error, .old .queue, .old .queue-action { font-size: 11px; }
+      .new .error, .new .queue, .new .queue-action { font-size: 14px; }
+      .queue { display: flex; align-items: center; gap: 8px; padding-top: 11px; border-top: 1px solid #e4dde3; }
+      .queue-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .queue-action { color: #8b5e63; font-weight: 700; flex-shrink: 0; }
+
+      @media (max-width: 700px) {
+        main { max-width: 352px; }
+        .pair { grid-template-columns: 320px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Kleine Textrollen · 320 Punkte</h1>
+      <p class="intro">Statische Ausschnitte mit gleichen Inhalten. Links steht der aktuelle Wert, rechts der gezielte Vorschlag.</p>
+
+      <section class="case">
+        <h2>1 · Tagebuch</h2>
+        <p>Wochentag 8 → 12 Punkte. Essenseintrag und Bedienfläche bleiben gleich.</p>
+        <div class="pair">
+          <div>
+            <div class="label">Ist <span>micro</span></div>
+            <div class="phone old">
+              <div class="screen-title">Tagebuch</div>
+              <div class="week-hint">Tippe auf einen Tag · wische für ältere Tage</div>
+              <div class="week">
+                <div class="day"><span class="weekday">Mo</span><span class="bar"><i style="height: 14px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Di</span><span class="bar"><i style="height: 22px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Mi</span><span class="bar"><i style="height: 18px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Do</span><span class="bar"><i style="height: 26px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Fr</span><span class="bar"><i style="height: 21px"></i></span><span class="dot"></span></div>
+                <div class="day selected"><span class="weekday">Sa</span><span class="bar"><i style="height: 29px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">So</span><span class="bar"><i style="height: 10px"></i></span><span class="dot"></span></div>
+              </div>
+              <div class="today">Heute</div><div class="date">Samstag, 6. Dezember</div>
+              <div class="meal"><div class="section-title">Frühstück</div><div class="row"><span class="food body">Kichererbsen mit gebratenem Gemüse</span><span class="kcal">390 kcal</span></div></div>
+            </div>
+          </div>
+          <div>
+            <div class="label">Vorschlag <span>lesbarer Wochentag</span></div>
+            <div class="phone new">
+              <div class="screen-title">Tagebuch</div>
+              <div class="week-hint">Tippe auf einen Tag · wische für ältere Tage</div>
+              <div class="week">
+                <div class="day"><span class="weekday">Mo</span><span class="bar"><i style="height: 14px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Di</span><span class="bar"><i style="height: 22px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Mi</span><span class="bar"><i style="height: 18px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Do</span><span class="bar"><i style="height: 26px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">Fr</span><span class="bar"><i style="height: 21px"></i></span><span class="dot"></span></div>
+                <div class="day selected"><span class="weekday">Sa</span><span class="bar"><i style="height: 29px"></i></span><span class="dot"></span></div>
+                <div class="day"><span class="weekday">So</span><span class="bar"><i style="height: 10px"></i></span><span class="dot"></span></div>
+              </div>
+              <div class="today">Heute</div><div class="date">Samstag, 6. Dezember</div>
+              <div class="meal"><div class="section-title">Frühstück</div><div class="row"><span class="food body">Kichererbsen mit gebratenem Gemüse</span><span class="kcal">390 kcal</span></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="case">
+        <h2>2 · Gewicht</h2>
+        <p>Datumszahl im Verlauf 8 → 12 Punkte. Die Balken behalten ihre Werte.</p>
+        <div class="pair">
+          <div>
+            <div class="label">Ist <span>micro</span></div>
+            <div class="phone old">
+              <div class="screen-title">Gewicht</div>
+              <div class="summary"><div class="meta">Letzte Messung</div><div class="summary-value">72,4 kg</div><div class="meta">6. Dezember</div></div>
+              <div class="row chart-title"><div class="section-title">Verlauf</div><div class="meta">Die letzten 7 Messungen</div></div>
+              <div class="chart">
+                <div class="chart-col"><span class="chart-bar" style="height: 37px"></span><span class="chart-day">30.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 52px"></span><span class="chart-day">01.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 64px"></span><span class="chart-day">02.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 56px"></span><span class="chart-day">03.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 70px"></span><span class="chart-day">04.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 61px"></span><span class="chart-day">05.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 79px"></span><span class="chart-day">06.</span></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="label">Vorschlag <span>lesbare Achse</span></div>
+            <div class="phone new">
+              <div class="screen-title">Gewicht</div>
+              <div class="summary"><div class="meta">Letzte Messung</div><div class="summary-value">72,4 kg</div><div class="meta">6. Dezember</div></div>
+              <div class="row chart-title"><div class="section-title">Verlauf</div><div class="meta">Die letzten 7 Messungen</div></div>
+              <div class="chart">
+                <div class="chart-col"><span class="chart-bar" style="height: 37px"></span><span class="chart-day">30.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 52px"></span><span class="chart-day">01.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 64px"></span><span class="chart-day">02.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 56px"></span><span class="chart-day">03.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 70px"></span><span class="chart-day">04.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 61px"></span><span class="chart-day">05.</span></div>
+                <div class="chart-col"><span class="chart-bar" style="height: 79px"></span><span class="chart-day">06.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="case">
+        <h2>3 · Rezept protokollieren</h2>
+        <p>Grammwert 11 → 16 Punkte. Komponentenname und Einheit 11 → 14 Punkte.</p>
+        <div class="pair">
+          <div>
+            <div class="label">Ist <span>xs und caption</span></div>
+            <div class="phone old">
+              <div class="screen-title">Rezept protokollieren</div>
+              <div class="log-copy">Menge je Komponente anpassen</div>
+              <div class="section-title">Zutaten</div>
+              <div class="component-row"><span class="component-name">Haferflocken</span><span class="grams-field"><span class="grams-value">80</span><span class="grams-unit">g</span></span></div>
+              <div class="component-row"><span class="component-name">Griechischer Joghurt</span><span class="grams-field"><span class="grams-value">150</span><span class="grams-unit">g</span></span></div>
+              <div class="component-row"><span class="component-name">Blaubeeren</span><span class="grams-field"><span class="grams-value">60</span><span class="grams-unit">g</span></span></div>
+              <div class="nutrition">430 kcal · 21 g Protein · 56 g Kohlenhydrate</div>
+            </div>
+          </div>
+          <div>
+            <div class="label">Vorschlag <span>lesbare Eingabe</span></div>
+            <div class="phone new">
+              <div class="screen-title">Rezept protokollieren</div>
+              <div class="log-copy">Menge je Komponente anpassen</div>
+              <div class="section-title">Zutaten</div>
+              <div class="component-row"><span class="component-name">Haferflocken</span><span class="grams-field"><span class="grams-value">80</span><span class="grams-unit">g</span></span></div>
+              <div class="component-row"><span class="component-name">Griechischer Joghurt</span><span class="grams-field"><span class="grams-value">150</span><span class="grams-unit">g</span></span></div>
+              <div class="component-row"><span class="component-name">Blaubeeren</span><span class="grams-field"><span class="grams-value">60</span><span class="grams-unit">g</span></span></div>
+              <div class="nutrition">430 kcal · 21 g Protein · 56 g Kohlenhydrate</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="case">
+        <h2>4 · Rezeptimport</h2>
+        <p>Fehler, Importstatus und Aktion 11 → 14 Punkte.</p>
+        <div class="pair">
+          <div>
+            <div class="label">Ist <span>caption</span></div>
+            <div class="phone old">
+              <div class="screen-title">Rezept importieren</div>
+              <div class="field-label">Rezeptlink</div>
+              <div class="url-field">https://…</div>
+              <div class="action">Link importieren</div>
+              <div class="error">Bitte gib einen gültigen Rezeptlink ein.</div>
+              <div class="section-title">Importverlauf</div>
+              <div class="queue"><span class="queue-name">Kartoffelauflauf mit Spinat</span><span class="queue-action">Entwurf prüfen</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="label">Vorschlag <span>lesbarer Status</span></div>
+            <div class="phone new">
+              <div class="screen-title">Rezept importieren</div>
+              <div class="field-label">Rezeptlink</div>
+              <div class="url-field">https://…</div>
+              <div class="action">Link importieren</div>
+              <div class="error">Bitte gib einen gültigen Rezeptlink ein.</div>
+              <div class="section-title">Importverlauf</div>
+              <div class="queue"><span class="queue-name">Kartoffelauflauf mit Spinat</span><span class="queue-action">Entwurf prüfen</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,17 +1,19 @@
+import { useTranslation } from 'react-i18next';
 import { Screen } from '@/components/layout/screen';
 import { ContentCard } from '@/components/ui/content-card';
 import { Txt } from '@/constants/ui';
 
 export function ExecuTorchSpeechToTextScreen() {
+  const { t } = useTranslation();
   return (
     <Screen
-      title="ExecuTorch Speech-to-Text"
-      subtitle="Lokale Sprachverarbeitung auf dem Gerät"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.execuTorch.title')}
+      subtitle={t('settings.developer.execuTorch.webSubtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Auf dieser Plattform nicht verfügbar">
+      <ContentCard title={t('settings.developer.execuTorch.unavailable')}>
         <Txt variant="body" tone="secondary">
-          ExecuTorch und die lokale Mikrofonaufnahme benötigen die nativen iOS- oder Android-Module.
+          {t('settings.developer.execuTorch.unavailableDescription')}
         </Txt>
       </ContentCard>
     </Screen>

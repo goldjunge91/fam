@@ -136,9 +136,9 @@ describe('TrackingScreen', () => {
   it('rendert Tracking-Methode und Ernährung & Tagesziele', async () => {
     await renderScreen();
 
-    expect(screen.getByText('DEINE TRACKING-METHODE')).toBeOnTheScreen();
-    expect(screen.getByText('ERNÄHRUNG & TAGESZIELE')).toBeOnTheScreen();
-    expect(screen.getByText('2200 kcal')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Deine Tracking-Methode' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Ernährung & Tagesziele' })).toBeOnTheScreen();
+    expect(screen.getByText('2.200 kcal')).toBeOnTheScreen();
     expect(screen.getByText('160g')).toBeOnTheScreen();
     expect(screen.queryByText('🎯')).toBeNull();
   });

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { CloseButton, Press, Surface, Txt } from '@/constants/ui';
 import type { LocalShoppingItem } from '../hooks/use-shopping-list';
 import type { Store } from '../hooks/use-stores';
@@ -113,9 +114,7 @@ export function MoveItemsModal({
         <Surface tone="page" style={styles.panel}>
           <View style={styles.header}>
             <View style={styles.headingGroup}>
-              <Txt variant="heading" weight="700">
-                {t('shoppingList.moveItems.title')}
-              </Txt>
+              <AccessibleHeading label={t('shoppingList.moveItems.title')} />
               <Txt variant="body" tone="secondary">
                 {t('shoppingList.moveItems.subtitle', { count })}
               </Txt>

@@ -43,8 +43,8 @@ describe('dev settings', () => {
     useDevSettingsStore.getState().setReceiptOcrTestEnabled(false);
     useDevSettingsStore.getState().setReceiptOcrProvider('apple-vision');
     useDevSettingsStore.setState({
-      aiProvider: 'openrouter',
-      aiModel: 'z-ai/glm-5.3-flash',
+      aiProvider: 'groq',
+      aiModel: 'qwen/qwen3.8-27b',
       aiModels: {
         openrouter: 'z-ai/glm-5.3-flash',
         groq: 'qwen/qwen3.8-27b',
@@ -154,6 +154,7 @@ describe('dev settings', () => {
   });
 
   it('speichert die Modell-ID getrennt pro Provider und stellt sie beim Wechsel wieder her', () => {
+    useDevSettingsStore.getState().setAiProvider('openrouter');
     useDevSettingsStore.getState().setAiModel('anthropic/claude-sonnet-4');
     useDevSettingsStore.getState().setAiProvider('groq');
     useDevSettingsStore.getState().setAiModel('openai/gpt-oss-120b');
@@ -257,8 +258,8 @@ describe('dev settings', () => {
       speechTestProvider: 'native',
       receiptOcrTestEnabled: false,
       receiptOcrProvider: 'google-mlkit',
-      aiProvider: 'openrouter',
-      aiModel: 'z-ai/glm-5.3-flash',
+      aiProvider: 'groq',
+      aiModel: 'qwen/qwen3.8-27b',
     });
 
     mockStorageFailures.add('read');
@@ -270,8 +271,8 @@ describe('dev settings', () => {
       speechTestProvider: 'native',
       receiptOcrTestEnabled: false,
       receiptOcrProvider: 'google-mlkit',
-      aiProvider: 'openrouter',
-      aiModel: 'z-ai/glm-5.3-flash',
+      aiProvider: 'groq',
+      aiModel: 'qwen/qwen3.8-27b',
     });
   });
 

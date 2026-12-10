@@ -2,8 +2,8 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
 import { MIN_TOUCH_SIZE } from '@/constants/ui';
+import { i18n } from '@/i18n';
 import { MealPlannerScreen } from './meal-planner-screen';
 
 function renderScreen() {
@@ -219,16 +219,62 @@ beforeEach(() => {
   ];
 });
 
-afterEach(() => {
+afterEach(async () => {
   jest.restoreAllMocks();
+  await i18n.changeLanguage('de');
 });
 
 describe('MealPlannerScreen', () => {
   it('zeigt den Titel und den zugeordneten Wochenplan-Eintrag', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Essensplan')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Essensplan' })).toBeOnTheScreen();
     expect(screen.getAllByText('Spaghetti Bolognese')[0]).toBeOnTheScreen();
+  });
+
+  it('renders the meal planner controls in English', async () => {
+    await i18n.changeLanguage('en');
+    await renderScreen();
+
+    expect(screen.getByRole('header', { name: 'Meal plan' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Day view' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Week view', selected: true })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Previous time range' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Next time range' })).toBeOnTheScreen();
+  });
+
+  it('saves a recipe through the picker and entry flow in English', async () => {
+    await i18n.changeLanguage('en');
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Add a dish for Breakfast on Monday' }));
+    expect(screen.getByRole('header', { name: 'Choose a recipe' })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Add Spaghetti Bolognese' }));
+    expect(screen.getByLabelText('Servings')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeOnTheScreen();
+
+    await user.clear(screen.getByLabelText('Servings'));
+    await user.type(screen.getByLabelText('Servings'), '5');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(mockEnsureMutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ household_id: 'hh-1', week_start_date: expect.any(String) }),
+    );
+    expect(mockAddMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meal_plan_id: 'plan-1',
+        household_id: 'hh-1',
+        recipe_id: 'r1',
+        meal_slot: 'breakfast',
+        servings_mode: 'portions',
+        portions: 5,
+        people_count: null,
+        created_by: 'user-1',
+      }),
+      expect.anything(),
+    );
   });
 
   it('zeigt die Ansichts-Umschalter Tag/Woche, Woche als Standard', async () => {
@@ -331,12 +377,12 @@ describe('MealPlannerScreen', () => {
       screen.getByRole('button', { name: 'Frühstück am Montag, Gericht hinzufügen' }),
     );
 
-    expect(screen.getByText('Rezept auswählen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept auswählen' })).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Spaghetti Bolognese eintragen' }));
 
     // Rezept-Picker schliesst sich, Portionen-/Personen-Formular oeffnet sich fuer die Auswahl.
-    expect(screen.queryByText('Rezept auswählen')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Rezept auswählen' })).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeOnTheScreen();
   });
 
@@ -467,11 +513,11 @@ describe('MealPlannerScreen', () => {
       screen.getByRole('button', { name: 'Frühstück am Montag, Gericht hinzufügen' }),
     );
 
-    expect(screen.getByText('Rezept auswählen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept auswählen' })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Freies Gericht eintragen' }));
 
-    expect(screen.queryByText('Rezept auswählen')).not.toBeOnTheScreen();
-    expect(screen.getByText('Freies Gericht')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Rezept auswählen' })).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Freies Gericht' })).toBeOnTheScreen();
   });
 
   it('lässt den Rezept-Picker offen, solange module-recipes noch nicht bestätigt ist', async () => {
@@ -486,7 +532,7 @@ describe('MealPlannerScreen', () => {
 
     await user.press(addButton);
 
-    expect(screen.getByText('Rezept auswählen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept auswählen' })).toBeOnTheScreen();
   });
 
   it('berücksichtigt den Entwickler-Override für das Rezepte-Feature', async () => {
@@ -502,7 +548,7 @@ describe('MealPlannerScreen', () => {
 
     await user.press(addButton);
 
-    expect(screen.getByText('Rezept auswählen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept auswählen' })).toBeOnTheScreen();
   });
 
   it('stellt den Portionen-Modus als fachliche Radio-Auswahl dar', async () => {
@@ -572,8 +618,8 @@ describe('MealPlannerScreen', () => {
     expect(addButton).toBeEnabled();
 
     await user.press(addButton);
-    expect(screen.queryByText('Rezept auswählen')).not.toBeOnTheScreen();
-    expect(screen.getByText('Freies Gericht')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Rezept auswählen' })).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Freies Gericht' })).toBeOnTheScreen();
   });
 
   it('speichert ein Freitextgericht mit Zutat aus dem bestehenden Mealplanner-Modal', async () => {
@@ -618,7 +664,7 @@ describe('MealPlannerScreen', () => {
     expect(addButton).toBeEnabled();
 
     await user.press(addButton);
-    expect(screen.getByText('Freies Gericht')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Freies Gericht' })).toBeOnTheScreen();
   });
 
   it('bietet Rezeptwahl und Freitext unabhängig vom Plus-Zugriff an', async () => {
@@ -633,7 +679,7 @@ describe('MealPlannerScreen', () => {
     expect(addButton).toBeEnabled();
 
     await user.press(addButton);
-    expect(screen.getByText('Rezept auswählen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept auswählen' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Spaghetti Bolognese eintragen' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Freies Gericht eintragen' })).toBeOnTheScreen();
   });

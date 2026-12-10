@@ -31,7 +31,7 @@ describe('FastingCard', () => {
   it('zeigt inaktiven Zustand mit Protokollauswahl wenn kein Fasten aktiv ist', async () => {
     await render(<FastingCard userId="user-1" />);
 
-    expect(screen.getByText(/Intervallfasten/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: /Intervallfasten/ })).toBeOnTheScreen();
     expect(screen.getByText('16:8')).toBeOnTheScreen();
     expect(screen.getByText('18:6')).toBeOnTheScreen();
     expect(screen.getByText('Fasten starten')).toBeOnTheScreen();
@@ -68,7 +68,8 @@ describe('FastingCard', () => {
 
     await render(<FastingCard userId="user-1" />);
 
-    expect(screen.getByText(/Intervallfasten \(16:8\)/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: /Intervallfasten/ })).toBeOnTheScreen();
+    expect(screen.getByText('16:8')).toBeOnTheScreen();
     expect(screen.getByText('Fastenphase')).toBeOnTheScreen();
     expect(screen.getByText(/2h/)).toBeOnTheScreen();
     expect(screen.getByText('Fasten beenden')).toBeOnTheScreen();

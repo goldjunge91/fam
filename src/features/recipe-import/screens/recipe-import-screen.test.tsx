@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { UNKNOWN_INGREDIENT_MAPPING } from '@/features/recipes/domain/ingredient-mapping';
 import type { RecipeImportDraft, RecipeImportDraftRecord } from '../types';
@@ -16,6 +16,7 @@ const mockRequestMediaPermission = jest.fn();
 const mockLaunchImagePicker = jest.fn();
 const mockPickDocument = jest.fn();
 const mockExtractVideoFrames = jest.fn();
+const mockFocusEffects = new Map<() => undefined | (() => void), (() => void) | undefined>();
 let mockUserId: string | null = 'user-1';
 let mockHouseholdId: string | null = 'household-1';
 let mockHasAI = true;
@@ -73,6 +74,16 @@ jest.mock('../data/extract-video-recipe-frames', () => ({
 }));
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn() },
+  useFocusEffect: (callback: () => undefined | (() => void)) => {
+    const { useEffect } = require('react') as typeof import('react');
+    useEffect(() => {
+      mockFocusEffects.set(callback, callback() ?? undefined);
+      return () => {
+        mockFocusEffects.get(callback)?.();
+        mockFocusEffects.delete(callback);
+      };
+    }, [callback]);
+  },
 }));
 jest.mock('react-native-unistyles', () => ({
   StyleSheet: {
@@ -106,11 +117,15 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 jest.mock('@/components/layout/hub-screen', () => ({
   HubScreen: ({ header, children }: MockHeaderProps) => {
     const React = require('react');
-    const { Text: NativeText, View: NativeView } = require('react-native');
+    const { View: NativeView } = require('react-native');
     return React.createElement(
       NativeView,
       null,
-      React.createElement(NativeText, null, header.title),
+      React.createElement(NativeView, {
+        accessible: true,
+        accessibilityRole: 'header',
+        accessibilityLabel: header.title,
+      }),
       children,
     );
   },
@@ -175,6 +190,7 @@ jest.mock('@/features/premium/premium-provider', () => ({
 }));
 jest.mock('../data/recipe-import-api', () => ({
   importRecipeSource: (...args: unknown[]) => mockImportSource(...args),
+  isRecipeImportError: () => false,
 }));
 jest.mock('../data/recipe-import-storage', () => ({
   findSavedRecipeImportSource: (...args: unknown[]) => mockFindSavedSource(...args),
@@ -217,6 +233,15 @@ function draftRecord(overrides: Partial<RecipeImportDraftRecord> = {}): RecipeIm
   };
 }
 
+async function refocusImporter() {
+  await act(async () => {
+    for (const [effect, cleanup] of mockFocusEffects) {
+      cleanup?.();
+      mockFocusEffects.set(effect, effect() ?? undefined);
+    }
+  });
+}
+
 async function renderImporter() {
   const result = await render(<RecipeImportScreen />);
   await waitFor(() => {
@@ -233,6 +258,7 @@ async function renderImporter() {
 describe('RecipeImportScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFocusEffects.clear();
     mockUserId = 'user-1';
     mockHouseholdId = 'household-1';
     mockHasAI = true;
@@ -264,7 +290,7 @@ describe('RecipeImportScreen', () => {
     expect(screen.getByText('Bitte melde dich an, um Rezepte zu importieren.')).toBeOnTheScreen();
   });
 
-  it('shows the importer without a data-processing consent dialog', async () => {
+  it('shows the importer name accessibly without a data-processing consent dialog', async () => {
     await renderImporter();
     expect(screen.queryByText('AI-Datenverarbeitung freigeben')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Zustimmen und fortfahren' })).toBeNull();
@@ -273,8 +299,7 @@ describe('RecipeImportScreen', () => {
     expect(screen.getByRole('button', { name: 'Text einfügen' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Foto oder PDF' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Rezept manuell eingeben' })).toBeOnTheScreen();
-    expect(screen.getByText('fam')).toBeOnTheScreen();
-    expect(screen.getByText('Rezept hinzufügen')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezept hinzufügen' })).toBeOnTheScreen();
     expect(
       screen.getByText('Rezeptlink einfügen oder eine andere Quelle wählen.'),
     ).toBeOnTheScreen();
@@ -298,14 +323,14 @@ describe('RecipeImportScreen', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/recipe/create' });
   });
 
-  it('keeps the fam brand header while moving into a source-specific import step', async () => {
+  it('keeps the source name accessible while moving into its import step', async () => {
     await renderImporter();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Text einfügen' }));
 
-    expect(screen.getByText('fam')).toBeOnTheScreen();
-    expect(screen.getByText('Text einfügen')).toBeOnTheScreen();
-    expect(screen.getAllByText('Text einfügen')).toHaveLength(1);
+    expect(screen.getByRole('header', { name: 'Text einfügen' })).toBeOnTheScreen();
+    expect(screen.queryByText('fam')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Text einfügen')).not.toBeOnTheScreen();
   });
 
   it('requires an active household before showing the importer', async () => {
@@ -439,7 +464,12 @@ describe('RecipeImportScreen', () => {
     });
     expect(mockSaveDraft).toHaveBeenCalledWith(
       'user-1',
-      expect.objectContaining({ sourceUrl: 'https://example.test/recipe', draft }),
+      expect.objectContaining({
+        sourceType: 'url',
+        sourceUrl: 'https://example.test/recipe',
+        draft: { ...draft, coverImageUri: null },
+        createdAt: expect.any(String),
+      }),
     );
     await user.press(screen.getByRole('button', { name: 'Entwurf prüfen' }));
     expect(mockPush).toHaveBeenCalledWith({
@@ -509,6 +539,117 @@ describe('RecipeImportScreen', () => {
       throw new Error('Gespeicherter Entwurf hat keinen Entfernen-Knopf.');
     await user.press(savedDraftDeleteButton);
     await waitFor(() => expect(mockRemoveDraft).toHaveBeenCalledWith('user-1', 'draft-1'));
+  });
+
+  it('removes a deleted draft from the import history after storage succeeds', async () => {
+    await renderImporter();
+    fireEvent.changeText(screen.getByLabelText('Rezeptlink'), 'https://example.test/recipe');
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Link importieren' }));
+    expect(await screen.findByText('Entwurf bereit')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Entfernen' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Entwurf bereit')).not.toBeOnTheScreen();
+    });
+    expect(screen.queryByRole('button', { name: 'Entwurf prüfen' })).not.toBeOnTheScreen();
+    expect(screen.queryByText('Linsensuppe')).not.toBeOnTheScreen();
+    expect(mockRemoveDraft).toHaveBeenCalledWith('user-1', expect.any(String));
+  });
+
+  it('keeps the draft and history row visible when storage deletion fails', async () => {
+    mockDrafts = [draftRecord()];
+    mockRemoveDraft.mockRejectedValueOnce(new Error('Speicherfehler'));
+    await renderImporter();
+    fireEvent.changeText(screen.getByLabelText('Rezeptlink'), 'https://example.test/recipe');
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Link importieren' }));
+    expect(await screen.findByText('Quelle wurde schon importiert')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Entfernen' }));
+
+    expect(
+      await screen.findByText('Der Importentwurf konnte nicht entfernt werden.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Quelle wurde schon importiert')).toBeOnTheScreen();
+    expect(screen.getByText('Linsensuppe')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Öffnen' })).toBeOnTheScreen();
+  });
+
+  it('reconciles completed drafts on focus and preserves existing duplicates and failures', async () => {
+    const existingDraft = draftRecord({ sourceUrl: 'https://example.test/saved' });
+    mockDrafts = [existingDraft];
+    mockFindSavedSource.mockImplementation(async (_userId: string, sourceUrl: string) =>
+      sourceUrl.endsWith('/saved')
+        ? {
+            recipeId: 'recipe-1',
+            title: 'Gespeichert',
+            sourceUrl,
+            normalizedSourceUrl: sourceUrl,
+            savedAt: 'now',
+          }
+        : null,
+    );
+    mockImportSource.mockImplementation(async ({ sourceUrl }: { sourceUrl?: string }) => {
+      if (sourceUrl?.endsWith('/failed')) throw new Error('Quelle nicht lesbar');
+      return { draft, method: 'ai' as const };
+    });
+    await renderImporter();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Mehrere Links importieren' }));
+    fireEvent.changeText(
+      screen.getByLabelText('Rezeptlinks'),
+      'https://example.test/saved\nhttps://example.test/failed\nhttps://example.test/completed',
+    );
+    await user.press(screen.getByRole('button', { name: 'Links importieren' }));
+    expect(await screen.findByText('Entwurf bereit')).toBeOnTheScreen();
+    expect(screen.getByText('Quelle wurde schon importiert')).toBeOnTheScreen();
+    expect(screen.getByText('Quelle nicht lesbar')).toBeOnTheScreen();
+
+    mockDrafts = [];
+    await refocusImporter();
+
+    await waitFor(() => {
+      expect(screen.queryByText('Entwurf bereit')).not.toBeOnTheScreen();
+    });
+    expect(screen.getByText('Quelle wurde schon importiert')).toBeOnTheScreen();
+    expect(screen.getByText('Quelle nicht lesbar')).toBeOnTheScreen();
+    const openButton = screen.getByRole('button', { name: 'Öffnen' });
+    await user.press(openButton);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/recipe/[id]', params: { id: 'recipe-1' } });
+  });
+
+  it('does not restore a draft from a load that started before deletion', async () => {
+    await renderImporter();
+    fireEvent.changeText(screen.getByLabelText('Rezeptlink'), 'https://example.test/recipe');
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Link importieren' }));
+    expect(await screen.findByText('Entwurf bereit')).toBeOnTheScreen();
+    const savedDraft = mockSaveDraft.mock.calls[0]?.[1] as RecipeImportDraftRecord | undefined;
+    expect(savedDraft).toBeDefined();
+    if (!savedDraft) throw new Error('Importentwurf wurde nicht gespeichert.');
+
+    let finishLoad: ((drafts: RecipeImportDraftRecord[]) => void) | undefined;
+    mockLoadDrafts.mockImplementationOnce(
+      () =>
+        new Promise<RecipeImportDraftRecord[]>((resolve) => {
+          finishLoad = resolve;
+        }),
+    );
+    await refocusImporter();
+    await waitFor(() => expect(mockLoadDrafts).toHaveBeenCalledTimes(3));
+    await user.press(screen.getByRole('button', { name: 'Entfernen' }));
+    expect(mockRemoveDraft).toHaveBeenCalledWith('user-1', savedDraft.id);
+
+    await act(async () => {
+      finishLoad?.([savedDraft]);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Entwurf bereit')).not.toBeOnTheScreen();
+    });
+    expect(screen.queryByText('Linsensuppe')).not.toBeOnTheScreen();
   });
 
   it('validates text and video imports and respects the household AI entitlement', async () => {

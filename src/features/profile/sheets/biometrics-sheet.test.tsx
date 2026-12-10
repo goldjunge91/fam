@@ -85,6 +85,31 @@ describe('BiometricsSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Profilgewicht (kg)', '19', 'Bitte ein verlässliches Gewicht von 20–300 kg eingeben.'],
+    ['Geburtsdatum (TT.MM.JJJJ)', '31.02.2020', 'Bitte als TT.MM.JJJJ eingeben.'],
+    [
+      'Geburtsdatum (TT.MM.JJJJ)',
+      '31.12.2999',
+      'Das Geburtsdatum kann nicht in der Zukunft liegen.',
+    ],
+  ])('übersetzt Validierungsfehler für %s', async (label, value, message) => {
+    const user = userEvent.setup();
+    const onApply = jest.fn();
+    const onClose = jest.fn();
+
+    await render(
+      <BiometricsSheet visible value={emptyBiometrics} onApply={onApply} onClose={onClose} />,
+    );
+
+    await user.type(screen.getByLabelText(label), value);
+    await user.press(screen.getByRole('button', { name: 'Angaben übernehmen' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   test('schließt ohne Apply über den zugänglichen Dismiss-Button', async () => {
     const user = userEvent.setup();
     const onApply = jest.fn();

@@ -27,7 +27,9 @@ describe('CrashFallback', () => {
 
     await render(<CrashFallback resetError={resetError} error={new Error('internal details')} />);
 
-    expect(screen.getByText('App konnte nicht gestartet werden')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('alert', { name: 'App konnte nicht gestartet werden' }),
+    ).toBeOnTheScreen();
     expect(
       screen.getByText('Beim Starten der App ist ein unerwarteter Fehler aufgetreten.'),
     ).toBeOnTheScreen();

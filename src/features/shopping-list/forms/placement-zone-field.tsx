@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { radius } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
 import { debugLog } from '@/lib/observability/debug-log';
 import {
@@ -149,9 +150,7 @@ export function PlacementZoneField({
         onRequestClose={() => setIsOpen(false)}>
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Txt variant="heading" weight="700">
-              {resolvedLabel}
-            </Txt>
+            <AccessibleHeading label={resolvedLabel} />
             <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={styles.options}>
               <PlacementZoneOption
                 label={t('shoppingList.placementZoneField.automatic')}

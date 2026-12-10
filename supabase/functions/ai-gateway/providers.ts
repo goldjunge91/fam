@@ -221,10 +221,24 @@ export function createProviderCompleter(
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs ?? 45_000),
       });
-    } catch {
+    } catch (error) {
+      console.warn(JSON.stringify({
+        event: 'ai_provider_request_failed',
+        provider,
+        model,
+        reason: 'transport_error',
+        errorType: error instanceof Error ? error.name : typeof error,
+      }));
       return { ok: false, status: 502, error: 'provider_unavailable' };
     }
     if (!response.ok) {
+      console.warn(JSON.stringify({
+        event: 'ai_provider_request_failed',
+        provider,
+        model,
+        reason: response.status === 429 ? 'rate_limited' : 'upstream_http_error',
+        upstreamStatus: response.status,
+      }));
       return {
         ok: false,
         status: 502,

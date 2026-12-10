@@ -11,7 +11,20 @@ export const AI_PROVIDER_LABELS: Record<AiProvider, string> = {
 export type AiModelOption = {
   id: string;
   label: string;
-  description: string;
+  descriptionKey:
+    | 'glmFlash'
+    | 'qwenFlash'
+    | 'gemma26b'
+    | 'gemma31b'
+    | 'granite42'
+    | 'minimaxM3'
+    | 'qwen27b'
+    | 'gptOss120b'
+    | 'gptOss20b'
+    | 'safeguard20b'
+    | 'promptGuard22m'
+    | 'promptGuard86m'
+    | 'manualModelId';
   supportsImages: boolean;
 };
 
@@ -20,37 +33,37 @@ export const AI_MODEL_CATALOG: Record<AiProvider, readonly AiModelOption[]> = {
     {
       id: 'z-ai/glm-5.3-flash',
       label: 'GLM 5.3 Flash',
-      description: 'Schnell und für alle fam-AI-Abläufe freigegeben',
+      descriptionKey: 'glmFlash',
       supportsImages: true,
     },
     {
       id: 'qwen/qwen3.8-flash',
       label: 'Qwen 3.8 Flash',
-      description: 'Schnell, mit Bildverarbeitung',
+      descriptionKey: 'qwenFlash',
       supportsImages: true,
     },
     {
       id: 'google/gemma-4-26b-a4b-it',
       label: 'Gemma 4 26B',
-      description: 'Kompaktes multimodales Modell',
+      descriptionKey: 'gemma26b',
       supportsImages: true,
     },
     {
       id: 'google/gemma-4-31b-it',
       label: 'Gemma 4 31B',
-      description: 'Größeres multimodales Modell',
+      descriptionKey: 'gemma31b',
       supportsImages: true,
     },
     {
       id: 'ibm-granite/granite-4.2-8b',
       label: 'Granite 4.2 8B',
-      description: 'Kleines Textmodell',
+      descriptionKey: 'granite42',
       supportsImages: false,
     },
     {
       id: 'minimax/minimax-m3:free',
       label: 'MiniMax M3',
-      description: 'Textmodell über OpenRouter',
+      descriptionKey: 'minimaxM3',
       supportsImages: false,
     },
   ],
@@ -58,37 +71,37 @@ export const AI_MODEL_CATALOG: Record<AiProvider, readonly AiModelOption[]> = {
     {
       id: 'qwen/qwen3.8-27b',
       label: 'Qwen 3.8 27B',
-      description: 'Free Plan · Bilder, JSON und Tool-Aufrufe',
+      descriptionKey: 'qwen27b',
       supportsImages: true,
     },
     {
       id: 'openai/gpt-oss-120b',
       label: 'GPT-OSS 120B',
-      description: 'Free Plan · Starkes Textmodell mit JSON und Tools',
+      descriptionKey: 'gptOss120b',
       supportsImages: false,
     },
     {
       id: 'openai/gpt-oss-20b',
       label: 'GPT-OSS 20B',
-      description: 'Free Plan · Schnelles Textmodell mit JSON und Tools',
+      descriptionKey: 'gptOss20b',
       supportsImages: false,
     },
     {
       id: 'openai/gpt-oss-safeguard-20b',
       label: 'GPT-OSS Safeguard 20B',
-      description: 'Free Plan · Auf Sicherheitsklassifikation spezialisiert',
+      descriptionKey: 'safeguard20b',
       supportsImages: false,
     },
     {
       id: 'meta-llama/llama-prompt-guard-2-22m',
       label: 'Llama Prompt Guard 2 22M',
-      description: 'Free Plan · Kleiner Prompt-Injection-Klassifikator',
+      descriptionKey: 'promptGuard22m',
       supportsImages: false,
     },
     {
       id: 'meta-llama/llama-prompt-guard-2-86m',
       label: 'Llama Prompt Guard 2 86M',
-      description: 'Free Plan · Prompt-Injection-Klassifikator',
+      descriptionKey: 'promptGuard86m',
       supportsImages: false,
     },
   ],

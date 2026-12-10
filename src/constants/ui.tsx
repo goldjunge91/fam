@@ -41,6 +41,7 @@ import {
   withAlpha,
 } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { motion } from '@/constants/motion';
 import {
   inputTextStyles,
@@ -881,7 +882,7 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ selected: active, disabled: option.disabled }}
             onPress={() => onSelect(option.value)}
-            containerStyle={{ flex: 1 }}
+            containerStyle={styles.segmentContainer}
             style={[
               styles.segmentItem,
               size === 'compact' ? styles.segmentItemCompact : styles.segmentItemDefault,
@@ -1002,16 +1003,8 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
 
 const sectionHeadingStyles = StyleSheet.create((theme) => ({
   root: {
-    alignItems: 'flex-end',
-    gap: theme.space.md,
+    alignItems: 'center',
     marginBottom: theme.space.md,
-    minHeight: 24,
-  },
-  content: {
-    flexShrink: 1,
-  },
-  eyebrow: {
-    textTransform: 'uppercase',
   },
   action: {
     alignItems: 'center',
@@ -1024,43 +1017,34 @@ const sectionHeadingStyles = StyleSheet.create((theme) => ({
 export function SectionHeading({
   title,
   eyebrow,
-  titleVariant = 'heading',
   action,
   onAction,
   style,
 }: {
   title: string;
   eyebrow?: string;
-  titleVariant?: TxtVariant;
   action?: string;
   onAction?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  if (!action || !onAction) {
+    return <AccessibleHeading label={title} hint={eyebrow} />;
+  }
+
   return (
-    <Row justify="space-between" style={[sectionHeadingStyles.root, style]}>
-      <View style={sectionHeadingStyles.content}>
-        {eyebrow ? (
-          <Txt variant="eyebrow" tone="secondary" weight="600" style={sectionHeadingStyles.eyebrow}>
-            {eyebrow}
-          </Txt>
-        ) : null}
-        <Txt variant={titleVariant} weight="700">
-          {title}
+    <Row justify="flex-end" style={[sectionHeadingStyles.root, style]}>
+      <AccessibleHeading label={title} hint={eyebrow} />
+      <Press
+        accessibilityLabel={action}
+        accessibilityRole="button"
+        hitSlop={8}
+        haptic="selection"
+        onPress={onAction}
+        style={sectionHeadingStyles.action}>
+        <Txt variant="caption" tone="primary" weight="700">
+          {action}
         </Txt>
-      </View>
-      {action && onAction ? (
-        <Press
-          accessibilityLabel={action}
-          accessibilityRole="button"
-          hitSlop={8}
-          haptic="selection"
-          onPress={onAction}
-          style={sectionHeadingStyles.action}>
-          <Txt variant="caption" tone="primary" weight="700">
-            {action}
-          </Txt>
-        </Press>
-      ) : null}
+      </Press>
     </Row>
   );
 }
@@ -1068,6 +1052,7 @@ export function SectionHeading({
 const controlStyles = StyleSheet.create((theme) => ({
   segment: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'stretch',
     backgroundColor: theme.backgroundSoft,
     borderRadius: radius.md,
@@ -1075,8 +1060,11 @@ const controlStyles = StyleSheet.create((theme) => ({
     padding: space.xs,
     gap: space.xs,
   },
+  segmentContainer: {
+    flexGrow: 1,
+    flexShrink: 0,
+  },
   segmentItem: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: MIN_TOUCH_SIZE,

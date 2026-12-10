@@ -19,7 +19,16 @@ const mockLocalTxn: SqlDatabase = {
   execAsync: jest.fn().mockResolvedValue(undefined),
   runAsync: jest.fn().mockResolvedValue({ changes: 1, lastInsertRowId: 1 }),
   getAllAsync: async <T,>() => (await mockDbGetAllAsync()) as T[],
-  getFirstAsync: async () => null,
+  getFirstAsync: async <T,>(sql: string) => {
+    if (sql.includes('gamification_household_timezone_versions')) {
+      return {
+        timezone_name: 'Europe/Berlin',
+        timezone_revision: 1,
+        effective_at: '2026-08-20T00:00:00.000Z',
+      } as T;
+    }
+    return null;
+  },
   withExclusiveTransactionAsync: jest.fn().mockResolvedValue(undefined),
 };
 const mockEnqueueMutationStepsInExclusiveTransaction = jest.fn(
@@ -280,6 +289,37 @@ describe('useCompleteShoppingRun', () => {
 
     expect(applyLocalMirrorWrite).toHaveBeenCalledTimes(4);
     expect(recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('uses the household date when a run crosses the UTC date boundary', async () => {
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-05T23:17:56.741Z'));
+    try {
+      const item = createCheckedItem();
+      mockDbGetAllAsync.mockResolvedValue([{ ...item, deleted_at: null }]);
+      const { result } = await renderHook(() => useCompleteShoppingRun('hh-1'), { wrapper });
+
+      await act(async () => {
+        await result.current.mutateAsync({
+          householdId: 'hh-1',
+          userId: 'user-1',
+          checkedItems: [item],
+          transfers: [createTransfer(item)],
+        });
+      });
+
+      const completion = mockQueuedMutations.find(
+        ({ op, payload }) => op === 'gamification_command' && payload.rpc === 'apply_shopping_run',
+      );
+      expect(completion?.payload).toMatchObject({
+        args: {
+          p_occurred_at: '2026-12-05T23:17:56.741Z',
+          p_domain_day: '2026-12-06',
+          p_timezone_revision: 1,
+        },
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('erzeugt keinen Nullmengen-Zugang beim Einkaufsabschluss', async () => {

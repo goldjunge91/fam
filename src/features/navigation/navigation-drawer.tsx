@@ -1,5 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
 import Animated, {
   interpolate,
@@ -13,6 +14,7 @@ import { CalendarDayIcon } from '@/components/icons/calendar-day-icon';
 import { FamIcon } from '@/components/icons/fam-icon';
 import { radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { getDrawerGroups } from '@/constants/feature-registry';
 import { motion } from '@/constants/motion';
 import { Press, Txt } from '@/constants/ui';
@@ -59,10 +61,6 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  groupTitle: {
-    paddingHorizontal: space.md,
-    paddingBottom: space.xs,
-  },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -107,6 +105,7 @@ export function NavigationDrawer() {
   const { isDrawerOpen, closeDrawer } = useNavigationChrome();
   const mounted = useDeferredMount(isDrawerOpen);
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const translateX = useSharedValue(-1);
@@ -136,7 +135,7 @@ export function NavigationDrawer() {
           style={[styles.backdrop, { backgroundColor: withAlpha(colors.text, 0.3) }]}
           onPress={closeDrawer}
           accessibilityRole="button"
-          accessibilityLabel="Menü schließen"
+          accessibilityLabel={t('navigation.actions.closeMenu')}
         />
         <Animated.View
           // Laufzeitwerte für Insets, Breite, Hintergrund und Schatten.
@@ -160,6 +159,7 @@ export function NavigationDrawer() {
 
 // Beim Schließen den Drawer-Inhalt vollständig unmounten.
 function DrawerContent() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const pathname = usePathname();
   const { closeDrawer } = useNavigationChrome();
@@ -183,11 +183,11 @@ function DrawerContent() {
   return (
     <>
       <View style={[styles.header, { borderBottomColor: withAlpha(colors.text, 0.15) }]}>
-        <Txt variant="brand">fam</Txt>
+        <Txt variant="brand">{t('common.app.name')}</Txt>
         <Press
           onPress={closeDrawer}
           accessibilityRole="button"
-          accessibilityLabel="Menü schließen"
+          accessibilityLabel={t('navigation.actions.closeMenu')}
           style={[styles.closeButton, { backgroundColor: colors.backgroundSoft }]}
           hitSlop={8}>
           <Txt variant="glyph">×</Txt>
@@ -205,11 +205,7 @@ function DrawerContent() {
                 { borderTopColor: withAlpha(colors.text, 0.15) },
               ],
             ]}>
-            {group.hideTitle ? null : (
-              <Txt variant="eyebrow" style={styles.groupTitle}>
-                {group.title.toUpperCase()}
-              </Txt>
-            )}
+            {group.hideTitle ? null : <AccessibleHeading label={t(group.title)} />}
             {group.routes.map((route) => {
               const isActive = isRouteActive(pathname, route.href);
               return (
@@ -235,7 +231,7 @@ function DrawerContent() {
                     tone="primary"
                     weight={isActive ? '700' : '500'}
                     style={styles.navLabel}>
-                    {route.label}
+                    {t(route.label)}
                   </Txt>
                   <Txt tone="secondary">›</Txt>
                 </Press>
@@ -259,7 +255,7 @@ function DrawerContent() {
           tone="primary"
           weight={settingsActive ? '700' : '500'}
           style={styles.navLabel}>
-          Einstellungen
+          {t('settings.title')}
         </Txt>
         <Txt tone="secondary">›</Txt>
       </Press>

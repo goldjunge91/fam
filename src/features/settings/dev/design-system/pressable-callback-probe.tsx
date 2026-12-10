@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -8,23 +9,24 @@ import { Txt } from '@/constants/ui';
 /** Dev-only probe for the native Pressable pressed-style callback. */
 export function PressableCallbackProbe() {
   const [tapCount, setTapCount] = useState(0);
+  const { t } = useTranslation();
 
   return (
     <View style={styles.container}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Pressed-State testen"
+        accessibilityLabel={t('settings.developer.designSystem.probe.pressStateAccessibility')}
         onPress={() => setTapCount((count) => count + 1)}
         style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
         <Txt variant="label" tone="onAccent" weight="700">
-          Gedrückt halten
+          {t('settings.developer.designSystem.probe.hold')}
         </Txt>
       </Pressable>
       <Txt variant="caption" tone="secondary">
-        Beim Halten muss der Button deutlich kleiner und transparenter werden.
+        {t('settings.developer.designSystem.probe.holdHint')}
       </Txt>
       <Txt variant="caption" tone="secondary">
-        Erkannte Tipps: {tapCount}
+        {t('settings.developer.designSystem.probe.detectedTaps', { count: tapCount })}
       </Txt>
     </View>
   );

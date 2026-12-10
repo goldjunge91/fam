@@ -58,7 +58,7 @@ describe('CreateHouseholdScreen', () => {
   it('rendert Formular für neuen Haushalt', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Haushalt erstellen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Haushalt erstellen' })).toBeTruthy();
     expect(screen.getByLabelText('Name deines Haushalts')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Erstellen' })).toBeTruthy();
   });

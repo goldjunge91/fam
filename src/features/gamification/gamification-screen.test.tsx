@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationChromeProvider } from '@/features/navigation/navigation-chrome-provider';
+import { NavigationDrawer } from '@/features/navigation/navigation-drawer';
 import { i18n } from '@/i18n';
 
 import { GamificationScreen } from './gamification-screen';
@@ -11,6 +13,9 @@ const mockCelebrate = jest.fn();
 const mockListCandidates = jest.fn();
 const mockClaim = jest.fn();
 const mockMutate = jest.fn();
+const mockRouterBack = jest.fn();
+const mockRouterReplace = jest.fn();
+let mockCanGoBack = true;
 let mockSession: { user: { id: string } } | null = { user: { id: 'account-1' } };
 let mockHouseholdId: string | null = null;
 let mockChallengeRows: {
@@ -35,8 +40,12 @@ jest.mock('@/features/household/active-household-provider', () => ({
     mockHouseholdId === null ? null : { activeHousehold: { id: mockHouseholdId } },
 }));
 
-jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
-  useNavigationChrome: () => ({ openDrawer: jest.fn() }),
+jest.mock('@/features/settings/use-feature-access', () => ({
+  useFeatureAccess: () => ({ isFeatureEnabled: () => true }),
+}));
+
+jest.mock('@/hooks/use-deferred-mount', () => ({
+  useDeferredMount: (isOpen: boolean) => isOpen,
 }));
 
 jest.mock('@/lib/db/local-client', () => ({
@@ -67,7 +76,13 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: {
+    push: jest.fn(),
+    replace: (...args: unknown[]) => mockRouterReplace(...args),
+    back: (...args: unknown[]) => mockRouterBack(...args),
+    canGoBack: () => mockCanGoBack,
+  },
+  usePathname: () => '/gamification',
 }));
 
 function renderScreen(queryClient: QueryClient) {
@@ -78,7 +93,10 @@ function renderScreen(queryClient: QueryClient) {
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}>
       <QueryClientProvider client={queryClient}>
-        <GamificationScreen />
+        <NavigationChromeProvider>
+          <GamificationScreen />
+          <NavigationDrawer />
+        </NavigationChromeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
@@ -144,6 +162,7 @@ describe('GamificationScreen (Hub)', () => {
     await i18n.changeLanguage('de');
     mockSession = { user: { id: 'account-1' } };
     mockHouseholdId = null;
+    mockCanGoBack = true;
     mockChallengeRows = [];
     mockClaim.mockResolvedValue(false);
     mockListCandidates.mockResolvedValue([]);
@@ -154,10 +173,36 @@ describe('GamificationScreen (Hub)', () => {
     await renderScreen(createQueryClient());
 
     expect(await screen.findByText('Tage in Folge')).toBeOnTheScreen();
-    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Nächste Stufe' })).toBeOnTheScreen();
     expect(screen.queryByText('Einwilligung')).not.toBeOnTheScreen();
     expect(screen.queryByText('Opt-out')).not.toBeOnTheScreen();
     expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
+  });
+
+  it('zeigt den Zurück-Pfeil und kehrt zur vorherigen Route zurück', async () => {
+    mockDatabaseFor('setup');
+    await renderScreen(createQueryClient());
+    const user = userEvent.setup();
+
+    await screen.findByText('Tage in Folge');
+    await user.press(screen.getByRole('button', { name: 'Zurück zu Übersicht' }));
+
+    expect(mockRouterBack).toHaveBeenCalledTimes(1);
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+    expect(screen.queryByText('Einstellungen')).not.toBeOnTheScreen();
+  });
+
+  it('kehrt zur Übersicht zurück, wenn Gamification keinen vorherigen Screen hat', async () => {
+    mockCanGoBack = false;
+    mockDatabaseFor('setup');
+    await renderScreen(createQueryClient());
+    const user = userEvent.setup();
+
+    await screen.findByText('Tage in Folge');
+    await user.press(screen.getByRole('button', { name: 'Zurück zu Übersicht' }));
+
+    expect(mockRouterBack).not.toHaveBeenCalled();
+    expect(mockRouterReplace).toHaveBeenCalledWith('/');
   });
 
   it('zeigt bei unlesbarem Speicher einen verständlichen Fehler', async () => {
@@ -173,7 +218,7 @@ describe('GamificationScreen (Hub)', () => {
 
     expect(await screen.findByText('6')).toBeOnTheScreen();
     expect(screen.getByText('Tage in Folge')).toBeOnTheScreen();
-    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Nächste Stufe' })).toBeOnTheScreen();
     expect(screen.getByText('Achievements')).toBeOnTheScreen();
   });
 
@@ -208,9 +253,9 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByText('Erster Vorgang'));
-    expect(await screen.findByText('Zu erreichen')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Zu erreichen' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Zurück zu Fortschritt' }));
     await fireEvent.press(screen.getByText('Rekorde'));
@@ -236,7 +281,7 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByText('Haushalt'));
     await screen.findByText('Woche 11-30');
     expect(await screen.findByText('Vorräte rechtzeitig retten')).toBeOnTheScreen();
@@ -258,7 +303,7 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
     expect(await screen.findByText('0 von 2')).toBeOnTheScreen();
     expect(screen.queryByText('Aktivieren')).not.toBeOnTheScreen();
@@ -303,7 +348,7 @@ describe('GamificationScreen (Hub)', () => {
     await renderScreen(createQueryClient());
 
     expect(await screen.findByText('days in a row')).toBeOnTheScreen();
-    expect(screen.getByText('Next level')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Next level' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
     expect(await screen.findByText('Complete first shopping run')).toBeOnTheScreen();

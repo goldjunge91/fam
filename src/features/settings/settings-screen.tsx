@@ -139,7 +139,10 @@ export function SettingsScreen() {
   // Entwicklungsziel direkt in der Übersicht anzeigen.
   const supabaseTarget = hasDevToolsAccess
     ? classifySupabaseTarget(env.supabaseUrl)
-    : { label: '', tone: 'accent' as const };
+    : { labelKey: 'local' as const, tone: 'accent' as const };
+  const supabaseTargetLabel = hasDevToolsAccess
+    ? t(`settings.developer.environment.target.${supabaseTarget.labelKey}`)
+    : '';
 
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
   const buildNumber = Application.nativeBuildVersion;
@@ -149,7 +152,6 @@ export function SettingsScreen() {
     <HubScreen
       header={{
         title: t('settings.title'),
-        align: 'center',
         leading: <MenuButton onPress={openDrawer} />,
       }}>
       <ScrollView
@@ -331,12 +333,12 @@ export function SettingsScreen() {
           </SettingsGroup>
 
           {hasDevToolsAccess ? (
-            <SettingsGroup title="Entwickler">
+            <SettingsGroup title={t('settings.developer.title')}>
               <SettingsRow
                 icon="🛠"
-                label="Entwickler-Werkzeuge"
-                hint="Umgebung, Session, lokale Datenbank"
-                value={supabaseTarget.label}
+                label={t('settings.developer.tools')}
+                hint={t('settings.developer.toolsHint')}
+                value={supabaseTargetLabel}
                 onPress={() => router.push('/settings/dev')}
                 last
               />

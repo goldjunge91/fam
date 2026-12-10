@@ -101,12 +101,15 @@ jest.mock('@/features/auth/session-provider', () => ({
 
 jest.mock('@/features/settings/dev/dev-info', () => ({
   describeDatabaseOwnership: (storedUserId: string | null, sessionUserId: string | null) => ({
-    label:
+    state:
       sessionUserId === null
-        ? 'nicht angemeldet'
-        : storedUserId === sessionUserId
-          ? 'stimmt überein'
-          : 'fremd',
+        ? 'signedOut'
+        : storedUserId === null
+          ? 'unassigned'
+          : storedUserId === sessionUserId
+            ? 'matched'
+            : 'foreign',
+    userFragment: storedUserId?.slice(0, 8),
     tone: sessionUserId === null ? 'warning' : storedUserId === sessionUserId ? 'accent' : 'danger',
   }),
 }));
@@ -194,7 +197,7 @@ describe('DevDataScreen', () => {
 
     expect(await screen.findByText('Gehört Nutzer: stimmt überein')).toBeOnTheScreen();
     expect(screen.getByText('Schema-Version: 12')).toBeOnTheScreen();
-    expect(screen.getByText('Outbox: 2 offen · 1 fehlgeschlagen')).toBeOnTheScreen();
+    expect(screen.getByText('Outbox-Einträge: 2 offen · 1 fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Zeilen: 4 Vorrat · 5 Einkauf · 3 Orte')).toBeOnTheScreen();
     expect(screen.getByText('Heruntergeladen: nein')).toBeOnTheScreen();
     expect(screen.getByText('Angehängt: nein')).toBeOnTheScreen();
@@ -221,8 +224,8 @@ describe('DevDataScreen', () => {
 
     await render(<DevDataScreen />);
 
-    expect(await screen.findByText('Gehört Nutzer: fremd')).toBeOnTheScreen();
-    expect(screen.getByText('Outbox: 2 offen · 1 fehlgeschlagen')).toBeOnTheScreen();
+    expect(await screen.findByText('Gehört Nutzer: FREMD (stored-u…)')).toBeOnTheScreen();
+    expect(screen.getByText('Outbox-Einträge: 2 offen · 1 fehlgeschlagen')).toBeOnTheScreen();
     expect(screen.getByText('Zeilen: 0 Vorrat · 5 Einkauf · 3 Orte')).toBeOnTheScreen();
     expect(screen.getByText('Heruntergeladen: ja · 2048 bytes')).toBeOnTheScreen();
     expect(screen.getByText('Angehängt: ja')).toBeOnTheScreen();

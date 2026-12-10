@@ -239,6 +239,47 @@ export type Database = {
         };
         Relationships: [];
       };
+      assistant_threads: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          household_id: string;
+          messages: NonNullable<Json>;
+          model: string;
+          thread_id: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at: string;
+          deleted_at?: string | null;
+          household_id: string;
+          messages?: NonNullable<Json>;
+          model: string;
+          thread_id: string;
+          title: string;
+          updated_at: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          household_id?: string;
+          messages?: NonNullable<Json>;
+          model?: string;
+          thread_id?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_threads_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       brochure_availability: {
         Row: {
           brochure_id: string;

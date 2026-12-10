@@ -9,6 +9,7 @@ import {
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -35,6 +36,7 @@ const INITIAL_SETTINGS: ExpoSpeechRecognitionOptions = {
 type RecognitionStatus = 'idle' | 'starting' | 'recognizing';
 
 export function ExpoSpeechRecognitionExampleScreen() {
+  const { t } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const [error, setError] = useState<ExpoSpeechRecognitionErrorEvent | null>(null);
   const transcriptTallyRef = useRef('');
@@ -147,33 +149,39 @@ export function ExpoSpeechRecognitionExampleScreen() {
 
   return (
     <Screen
-      title="Speech Recognition Example"
-      subtitle="Direkter Paket-Referenzpfad"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.speechDemo.title')}
+      subtitle={t('settings.developer.speechDemo.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Fehler">
-        <Txt variant="body">{error ? JSON.stringify(error) : 'Keine Fehler'}</Txt>
+      <ContentCard title={t('settings.developer.speechDemo.errors')}>
+        <Txt variant="body">
+          {error ? JSON.stringify(error) : t('settings.developer.speechDemo.noErrors')}
+        </Txt>
       </ContentCard>
 
-      <ContentCard title="Status">
-        <Txt variant="body">{status}</Txt>
-        <Txt variant="body">{transcription || 'Noch kein Transkript'}</Txt>
+      <ContentCard title={t('settings.developer.speechDemo.statusTitle')}>
+        <Txt variant="body">{t(`settings.developer.speechDemo.status.${status}`)}</Txt>
+        <Txt variant="body">{transcription || t('settings.developer.speechDemo.noTranscript')}</Txt>
       </ContentCard>
 
-      <ContentCard title="Offizieller Startpfad">
+      <ContentCard title={t('settings.developer.speechDemo.startPath')}>
         <View style={{ gap: space.md }}>
           {status === 'idle' ? (
-            <Button title="Erkennung starten" onPress={() => void startListening()} full />
+            <Button
+              title={t('settings.developer.speechDemo.start')}
+              onPress={() => void startListening()}
+              full
+            />
           ) : (
             <View style={{ gap: space.md }}>
               <Button
-                title="Stop"
+                title={t('settings.developer.speechDemo.stop')}
                 disabled={status !== 'recognizing'}
                 onPress={() => ExpoSpeechRecognitionModule.stop()}
                 full
               />
               <Button
-                title="Abbrechen"
+                title={t('common.actions.cancel')}
                 variant="secondary"
                 disabled={status !== 'recognizing'}
                 onPress={() => ExpoSpeechRecognitionModule.abort()}

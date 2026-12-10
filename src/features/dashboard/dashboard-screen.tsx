@@ -10,7 +10,7 @@ import { Screen } from '@/components/layout/screen';
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
-import { Button } from '@/constants/ui';
+import { Button, Txt } from '@/constants/ui';
 import { CardGallerySheet } from '@/features/dashboard/components/card-gallery-sheet';
 import { CardList } from '@/features/dashboard/components/card-list';
 import { DashboardCardsProvider } from '@/features/dashboard/use-card-sizes';
@@ -31,6 +31,10 @@ const styles = StyleSheet.create({
   editBody: {
     flex: 1,
     paddingTop: space.sm,
+  },
+  dateLabel: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
   },
   scroll: {
     flex: 1,
@@ -123,7 +127,12 @@ export function DashboardScreen() {
           trailing: editChromeTrailing,
         }}>
         {isEditing ? (
-          <View style={styles.editBody}>{cardList}</View>
+          <View style={styles.editBody}>
+            <Txt variant="label" tone="secondary" style={styles.dateLabel}>
+              {heute}
+            </Txt>
+            {cardList}
+          </View>
         ) : (
           <ScrollView
             testID="dashboard-scroll-view"
@@ -139,6 +148,9 @@ export function DashboardScreen() {
                 tintColor={colors.accent}
               />
             }>
+            <Txt variant="label" tone="secondary" style={styles.dateLabel}>
+              {heute}
+            </Txt>
             {cardList}
           </ScrollView>
         )}

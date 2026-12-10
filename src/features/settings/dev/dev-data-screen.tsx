@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 
 import { Screen } from '@/components/layout/screen';
@@ -28,6 +29,7 @@ import {
 } from './dev-screen-shared';
 
 export function DevDataScreen() {
+  const { t, i18n } = useTranslation();
   const hasAccess = useDevToolsAccess();
   const { session } = useSession();
   const queryClient = useQueryClient();
@@ -80,7 +82,10 @@ export function DevDataScreen() {
     try {
       await action();
     } catch (error) {
-      Alert.alert('Fehlgeschlagen', error instanceof Error ? error.message : String(error));
+      Alert.alert(
+        t('settings.developer.data.failed'),
+        error instanceof Error ? error.message : String(error),
+      );
     } finally {
       setBusy(null);
     }
@@ -107,13 +112,12 @@ export function DevDataScreen() {
 
   function handleWipe() {
     Alert.alert(
-      'Lokale Datenbank löschen?',
-      'Alle lokal gespiegelten Daten und die Outbox werden verworfen. Noch nicht ' +
-        'synchronisierte Änderungen gehen dabei verloren. Serverdaten bleiben unberührt.',
+      t('settings.developer.data.deleteDatabaseTitle'),
+      t('settings.developer.data.deleteDatabaseMessage'),
       [
-        { text: 'Abbrechen', style: 'cancel' },
+        { text: t('common.actions.cancel'), style: 'cancel' },
         {
-          text: 'Löschen',
+          text: t('common.actions.delete'),
           style: 'destructive',
           onPress: () =>
             void mitBusy('wipe', async () => {
@@ -132,44 +136,60 @@ export function DevDataScreen() {
 
   return (
     <Screen
-      title="Daten & Synchronisation"
-      subtitle="Lokale Datenbank, Katalog-Dump und Outbox"
-      back={{ label: 'Entwickler', href: '/settings/dev' }}
+      title={t('settings.developer.data.title')}
+      subtitle={t('settings.developer.data.subtitle')}
+      back={{ label: t('settings.developer.title'), href: '/settings/dev' }}
       backStyle="icon">
-      <ContentCard title="Lokale Datenbank">
+      <ContentCard title={t('settings.developer.data.localDatabase')}>
         {dbError ? (
           <Txt variant="caption" tone="danger">
-            Nicht lesbar: {dbError}
+            {t('settings.developer.data.unreadable', { error: dbError })}
           </Txt>
         ) : (
           <>
-            <Zeile label="Gehört Nutzer" wert={ownership.label} tone={ownership.tone} />
-            <Zeile label="Schema-Version" wert={String(snapshot?.userVersion ?? '—')} />
             <Zeile
-              label="Outbox"
-              wert={`${snapshot?.pending ?? 0} offen · ${snapshot?.failed ?? 0} fehlgeschlagen`}
+              label={t('settings.developer.data.belongsToUser')}
+              wert={t(`settings.developer.data.ownership.${ownership.state}`, {
+                user: ownership.userFragment,
+              })}
+              tone={ownership.tone}
+            />
+            <Zeile
+              label={t('settings.developer.data.schemaVersion')}
+              wert={String(snapshot?.userVersion ?? '—')}
+            />
+            <Zeile
+              label={t('settings.developer.data.outboxLabel')}
+              wert={t('settings.developer.data.outboxCounts', {
+                pending: snapshot?.pending ?? 0,
+                failed: snapshot?.failed ?? 0,
+              })}
               tone={snapshot && snapshot.failed > 0 ? 'danger' : undefined}
             />
             <Zeile
-              label="Zeilen"
-              wert={
-                `${snapshot?.fridgeItems ?? 0} Vorrat · ` +
-                `${snapshot?.shoppingItems ?? 0} Einkauf · ` +
-                `${snapshot?.storageLocations ?? 0} Orte`
-              }
+              label={t('settings.developer.data.rows')}
+              wert={t('settings.developer.data.rowCounts', {
+                inventory: snapshot?.fridgeItems ?? 0,
+                shopping: snapshot?.shoppingItems ?? 0,
+                locations: snapshot?.storageLocations ?? 0,
+              })}
             />
           </>
         )}
 
         <View style={devStyles.actionStack}>
-          <Button title="Neu einlesen" variant="secondary" onPress={ladeSnapshot} />
           <Button
-            title="Sync-Diagnose & Outbox öffnen"
+            title={t('settings.developer.data.reload')}
+            variant="secondary"
+            onPress={ladeSnapshot}
+          />
+          <Button
+            title={t('settings.developer.data.openSyncDiagnostics')}
             variant="secondary"
             onPress={() => router.push('/settings/sync-debug')}
           />
           <Button
-            title="Lokale Datenbank löschen"
+            title={t('settings.developer.data.deleteDatabase')}
             variant="danger"
             onPress={handleWipe}
             loading={busy === 'wipe'}
@@ -177,33 +197,52 @@ export function DevDataScreen() {
         </View>
       </ContentCard>
 
-      <ContentCard title="OpenFoodFacts-Dump">
+      <ContentCard title={t('settings.developer.data.offDump')}>
         <Zeile
-          label="Heruntergeladen"
-          wert={offDump?.fileExists ? `ja · ${formatBytes(offDump.fileSizeBytes)}` : 'nein'}
+          label={t('settings.developer.data.downloaded')}
+          wert={
+            offDump?.fileExists
+              ? t('settings.developer.data.downloadedSize', {
+                  size: formatBytes(offDump.fileSizeBytes),
+                })
+              : t('settings.developer.environment.no')
+          }
           tone={offDump?.fileExists ? undefined : 'warning'}
         />
-        <Zeile label="Schema-Version" wert={String(offDump?.schemaVersion ?? '—')} />
-        <Zeile label="Daten-Version" wert={formatZeitpunkt(offDump?.dataVersion ?? null)} />
         <Zeile
-          label="Angehängt"
-          wert={offDump?.attached ? 'ja' : 'nein'}
+          label={t('settings.developer.data.schemaVersion')}
+          wert={String(offDump?.schemaVersion ?? '—')}
+        />
+        <Zeile
+          label={t('settings.developer.data.dataVersion')}
+          wert={formatZeitpunkt(offDump?.dataVersion ?? null, i18n.language)}
+        />
+        <Zeile
+          label={t('settings.developer.data.attached')}
+          wert={t(
+            offDump?.attached
+              ? 'settings.developer.environment.yes'
+              : 'settings.developer.environment.no',
+          )}
           tone={offDump?.attached ? undefined : 'warning'}
         />
-        <Zeile label="Letzter Check" wert={formatZeitpunkt(offDump?.lastCheckAt ?? null)} />
         <Zeile
-          label="Letztes Update"
-          wert={formatZeitpunkt(offDump?.lastSuccessfulUpdateAt ?? null)}
+          label={t('settings.developer.data.lastCheck')}
+          wert={formatZeitpunkt(offDump?.lastCheckAt ?? null, i18n.language)}
         />
         <Zeile
-          label="Letzter Fehler"
+          label={t('settings.developer.data.lastUpdate')}
+          wert={formatZeitpunkt(offDump?.lastSuccessfulUpdateAt ?? null, i18n.language)}
+        />
+        <Zeile
+          label={t('settings.developer.data.lastError')}
           wert={offDump?.lastError ?? '—'}
           tone={offDump?.lastError ? 'danger' : undefined}
         />
 
         <View style={devStyles.actionStack}>
           <Button
-            title="Jetzt aktualisieren"
+            title={t('settings.developer.data.refreshNow')}
             variant="secondary"
             onPress={() =>
               void mitBusy('off-dump-update', async () => {
@@ -213,16 +252,16 @@ export function DevDataScreen() {
             loading={busy === 'off-dump-update'}
           />
           <Button
-            title="Baseline neu installieren"
+            title={t('settings.developer.data.reinstallBaseline')}
             variant="secondary"
             onPress={() =>
               Alert.alert(
-                'Baseline neu installieren?',
-                'Lädt den vollständigen Dump neu herunter und ersetzt die lokale Datei. Bei großem Dateiumfang kann das dauern.',
+                t('settings.developer.data.reinstallTitle'),
+                t('settings.developer.data.reinstallMessage'),
                 [
-                  { text: 'Abbrechen', style: 'cancel' },
+                  { text: t('common.actions.cancel'), style: 'cancel' },
                   {
-                    text: 'Neu installieren',
+                    text: t('settings.developer.data.reinstall'),
                     onPress: () =>
                       void mitBusy('off-dump-baseline', async () => {
                         await runOffDumpAction(reinstallOffDumpBaseline);
@@ -234,16 +273,16 @@ export function DevDataScreen() {
             loading={busy === 'off-dump-baseline'}
           />
           <Button
-            title="Integrität prüfen"
+            title={t('settings.developer.data.checkIntegrity')}
             variant="secondary"
             onPress={() =>
               void mitBusy('off-dump-integrity', async () => {
                 const ok = await runOffDumpAction(checkOffDumpIntegrity);
                 Alert.alert(
-                  'Integritätsprüfung',
+                  t('settings.developer.data.integrityCheck'),
                   ok
-                    ? 'Der OpenFoodFacts-Dump ist intakt.'
-                    : 'Der OpenFoodFacts-Dump ist beschädigt.',
+                    ? t('settings.developer.data.integrityValid')
+                    : t('settings.developer.data.integrityInvalid'),
                 );
               })
             }

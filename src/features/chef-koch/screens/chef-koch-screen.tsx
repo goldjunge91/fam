@@ -2,12 +2,13 @@ import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { EXPIRY_BAR_TONE, type ExpiryInfo, getExpiryInfo } from '@/features/inventory/expiry';
@@ -117,17 +118,52 @@ export function ChefKochScreen() {
   }
 
   // Übergabe an den Chef-Koch-Chat: die Auswahl geht dort sofort als
-  // Nutzer-Nachricht an das KI-Modell (Auto-Sende-Param der Assistant-Route).
+  // Nachricht und Lot-IDs geben dem Gateway Menge, MHD und genaue Auswahl.
   // newThread=1 sorgt dafür, dass jede Übergabe einen frischen Thread öffnet
   // statt den letzten Assistant-Thread weiterzuschreiben.
   function handOverToChefKoch() {
     if (selectedIds.length === 0) return;
-    const itemNames = selectableItems
-      .filter((item) => selectedSet.has(item.id))
-      .map((item) => item.name);
+    const selectedItems = selectableItems.filter((item) => selectedSet.has(item.id));
+    const expiredItems = selectedItems.filter(
+      (item) => getExpiryInfo(item.expiry_date, today).bucket === 'expired',
+    );
+
+    if (expiredItems.length > 0) {
+      Alert.alert(
+        t('dashboard.chefKoch.expiredWarning.title'),
+        t('dashboard.chefKoch.expiredWarning.message', {
+          items: expiredItems.map((item) => `${item.name} (${item.expiry_date})`).join(', '),
+        }),
+        [
+          { text: t('dashboard.chefKoch.expiredWarning.cancel'), style: 'cancel' },
+          {
+            text: t('dashboard.chefKoch.expiredWarning.continue'),
+            onPress: () =>
+              openAssistant(selectedItems, t('dashboard.chefKoch.expiredWarning.acknowledgement')),
+          },
+        ],
+      );
+      return;
+    }
+
+    openAssistant(selectedItems);
+  }
+
+  function openAssistant(selectedItems: typeof selectableItems, mhdAcknowledgement?: string) {
     router.push({
       pathname: '/assistant',
-      params: { initialMessage: buildHandoverMessage(itemNames), newThread: '1' },
+      params: {
+        initialMessage: buildHandoverMessage(
+          selectedItems,
+          {
+            question: t('dashboard.chefKoch.handover.question'),
+            items: (names) => t('dashboard.chefKoch.handover.items', { items: names.join(', ') }),
+          },
+          mhdAcknowledgement,
+        ),
+        newThread: '1',
+        focusedInventoryLotIds: selectedItems.map((item) => item.id).join(','),
+      },
     });
   }
 
@@ -136,8 +172,7 @@ export function ChefKochScreen() {
       <HubScreen
         header={{
           title: t('dashboard.chefKoch.title'),
-          align: 'center',
-          leading: <BackButton label="Zurück" href="/" variant="header" />,
+          leading: <BackButton label={t('common.actions.back')} href="/" variant="header" />,
         }}>
         <Surface tone="soft" style={styles.status}>
           <Txt variant="body" tone="danger" accessibilityRole="alert">
@@ -153,8 +188,7 @@ export function ChefKochScreen() {
       <HubScreen
         header={{
           title: t('dashboard.chefKoch.title'),
-          align: 'center',
-          leading: <BackButton label="Zurück" href="/" variant="header" />,
+          leading: <BackButton label={t('common.actions.back')} href="/" variant="header" />,
         }}>
         <Surface tone="soft" style={styles.status}>
           <Txt variant="body">{t('dashboard.chefKoch.noHousehold')}</Txt>
@@ -173,8 +207,7 @@ export function ChefKochScreen() {
     <HubScreen
       header={{
         title: t('dashboard.chefKoch.title'),
-        align: 'center',
-        leading: <BackButton label="Zurück" href="/" variant="header" />,
+        leading: <BackButton label={t('common.actions.back')} href="/" variant="header" />,
       }}>
       <View style={styles.root}>
         <FlashList
@@ -185,7 +218,7 @@ export function ChefKochScreen() {
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             <View style={styles.intro}>
-              <Txt variant="heading">{t('dashboard.chefKoch.entry')}</Txt>
+              <AccessibleHeading label={t('dashboard.chefKoch.entry')} />
               <Txt variant="body" tone="secondary">
                 {t('dashboard.chefKoch.intro')}
               </Txt>

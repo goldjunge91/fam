@@ -1,5 +1,8 @@
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { font } from '@/components/theme/index';
+import { inputTextStyles } from '@/constants/ui';
 import { pickRecipeImage } from '@/features/recipes/data/household-recipe-images';
 import { RecipeWizardStepSteps } from './recipe-wizard-step-steps';
 import type { IngredientComponentGroup, WizardStepItem } from './types';
@@ -118,17 +121,56 @@ beforeEach(() => {
 });
 
 describe('RecipeWizardStepSteps', () => {
+  it('uses the 17-point role for step text, timer placeholder, and timer value', async () => {
+    const user = userEvent.setup();
+    await renderSteps();
+
+    const expectedStyle = {
+      fontSize: font.sizes.md,
+      lineHeight: font.lineHeights.subheading,
+    };
+    expect(screen.getByTestId('recipe-step-text-input')).toHaveStyle(expectedStyle);
+
+    await user.press(screen.getByText('+ Timer hinzufügen'));
+    const timerInput = screen.getByTestId('recipe-step-timer-input');
+    expect(timerInput.props.placeholder).toBe('Min.');
+    expect(inputTextStyles.recipeStep).toEqual(expectedStyle);
+    expect(timerInput).toHaveStyle(expectedStyle);
+
+    await user.type(timerInput, '17');
+    expect(screen.getByDisplayValue('17')).toHaveStyle(expectedStyle);
+  });
+
+  it('reserves enough text width for the timer placeholder at the default font size', async () => {
+    const user = userEvent.setup();
+    await renderSteps();
+    await user.press(screen.getByText('+ Timer hinzufügen'));
+
+    const timerInput = screen.getByLabelText('Min.');
+    const style = StyleSheet.flatten(timerInput.props.style);
+    const width = style.width;
+    const horizontalPadding = style.paddingHorizontal ?? 0;
+    const placeholder = timerInput.props.placeholder as string;
+
+    expect(typeof width).toBe('number');
+    if (typeof width !== 'number') return;
+
+    const availableTextWidth = width - 2 * horizontalPadding;
+    const conservativePlaceholderWidth = placeholder.length * font.sizes.md * 0.5;
+    expect(availableTextWidth).toBeGreaterThanOrEqual(conservativePlaceholderWidth);
+  });
+
   it('fügt Schritte hinzu, entfernt sie und navigiert zurück oder weiter', async () => {
     const user = userEvent.setup();
     await renderSteps();
 
-    await user.press(screen.getByText('+ Schritt hinzufügen'));
+    await user.press(screen.getByText('Schritt hinzufügen'));
     expect(screen.getAllByPlaceholderText(/Was ist in Schritt/)).toHaveLength(2);
     expect(mockOnStepsChange).toHaveBeenLastCalledWith(
       expect.arrayContaining([expect.objectContaining({ text: '' })]),
     );
 
-    await user.press(screen.getAllByRole('button', { name: 'Delete step' })[1]);
+    await user.press(screen.getAllByRole('button', { name: 'Schritt löschen' })[1]);
     expect(screen.getAllByPlaceholderText(/Was ist in Schritt/)).toHaveLength(1);
     await user.press(screen.getByText('Zurück'));
     await user.press(screen.getByText('Weiter'));

@@ -30,13 +30,23 @@ jest.mock('@/constants/ui', () => {
       children,
       onPress,
       accessibilityRole,
+      accessibilityLabel,
     }: {
       children: React.ReactNode;
       onPress: () => void;
       accessibilityRole: 'button';
-    }) => React.createElement(Pressable, { onPress, accessibilityRole }, children),
-    Row: ({ children }: { children: React.ReactNode }) => React.createElement(View, null, children),
-    Txt: ({ children }: { children: React.ReactNode }) => React.createElement(Text, null, children),
+      accessibilityLabel?: string;
+    }) =>
+      React.createElement(Pressable, { onPress, accessibilityRole, accessibilityLabel }, children),
+    Txt: ({
+      children,
+      accessibilityRole,
+      color,
+    }: {
+      children: React.ReactNode;
+      accessibilityRole?: 'text';
+      color?: string;
+    }) => React.createElement(Text, { accessibilityRole, style: { color } }, children),
   };
 });
 
@@ -80,9 +90,24 @@ describe('PlusAndAiPromoCard', () => {
 
     await render(<PlusAndAiPromoCard />);
 
-    expect(screen.getByText(title)).toBeOnTheScreen();
-    expect(screen.getByText(subtitle)).toBeOnTheScreen();
-    expect(screen.getByText(action)).toBeOnTheScreen();
+    if (premium.hasPlus || premium.hasAI) {
+      expect(screen.getByRole('text', { name: title })).toBeOnTheScreen();
+      expect(screen.queryByRole('header', { name: title })).not.toBeOnTheScreen();
+    } else {
+      expect(screen.queryByRole('header', { name: title })).not.toBeOnTheScreen();
+    }
+    expect(screen.getByText(subtitle)).toHaveStyle({ color: '#fffaf4' });
+    expect(
+      screen.getByRole('button', {
+        name:
+          premium.hasPlus || premium.hasAI
+            ? `${title}. ${action}`
+            : `${title}. ${subtitle} ${action}`,
+      }),
+    ).toBeOnTheScreen();
+    if (premium.hasPlus || premium.hasAI) {
+      expect(screen.getByRole('text', { name: title })).toHaveStyle({ color: '#fffaf4' });
+    }
   });
 
   it('opens the premium settings', async () => {

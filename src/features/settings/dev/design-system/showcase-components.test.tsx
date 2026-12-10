@@ -1,5 +1,6 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { i18n } from '@/i18n';
 import { ComponentsShowcase } from './showcase-components';
 
 jest.mock('@expo/ui', () => {
@@ -79,15 +80,21 @@ jest.mock('@expo/ui/swift-ui', () => {
       { accessibilityRole: 'button', accessibilityLabel: label, onPress },
       React.createElement(Text, null, label),
     );
-  const DatePicker = ({ onDateChange }: { onDateChange: (date: Date) => void }) =>
+  const DatePicker = ({
+    title,
+    onDateChange,
+  }: {
+    title: string;
+    onDateChange: (date: Date) => void;
+  }) =>
     React.createElement(
       Pressable,
       {
         accessibilityRole: 'button',
-        accessibilityLabel: 'Datum ändern',
+        accessibilityLabel: title,
         onPress: () => onDateChange(new Date(2026, 9, 11, 12)),
       },
-      React.createElement(Text, null, 'Datum ändern'),
+      React.createElement(Text, null, title),
     );
   const ConfirmationDialog = Object.assign(Wrapper, {
     Trigger: Wrapper,
@@ -137,6 +144,7 @@ jest.mock('@expo/ui/swift-ui/modifiers', () => ({
 }));
 
 jest.mock('@/components/theme/index', () => ({
+  font: { sizes: { sm: 14 } },
   radius: { md: 8, pill: 999, xl: 20 },
   space: { xs: 4, sm: 8, md: 12, lg: 20, xl: 24, xxl: 32 },
   withAlpha: (color: string, alpha: number) => `${color}:${alpha}`,
@@ -472,6 +480,86 @@ it('renders and interacts with the surface and feedback categories', async () =>
   await user.press(screen.getByRole('button', { name: 'Produkt hinzufügen' }));
 });
 
+it('localizes the surfaces category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="surfaces" />);
+
+    expect(screen.getByText('Surfaces and cards')).toBeOnTheScreen();
+    expect(screen.getByText('12 items, 2 expiring soon')).toBeOnTheScreen();
+    expect(screen.getByText('Synced')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
+it('localizes the basic controls category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="controls" />);
+
+    expect(screen.getByText('Buttons, fields, and selection')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Primary action' })).toBeOnTheScreen();
+    expect(screen.getAllByText('Expiring soon')).not.toHaveLength(0);
+    expect(screen.getByText('SwiftUI: controlled date selection')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Select date' })).toBeOnTheScreen();
+    expect(screen.getByText(/^Selected:/)).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
+it('localizes modal and settings examples', async () => {
+  const user = userEvent.setup();
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="controls" />);
+
+    expect(screen.getByText('Modals and sheets')).toBeOnTheScreen();
+    expect(screen.getAllByText('Notifications')).not.toHaveLength(0);
+    await user.press(screen.getByRole('button', { name: 'Open modal' }));
+    expect(screen.getByText('Example modal')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Close modal' }));
+    await user.press(screen.getByRole('button', { name: 'Open action sheet' }));
+    await user.press(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('Edit selected.')).toBeOnTheScreen();
+    await user.press(getButton('Permissions'));
+    expect(screen.getByText('Last tapped: Permissions (Fam UI)')).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
+it('localizes the feedback category', async () => {
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  try {
+    await render(<ComponentsShowcase category="feedback" />);
+
+    expect(screen.getByText('Status and feedback')).toBeOnTheScreen();
+    expect(screen.getByText('Saved successfully')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing in the pantry yet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeOnTheScreen();
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
+  }
+});
+
 it('exercises controls, selection state, modal and sheet closures, and native choices', async () => {
   const user = userEvent.setup();
   await render(<ComponentsShowcase category="controls" />);
@@ -515,7 +603,7 @@ it('exercises controls, selection state, modal and sheet closures, and native ch
   await user.press(getButton('Berechtigungen', 1));
   expect(screen.getByText('Zuletzt angetippt: Berechtigungen (Expo UI)')).toBeOnTheScreen();
 
-  await user.press(screen.getByRole('button', { name: 'Datum ändern' }));
+  await user.press(screen.getByRole('button', { name: 'Datum auswählen' }));
   expect(screen.getByText('Auswahl: 11.10.2026')).toBeOnTheScreen();
 
   await user.press(screen.getByRole('button', { name: 'Modal öffnen' }));

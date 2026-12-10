@@ -2,6 +2,7 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RecipeCatalogDetailScreen } from './recipe-catalog-detail-screen';
 import type { CatalogDetail } from './use-recipe-catalog';
 
@@ -13,6 +14,18 @@ let mockFavorite = false;
 let mockCopyPending = false;
 const mockToggleFavorite = jest.fn();
 const mockCopyMutateAsync = jest.fn();
+
+function SafeAreaWrapper({ children }: { children: ReactNode }) {
+  return (
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 34 },
+      }}>
+      {children}
+    </SafeAreaProvider>
+  );
+}
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
@@ -38,8 +51,7 @@ jest.mock('@/components/layout/back-button', () => {
 
 jest.mock('@/components/layout/hub-screen', () => {
   const React = jest.requireActual<typeof import('react')>('react');
-  const { Text: NativeText, View: NativeView } =
-    jest.requireActual<typeof import('react-native')>('react-native');
+  const { View: NativeView } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     HubScreen: ({
       children,
@@ -52,7 +64,11 @@ jest.mock('@/components/layout/hub-screen', () => {
         NativeView,
         null,
         header.leading,
-        React.createElement(NativeText, null, header.title),
+        React.createElement(NativeView, {
+          accessible: true,
+          accessibilityRole: 'header',
+          accessibilityLabel: header.title,
+        }),
         header.trailing,
         children,
       ),
@@ -316,18 +332,29 @@ beforeEach(() => {
 });
 
 it('zeigt den Ladezustand, solange das Katalogrezept fehlt', async () => {
-  await render(<RecipeCatalogDetailScreen />);
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
 
   expect(screen.getByText('Rezept wird geladen…')).toBeOnTheScreen();
+});
+
+it('behält einen langen Katalogtitel vollständig als zugänglichen Seitentitel', async () => {
+  const title = 'Ein außergewöhnlich langes Rezept für die ganze Familie';
+  mockDetail = makeDetail({ recipe: { ...makeDetail().recipe, title } });
+  mockIsLoading = false;
+
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
+
+  expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+  expect(screen.queryByText(title)).not.toBeOnTheScreen();
 });
 
 it('zeigt Details, skaliert Zutaten, erweitert Tags und öffnet Kochmodus sowie Favorit', async () => {
   const user = userEvent.setup();
   mockDetail = makeDetail();
   mockIsLoading = false;
-  await render(<RecipeCatalogDetailScreen />);
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
 
-  expect(screen.getByText('Ofengemüse')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Ofengemüse' })).toBeOnTheScreen();
   expect(screen.getByText('200 kcal')).toBeOnTheScreen();
   expect(screen.getByText('25 Min')).toBeOnTheScreen();
   expect(screen.getByText('Alles würzen und backen.')).toBeOnTheScreen();
@@ -348,8 +375,8 @@ it('zeigt Details, skaliert Zutaten, erweitert Tags und öffnet Kochmodus sowie 
   expect(screen.getByText('3', { exact: true })).toBeOnTheScreen();
   expect(screen.getByText('225 g zubereitet')).toBeOnTheScreen();
   expect(screen.getByText('2 Stück')).toBeOnTheScreen();
-  expect(screen.getByText('75 g')).toBeOnTheScreen();
-  expect(screen.getByText('38 g')).toBeOnTheScreen();
+  expect(screen.getByText('75 Gramm (g)')).toBeOnTheScreen();
+  expect(screen.getByText('38 Gramm (g)')).toBeOnTheScreen();
   expect(screen.getByText('3 Prise')).toBeOnTheScreen();
 
   await user.press(screen.getByRole('button', { name: 'Zu Favoriten hinzufügen' }));
@@ -384,7 +411,7 @@ it('zeigt fehlende Werte, leere Zutaten und Bewertungen', async () => {
   });
   mockDetail = detail;
   mockIsLoading = false;
-  await render(<RecipeCatalogDetailScreen />);
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
 
   expect(screen.getAllByText('–')).toHaveLength(3);
   expect(screen.getByText('Noch keine Zutaten hinterlegt.')).toBeOnTheScreen();
@@ -394,7 +421,7 @@ it('zeigt fehlende Werte, leere Zutaten und Bewertungen', async () => {
   ).toBeOnTheScreen();
 
   await user.press(screen.getByRole('tab', { name: 'Bewertungen' }));
-  expect(screen.getByText('Noch keine Bewertungen')).toBeOnTheScreen();
+  expect(screen.queryByText('Noch keine Bewertungen')).not.toBeOnTheScreen();
   expect(
     screen.getByText('Bewertungen sind für Katalogrezepte noch nicht verfügbar.'),
   ).toBeOnTheScreen();
@@ -408,9 +435,9 @@ it('deaktiviert die Übernahme ohne Haushalt oder Anmeldung', async () => {
   mockHouseholdId = null;
   mockSession = null;
   mockCopyPending = true;
-  await render(<RecipeCatalogDetailScreen />);
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
 
-  const copyButton = screen.getByRole('button', { name: 'Rezept in meine Rezepte übernehmen' });
+  const copyButton = screen.getByRole('button', { name: 'In meine Rezepte übernehmen' });
   expect(copyButton).toBeDisabled();
 });
 
@@ -418,9 +445,9 @@ it('kopiert ins eigene Rezeptarchiv und meldet verständliche Fehler', async () 
   const user = userEvent.setup();
   mockDetail = makeDetail();
   mockIsLoading = false;
-  await render(<RecipeCatalogDetailScreen />);
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
 
-  await user.press(screen.getByRole('button', { name: 'Rezept in meine Rezepte übernehmen' }));
+  await user.press(screen.getByRole('button', { name: 'In meine Rezepte übernehmen' }));
   expect(mockCopyMutateAsync).toHaveBeenCalledWith(mockDetail);
   await waitFor(() =>
     expect(router.replace).toHaveBeenCalledWith({
@@ -431,7 +458,7 @@ it('kopiert ins eigene Rezeptarchiv und meldet verständliche Fehler', async () 
 
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   mockCopyMutateAsync.mockRejectedValueOnce(new Error('Katalogkopie nicht möglich'));
-  await user.press(screen.getByRole('button', { name: 'Rezept in meine Rezepte übernehmen' }));
+  await user.press(screen.getByRole('button', { name: 'In meine Rezepte übernehmen' }));
   await waitFor(() =>
     expect(alert).toHaveBeenCalledWith(
       'Rezept konnte nicht übernommen werden',
@@ -440,7 +467,7 @@ it('kopiert ins eigene Rezeptarchiv und meldet verständliche Fehler', async () 
   );
 
   mockCopyMutateAsync.mockRejectedValueOnce('offline');
-  await user.press(screen.getByRole('button', { name: 'Rezept in meine Rezepte übernehmen' }));
+  await user.press(screen.getByRole('button', { name: 'In meine Rezepte übernehmen' }));
   await waitFor(() =>
     expect(alert).toHaveBeenLastCalledWith(
       'Rezept konnte nicht übernommen werden',

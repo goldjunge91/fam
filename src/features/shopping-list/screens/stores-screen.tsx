@@ -187,9 +187,13 @@ export function StoresScreen() {
   return (
     <Screen
       title={t('shoppingList.screen.title')}
-      subtitle={currentHousehold?.name}
       back={{ label: t('settings.backToSettings'), href: '/settings' }}
       backStyle="icon">
+      {currentHousehold?.name ? (
+        <Txt variant="label" weight="700" accessibilityRole="text">
+          {currentHousehold.name}
+        </Txt>
+      ) : null}
       <ContentCard>
         <Row justify="space-between">
           <View style={styles.flex}>

@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react';
-import type { AccessibilityRole, StyleProp, ViewStyle } from 'react-native';
+import {
+  type AccessibilityRole,
+  type StyleProp,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { dashboardCardSizes } from '@/components/theme';
+import { dashboardCardSizes, font } from '@/components/theme';
 import { GlassCard } from '@/components/ui/glass-card';
 import type { CardSize } from '@/features/dashboard/registry';
 
@@ -28,8 +33,14 @@ export function DashboardCardShell({
   style,
   children,
 }: DashboardCardShellProps) {
-  const sizeStyle =
-    size === 'small'
+  const { fontScale } = useWindowDimensions();
+  const useFlexibleHeight = fontScale >= font.reflowAtScale;
+  const sizeStyle = useFlexibleHeight
+    ? {
+        outer: styles.largeText,
+        content: size === 'small' ? styles.smallLargeTextContent : styles.largeLargeTextContent,
+      }
+    : size === 'small'
       ? { outer: styles.small, content: styles.smallContent }
       : { outer: styles.large, content: styles.largeContent };
 
@@ -71,6 +82,17 @@ const styles = StyleSheet.create((theme) => ({
     height: dashboardCardSizes.large.height,
   },
   largeContent: {
+    padding: dashboardCardSizes.large.padding,
+  },
+  largeText: {
+    minHeight: dashboardCardSizes.large.height,
+  },
+  smallLargeTextContent: {
+    minHeight: dashboardCardSizes.large.height,
+    padding: dashboardCardSizes.small.padding,
+  },
+  largeLargeTextContent: {
+    minHeight: dashboardCardSizes.large.height,
     padding: dashboardCardSizes.large.padding,
   },
 }));

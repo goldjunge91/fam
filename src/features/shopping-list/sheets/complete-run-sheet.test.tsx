@@ -132,7 +132,7 @@ describe('CompleteRunSheet', () => {
       />,
     );
 
-    expect(screen.getByText('In Vorrat übernehmen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'In Vorrat übernehmen' })).toBeOnTheScreen();
     expect(screen.getByText('Hafermilch')).toBeTruthy();
   });
 

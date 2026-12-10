@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
-import { Txt } from '@/constants/ui';
 import { EditItemForm } from '../forms/edit-item-form';
 import type { LocalShoppingItem } from '../hooks/use-shopping-list';
 import { ItemModalShell } from './item-modal-shell';
@@ -15,7 +15,7 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.lg,
   },
@@ -39,7 +39,7 @@ export function EditItemModal({ item, onDismiss }: EditItemModalProps) {
       showHandle
       header={
         <View style={styles.header}>
-          <Txt variant="heading">{t('shoppingList.editItem')}</Txt>
+          <AccessibleHeading label={t('shoppingList.editItem')} />
           <HeaderIconButton
             label={t('shoppingList.close')}
             onPress={onDismiss}

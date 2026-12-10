@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -45,6 +46,19 @@ const TEXT_TONES = [
   'inverse',
 ] as const satisfies readonly TxtTone[];
 
+const FONT_SIZE_PREVIEW_LINE_HEIGHTS = {
+  xs: 'caption',
+  sm: 'label',
+  base: 'body',
+  md: 'subheading',
+  lg: 'heading',
+  xl: 'heading',
+  xxl: 'title',
+  brand: 'brand',
+  xxxl: 'display',
+  glyph: 'glyph',
+} as const satisfies Record<keyof typeof font.sizes, keyof typeof font.lineHeights>;
+
 function entries<T extends object>(value: T) {
   return Object.entries(value) as [keyof T, T[keyof T]][];
 }
@@ -58,32 +72,33 @@ export function FoundationsShowcase({ category }: { category: FoundationCategory
 
 function ThemeShowcase() {
   const { mode, pref, setPref, colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Theme-Laufzeit"
-        contract="System, Hell und Dunkel werden ausschließlich vom ThemeProvider aufgelöst. Komponenten lesen semantische Farben über useTheme()."
-        source="ThemeProvider.tsx und index.ts"
+        title={t('settings.developer.designSystem.foundations.theme.title')}
+        contract={t('settings.developer.designSystem.foundations.theme.contract')}
+        source={t('settings.developer.designSystem.foundations.theme.source')}
       />
-      <Subsection title="Aktiver Zustand">
+      <Subsection title={t('settings.developer.designSystem.foundations.theme.activeState')}>
         <TokenGrid>
           <TokenItem name="pref" value={pref} />
           <TokenItem name="mode" value={mode} />
         </TokenGrid>
         <View style={styles.buttonStack}>
           <Button
-            title="System"
+            title={t('settings.developer.designSystem.foundations.theme.system')}
             variant={pref === 'system' ? 'primary' : 'secondary'}
             onPress={() => setPref('system')}
           />
           <Button
-            title="Hell"
+            title={t('settings.developer.designSystem.foundations.theme.light')}
             variant={pref === 'light' ? 'primary' : 'secondary'}
             onPress={() => setPref('light')}
           />
           <Button
-            title="Dunkel"
+            title={t('settings.developer.designSystem.foundations.theme.dark')}
             variant={pref === 'dark' ? 'primary' : 'secondary'}
             onPress={() => setPref('dark')}
           />
@@ -96,20 +111,26 @@ function ThemeShowcase() {
               styles.themePreview,
               { backgroundColor: colors.backgroundElement, borderColor: colors.border },
             ]}>
-            <Txt variant="heading">Semantische Oberfläche</Txt>
-            <Txt tone="secondary">Wechselt vollständig mit dem aktiven Theme.</Txt>
+            <Txt variant="heading">
+              {t('settings.developer.designSystem.foundations.theme.semanticSurface')}
+            </Txt>
+            <Txt tone="secondary">
+              {t('settings.developer.designSystem.foundations.theme.themeChanges')}
+            </Txt>
           </View>
         }
         incorrect={
           <View style={[styles.themePreview, styles.hardcodedPreview]}>
             <Txt color="#20C776" style={styles.badText}>
-              Fest verdrahtetes Grün
+              {t('settings.developer.designSystem.foundations.theme.hardcodedGreen')}
             </Txt>
-            <Txt color="#666666">Bleibt unabhängig vom Theme gleich.</Txt>
+            <Txt color="#666666">
+              {t('settings.developer.designSystem.foundations.theme.fixedTheme')}
+            </Txt>
           </View>
         }
-        correctCode={'const { colors } = useTheme();\n<Surface tone="surface">…</Surface>'}
-        incorrectCode={"<View style={{ backgroundColor: '#FFFFFF' }}>…</View>"}
+        correctCode={t('settings.developer.designSystem.foundations.theme.correctCode')}
+        incorrectCode={t('settings.developer.designSystem.foundations.theme.incorrectCode')}
       />
     </View>
   );
@@ -117,15 +138,16 @@ function ThemeShowcase() {
 
 function ColorShowcase() {
   const { colors, accent } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Farben und Töne"
-        contract="Screens wählen eine semantische Rolle. Produktbereiche verwenden Accent-Domains und keine zufälligen Hexwerte."
-        source="index.ts: Palette und makeAccent()"
+        title={t('settings.developer.designSystem.foundations.colors.title')}
+        contract={t('settings.developer.designSystem.foundations.colors.contract')}
+        source={t('settings.developer.designSystem.foundations.colors.source')}
       />
-      <Subsection title="Aktive Palette">
+      <Subsection title={t('settings.developer.designSystem.foundations.colors.activePalette')}>
         <TokenGrid>
           {entries(colors).map(([name, value]) => (
             <TokenItem
@@ -137,7 +159,7 @@ function ColorShowcase() {
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Kanonische Fam-Palette: Hell und Dunkel">
+      <Subsection title={t('settings.developer.designSystem.foundations.colors.corePalette')}>
         <TokenGrid>
           {entries(Colors.light).map(([name, lightValue]) => {
             const darkValue = Colors.dark[name];
@@ -157,7 +179,7 @@ function ColorShowcase() {
           })}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Akzente nach Domäne">
+      <Subsection title={t('settings.developer.designSystem.foundations.colors.domainAccents')}>
         <TokenGrid>
           {entries(accent).map(([name, value]) => (
             <TokenItem
@@ -170,10 +192,18 @@ function ColorShowcase() {
         </TokenGrid>
       </Subsection>
       <ExamplePair
-        correct={<Txt tone="success">Erfolgreich gespeichert</Txt>}
-        incorrect={<Txt color="#2FBF71">Grün bedeutet hier versehentlich Navigation</Txt>}
-        correctCode={'<Txt tone="success">Erfolgreich gespeichert</Txt>'}
-        incorrectCode={'<Txt color="#2FBF71">Übersicht</Txt>'}
+        correct={
+          <Txt tone="success">
+            {t('settings.developer.designSystem.foundations.colors.successMessage')}
+          </Txt>
+        }
+        incorrect={
+          <Txt color="#2FBF71">
+            {t('settings.developer.designSystem.foundations.colors.misusedColor')}
+          </Txt>
+        }
+        correctCode={t('settings.developer.designSystem.foundations.colors.correctCode')}
+        incorrectCode={t('settings.developer.designSystem.foundations.colors.incorrectCode')}
       />
     </View>
   );
@@ -181,15 +211,16 @@ function ColorShowcase() {
 
 function TypographyShowcase() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Typografie"
-        contract="Schriftgröße, Zeilenhöhe und Standardgewicht kommen gemeinsam aus einer Txt-Variante. Tone beschreibt Bedeutung, nicht Dekoration."
-        source="ui.tsx: Txt, TxtVariant und TxtTone"
+        title={t('settings.developer.designSystem.foundations.typography.title')}
+        contract={t('settings.developer.designSystem.foundations.typography.contract')}
+        source={t('settings.developer.designSystem.foundations.typography.source')}
       />
-      <Subsection title="Alle Varianten">
+      <Subsection title={t('settings.developer.designSystem.foundations.typography.allVariants')}>
         <View style={styles.typeList}>
           {TYPOGRAPHY_VARIANTS.map((variant) => (
             <View key={variant} style={[styles.typeRow, { borderBottomColor: colors.border }]}>
@@ -197,13 +228,13 @@ function TypographyShowcase() {
                 {variant}
               </Txt>
               <Txt variant={variant}>
-                Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.
+                {t('settings.developer.designSystem.foundations.typography.pangram')}
               </Txt>
             </View>
           ))}
         </View>
       </Subsection>
-      <Subsection title="Alle Töne">
+      <Subsection title={t('settings.developer.designSystem.foundations.typography.allTones')}>
         <View style={[styles.toneBox, { backgroundColor: colors.accent }]}>
           {TEXT_TONES.map((tone) => (
             <Txt key={tone} tone={tone} variant="body" weight="600">
@@ -215,26 +246,31 @@ function TypographyShowcase() {
       <ExamplePair
         correct={
           <View>
-            <Txt variant="subheading">Mahlzeit</Txt>
+            <Txt variant="subheading">
+              {t('settings.developer.designSystem.foundations.typography.meal')}
+            </Txt>
             <Txt variant="body" tone="secondary">
-              0 kcal
+              {t('settings.developer.designSystem.foundations.typography.calorieSample')}
             </Txt>
           </View>
         }
         incorrect={
           <View>
-            <Txt style={{ fontSize: 20, lineHeight: 16, fontWeight: '700' }}>
-              Abgeschnittene Überschrift
+            <Txt
+              style={{
+                fontSize: font.sizes.lg,
+                lineHeight: font.lineHeights.label,
+                fontWeight: '700',
+              }}>
+              {t('settings.developer.designSystem.foundations.typography.clippedHeading')}
             </Txt>
-            <Txt color="#777" style={{ fontSize: 13 }}>
-              0 kcal
+            <Txt color="#777" style={{ fontSize: font.sizes.xs }}>
+              {t('settings.developer.designSystem.foundations.typography.calorieSample')}
             </Txt>
           </View>
         }
-        correctCode={
-          '<Txt variant="subheading">Mahlzeit</Txt>\n<Txt variant="body" tone="secondary">0 kcal</Txt>'
-        }
-        incorrectCode={'<Txt style={{ fontSize: 20, lineHeight: 16 }}>Mahlzeit</Txt>'}
+        correctCode={t('settings.developer.designSystem.foundations.typography.correctCode')}
+        incorrectCode={t('settings.developer.designSystem.foundations.typography.incorrectCode')}
       />
     </View>
   );
@@ -242,15 +278,16 @@ function TypographyShowcase() {
 
 function TokenShowcase() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.page}>
       <ContractIntro
-        title="Abstände, Formen und Effekte"
-        contract="Wiederkehrende Maße stammen aus Tokens. Layout nutzt native StyleSheets; dynamische Farben kommen aus dem Theme."
-        source="index.ts: space, radius, font und responsive Werte"
+        title={t('settings.developer.designSystem.foundations.tokens.title')}
+        contract={t('settings.developer.designSystem.foundations.tokens.contract')}
+        source={t('settings.developer.designSystem.foundations.tokens.source')}
       />
-      <Subsection title="Spacing">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.spacing')}>
         <TokenGrid>
           {entries(space).map(([name, value]) => (
             <TokenItem
@@ -269,7 +306,7 @@ function TokenShowcase() {
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Radien">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.radii')}>
         <TokenGrid>
           {entries(radius).map(([name, value]) => (
             <TokenItem
@@ -288,17 +325,17 @@ function TokenShowcase() {
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Plattformfonts">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.platformFonts')}>
         <TokenGrid>
           {entries(Fonts ?? {}).map(([name, value]) => (
             <TokenItem key={String(name)} name={`Fonts.${String(name)}`} value={String(value)} />
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Responsive Werte">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.responsiveValues')}>
         <CodeSample>{`SCREEN_W = ${SCREEN_W}\nIS_TABLET = ${IS_TABLET}\nCONTENT_MAX_WIDTH = ${CONTENT_MAX_WIDTH}\nfont.sizes.base = ${font.sizes.base}`}</CodeSample>
       </Subsection>
-      <Subsection title="Font-Größen">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.fontSizes')}>
         <TokenGrid>
           {entries(font.sizes).map(([name, value]) => (
             <TokenItem
@@ -307,14 +344,20 @@ function TokenShowcase() {
               value={`${value}px`}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: value, lineHeight: Math.ceil(value * 1.2) }}>Aa</Txt>
+                  <Txt
+                    style={{
+                      fontSize: value,
+                      lineHeight: font.lineHeights[FONT_SIZE_PREVIEW_LINE_HEIGHTS[name]],
+                    }}>
+                    {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
+                  </Txt>
                 </View>
               }
             />
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Zeilenhöhen">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.lineHeights')}>
         <TokenGrid>
           {entries(font.lineHeights).map(([name, value]) => (
             <TokenItem
@@ -324,14 +367,14 @@ function TokenShowcase() {
               preview={
                 <View
                   style={[styles.lineHeightPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: 12, lineHeight: value }}>{'Aa\nBb'}</Txt>
+                  <Txt style={{ fontSize: font.sizes.xs, lineHeight: value }}>{'Aa\nBb'}</Txt>
                 </View>
               }
             />
           ))}
         </TokenGrid>
       </Subsection>
-      <Subsection title="Schriftgewichte">
+      <Subsection title={t('settings.developer.designSystem.foundations.tokens.fontWeights')}>
         <TokenGrid>
           {entries(font.weight).map(([name, value]) => (
             <TokenItem
@@ -340,7 +383,14 @@ function TokenShowcase() {
               value={value}
               preview={
                 <View style={[styles.fontPreview, { backgroundColor: colors.backgroundSoft }]}>
-                  <Txt style={{ fontSize: 24, lineHeight: 30, fontWeight: value }}>Aa</Txt>
+                  <Txt
+                    style={{
+                      fontSize: font.sizes.lg,
+                      lineHeight: font.lineHeights.heading,
+                      fontWeight: value,
+                    }}>
+                    {t('settings.developer.designSystem.foundations.tokens.alphabetSample')}
+                  </Txt>
                 </View>
               }
             />
@@ -350,14 +400,14 @@ function TokenShowcase() {
       <ExamplePair
         correct={
           <View style={{ gap: space.md }}>
-            <Txt>Erste Zeile</Txt>
-            <Txt>Zweite Zeile</Txt>
+            <Txt>{t('settings.developer.designSystem.foundations.tokens.firstLine')}</Txt>
+            <Txt>{t('settings.developer.designSystem.foundations.tokens.secondLine')}</Txt>
           </View>
         }
         incorrect={
           <View style={{ gap: 11 }}>
-            <Txt>Erste Zeile</Txt>
-            <Txt>Zufälliger Abstand: 11</Txt>
+            <Txt>{t('settings.developer.designSystem.foundations.tokens.firstLine')}</Txt>
+            <Txt>{t('settings.developer.designSystem.foundations.tokens.randomSpacing')}</Txt>
           </View>
         }
         correctCode={'<View style={{ gap: space.md }}>…</View>'}

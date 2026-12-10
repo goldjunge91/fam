@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { font } from '@/components/theme';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Press, Txt } from '@/constants/ui';
@@ -31,11 +32,21 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth.base,
     overflow: 'hidden',
   },
+  cardStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   stripe: {
     width: 8,
     alignSelf: 'stretch',
     marginVertical: theme.space.md,
     borderRadius: theme.radius.sm,
+  },
+  stripeStacked: {
+    width: '100%',
+    height: theme.space.xs,
+    alignSelf: 'stretch',
+    marginVertical: 0,
   },
   main: {
     flex: 1,
@@ -47,6 +58,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: theme.space.sm,
+  },
+  titleRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
   },
   title: {
     flex: 1,
@@ -68,6 +83,12 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'flex-end',
     gap: theme.space.md,
   },
+  trailingStacked: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
 }));
 
 function withColorAlpha(color: string, alpha: string): string {
@@ -84,7 +105,9 @@ export function StoreSummaryCard({
   onPress,
 }: StoreSummaryCardProps) {
   const { t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
   const { colors: theme } = useTheme();
+  const stacked = fontScale >= font.reflowAtScale;
   const progress = totalCount > 0 ? checkedCount / totalCount : 0;
   const isComplete = totalCount > 0 && checkedCount === totalCount;
   const visibleDots = openCategoryColors.slice(0, MAX_CATEGORY_DOTS);
@@ -101,6 +124,7 @@ export function StoreSummaryCard({
       })}
       style={[
         styles.card,
+        stacked && styles.cardStacked,
         {
           backgroundColor: withColorAlpha(color, '16'),
           borderColor: withColorAlpha(color, '66'),
@@ -108,11 +132,11 @@ export function StoreSummaryCard({
       ]}
       haptic="light">
       {/* Dynamische Markt-Farbe aus der Datenbank */}
-      <View style={[styles.stripe, { backgroundColor: color }]} />
+      <View style={[styles.stripe, stacked && styles.stripeStacked, { backgroundColor: color }]} />
 
       <View style={styles.main}>
-        <View style={styles.titleRow}>
-          <Txt variant="body" weight="700" numberOfLines={1} style={styles.title}>
+        <View style={[styles.titleRow, stacked && styles.titleRowStacked]}>
+          <Txt variant="body" weight="700" style={styles.title}>
             {name}
           </Txt>
           <Txt variant="caption" tone="secondary">
@@ -143,7 +167,7 @@ export function StoreSummaryCard({
         </View>
       </View>
 
-      <View style={styles.trailing}>
+      <View style={[styles.trailing, stacked && styles.trailingStacked]}>
         <Txt variant="body" weight="700">
           {formatEuro(totalEstimate)}
         </Txt>

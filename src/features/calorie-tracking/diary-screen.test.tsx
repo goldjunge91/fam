@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SCREEN_BOTTOM_CLEARANCE } from '@/components/layout/screen';
 import { DiaryScreen } from '@/features/calorie-tracking/diary-screen';
 
 const mockUseFoodEntries = jest.fn();
@@ -85,11 +86,11 @@ jest.mock('@/features/navigation/use-profile-initials', () => ({
   useProfileAvatar: () => ({ initials: 'MM', avatarUrl: null }),
 }));
 
-function ScreenUnderTest() {
+function ScreenUnderTest({ width = 390 }: { width?: number } = {}) {
   return (
     <SafeAreaProvider
       initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
+        frame: { x: 0, y: 0, width, height: 844 },
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}>
       <DiaryScreen />
@@ -97,8 +98,8 @@ function ScreenUnderTest() {
   );
 }
 
-function renderScreen() {
-  return render(<ScreenUnderTest />);
+function renderScreen(width = 390) {
+  return render(<ScreenUnderTest width={width} />);
 }
 
 beforeEach(() => {
@@ -180,8 +181,46 @@ describe('DiaryScreen', () => {
     await renderScreen();
     expect(screen.getByText('Haferflocken')).toBeTruthy();
     expect(screen.getByText('Reis mit Huhn')).toBeTruthy();
-    expect(screen.getByText('Frühstück')).toBeTruthy();
-    expect(screen.getByText('Mittagessen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Frühstück' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mittagessen' })).toBeOnTheScreen();
+  });
+
+  it('lässt Namen und Mengen bei 320 Punkten umbrechen und hält Eintragsaktionen erreichbar', async () => {
+    const longName = 'Kichererbsen mit gebratenem Gemüse und gerösteten Sonnenblumenkernen';
+    mockUseFoodEntries.mockReturnValue({
+      data: [
+        {
+          id: 'long-entry',
+          meal_type: 'breakfast',
+          name: longName,
+          quantity: 250,
+          unit: 'g',
+          kcal: 390,
+          protein_g: 18,
+          carbs_g: 42,
+          fat_g: 12,
+        },
+      ],
+      isLoading: false,
+    });
+
+    await renderScreen(320);
+
+    expect(screen.getByText(longName).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('250 Gramm (g)').props.numberOfLines).toBeUndefined();
+    expect(screen.getByRole('button', { name: `${longName} bearbeiten` })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Zu Frühstück hinzufügen' })).toBeOnTheScreen();
+  });
+
+  it('lässt am Ende des Tagebuch-Scrollbereichs Platz für die globale Aktion', async () => {
+    await renderScreen(320);
+
+    expect(screen.getByTestId('diary-scroll-view')).toHaveProp(
+      'contentContainerStyle',
+      expect.arrayContaining([
+        expect.objectContaining({ paddingBottom: 34 + SCREEN_BOTTOM_CLEARANCE }),
+      ]),
+    );
   });
 
   it('zeigt die Tagessumme aus allen Eintraegen', async () => {
@@ -214,7 +253,7 @@ describe('DiaryScreen', () => {
 
     mockEntriesLoading = true;
     await rendered.rerender(<ScreenUnderTest />);
-    expect(screen.getByText('Lade Tagebuch...')).toBeOnTheScreen();
+    expect(screen.getByText('Lade Tagebuch…')).toBeOnTheScreen();
     expect(screen.queryByText('Keine Einträge an diesem Tag')).not.toBeOnTheScreen();
     expect(screen.queryByText('Frühstück')).not.toBeOnTheScreen();
   });

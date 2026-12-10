@@ -1,16 +1,15 @@
-# Spec: i18n-Konventionsreport ohne Diagnose-Rauschen
+# Spec: i18n-Hardcode-Diagnose ohne Rauschen
 
 ## Objective
 
-Der i18n-Konventionstest soll report-only Hardcode-Funde kompakt und
-deterministisch zusammenfassen. Echte Katalog-, Placeholder- und dynamische
-Key-Fehler bleiben unverändert testkritisch. Maintainer können bei Bedarf über
-`I18N_CONVENTION_VERBOSE=1` die bisherigen Einzelbefunde für lokale Diagnose
-anzeigen.
+Der i18n-Konventionstest blockiert sichtbare hartcodierte UI-Texte im gesamten
+Produktionscode. Wenn ein Fund auftritt, fasst der Diagnoseformatter die Befunde
+kompakt und deterministisch zusammen. Maintainer können mit
+`I18N_CONVENTION_VERBOSE=1` Einzelbefunde für die Fehlerbehebung anzeigen.
 
 ## Commands
 
-- Fokustest: `bun run test -- --runInBand test/conventions/i18n-convention.test.ts`
+- Fokustest: `bun run test test/conventions/i18n-convention.test.ts`
 - Formatprüfung: `bun run check`
 - Typecheck: `bun run typecheck`
 
@@ -44,12 +43,12 @@ formatHardcodedUiTextReport(references, { detailed: true });
 
 ## Boundaries
 
-- Always: Report-only und harte Validierungsfehler getrennt halten; Ausgabe
+- Always: Der vollständige Produktionsscan bleibt blockierend; Diagnoseausgabe
   deterministisch sortieren; fokussierte Jest-Tests ausführen.
 - Ask first: Änderungen an Locale-Katalogen, CI-Konfiguration oder der
   Bedeutung harter Validierungsfehler.
-- Never: Report-only Befunde als bestanden verschleiern; bestehende harte
-  Fehler abschwächen; vollständige Suite nur für diese Ausgabeänderung starten.
+- Never: Statische UI-Funde als Warnungen behandeln; bestehende harte Fehler
+  abschwächen; vollständige Suite nur für diese Ausgabeänderung starten.
 
 ## Success Criteria
 
@@ -57,8 +56,8 @@ formatHardcodedUiTextReport(references, { detailed: true });
 - Die Standardausgabe enthält Gesamtzahl, jede Kategorie und einen stabilen,
   begrenzten Pfadüberblick.
 - `I18N_CONVENTION_VERBOSE=1` gibt Einzelbefunde für lokale Diagnose aus.
-- Fehlende Übersetzungen, Placeholder-Mismatches und untestbare dynamische Keys
-  bleiben testkritisch.
+- Fehlende Übersetzungen, Placeholder-Mismatches, untestbare dynamische Keys
+  und statische UI-Funde bleiben testkritisch.
 - Fokus-Test, Biome und Typecheck sind grün.
 
 ## Open Questions
