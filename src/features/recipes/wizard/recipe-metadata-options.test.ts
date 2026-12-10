@@ -6,6 +6,7 @@ import {
   getDietaryTagOptions,
   getDifficultyOptions,
   getDishTypeOptions,
+  getRecipeNumber,
 } from './recipe-metadata-options';
 
 describe('recipe metadata options', () => {
@@ -27,5 +28,14 @@ describe('recipe metadata options', () => {
       'Medium',
       'Hard',
     ]);
+    expect(getDishTypeOptions(german).map((option) => option.label)).toContain('Frühstück');
+    expect(getDishTypeOptions(english).map((option) => option.label)).toContain('Breakfast');
+    expect(getDietaryTagOptions(german).map((option) => option.label)).toContain('Vegetarisch');
+    expect(getDietaryTagOptions(english).map((option) => option.label)).toContain('Vegetarian');
+  });
+
+  it('formats recipe numbers with the requested locale and default precision', () => {
+    expect(getRecipeNumber(1234.5, 'de-DE', 1)).toBe('1.234,5');
+    expect(getRecipeNumber(0.12345678, 'en-US')).toBe('0.123457');
   });
 });

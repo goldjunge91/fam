@@ -114,6 +114,15 @@ describe('useToggleFavoriteBrochureStore', () => {
         payload: { id: 'fav-existing' },
       }),
     );
+    const mutation = jest.mocked(enqueueMutation).mock.calls[0]?.[1];
+    await mutation?.applyLocally(mockDatabase as never);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockDatabase,
+      'favorite_brochure_stores',
+      'delete',
+      { id: 'fav-existing' },
+      expect.any(Number),
+    );
     await unmount();
   });
 
@@ -139,6 +148,15 @@ describe('useToggleFavoriteBrochureStore', () => {
         op: 'restore',
         payload: { id: 'fav-tombstone' },
       }),
+    );
+    const mutation = jest.mocked(enqueueMutation).mock.calls[0]?.[1];
+    await mutation?.applyLocally(mockDatabase as never);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockDatabase,
+      'favorite_brochure_stores',
+      'restore',
+      { id: 'fav-tombstone' },
+      expect.any(Number),
     );
     await unmount();
   });

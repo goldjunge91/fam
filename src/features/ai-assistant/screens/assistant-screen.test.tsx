@@ -1,7 +1,9 @@
-import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, renderHook, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Alert, type PressableProps, type TextInputProps } from 'react-native';
 import type { LocalInventoryItem } from '@/features/inventory/use-inventory-items';
+import { useAssistantAccess } from '../hooks/use-assistant-access';
+import { useAssistantThreads } from '../hooks/use-assistant-threads';
 import type { AssistantThread } from '../types';
 import { AssistantScreen } from './assistant-screen';
 
@@ -13,6 +15,7 @@ const mockDeleteAssistantThread = jest.fn();
 const mockGetCreditStatus = jest.fn();
 const mockSendMessage = jest.fn();
 const mockApplyProposal = jest.fn();
+const mockApplyIngredientSwap = jest.fn();
 const mockApplyShoppingList = jest.fn();
 const mockAddShoppingItem = jest.fn();
 const mockRestorePurchases = jest.fn();
@@ -324,6 +327,16 @@ jest.mock('../data/apply-meal-plan-proposal', () => ({
   },
   applyAssistantMealPlanProposal: (...args: unknown[]) => mockApplyProposal(...args),
 }));
+jest.mock('../data/apply-ingredient-swap-proposal', () => ({
+  ApplyIngredientSwapProposalError: class extends Error {
+    code: string;
+    constructor(code: string) {
+      super(code);
+      this.code = code;
+    }
+  },
+  applyAssistantIngredientSwapProposal: (...args: unknown[]) => mockApplyIngredientSwap(...args),
+}));
 jest.mock('../data/apply-shopping-list-proposal', () => ({
   applyAssistantShoppingListProposal: (...args: unknown[]) => mockApplyShoppingList(...args),
 }));
@@ -484,6 +497,7 @@ describe('AssistantScreen', () => {
       },
     });
     mockApplyProposal.mockResolvedValue({ addedCount: 1 });
+    mockApplyIngredientSwap.mockResolvedValue({ changed: true });
     mockApplyShoppingList.mockResolvedValue({ addedCount: 2, alreadyApplied: false });
     mockAddShoppingItem.mockResolvedValue('shopping-item-1');
     mockRestorePurchases.mockResolvedValue({ ok: true, customerInfo: { active: true } });
@@ -514,6 +528,20 @@ describe('AssistantScreen', () => {
     mockHouseholdId = null;
     await renderAssistant();
     expect(screen.getByText('Wähle zuerst einen aktiven Haushalt.')).toBeOnTheScreen();
+  });
+
+  it('does not load or persist conversation data without a household', async () => {
+    const { result } = await renderHook(() => useAssistantThreads('user-1', null));
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await expect(result.current.deleteThread('thread-1')).resolves.toBe(false);
+      await result.current.persistThreads([]);
+    });
+
+    expect(mockLoadThreads).not.toHaveBeenCalled();
+    expect(mockDeleteAssistantThread).not.toHaveBeenCalled();
+    expect(mockSaveThreads).not.toHaveBeenCalled();
   });
 
   it('renders the assistant shell and tool trace in English', async () => {
@@ -688,6 +716,55 @@ describe('AssistantScreen', () => {
       activeHouseholdId: 'household-1',
     });
     expect(Alert.alert).toHaveBeenCalledWith('Erfolgreich', 'Dein KI-Abo wurde wiederhergestellt.');
+  });
+
+  it('reports when restored purchases do not include the AI entitlement', async () => {
+    mockHasAI = false;
+    mockRestorePurchases.mockResolvedValueOnce({ ok: true, customerInfo: { active: false } });
+    await renderAssistant();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole('button', { name: 'Käufe wiederherstellen' }));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Kein aktives KI-Abo gefunden',
+        'Mit deiner Apple-ID wurde kein aktives fam-KI-Abo gefunden.',
+      ),
+    );
+    expect(mockSyncEntitlement).not.toHaveBeenCalled();
+  });
+
+  it('uses the generic restore error when the store returns a non-Error failure', async () => {
+    mockHasAI = false;
+    mockRestorePurchases.mockResolvedValueOnce({ ok: false, error: 'store offline' });
+    await renderAssistant();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole('button', { name: 'Käufe wiederherstellen' }));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Wiederherstellen fehlgeschlagen',
+        'Deine Käufe konnten nicht wiederhergestellt werden.',
+      ),
+    );
+  });
+
+  it('does not poll for a household entitlement when the user ID is unavailable', async () => {
+    const { result } = await renderHook(() => useAssistantAccess(undefined, 'household-1'));
+
+    await act(async () => {
+      await result.current.restoreAIEntitlement();
+    });
+
+    expect(mockSyncEntitlement).toHaveBeenCalledWith('household-1', { active: true });
+    expect(mockPollEntitlement).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Haushaltsfreigabe noch nicht aktiv',
+      'Dein KI-Abo wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.',
+      expect.any(Array),
+    );
   });
 
   it('bietet einen erneuten Haushaltsabgleich an, wenn die Freigabe noch nicht aktiv ist', async () => {
@@ -1074,6 +1151,31 @@ describe('AssistantScreen', () => {
     expect(await screen.findByText('Provider ist nicht erreichbar.')).toBeOnTheScreen();
   });
 
+  it.each([
+    ['Dieses AI-Modell ist derzeit nicht verfügbar.', 'This AI model is currently unavailable.'],
+    [
+      'Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.',
+      'The selected AI provider is not configured on the server. Please choose another model.',
+    ],
+    [
+      'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.',
+      'The AI is currently busy. Please try again later.',
+    ],
+    [
+      'Die Antwort des Assistant hatte ein ungültiges Format.',
+      'The Assistant response had an invalid format.',
+    ],
+  ])('localizes a known Assistant error: %s', async (serverError, expectedMessage) => {
+    mockAssistantLanguage = 'en';
+    mockSendMessage.mockRejectedValueOnce(new Error(serverError));
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Message the Assistant'), 'Please help');
+    await user.press(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText(expectedMessage)).toBeOnTheScreen();
+  });
+
   it('keeps a successful reply visible when household chat sync fails afterward', async () => {
     mockSendMessage.mockResolvedValueOnce({
       result: {
@@ -1267,6 +1369,40 @@ describe('AssistantScreen', () => {
     expect(mockDeleteAssistantThread).toHaveBeenCalledWith('household-1', 'thread-1');
   });
 
+  it('keeps the active conversation when deleting another conversation', async () => {
+    mockThreads = [
+      assistantThread([{ id: 'active-message', role: 'user', text: 'Plan', createdAt: 'now' }]),
+      {
+        ...assistantThread(),
+        id: 'thread-2',
+        title: 'Mittagessen',
+        updatedAt: '2026-11-09T00:00:00Z',
+      },
+    ];
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Gesprächsverlauf öffnen' }));
+    await user.press(screen.getByRole('button', { name: 'Gespräch Mittagessen löschen' }));
+    const options = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+    await act(async () => options?.find((option) => option.text === 'Löschen')?.onPress?.());
+
+    await waitFor(() =>
+      expect(mockSaveThreads).toHaveBeenLastCalledWith('user-1', 'household-1', [
+        expect.objectContaining({ id: 'thread-1' }),
+      ]),
+    );
+    expect(mockDeleteAssistantThread).toHaveBeenCalledWith('household-1', 'thread-2');
+    await user.press(screen.getByRole('button', { name: 'Gesprächsverlauf schließen' }));
+    expect(screen.getByText('Plan')).toBeOnTheScreen();
+  });
+
+  it('shows a load fallback when saved conversations cannot be read', async () => {
+    mockLoadThreads.mockRejectedValueOnce('offline');
+    await renderAssistant();
+
+    expect(await screen.findByText('Der Assistant konnte nicht geladen werden.')).toBeOnTheScreen();
+  });
+
   it('applies a meal-plan proposal only after confirmation and reports result', async () => {
     mockThreads = [
       assistantThread([
@@ -1455,6 +1591,50 @@ describe('AssistantScreen', () => {
     expect(mockInvalidate).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'food_rule_coverage_changed',
+      'Die geprüften Zutaten-Zuordnungen haben sich geändert. Erstelle bitte einen neuen Vorschlag.',
+    ],
+    [
+      'recipe_evidence_changed',
+      'Die geprüften Zutaten-Zuordnungen haben sich geändert. Erstelle bitte einen neuen Vorschlag.',
+    ],
+    [
+      'recipe_changed',
+      'Ein Rezept ist nicht mehr aktuell verfügbar. Erstelle bitte einen neuen Vorschlag.',
+    ],
+    [
+      'meal_slot_conflict',
+      'Mindestens ein Platz im Wochenplan ist inzwischen belegt. Prüfe den Plan und erstelle bei Bedarf einen neuen Vorschlag.',
+    ],
+    [
+      'unknown_error',
+      'Der Vorschlag ist unvollständig oder veraltet. Erstelle bitte einen neuen Vorschlag.',
+    ],
+  ])('localizes meal-plan error %s', async (code, message) => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Wochenidee',
+          createdAt: 'now',
+          proposals: [mealPlanProposal],
+        },
+      ]),
+    ];
+    const { ApplyMealPlanProposalError } = jest.requireMock('../data/apply-meal-plan-proposal');
+    mockApplyProposal.mockRejectedValueOnce(new ApplyMealPlanProposalError(code));
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'In Wochenplan übernehmen' }));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith('Vorschlag nicht übernommen', message),
+    );
+  });
+
   it('does not persist a shopping proposal after its local mutation fails', async () => {
     mockThreads = [
       assistantThread([
@@ -1484,6 +1664,37 @@ describe('AssistantScreen', () => {
       ),
     );
     expect(mockSaveThreads).not.toHaveBeenCalled();
+  });
+
+  it('reports a saved shopping item when chat history cannot be updated', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Ich kann Hafermilch ergänzen.',
+          createdAt: 'now',
+          proposals: [shoppingItemProposal],
+          toolTrace: ['propose_shopping_list_item'],
+        },
+      ]),
+    ];
+    mockSaveThreads.mockRejectedValueOnce(new Error('encrypted storage unavailable'));
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByRole('button', { name: 'Einkaufsartikel übernehmen: Hafermilch' }),
+    );
+    const options = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+    await act(async () => options?.find((option) => option.text === 'Übernehmen')?.onPress?.());
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith(
+        'Artikel vorgemerkt',
+        'Der Artikel wurde lokal vorgemerkt, aber der Gesprächsstatus konnte nicht gespeichert werden. Prüfe die Einkaufsliste, bevor du den Vorschlag erneut übernimmst.',
+      ),
+    );
+    expect(mockAddShoppingItem).toHaveBeenCalledTimes(1);
   });
 
   it('does not persist or invalidate when a shopping-list transaction fails', async () => {
@@ -1625,5 +1836,73 @@ describe('AssistantScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Neuen Chat starten' }));
     await waitFor(() => expect(mockSaveThreads).toHaveBeenCalled());
     expect(screen.getByRole('header', { name: 'Was möchtest du heute kochen?' })).toBeOnTheScreen();
+  });
+
+  it.each([
+    [
+      'food_rules_changed',
+      'Deine Ernährungsregeln haben sich geändert. Erstelle bitte einen neuen Vorschlag.',
+    ],
+    [
+      'food_rule_coverage_changed',
+      'Die geprüfte Zutaten-Zuordnung hat sich geändert. Erstelle bitte einen neuen Vorschlag.',
+    ],
+    ['recipe_changed', 'Das Rezept wurde geändert. Erstelle bitte einen neuen Vorschlag.'],
+    ['recipe_evidence_changed', 'Das Rezept wurde geändert. Erstelle bitte einen neuen Vorschlag.'],
+    ['unknown_error', 'Der Zutatenwechsel ist unvollständig oder veraltet.'],
+  ])('localizes ingredient-swap error %s', async (code, message) => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Tauschidee',
+          createdAt: 'now',
+          proposals: [ingredientSwap],
+        },
+      ]),
+    ];
+    const { ApplyIngredientSwapProposalError } = jest.requireMock(
+      '../data/apply-ingredient-swap-proposal',
+    );
+    mockApplyIngredientSwap.mockRejectedValueOnce(new ApplyIngredientSwapProposalError(code));
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByRole('button', { name: 'Zutatenwechsel dauerhaft im Rezept speichern' }),
+    );
+    const options = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+    await act(async () => options?.find((option) => option.text === 'Speichern')?.onPress?.());
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith('Vorschlag nicht übernommen', message),
+    );
+  });
+
+  it.each([
+    [true, 'Der Zutatenwechsel wurde dauerhaft als Rezept-Alternative gespeichert.'],
+    [false, 'Dieser Zutatenwechsel ist bereits am Rezept gespeichert.'],
+  ])('reports whether the ingredient swap changed the recipe', async (changed, message) => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'reply-1',
+          role: 'assistant',
+          text: 'Tauschidee',
+          createdAt: 'now',
+          proposals: [ingredientSwap],
+        },
+      ]),
+    ];
+    mockApplyIngredientSwap.mockResolvedValueOnce({ changed });
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByRole('button', { name: 'Zutatenwechsel dauerhaft im Rezept speichern' }),
+    );
+    const options = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+    await act(async () => options?.find((option) => option.text === 'Speichern')?.onPress?.());
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Rezept aktualisiert', message));
   });
 });

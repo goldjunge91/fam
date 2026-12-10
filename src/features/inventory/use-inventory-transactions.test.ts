@@ -66,6 +66,20 @@ describe('inventory transaction presentation helpers', () => {
     expect(groups.map((group) => group.label)).toEqual(['Heute', 'Gestern', '31.08.2026']);
   });
 
+  it('groups repeated and invalid dates without losing transactions', () => {
+    const groups = groupTransactionsByDay(
+      [
+        transaction({ id: 'today-first', created_at: '2026-09-04T10:00:00.000Z' }),
+        transaction({ id: 'today-second', created_at: '2026-09-04T12:00:00.000Z' }),
+        transaction({ id: 'unknown', created_at: 'not-a-date' }),
+      ],
+      new Date('2026-09-04T16:00:00.000Z'),
+    );
+
+    expect(groups.map(({ label }) => label)).toEqual(['Heute', 'Ohne Datum']);
+    expect(groups[0]?.transactions.map(({ id }) => id)).toEqual(['today-first', 'today-second']);
+  });
+
   it('priorisiert den Verschwendungsgrund für die Verlaufszeile', () => {
     expect(transactionLabel(transaction({ type: 'waste', reason: 'spoiled' }))).toBe(
       'Schlecht geworden',
@@ -94,6 +108,130 @@ describe('inventory transaction presentation helpers', () => {
     );
     expect(transactionUndoLabel(transaction({ type: 'out' }), t)).toBe('Undo consumption');
     expect(transactionReasonLabel('spoiled', t)).toBe('Spoiled');
+  });
+
+  it('labels every transaction reason and action with or without an item name', () => {
+    const cases: readonly {
+      overrides: Partial<LocalInventoryTransaction>;
+      unnamed: string;
+      named: string;
+      translationKey: string;
+    }[] = [
+      {
+        overrides: { notes: '[Manual correction]' },
+        unnamed: 'Manuelle Korrektur',
+        named: 'Manuelle Korrektur: Paprika',
+        translationKey: 'manualCorrection',
+      },
+      {
+        overrides: { type: 'in' },
+        unnamed: 'Eingekauft',
+        named: 'Paprika eingekauft',
+        translationKey: 'in',
+      },
+      {
+        overrides: { type: 'out' },
+        unnamed: 'Verbraucht',
+        named: 'Paprika verbraucht',
+        translationKey: 'out',
+      },
+      {
+        overrides: { type: 'open' },
+        unnamed: 'Geöffnet',
+        named: 'Paprika geöffnet',
+        translationKey: 'open',
+      },
+      {
+        overrides: { type: 'waste', reason: 'expired' },
+        unnamed: 'Abgelaufen',
+        named: 'Paprika weggeworfen',
+        translationKey: 'expired',
+      },
+      {
+        overrides: { type: 'waste', reason: 'spoiled' },
+        unnamed: 'Schlecht geworden',
+        named: 'Paprika weggeworfen',
+        translationKey: 'spoiled',
+      },
+      {
+        overrides: { type: 'waste', consume_action: 'undo' },
+        unnamed: 'Verbrauch rückgängig',
+        named: 'Paprika Verbrauch rückgängig',
+        translationKey: 'consumeUndo',
+      },
+      {
+        overrides: { type: 'waste', consume_action: 'redo' },
+        unnamed: 'Erneuter Verbrauch',
+        named: 'Paprika erneut verbraucht',
+        translationKey: 'consumeRedo',
+      },
+      {
+        overrides: { type: 'waste', reason: 'delete' },
+        unnamed: 'Bestand entfernt',
+        named: 'Paprika entfernt',
+        translationKey: 'delete',
+      },
+      {
+        overrides: { type: 'waste', reason: 'correction' },
+        unnamed: 'Manuelle Korrektur',
+        named: 'Korrigiert: Paprika',
+        translationKey: 'correction',
+      },
+      {
+        overrides: { type: 'waste', reason: null },
+        unnamed: 'Verschwendung',
+        named: 'Paprika weggeworfen',
+        translationKey: 'waste',
+      },
+    ];
+    const t = i18n.getFixedT('en');
+
+    for (const { overrides, unnamed, named, translationKey } of cases) {
+      const row = transaction(overrides);
+      expect(transactionLabel(row)).toBe(unnamed);
+      expect(transactionLabel(row, 'Paprika')).toBe(named);
+      expect(transactionLabel(row, undefined, t)).toBe(
+        t(`inventory.transactions.${translationKey}`),
+      );
+      expect(transactionLabel(row, 'Paprika', t)).toBe(
+        t(`inventory.transactions.${translationKey}Named`, { name: 'Paprika' }),
+      );
+    }
+  });
+
+  it('localizes every supported transaction reason', () => {
+    const t = i18n.getFixedT('en');
+    const cases = [
+      ['expired', 'reasonExpired'],
+      ['spoiled', 'reasonSpoiled'],
+      ['other', 'reasonOther'],
+      ['delete', 'reasonDelete'],
+      ['correction', 'reasonCorrection'],
+    ] as const;
+
+    for (const [reason, key] of cases) {
+      expect(transactionReasonLabel(reason, t)).toBe(t(`inventory.transactions.${key}`));
+      expect(transactionReasonLabel(reason)).not.toBeNull();
+    }
+    expect(transactionReasonLabel(null, t)).toBeNull();
+  });
+
+  it('localizes every transaction undo action', () => {
+    const t = i18n.getFixedT('en');
+    const cases: readonly [Partial<LocalInventoryTransaction>, string][] = [
+      [{ type: 'in', consume_action: 'undo' }, 'consumeRedoAction'],
+      [{ type: 'in', operation_id: 'move-1', operation_legs: 2 }, 'moveUndo'],
+      [{ type: 'in' }, 'inUndo'],
+      [{ type: 'out' }, 'outUndo'],
+      [{ type: 'open' }, 'openUndo'],
+      [{ type: 'waste' }, 'wasteUndo'],
+    ];
+
+    for (const [overrides, key] of cases) {
+      expect(transactionUndoLabel(transaction(overrides), t)).toBe(
+        t(`inventory.transactions.${key}`),
+      );
+    }
   });
 
   it.each(['in', 'out', 'waste', 'open'] as const)(

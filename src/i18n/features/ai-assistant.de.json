@@ -4,24 +4,6 @@
     "useSoon": "Was sollten wir bald verbrauchen?",
     "planWeek": "Plane unsere Woche"
   },
-  "flow": {
-    "checking": "Lass mich schauen, was bald abläuft …",
-    "selecting": "Okay, wähle aus den ablaufenden Lebensmitteln die aus, die du retten willst.",
-    "expiringTitle": "Bald ablaufend",
-    "expiringHint": "Nur ausgewählte Artikel werden für diese Anfrage verwendet.",
-    "selectedCount": "{{selected}} / {{total}}",
-    "selectAll": "Alle auswählen",
-    "clearSelection": "Auswahl löschen",
-    "expiry": {
-      "withoutDate": "ohne MHD",
-      "expiredYesterday": "seit gestern abgelaufen",
-      "expiredDays_one": "seit {{count}} Tag abgelaufen",
-      "expiredDays_other": "seit {{count}} Tagen abgelaufen",
-      "today": "heute",
-      "daysRemaining_one": "noch {{count}} Tag",
-      "daysRemaining_other": "noch {{count}} Tage"
-    }
-  },
   "toolTrace": {
     "searchRecipes": "Rezepte durchsucht",
     "inventory": "Vorrat geprüft",

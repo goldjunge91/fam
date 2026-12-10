@@ -4,24 +4,6 @@
     "useSoon": "What should we use soon?",
     "planWeek": "Plan our week"
   },
-  "flow": {
-    "checking": "Let me check what is expiring soon …",
-    "selecting": "Okay, choose the expiring items you want to save.",
-    "expiringTitle": "Expiring soon",
-    "expiringHint": "Only selected items will be used for this request.",
-    "selectedCount": "{{selected}} / {{total}}",
-    "selectAll": "Select all",
-    "clearSelection": "Clear selection",
-    "expiry": {
-      "withoutDate": "no expiry date",
-      "expiredYesterday": "expired yesterday",
-      "expiredDays_one": "expired {{count}} day ago",
-      "expiredDays_other": "expired {{count}} days ago",
-      "today": "today",
-      "daysRemaining_one": "{{count}} day left",
-      "daysRemaining_other": "{{count}} days left"
-    }
-  },
   "toolTrace": {
     "searchRecipes": "Searched recipes",
     "inventory": "Checked pantry",

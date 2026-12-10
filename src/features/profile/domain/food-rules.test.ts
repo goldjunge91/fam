@@ -92,5 +92,13 @@ for (const [platform, foodRules] of implementations) {
         'Zöliakie / Gluten strikt meiden',
       );
     });
+
+    test('übersetzt jeden Preset-Code und lässt unbekannte Codes lesbar', () => {
+      for (const { code } of [...ALLERGY_PRESETS, ...INTOLERANCE_PRESETS]) {
+        expect(foodRules.getFoodRuleLabel(i18n.t, code)).not.toBe(code);
+      }
+
+      expect(foodRules.getFoodRuleLabel(i18n.t, 'unknown-code')).toBe('unknown-code');
+    });
   });
 }

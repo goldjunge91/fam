@@ -1,6 +1,11 @@
 import { UNKNOWN_INGREDIENT_MAPPING } from '@/features/recipes/domain/ingredient-mapping';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
-import { importRecipeSource } from './recipe-import-api';
+import {
+  downloadRecipeImportCover,
+  importRecipeSource,
+  isRecipeImportError,
+  RecipeImportError,
+} from './recipe-import-api';
 
 const mockInvoke = jest.fn();
 const mockFileConfig = new Map<
@@ -12,23 +17,35 @@ const mockDevModelSelection = jest.fn<
   []
 >();
 const mockTrackAnalyticsEvent = jest.fn();
+const mockDirectoryCreate = jest.fn();
+const mockDownloadFileAsync = jest.fn();
+const mockDownloadedFileDelete = jest.fn();
 
 jest.mock('@/lib/analytics', () => ({
   trackAnalyticsEvent: (...args: unknown[]) => mockTrackAnalyticsEvent(...args),
 }));
-jest.mock('expo-file-system', () => ({
-  File: jest.fn((uri: string) => {
-    const config = mockFileConfig.get(uri) ?? { exists: true, size: 100, base64: 'encoded' };
-    return {
-      exists: config.exists ?? true,
-      size: config.size,
-      base64: jest.fn(async () => {
-        if (config.base64Error) throw config.base64Error;
-        return config.base64 ?? 'encoded';
-      }),
-    };
-  }),
-}));
+jest.mock('expo-file-system', () => {
+  const File = Object.assign(
+    jest.fn((uri: string) => {
+      const config = mockFileConfig.get(uri) ?? { exists: true, size: 100, base64: 'encoded' };
+      return {
+        exists: config.exists ?? true,
+        size: config.size,
+        base64: jest.fn(async () => {
+          if (config.base64Error) throw config.base64Error;
+          return config.base64 ?? 'encoded';
+        }),
+      };
+    }),
+    { downloadFileAsync: (...args: unknown[]) => mockDownloadFileAsync(...args) },
+  );
+
+  return {
+    Directory: jest.fn(() => ({ create: mockDirectoryCreate })),
+    File,
+    Paths: { cache: 'file:///cache' },
+  };
+});
 jest.mock('@/lib/backend/supabase/remote-client', () => ({ getSupabase: jest.fn() }));
 jest.mock('@/features/ai-assistant/data/dev-ai-model-selection', () => ({
   getDevAiModelSelection: () => mockDevModelSelection(),
@@ -42,6 +59,63 @@ describe('recipe import API', () => {
     jest.mocked(getSupabase).mockReturnValue({
       functions: { invoke: mockInvoke },
     } as never);
+  });
+
+  it('recognizes only typed recipe import errors', () => {
+    expect(isRecipeImportError(new RecipeImportError('fileTooLarge'))).toBe(true);
+    expect(isRecipeImportError(new Error('other failure'))).toBe(false);
+  });
+
+  it('downloads supported CDN covers into cache', async () => {
+    mockDownloadFileAsync.mockResolvedValue({
+      exists: true,
+      size: 2_000,
+      uri: 'file:///cache/recipe-import-covers/cover.jpg',
+      delete: mockDownloadedFileDelete,
+    });
+
+    await expect(
+      downloadRecipeImportCover('https://scontent.cdninstagram.com/recipe.jpg'),
+    ).resolves.toBe('file:///cache/recipe-import-covers/cover.jpg');
+    expect(mockDirectoryCreate).toHaveBeenCalledWith({ intermediates: true, idempotent: true });
+    expect(mockDownloadFileAsync).toHaveBeenCalledWith(
+      'https://scontent.cdninstagram.com/recipe.jpg',
+      expect.any(Object),
+      { idempotent: true },
+    );
+  });
+
+  it.each([
+    'http://scontent.cdninstagram.com/recipe.jpg',
+    'https://evilcdninstagram.com/recipe.jpg',
+    'not a URL',
+  ])('rejects unsupported cover URL %s before downloading', async (url) => {
+    await expect(downloadRecipeImportCover(url)).resolves.toBeNull();
+    expect(mockDownloadFileAsync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { exists: false, size: 100 },
+    { exists: true, size: 5_500_001 },
+  ])('deletes incomplete or oversized downloaded covers', async (downloaded) => {
+    mockDownloadFileAsync.mockResolvedValue({
+      ...downloaded,
+      uri: 'file:///cache/cover.jpg',
+      delete: mockDownloadedFileDelete,
+    });
+
+    await expect(
+      downloadRecipeImportCover('https://scontent.cdninstagram.com/recipe.jpg'),
+    ).resolves.toBeNull();
+    expect(mockDownloadedFileDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns null when the cover download fails', async () => {
+    mockDownloadFileAsync.mockRejectedValue(new Error('offline'));
+
+    await expect(
+      downloadRecipeImportCover('https://scontent.cdninstagram.com/recipe.jpg'),
+    ).resolves.toBeNull();
   });
 
   it('never treats model confidence or model-supplied mapping as a reviewed ingredient link', async () => {
