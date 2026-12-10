@@ -196,6 +196,15 @@ describe('OcrInspectorScreen', () => {
     expect(screen.getByText('OCR-Modell')).toBeOnTheScreen();
   });
 
+  it('keeps section names accessible without showing section headings', async () => {
+    await renderScreen();
+
+    for (const name of ['Lauf-Konfiguration', 'Bildvorverarbeitung', 'Pipeline-Diagnose']) {
+      expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+      expect(screen.queryByText(name)).not.toBeOnTheScreen();
+    }
+  });
+
   it('localizes the OCR inspector controls and options', async () => {
     await act(async () => {
       await i18n.changeLanguage('en');
@@ -204,7 +213,7 @@ describe('OcrInspectorScreen', () => {
       await renderScreen();
 
       expect(screen.getByRole('button', { name: 'Choose an image for OCR' })).toBeOnTheScreen();
-      expect(screen.getByText('Run configuration')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: 'Run configuration' })).toBeOnTheScreen();
       expect(screen.getByRole('radio', { name: 'Accurate' })).toBeOnTheScreen();
       expect(screen.getByText('OCR model')).toBeOnTheScreen();
     } finally {
@@ -217,8 +226,8 @@ describe('OcrInspectorScreen', () => {
   it('shows dev-only controls for image preparation and native OCR options', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Lauf-Konfiguration')).toBeOnTheScreen();
-    expect(screen.getByText('Bildvorverarbeitung')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Lauf-Konfiguration' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bildvorverarbeitung' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Genau' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Schnell' })).toBeOnTheScreen();
     expect(screen.getByText('OCR-Sprache')).toBeOnTheScreen();
@@ -423,7 +432,8 @@ describe('OcrInspectorScreen', () => {
     expect(screen.getByLabelText('OCR-Segment 2: Milch 1,99')).toBeOnTheScreen();
     expect(screen.getByLabelText('OCR-Segment 3: Backwaren')).toBeOnTheScreen();
     expect(screen.getByLabelText('OCR-Segment 4: Pfand')).toBeOnTheScreen();
-    expect(screen.getAllByText('Erkannte Segmente')).toHaveLength(2);
+    expect(screen.getByRole('header', { name: 'Erkannte Segmente' })).toBeOnTheScreen();
+    expect(screen.getAllByText('Erkannte Segmente')).toHaveLength(1);
     expect(mockRecognizeReceiptOcr).toHaveBeenCalledWith(
       'file:///documents/dev-ocr-1.jpg',
       undefined,

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import {
@@ -111,9 +112,7 @@ export default function ProductSearchSettingsScreen() {
         {loading ? null : (
           <View style={styles.section}>
             <View style={styles.sectionHeading}>
-              <Txt variant="caption" tone="secondary">
-                {t('productSearch.settings.preferredMarkets')}
-              </Txt>
+              <AccessibleHeading label={t('productSearch.settings.preferredMarkets')} />
               <Txt variant="caption" tone="secondary">
                 {t('productSearch.settings.priorityHint')}
               </Txt>

@@ -8,15 +8,14 @@ import { AutoBackButton, BackButton, type BackTarget } from '@/components/layout
 import { ProfileButton } from '@/components/layout/profile-button';
 import { CONTENT_MAX_WIDTH, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MenuButton } from '@/components/ui/menu-button';
 import { useSyncBannerVisible } from '@/components/ui/sync-status-banner';
-import { IconButton, Row, Surface, Txt } from '@/constants/ui';
+import { IconButton, Row, Surface } from '@/constants/ui';
 
 export type { BackTarget } from '@/components/layout/back-button';
 
-const SCREEN_BOTTOM_CLEARANCE = 96;
-const SCREEN_TITLE_GAP = space.xs;
-
+export const SCREEN_BOTTOM_CLEARANCE = 96;
 const styles = StyleSheet.create({
   body: {
     gap: space.lg,
@@ -29,16 +28,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
-    minHeight: 94,
+    minHeight: 74,
     paddingTop: space.sm,
-    paddingBottom: space.xl,
+    paddingBottom: space.sm,
   },
-  chromeTitle: {
+  chromeSpacer: {
     flex: 1,
-    minWidth: 0,
-    flexShrink: 1,
-    alignItems: 'center',
-    gap: SCREEN_TITLE_GAP,
   },
   chromeActions: {
     flexDirection: 'row',
@@ -47,18 +42,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     minWidth: 58,
   },
-  titleRow: {
+  actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl,
-  },
-  titleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: SCREEN_TITLE_GAP,
+    justifyContent: 'flex-end',
+    paddingVertical: space.sm,
   },
   fill: {
     flex: 1,
@@ -81,28 +69,26 @@ export function ScreenHeader({
   const { t } = useTranslation();
 
   return (
-    <Row justify="space-between" align="flex-start" style={{ marginBottom: space.lg }}>
-      <Row gap={space.sm} align="center" style={{ flex: 1 }}>
-        {back ? (
-          <IconButton
-            icon="chevron-left"
-            onPress={() => router.back()}
-            size={40}
-            bg={colors.backgroundElement}
-            accessibilityLabel={t('common.actions.back')}
-          />
-        ) : null}
-        <View style={{ flex: 1 }}>
-          <Txt variant="title">{title}</Txt>
-          {subtitle ? (
-            <Txt variant="label" style={{ marginTop: SCREEN_TITLE_GAP }}>
-              {subtitle}
-            </Txt>
+    <>
+      <AccessibleHeading label={title} hint={subtitle} />
+      {back || right ? (
+        <Row
+          justify={back ? 'space-between' : 'flex-end'}
+          align="center"
+          style={{ marginBottom: space.lg }}>
+          {back ? (
+            <IconButton
+              icon="chevron-left"
+              onPress={() => router.back()}
+              size={40}
+              bg={colors.backgroundElement}
+              accessibilityLabel={t('common.actions.back')}
+            />
           ) : null}
-        </View>
-      </Row>
-      {right}
-    </Row>
+          {right}
+        </Row>
+      ) : null}
+    </>
   );
 }
 
@@ -110,7 +96,7 @@ export type ScreenProps = {
   title?: string;
   subtitle?: string;
   children: ReactNode;
-  /** Aktion rechts neben dem Titel, z. B. ein Hinzufuegen-Button. */
+  /** Aktion rechts in der Kopfzeile, z. B. ein Hinzufuegen-Button. */
   action?: ReactNode;
 
   chrome?: {
@@ -208,19 +194,9 @@ export function Screen({
 
           {chrome ? (
             <View style={styles.chromeHeader}>
+              {title ? <AccessibleHeading label={title} hint={subtitle} /> : null}
               <MenuButton onPress={chrome.onMenuPress} />
-
-              <View style={styles.chromeTitle}>
-                {subtitle ? (
-                  <Txt variant="caption" tone="secondary" center>
-                    {subtitle}
-                  </Txt>
-                ) : null}
-                <Txt variant="title" center>
-                  {title}
-                </Txt>
-              </View>
-
+              <View style={styles.chromeSpacer} />
               <View style={styles.chromeActions}>
                 {chrome.trailing}
                 <ProfileButton
@@ -230,19 +206,12 @@ export function Screen({
                 />
               </View>
             </View>
-          ) : title ? (
-            <View style={styles.titleRow}>
-              <View style={styles.titleBlock}>
-                <Txt variant="title">{title}</Txt>
-                {subtitle ? (
-                  <Txt variant="body" tone="secondary">
-                    {subtitle}
-                  </Txt>
-                ) : null}
-              </View>
-              {action}
-            </View>
-          ) : null}
+          ) : (
+            <>
+              {title ? <AccessibleHeading label={title} hint={subtitle} /> : null}
+              {action ? <View style={styles.actionRow}>{action}</View> : null}
+            </>
+          )}
         </View>
 
         {scroll ? (

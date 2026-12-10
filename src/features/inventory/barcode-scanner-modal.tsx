@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
 import { debugLog } from '@/lib/observability/debug-log';
 
@@ -24,7 +25,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   closeButton: {
     minWidth: 44,
@@ -133,7 +134,7 @@ export function BarcodeScannerModal({
       <View style={styles.backdrop}>
         <View style={styles.modalBox}>
           <View style={styles.header}>
-            <Txt variant="title">{t('inventory.barcode.title')}</Txt>
+            <AccessibleHeading label={t('inventory.barcode.title')} />
             <Press
               onPress={onClose}
               hitSlop={10}

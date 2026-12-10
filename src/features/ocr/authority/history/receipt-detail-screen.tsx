@@ -7,6 +7,7 @@ import { Alert, Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import {
@@ -278,7 +279,7 @@ export function ReceiptDetailScreen() {
         />
 
         <View style={styles.fieldList}>
-          <Txt variant="heading">{t('ocr.history.items')}</Txt>
+          <AccessibleHeading label={t('ocr.history.items')} />
           {itemsQuery.data?.length ? (
             <View style={styles.itemList}>
               {itemsQuery.data.map((item) => {
@@ -329,7 +330,7 @@ export function ReceiptDetailScreen() {
         </View>
 
         <View style={styles.fieldList}>
-          <Txt variant="heading">{t('ocr.history.assets')}</Txt>
+          <AccessibleHeading label={t('ocr.history.assets')} />
           {assetsQuery.isError ? (
             <Txt variant="body" tone="secondary">
               {t('ocr.history.assetsUnavailable')}

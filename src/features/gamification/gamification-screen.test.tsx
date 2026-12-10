@@ -173,7 +173,7 @@ describe('GamificationScreen (Hub)', () => {
     await renderScreen(createQueryClient());
 
     expect(await screen.findByText('Tage in Folge')).toBeOnTheScreen();
-    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Nächste Stufe' })).toBeOnTheScreen();
     expect(screen.queryByText('Einwilligung')).not.toBeOnTheScreen();
     expect(screen.queryByText('Opt-out')).not.toBeOnTheScreen();
     expect(screen.queryByText(/Personenzuordnung/)).not.toBeOnTheScreen();
@@ -218,7 +218,7 @@ describe('GamificationScreen (Hub)', () => {
 
     expect(await screen.findByText('6')).toBeOnTheScreen();
     expect(screen.getByText('Tage in Folge')).toBeOnTheScreen();
-    expect(screen.getByText('Nächste Stufe')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Nächste Stufe' })).toBeOnTheScreen();
     expect(screen.getByText('Achievements')).toBeOnTheScreen();
   });
 
@@ -253,9 +253,9 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByText('Erster Vorgang'));
-    expect(await screen.findByText('Zu erreichen')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Zu erreichen' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Zurück zu Fortschritt' }));
     await fireEvent.press(screen.getByText('Rekorde'));
@@ -281,7 +281,7 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByText('Haushalt'));
     await screen.findByText('Woche 11-30');
     expect(await screen.findByText('Vorräte rechtzeitig retten')).toBeOnTheScreen();
@@ -303,7 +303,7 @@ describe('GamificationScreen (Hub)', () => {
     mockDatabaseFor('household');
     await renderScreen(createQueryClient());
 
-    await screen.findByText('Nächste Stufe');
+    await screen.findByRole('header', { name: 'Nächste Stufe' });
     await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
     expect(await screen.findByText('0 von 2')).toBeOnTheScreen();
     expect(screen.queryByText('Aktivieren')).not.toBeOnTheScreen();
@@ -348,7 +348,7 @@ describe('GamificationScreen (Hub)', () => {
     await renderScreen(createQueryClient());
 
     expect(await screen.findByText('days in a row')).toBeOnTheScreen();
-    expect(screen.getByText('Next level')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Next level' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: /Challenges/ }));
     expect(await screen.findByText('Complete first shopping run')).toBeOnTheScreen();

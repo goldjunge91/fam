@@ -288,7 +288,7 @@ describe('RecipeCreateScreen', () => {
       expect(screen.queryByText('Vollständige Zutatenliste bestätigen')).not.toBeOnTheScreen();
 
       await user.press(screen.getByRole('button', { name: 'Weiter' }));
-      expect(screen.getByText('Zubereitungsschritte')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: 'Zubereitungsschritte' })).toBeOnTheScreen();
       await user.press(screen.getByRole('button', { name: 'Weiter' }));
       await user.press(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -457,7 +457,7 @@ describe('RecipeCreateScreen', () => {
   it('rendert Schritt 1 des Rezept-Wizards mit Basisfeldern', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Rezept erstellen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Rezept erstellen' })).toBeOnTheScreen();
     expect(screen.getByPlaceholderText('Rezepttitel')).toBeTruthy();
     expect(screen.getByText('Weiter')).toBeTruthy();
   });
@@ -472,7 +472,7 @@ describe('RecipeCreateScreen', () => {
     const nextBtn = screen.getByRole('button', { name: 'Weiter' });
     await user.press(nextBtn);
 
-    expect(screen.getByText('Gruppen und Zutaten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Gruppen und Zutaten' })).toBeOnTheScreen();
   });
 
   it('zeigt einen feldbezogenen Zod-Fehler für eine ungültige Kochzeit', async () => {
@@ -486,7 +486,7 @@ describe('RecipeCreateScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Die Kochzeit muss eine ganze Zahl sein.',
     );
-    expect(screen.getByText('Rezeptdetails')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Rezeptdetails' })).toBeOnTheScreen();
   });
 
   it('übergibt beim Speichern ausschließlich die von Zod validierte Payload', async () => {
@@ -788,7 +788,7 @@ describe('RecipeCreateScreen', () => {
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Zutaten prüfen', expect.any(String)));
     expect(mockUpdateRecipeMutateAsync).not.toHaveBeenCalled();
     expect(mockCompleteRecipeImportDraft).not.toHaveBeenCalled();
-    expect(screen.getByText('Gruppen und Zutaten')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Gruppen und Zutaten' })).toBeOnTheScreen();
     alert.mockRestore();
   });
 

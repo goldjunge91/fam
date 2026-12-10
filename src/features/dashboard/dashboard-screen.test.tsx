@@ -280,8 +280,9 @@ it('zeigt Karten und Karten-Galerie in der aktiven Sprache', async () => {
   expect(screen.getByText('EXPIRING SOON')).toBeOnTheScreen();
   expect(screen.getByText('Shopping')).toBeOnTheScreen();
   expect(screen.getByText(i18n.t(getDailyMealPlanEmptyMessageKey(new Date())))).toBeOnTheScreen();
-  expect(screen.getByText('STREAK')).toBeOnTheScreen();
-  expect(screen.getByText('Calories today')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'STREAK' })).toBeOnTheScreen();
+  expect(screen.queryByText('Calories today')).not.toBeOnTheScreen();
+  expect(screen.getByLabelText('Calories today')).toBeOnTheScreen();
 
   await fireEvent(screen.getByLabelText('Open meal plan'), 'longPress');
   await fireEvent.press(screen.getByLabelText('Customize cards'));
@@ -318,7 +319,8 @@ it('filtert Karten anhand eines späteren lokalen Präferenz-Snapshots', async (
 
   await renderScreen();
 
-  expect(screen.getByText('Kalorien heute')).toBeOnTheScreen();
+  expect(screen.queryByText('Kalorien heute')).not.toBeOnTheScreen();
+  expect(screen.getByLabelText('Kalorien heute')).toBeOnTheScreen();
   expect(screen.queryByText('Läuft bald ab')).not.toBeOnTheScreen();
   expect(screen.queryByText('Einkauf')).not.toBeOnTheScreen();
   expect(screen.queryByLabelText('Essensplan öffnen')).not.toBeOnTheScreen();
@@ -329,7 +331,7 @@ it('rendert weiter, wenn die pausierte Präferenzabfrage noch keinen Wert liefer
 
   await renderScreen();
 
-  expect(screen.getByText('STREAK')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'STREAK' })).toBeOnTheScreen();
 });
 
 describe('DashboardScreen — Vorrat-Widget "Läuft bald ab"', () => {
@@ -488,7 +490,7 @@ describe('DashboardScreen — Streak-Karte', () => {
   it('zeigt die allgemeine Serie auf der Übersicht', async () => {
     await renderScreen();
 
-    expect(screen.getByText('STREAK')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'STREAK' })).toBeOnTheScreen();
     expect(screen.getByLabelText(/Streak:/)).toBeOnTheScreen();
   });
 
@@ -527,7 +529,7 @@ describe('DashboardScreen — iOS-Style Wackel-Modus & Plus-Button', () => {
 
     // Plus-Button öffnet das Galerie-Sheet
     await fireEvent.press(screen.getByLabelText('Karten anpassen'));
-    expect(screen.getByText('Karten anpassen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Karten anpassen' })).toBeTruthy();
     expect(screen.getByText(/Streak/)).toBeOnTheScreen();
 
     // Fertig-Knopf in Galerie schließt Sheet

@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { space } from '@/components/theme';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { IconButton, Press, Txt } from '@/constants/ui';
 import { HubBar } from '@/features/gamification/components/hub';
 import { getAchievementMeta, getChallengeLabel } from '@/features/gamification/domain/labels';
@@ -211,13 +212,10 @@ export function GamificationProgressHub({
             iconSize={20}
           />
         ),
-        align: 'start' as const,
       }
     : {
         title: t('gamification.title'),
-        titleVariant: 'brand' as const,
         leading: <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />,
-        align: 'center' as const,
       };
 
   return (
@@ -256,9 +254,7 @@ export function GamificationProgressHub({
             </View>
 
             <View style={styles.section}>
-              <Txt variant="body" weight="700">
-                {t('gamification.achievements.nextLevel')}
-              </Txt>
+              <AccessibleHeading label={t('gamification.achievements.nextLevel')} />
             </View>
             <Press
               accessibilityRole="button"
@@ -659,9 +655,7 @@ function DetailHeading({ value, sub }: { value: string; sub?: string }) {
 function SectionTitle({ title }: { title: string }) {
   return (
     <View style={styles.section}>
-      <Txt variant="body" weight="700">
-        {title}
-      </Txt>
+      <AccessibleHeading label={title} />
     </View>
   );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
 import { AuthFormCard } from '@/features/auth/components/auth-form-card';
 import { EmailVerificationPanel } from '@/features/auth/components/email-verification-panel';
@@ -75,9 +76,9 @@ export function AccountStepForm({ onNext }: AccountStepFormProps) {
         />
       ) : (
         <>
-          <Txt variant="title">
-            {t(authMode === 'sign_up' ? 'auth.signUp.title' : 'auth.signIn.title')}
-          </Txt>
+          <AccessibleHeading
+            label={t(authMode === 'sign_up' ? 'auth.signUp.title' : 'auth.signIn.title')}
+          />
 
           {session ? (
             <View style={styles.activeContainer}>

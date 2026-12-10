@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, IconButton, Press, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
 import { formatAmount } from '@/lib/format/package-size';
@@ -322,7 +323,7 @@ export function InventoryHistorySheet({
               />
             </View>
             <View style={styles.headerTitleBelow}>
-              <Txt variant="title">{title}</Txt>
+              <AccessibleHeading label={title} />
               <Txt variant="caption" tone="secondary">
                 {subtitle}
               </Txt>
@@ -331,7 +332,7 @@ export function InventoryHistorySheet({
         ) : (
           <>
             <View style={styles.titleCopy}>
-              <Txt variant="title">{title}</Txt>
+              <AccessibleHeading label={title} />
               <Txt variant="caption" tone="secondary">
                 {subtitle}
               </Txt>

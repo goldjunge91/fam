@@ -4,6 +4,7 @@ import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { radius, withAlpha } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
 import { formatAmount } from '@/lib/format/package-size';
@@ -140,7 +141,7 @@ export function WasteInventoryItemSheet({
         <View style={[styles.sheet, sheetStyle]}>
           <View style={styles.handle} />
           <View style={styles.titleCopy}>
-            <Txt variant="title">{t('inventory.waste.title', { name: item.name })}</Txt>
+            <AccessibleHeading label={t('inventory.waste.title', { name: item.name })} />
             <Txt variant="caption" tone="secondary">
               {amount} · {item.location_name ?? t('inventory.actions.noLocation')}
             </Txt>

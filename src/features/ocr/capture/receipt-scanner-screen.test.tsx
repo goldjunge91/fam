@@ -380,7 +380,7 @@ describe('ReceiptScannerScreen — Live-Kamera', () => {
       </SafeAreaProvider>,
     );
 
-    const title = screen.getByText('Bon fotografieren');
+    const title = screen.getByRole('header', { name: 'Bon fotografieren' });
     const headerRow = title.parent;
     expect(headerRow).not.toBeNull();
     if (!headerRow || typeof headerRow === 'string') throw new Error('Header-Zeile fehlt');
@@ -473,7 +473,7 @@ describe('ReceiptScannerScreen — Live-Kamera', () => {
       </SafeAreaProvider>,
     );
 
-    const title = screen.getByText('Bon fotografieren');
+    const title = screen.getByRole('header', { name: 'Bon fotografieren' });
     // Die gesamte Kopfzeile inklusive X muss unterhalb der Statusleiste liegen.
     // Ohne Safe-Area-Padding startet sie bei y=0 und ist auf dem Geraet nicht
     // erreichbar.

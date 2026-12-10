@@ -99,6 +99,7 @@ it('zeigt bei versiegeltem Artikel die Aktionen und meldet Auswahl weiter', asyn
     </SafeAreaProvider>,
   );
 
+  expect(screen.getByText('Milch')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Öffnen' })).toBeOnTheScreen();
   expect(screen.getAllByText(/Kühlschrank/)).toHaveLength(2);
   expect(screen.getByText(/1 L/)).toBeOnTheScreen();

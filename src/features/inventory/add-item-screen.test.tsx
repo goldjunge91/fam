@@ -159,7 +159,7 @@ it('renders the add-item controls in English', async () => {
   await i18n.changeLanguage('en');
   await renderScreen();
 
-  expect(screen.getByText('Add item')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Add item' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Add to pantry' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
 });

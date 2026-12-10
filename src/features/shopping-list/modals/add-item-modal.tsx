@@ -5,8 +5,8 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
-import { Txt } from '@/constants/ui';
 import type { CatalogProduct } from '@/features/product-search/types';
 import { AddItemForm, type AddItemFormHandle } from '../forms/add-item-form';
 import { ItemModalShell } from './item-modal-shell';
@@ -16,7 +16,7 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.lg,
   },
@@ -58,7 +58,7 @@ export function AddItemModal({
       onHeaderPress={() => formRef.current?.closeSearch()}
       header={
         <View style={styles.header}>
-          <Txt variant="heading">{t('shoppingList.addItem')}</Txt>
+          <AccessibleHeading label={t('shoppingList.addItem')} />
           <HeaderIconButton
             label={t('shoppingList.close')}
             onPress={onDismiss}

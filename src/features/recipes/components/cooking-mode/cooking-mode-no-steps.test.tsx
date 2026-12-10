@@ -24,7 +24,8 @@ describe('CookingModeNoSteps', () => {
     const onFinish = jest.fn();
     await render(<CookingModeNoSteps recipe={recipe} onFinish={onFinish} />);
 
-    expect(screen.getByText('Ofengemüse')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Ofengemüse' })).toBeOnTheScreen();
+    expect(screen.queryByText('Ofengemüse')).not.toBeOnTheScreen();
     expect(screen.getByText('Gemüse schneiden und im Ofen rösten.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Zubereitung abschließen' }));
     expect(onFinish).toHaveBeenCalledTimes(1);

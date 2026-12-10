@@ -154,11 +154,11 @@ export const InventoryItemRow = memo(function InventoryItemRow({
         <View style={[styles.expiryBar, { backgroundColor: expiryColor }]} />
 
         <View style={styles.main}>
-          <Txt variant="body" weight="800" numberOfLines={1}>
+          <Txt variant="body" weight="800">
             {group.name}
           </Txt>
           {groupMeta ? (
-            <Txt variant="label" tone="secondary" weight="600" numberOfLines={1}>
+            <Txt variant="label" tone="secondary" weight="600">
               {groupMeta}
             </Txt>
           ) : null}

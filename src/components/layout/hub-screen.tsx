@@ -27,6 +27,9 @@ const styles = StyleSheet.create((theme) => ({
     maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
   },
+  content: {
+    flex: 1,
+  },
 }));
 
 export function HubScreen({ header, children, showProfile = true }: HubScreenProps) {
@@ -50,7 +53,9 @@ export function HubScreen({ header, children, showProfile = true }: HubScreenPro
             </>
           }
         />
-        {children}
+        <View testID="hub-screen-content" style={styles.content}>
+          {children}
+        </View>
       </SafeAreaView>
     </View>
   );

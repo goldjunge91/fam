@@ -240,9 +240,9 @@ export const font = {
   // Falls back to system on Android.
   display: 'System',
   body: 'System',
+  reflowAtScale: 1.2,
   sizes: {
-    micro: rs(9),
-    xs: rs(12),
+    xs: Math.max(12, rs(12)),
     sm: Math.max(14, rs(13)),
     base: Math.max(16, rs(16)),
     md: Math.max(17, rs(17)),
@@ -254,7 +254,6 @@ export const font = {
     glyph: rs(22),
   },
   lineHeights: {
-    micro: rs(12),
     compact: rs(18),
     glyphCompact: rs(24),
     search: rs(20),

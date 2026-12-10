@@ -61,6 +61,21 @@ function ThemeProbe() {
   return createElement(ReactNative.Text, null, `${pref}:${mode}`);
 }
 
+function contrastRatio(foreground: string, background: string) {
+  const relativeLuminance = (color: string) => {
+    const channels = color.match(/[a-f\d]{2}/gi)?.map((channel) => {
+      const value = Number.parseInt(channel, 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    if (channels?.length !== 3) throw new Error(`Unsupported color token: ${color}`);
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const luminances = [relativeLuminance(foreground), relativeLuminance(background)].sort(
+    (first, second) => second - first,
+  );
+  return (luminances[0] + 0.05) / (luminances[1] + 0.05);
+}
+
 describe('fam theme tokens', () => {
   it('maps canonical tokens to the existing Fam palette', () => {
     expect(colorsLight.background).toBe(Colors.light.background);
@@ -84,6 +99,14 @@ describe('fam theme tokens', () => {
     expect(Object.keys(colorsDark).sort()).toEqual(Object.keys(colorsLight).sort());
   });
 
+  it('keeps premium surface copy above WCAG AA contrast in both themes', () => {
+    for (const palette of [Colors.light, Colors.dark]) {
+      expect(
+        contrastRatio(palette.premiumOnSurface, palette.premiumGradientMid),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('keeps the existing primitive token surface available', () => {
     const accents = makeAccent(colorsLight);
 
@@ -105,6 +128,9 @@ describe('fam theme tokens', () => {
   });
 
   it('keeps content and input roles legible at narrow widths', () => {
+    expect(font.sizes.xs).toBeGreaterThanOrEqual(12);
+    expect(font.sizes).not.toHaveProperty('micro');
+    expect(font.lineHeights).not.toHaveProperty('micro');
     expect(font.sizes.sm).toBeGreaterThanOrEqual(14);
     expect(font.sizes.base).toBeGreaterThanOrEqual(16);
     expect(font.sizes.md).toBeGreaterThanOrEqual(17);

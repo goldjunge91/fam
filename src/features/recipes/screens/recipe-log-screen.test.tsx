@@ -1,13 +1,20 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
+import { rs } from '@/components/theme/index';
 import { MIN_TOUCH_SIZE } from '@/constants/ui';
 import type { RecipeDetail } from '../hooks/use-recipes';
 import { RecipeLogScreen } from './recipe-log-screen';
 
 let mockDetail: RecipeDetail | null = null;
 let mockRouteParams: { id: string; mode?: string } = { id: 'recipe-1' };
+let mockFontScale = 1;
 const mockUpdateComponentMutateAsync = jest.fn();
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 812, scale: 1, fontScale: mockFontScale }),
+}));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => false },
@@ -131,6 +138,26 @@ beforeEach(() => {
 });
 
 describe('RecipeLogScreen', () => {
+  beforeEach(() => {
+    mockFontScale = 1;
+  });
+
+  it('hält Feldname, Grammwert und Einheit bei maximaler iOS-Systemschrift in 320 Punkten erreichbar', async () => {
+    mockFontScale = 3.571;
+    await render(<RecipeLogScreen />);
+
+    const componentRow = screen.getByTestId('recipe-log-component-row-nudeln');
+    const gramsField = screen.getByTestId('recipe-log-grams-field-nudeln');
+    expect(componentRow).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByText('Nudeln')).toHaveStyle({ minWidth: '40%' });
+    expect(gramsField).toHaveStyle({
+      width: rs(90) * mockFontScale,
+      maxWidth: '100%',
+    });
+    expect(within(gramsField).getByLabelText('Grammmenge für Nudeln')).toHaveDisplayValue('300');
+    expect(within(gramsField).getByText('g')).toBeOnTheScreen();
+  });
+
   it('startet mit den Rezept-Portionsgrammmengen als Ausgangswert', async () => {
     await render(<RecipeLogScreen />);
 
@@ -188,7 +215,7 @@ describe('RecipeLogScreen', () => {
     await render(<RecipeLogScreen />);
 
     expect(screen.queryByText('Mahlzeit')).not.toBeOnTheScreen();
-    expect(screen.getByText('Zubereitete Gewichte')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Zubereitete Gewichte' })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Gewichte speichern' }));
 
     await waitFor(() => expect(mockUpdateComponentMutateAsync).toHaveBeenCalledTimes(2));

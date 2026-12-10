@@ -47,7 +47,6 @@ const TEXT_TONES = [
 ] as const satisfies readonly TxtTone[];
 
 const FONT_SIZE_PREVIEW_LINE_HEIGHTS = {
-  micro: 'micro',
   xs: 'caption',
   sm: 'label',
   base: 'body',

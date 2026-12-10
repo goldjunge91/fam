@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ProgressRing } from '@/components/ui/progress-ring';
 import { motion } from '@/constants/motion';
 import { Button, Txt } from '@/constants/ui';
@@ -167,9 +168,7 @@ export function UpdateExperience() {
                   ? t('common.update.readyEyebrow')
                   : t('common.update.downloadingEyebrow')}
             </Txt>
-            <Txt center variant="title" style={styles.heading}>
-              {heading}
-            </Txt>
+            <AccessibleHeading label={heading} />
             <Txt center muted variant="body" style={styles.message}>
               {message}
             </Txt>
@@ -280,7 +279,6 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.radius.pill,
     backgroundColor: theme.premiumGradientEnd,
   },
-  heading: { maxWidth: 340, marginTop: theme.space.sm },
   message: { maxWidth: 340, marginTop: theme.space.sm },
   progressStatus: {
     flexDirection: 'row',

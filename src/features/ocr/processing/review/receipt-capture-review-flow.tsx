@@ -871,7 +871,7 @@ export function ReceiptCaptureReviewFlow({
         <View style={styles.content}>
           {phase === 'captured' ? (
             <>
-              <Txt variant="heading" weight="700">
+              <Txt variant="label" weight="700">
                 {t('ocr.review.captureReady')}
               </Txt>
               <Button
@@ -908,7 +908,7 @@ export function ReceiptCaptureReviewFlow({
                     : t('ocr.review.processing')
                 }
               />
-              <Txt variant="heading" weight="700">
+              <Txt variant="label" weight="700">
                 {processingStage === 'preparing'
                   ? t('ocr.review.preparing')
                   : t('ocr.review.processing')}
@@ -924,13 +924,13 @@ export function ReceiptCaptureReviewFlow({
             </>
           ) : null}
           {phase === 'saving' ? (
-            <Txt variant="heading" weight="700">
+            <Txt variant="label" weight="700">
               {t('ocr.review.saving')}
             </Txt>
           ) : null}
           {phase === 'error' ? (
             <>
-              <Txt variant="heading" weight="700">
+              <Txt variant="label" tone="danger" weight="700">
                 {pendingReceiptId
                   ? t('ocr.review.assetUploadFailed')
                   : saveRetryAvailable

@@ -181,7 +181,7 @@ describe('RecipesScreen — Entdecken', () => {
 
     await user.press(screen.getByRole('button', { name: '100–200 Kilokalorien' }));
 
-    expect(screen.getByText('100–200')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: '100–200' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Pizza Home' })).toBeOnTheScreen();
   });
 
@@ -291,9 +291,13 @@ describe('RecipesScreen — Entdecken', () => {
     await user.press(screen.getByRole('button', { name: 'Rezepte filtern' }));
 
     const filterSelection = screen.getByLabelText('Filterauswahl');
-    expect(within(filterSelection).getByText('Kategorien')).toBeOnTheScreen();
-    expect(within(filterSelection).getByText('Rezepte nach Kalorien')).toBeOnTheScreen();
-    expect(within(filterSelection).getByText('Nach Mahlzeiten')).toBeOnTheScreen();
+    expect(within(filterSelection).getByRole('header', { name: 'Kategorien' })).toBeOnTheScreen();
+    expect(
+      within(filterSelection).getByRole('header', { name: 'Rezepte nach Kalorien' }),
+    ).toBeOnTheScreen();
+    expect(
+      within(filterSelection).getByRole('header', { name: 'Nach Mahlzeiten' }),
+    ).toBeOnTheScreen();
     expect(within(filterSelection).getByRole('button', { name: 'Tag schnell' })).toBeOnTheScreen();
   });
 
@@ -332,7 +336,7 @@ describe('RecipesScreen — Entdecken', () => {
   });
 });
 
-describe('RecipesScreen — SectionHeading-Hierarchie', () => {
+describe('RecipesScreen — Abschnittsnamen', () => {
   beforeEach(() => {
     mockRecipes = [makeRecipe({ id: 'r1', title: 'Salat Overview', dish_types: ['lunch'] })];
     mockCatalogRecipes = [
@@ -345,14 +349,12 @@ describe('RecipesScreen — SectionHeading-Hierarchie', () => {
     ];
   });
 
-  it('rendert die Abschnittstitel als gemeinsame SectionHeading-Zeile', async () => {
+  it('zeigt keine Abschnittsüberschriften und erhält deren zugängliche Namen', async () => {
     await render(<RecipesScreen />);
 
     for (const title of ['Kategorien', 'Rezepte nach Kalorien', 'Nach Mahlzeiten']) {
-      const heading = screen.getByText(title);
-      expect(heading).toBeOnTheScreen();
-      // Die Titel erben den body-Varianten-Ton aus dem kanonischen SectionHeading.
-      expect(heading).toHaveStyle({ color: expect.any(String) });
+      expect(screen.queryByText(title)).not.toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
     }
   });
 

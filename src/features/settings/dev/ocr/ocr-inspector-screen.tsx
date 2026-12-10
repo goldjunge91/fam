@@ -10,6 +10,7 @@ import { WheelPickerField } from '@/components/forms/wheel-picker-field';
 import { Screen } from '@/components/layout/screen';
 import { font, type Palette, radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, Row, SegmentedControl, TextField, Txt } from '@/constants/ui';
 import { captureReceipt, createExpoFileSystemAdapter } from '@/features/ocr/capture/api';
 import type { ReceiptCaptureFileAdapter } from '@/features/ocr/capture/capture/contracts';
@@ -201,8 +202,8 @@ const styles = StyleSheet.create((theme) => ({
     maxWidth: '100%',
     paddingHorizontal: space.xs,
     paddingVertical: space.xs,
-    fontSize: font.sizes.micro,
-    lineHeight: font.lineHeights.micro,
+    fontSize: font.sizes.xs,
+    lineHeight: font.lineHeights.caption,
   },
   geometryOverlay: {
     position: 'absolute',
@@ -755,7 +756,7 @@ export function OcrInspectorScreen() {
 
       <Card style={styles.settingsCard}>
         <View style={styles.settingsGroup}>
-          <Txt variant="heading">{t('settings.developer.ocr.runConfiguration')}</Txt>
+          <AccessibleHeading label={t('settings.developer.ocr.runConfiguration')} />
           <Txt variant="caption" tone="secondary" selectable>
             {t('settings.developer.ocr.configurationHint')}
           </Txt>
@@ -765,7 +766,7 @@ export function OcrInspectorScreen() {
           pointerEvents={isBusy ? 'none' : 'auto'}
           style={isBusy ? { opacity: 0.55 } : undefined}>
           <View style={styles.settingsGroup}>
-            <Txt variant="subheading">{t('settings.developer.ocr.imagePreprocessing')}</Txt>
+            <AccessibleHeading label={t('settings.developer.ocr.imagePreprocessing')} />
             <WheelPickerField
               label={t('settings.developer.ocr.resolution')}
               value={settings.resize}
@@ -852,7 +853,7 @@ export function OcrInspectorScreen() {
           </View>
 
           <View style={styles.settingsGroup}>
-            <Txt variant="subheading">{t('settings.developer.ocr.nativeOcr')}</Txt>
+            <AccessibleHeading label={t('settings.developer.ocr.nativeOcr')} />
             {isIos ? (
               <SegmentedControl
                 label={t('settings.developer.ocr.engine')}
@@ -1064,7 +1065,7 @@ export function OcrInspectorScreen() {
       </Card>
 
       <Card>
-        <Txt variant="heading">{t('settings.developer.ocr.pipelineDiagnostics')}</Txt>
+        <AccessibleHeading label={t('settings.developer.ocr.pipelineDiagnostics')} />
         <Zeile
           label={t('settings.developer.ocr.status')}
           wert={phaseLabel(phase, t)}
@@ -1154,7 +1155,7 @@ export function OcrInspectorScreen() {
       </Card>
 
       <Card style={styles.outputCard}>
-        <Txt variant="heading">{t('settings.developer.ocr.fullRecognizedText')}</Txt>
+        <AccessibleHeading label={t('settings.developer.ocr.fullRecognizedText')} />
         <OcrInspectorOutputActions
           result={result}
           text={recognizedText}
@@ -1177,7 +1178,7 @@ export function OcrInspectorScreen() {
 
       {result ? (
         <Card>
-          <Txt variant="heading">{t('settings.developer.ocr.recognizedSegments')}</Txt>
+          <AccessibleHeading label={t('settings.developer.ocr.recognizedSegments')} />
           <View style={styles.segmentList}>
             {result.lines.map((line, index) => {
               const color = lineColor(line.confidence, colors);
@@ -1216,7 +1217,7 @@ export function OcrInspectorScreen() {
 
       {result ? (
         <Card style={styles.manualLabels}>
-          <Txt variant="heading">{t('settings.developer.ocr.manualLabelsTitle')}</Txt>
+          <AccessibleHeading label={t('settings.developer.ocr.manualLabelsTitle')} />
           <ManualLabelAssignment
             lines={result.lines}
             selection={manualLabels}

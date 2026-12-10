@@ -10,6 +10,7 @@ import ReorderableList, {
 } from 'react-native-reorderable-list';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
 import { categorySurfaceColors } from '../components/category-surface-colors';
 import {
@@ -196,9 +197,7 @@ export function CategoryOrderSheet({ isOpen, store, onClose }: Props) {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={styles.header}>
-              <Txt variant="heading" weight="700">
-                {t('shoppingList.categoryOrder.title')}
-              </Txt>
+              <AccessibleHeading label={t('shoppingList.categoryOrder.title')} />
               <View style={styles.marketLabel}>
                 {store ? (
                   <View

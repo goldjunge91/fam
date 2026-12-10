@@ -76,7 +76,7 @@ describe('RecipeRatingSheet', () => {
 
     await render(<RecipeRatingSheet recipeId="rec-1" visible={true} onClose={onClose} />);
 
-    expect(screen.getByText('Rezept bewerten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Rezept bewerten' })).toBeTruthy();
   });
 
   it('zeigt beim Rezeptwechsel keine Bewertung des vorherigen Rezepts', async () => {
@@ -179,7 +179,7 @@ describe('RecipeShoppingSheet', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText('Fehlende Zutaten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Fehlende Zutaten' })).toBeTruthy();
   });
 
   it('zeigt bereits gedeckte Zutaten mit "benötigt / Vorrat" statt der fehlenden Menge', async () => {

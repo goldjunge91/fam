@@ -9,6 +9,7 @@ import { DateWheelField } from '@/components/forms/date-wheel-field';
 import { WheelPickerField } from '@/components/forms/wheel-picker-field';
 import { radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Button, IconButton, Press, TextField, Txt } from '@/constants/ui';
 import type { StorageLocation } from '@/features/inventory/use-storage-locations';
@@ -55,7 +56,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingHorizontal: theme.space.lg,
     paddingTop: theme.space.xs,
     paddingBottom: theme.space.sm,
@@ -287,7 +288,7 @@ export function EditInventoryItemSheet({
           <View style={styles.handle} />
 
           <View style={styles.header}>
-            <Txt variant="title">{t('inventory.edit.title')}</Txt>
+            <AccessibleHeading label={t('inventory.edit.title')} />
             <IconButton
               icon="x"
               onPress={onClose}

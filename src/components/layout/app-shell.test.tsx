@@ -103,4 +103,10 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('sticky-ad')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Neu hinzufügen' })).not.toBeOnTheScreen();
   });
+
+  it('keeps the global action outside the route layout', async () => {
+    await render(<AppShell />);
+
+    expect(screen.getByTestId('app-shell-navigator')).not.toHaveStyle({ paddingBottom: 90 });
+  });
 });

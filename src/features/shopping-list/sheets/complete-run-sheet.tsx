@@ -17,6 +17,7 @@ import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, TextField, Txt } from '@/constants/ui';
 import { toIsoDate } from '@/lib/format/format-date';
 import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
@@ -422,9 +423,7 @@ export function CompleteRunSheet({ isOpen, checkedItems, onConfirm, onClose }: P
                 {/* Header */}
                 <View style={styles.sheetHeader}>
                   <View>
-                    <Txt variant="heading" weight="700">
-                      {t('shoppingList.completeRun.title')}
-                    </Txt>
+                    <AccessibleHeading label={t('shoppingList.completeRun.title')} />
                     <Txt variant="body" tone="secondary">
                       {t('shoppingList.completeRun.subtitle', { count })}
                     </Txt>

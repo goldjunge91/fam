@@ -1,12 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { radius, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { FilterChipBar } from '@/components/ui/filter-chip-bar';
 import { Button, inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import type { MealType } from '@/features/calorie-tracking/api';
@@ -44,9 +52,6 @@ const styles = StyleSheet.create((theme) => ({
     width: rs(82),
     height: rs(82),
     borderRadius: theme.radius.famLarge,
-  },
-  heroTitle: {
-    paddingTop: theme.space.xl,
   },
   heroSubtitle: {
     paddingTop: theme.space.md,
@@ -110,15 +115,17 @@ const styles = StyleSheet.create((theme) => ({
   componentRow: {
     minHeight: rs(40),
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.space.md,
   },
   componentName: {
     flex: 1,
+    minWidth: '40%',
   },
   gramsField: {
     width: rs(90),
-    height: rs(40),
+    minHeight: rs(40),
     borderWidth: theme.borderWidth.base,
     borderRadius: theme.radius.sm,
     flexDirection: 'row',
@@ -127,7 +134,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   gramsInput: {
     flex: 1,
-    height: '100%',
     paddingVertical: 0,
     textAlign: 'right',
   },
@@ -153,6 +159,7 @@ function round(value: number): number {
 
 export function RecipeLogScreen() {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const { t, i18n } = useTranslation();
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const isWeighMode = mode === 'weigh';
@@ -165,6 +172,7 @@ export function RecipeLogScreen() {
     () => (data ? data.components.filter((component) => component.serving_grams !== null) : []),
     [data],
   );
+  const gramsFieldWidth = rs(90) * fontScale;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Initialwerte nur einmal übernehmen.
   useEffect(() => {
@@ -249,9 +257,7 @@ export function RecipeLogScreen() {
         {/* Hintergrund-Header (Erfolgs-Icon & Glückwunsch-Text) */}
         <View style={styles.hero}>
           <View style={[styles.heroIcon, { backgroundColor: colors.backgroundSoft }]} />
-          <Txt variant="heading" style={styles.heroTitle}>
-            {t('recipes.log.appetite')}
-          </Txt>
+          <AccessibleHeading label={t('recipes.log.appetite')} />
           <Txt variant="caption" tone="secondary" style={styles.heroSubtitle} weight="500">
             {isWeighMode ? t('recipes.log.weighHint') : t('recipes.log.diaryHint')}
           </Txt>
@@ -262,9 +268,9 @@ export function RecipeLogScreen() {
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
-              <Txt variant="heading">
-                {isWeighMode ? t('recipes.log.weighTitle') : t('recipes.log.diaryTitle')}
-              </Txt>
+              <AccessibleHeading
+                label={isWeighMode ? t('recipes.log.weighTitle') : t('recipes.log.diaryTitle')}
+              />
               <Txt variant="caption" tone="secondary" style={styles.sheetSubtitle} weight="500">
                 {isWeighMode ? t('recipes.log.weighSubtitle') : t('recipes.log.diarySubtitle')}
               </Txt>
@@ -308,11 +314,19 @@ export function RecipeLogScreen() {
               {/* Liste aller Rezept-Komponenten mit Gramm-Eingabefeldern */}
               <View style={styles.componentList}>
                 {topLevelComponents.map((component) => (
-                  <View key={component.id} style={styles.componentRow}>
-                    <Txt variant="caption" weight="700" style={styles.componentName}>
+                  <View
+                    key={component.id}
+                    testID={`recipe-log-component-row-${component.id}`}
+                    style={styles.componentRow}>
+                    <Txt variant="label" weight="700" style={styles.componentName}>
                       {component.name}
                     </Txt>
-                    <View style={[styles.gramsField, { borderColor: colors.border }]}>
+                    <View
+                      testID={`recipe-log-grams-field-${component.id}`}
+                      style={[
+                        styles.gramsField,
+                        { borderColor: colors.border, width: gramsFieldWidth, maxWidth: '100%' },
+                      ]}>
                       <TextInput
                         value={String(gramsById?.[component.id] ?? component.serving_grams ?? 0)}
                         onChangeText={(value) => updateGrams(component.id, value)}
@@ -321,7 +335,7 @@ export function RecipeLogScreen() {
                         style={[styles.gramsInput, inputTextStyles.grams, { color: colors.text }]}
                         placeholderTextColor={colors.textSecondary}
                       />
-                      <Txt variant="caption" tone="secondary" style={styles.gramsUnit}>
+                      <Txt variant="label" tone="secondary" style={styles.gramsUnit}>
                         {t('recipes.log.grams')}
                       </Txt>
                     </View>

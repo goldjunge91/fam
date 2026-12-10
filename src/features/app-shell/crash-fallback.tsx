@@ -58,7 +58,7 @@ export function CrashFallback({ resetError, error }: CrashFallbackProps) {
 
   return (
     <View style={styles.container}>
-      <Txt variant="subheading" weight="600" style={styles.title}>
+      <Txt variant="label" weight="700" tone="danger" center accessibilityRole="alert">
         {t('common.fallback.title')}
       </Txt>
       <Txt variant="label" weight="400" center style={styles.body}>
@@ -89,7 +89,6 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.background,
     gap: space.md,
   },
-  title: { color: theme.text },
   body: { color: theme.text },
   button: {
     minHeight: 44,

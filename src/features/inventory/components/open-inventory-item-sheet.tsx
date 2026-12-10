@@ -4,6 +4,7 @@ import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { radius, withAlpha } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
@@ -153,7 +154,7 @@ export function OpenInventoryItemSheet({
         <View style={[styles.sheet, sheetStyle]}>
           <View style={styles.handle} />
           <View style={styles.titleCopy}>
-            <Txt variant="title">{t('inventory.open.title', { name: item.name })}</Txt>
+            <AccessibleHeading label={t('inventory.open.title', { name: item.name })} />
             <Txt variant="caption" tone="secondary">
               {t('inventory.open.sealedSummary', {
                 amount: `${item.location_name ?? t('inventory.actions.noLocation')} · ${total}`,

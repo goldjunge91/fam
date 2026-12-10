@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SCREEN_BOTTOM_CLEARANCE } from '@/components/layout/screen';
 import { DiaryScreen } from '@/features/calorie-tracking/diary-screen';
 
 const mockUseFoodEntries = jest.fn();
@@ -180,8 +181,8 @@ describe('DiaryScreen', () => {
     await renderScreen();
     expect(screen.getByText('Haferflocken')).toBeTruthy();
     expect(screen.getByText('Reis mit Huhn')).toBeTruthy();
-    expect(screen.getByText('Frühstück')).toBeTruthy();
-    expect(screen.getByText('Mittagessen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Frühstück' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mittagessen' })).toBeOnTheScreen();
   });
 
   it('lässt Namen und Mengen bei 320 Punkten umbrechen und hält Eintragsaktionen erreichbar', async () => {
@@ -209,6 +210,17 @@ describe('DiaryScreen', () => {
     expect(screen.getByText('250 Gramm (g)').props.numberOfLines).toBeUndefined();
     expect(screen.getByRole('button', { name: `${longName} bearbeiten` })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Zu Frühstück hinzufügen' })).toBeOnTheScreen();
+  });
+
+  it('lässt am Ende des Tagebuch-Scrollbereichs Platz für die globale Aktion', async () => {
+    await renderScreen(320);
+
+    expect(screen.getByTestId('diary-scroll-view')).toHaveProp(
+      'contentContainerStyle',
+      expect.arrayContaining([
+        expect.objectContaining({ paddingBottom: 34 + SCREEN_BOTTOM_CLEARANCE }),
+      ]),
+    );
   });
 
   it('zeigt die Tagessumme aus allen Eintraegen', async () => {

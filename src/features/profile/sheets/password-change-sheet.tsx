@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, View } from 'react-native';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, TextField, Txt } from '@/constants/ui';
 import { profileSheetStyles } from '@/features/profile/sheets/profile-sheet-styles';
 
@@ -80,7 +81,7 @@ export function PasswordChangeSheet({
           <View style={profileSheetStyles.handle} />
           <View style={profileSheetStyles.header}>
             <View style={profileSheetStyles.headerCopy}>
-              <Txt variant="title">{t('profile.password.title')}</Txt>
+              <AccessibleHeading label={t('profile.password.title')} />
               <Txt variant="caption" tone="secondary">
                 {t('profile.password.hint')}
               </Txt>

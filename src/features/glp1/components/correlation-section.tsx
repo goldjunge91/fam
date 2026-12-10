@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { SegmentedControl, Txt } from '@/constants/ui';
 import type { CorrelationSeriesPoint } from '@/features/glp1/domain/correlation-series';
 
@@ -121,9 +122,7 @@ export function CorrelationSection({ series }: CorrelationSectionProps) {
 
   return (
     <View style={styles.root}>
-      <Txt variant="label" weight="700">
-        {t('glp1.correlation.sectionTitle')}
-      </Txt>
+      <AccessibleHeading label={t('glp1.correlation.sectionTitle')} />
       <SegmentedControl
         label={t('glp1.correlation.periodLabel')}
         options={periodOptions}

@@ -110,7 +110,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.sm,
   },
   tile: {
-    width: 92,
+    minWidth: 92,
     minHeight: 78,
     borderWidth: theme.borderWidth.base,
     borderRadius: theme.radius.md,
@@ -148,12 +148,7 @@ export function CategoryCarousel({ selectedKey, onSelect }: CategoryCarouselProp
               },
             ]}>
             <Txt variant="subheading">{tile.emoji}</Txt>
-            <Txt
-              variant="caption"
-              tone={selected ? 'onAccent' : 'primary'}
-              weight="600"
-              center
-              numberOfLines={1}>
+            <Txt variant="caption" tone={selected ? 'onAccent' : 'primary'} weight="600" center>
               {t(tile.labelKey)}
             </Txt>
           </Press>

@@ -160,11 +160,11 @@ export const InventoryItemRow = memo(function InventoryItemRow({
 
         {/* Inhalt */}
         <View style={styles.main}>
-          <Txt variant="body" weight="700" numberOfLines={1}>
+          <Txt variant="body" weight="700">
             {group.name}
           </Txt>
           {groupMeta ? (
-            <Txt variant="body" tone="secondary" weight="600" numberOfLines={1}>
+            <Txt variant="body" tone="secondary" weight="600">
               {groupMeta}
             </Txt>
           ) : null}

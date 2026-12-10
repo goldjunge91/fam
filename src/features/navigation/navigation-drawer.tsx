@@ -14,6 +14,7 @@ import { CalendarDayIcon } from '@/components/icons/calendar-day-icon';
 import { FamIcon } from '@/components/icons/fam-icon';
 import { radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { getDrawerGroups } from '@/constants/feature-registry';
 import { motion } from '@/constants/motion';
 import { Press, Txt } from '@/constants/ui';
@@ -59,10 +60,6 @@ const styles = StyleSheet.create({
   householdGroup: {
     marginTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  groupTitle: {
-    paddingHorizontal: space.md,
-    paddingBottom: space.xs,
   },
   navRow: {
     flexDirection: 'row',
@@ -208,11 +205,7 @@ function DrawerContent() {
                 { borderTopColor: withAlpha(colors.text, 0.15) },
               ],
             ]}>
-            {group.hideTitle ? null : (
-              <Txt variant="eyebrow" style={styles.groupTitle}>
-                {t(group.title).toUpperCase()}
-              </Txt>
-            )}
+            {group.hideTitle ? null : <AccessibleHeading label={t(group.title)} />}
             {group.routes.map((route) => {
               const isActive = isRouteActive(pathname, route.href);
               return (

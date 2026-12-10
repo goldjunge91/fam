@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Press, Txt } from '@/constants/ui';
@@ -195,10 +196,8 @@ export function FastingCard({ userId, childProfileId }: FastingCardProps) {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerTitle}>
-          <Txt variant="body" weight="700">
-            {t('calorieTracking.fasting.title')}{' '}
-            {activeSession ? `(${activeSession.protocol})` : ''}
-          </Txt>
+          <AccessibleHeading label={t('calorieTracking.fasting.title')} />
+          {activeSession ? <Txt variant="body">{activeSession.protocol}</Txt> : null}
         </View>
         <Txt variant="caption" tone="secondary">
           {t('calorieTracking.fasting.private')}

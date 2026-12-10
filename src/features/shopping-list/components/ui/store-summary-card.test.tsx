@@ -1,8 +1,15 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
-import { borderWidth } from '@/components/theme';
+import { borderWidth, font } from '@/components/theme';
 import { i18n } from '@/i18n';
 import { StoreSummaryCard } from './store-summary-card';
+
+let mockFontScale = 1;
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 780, scale: 1, fontScale: mockFontScale }),
+}));
 
 jest.mock('@/lib/platform/haptics', () => ({
   heavy: jest.fn(),
@@ -14,6 +21,7 @@ jest.mock('@/lib/platform/haptics', () => ({
 
 describe('StoreSummaryCard', () => {
   beforeEach(async () => {
+    mockFontScale = 1;
     await i18n.changeLanguage('de');
   });
 
@@ -41,5 +49,41 @@ describe('StoreSummaryCard', () => {
 
     await userEvent.setup().press(card);
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cap the unassigned store label to one line', async () => {
+    await render(
+      <StoreSummaryCard
+        name="Ohne Markt"
+        color="#748C5B"
+        totalCount={0}
+        checkedCount={0}
+        totalEstimate={0}
+        openCategoryColors={[]}
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Ohne Markt').props.numberOfLines).not.toBe(1);
+  });
+
+  it('stacks market content when the system font needs more width', async () => {
+    mockFontScale = font.reflowAtScale;
+    await render(
+      <StoreSummaryCard
+        name="Ohne Markt"
+        color="#748C5B"
+        totalCount={0}
+        checkedCount={0}
+        totalEstimate={0}
+        openCategoryColors={[]}
+        onPress={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Ohne Markt/ })).toHaveStyle({
+      flexDirection: 'column',
+      alignItems: 'stretch',
+    });
   });
 });

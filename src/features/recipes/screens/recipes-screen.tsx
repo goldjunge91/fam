@@ -16,7 +16,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { FilterIcon, SearchIcon } from '@/components/icons/fam-icon';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
-import { rs, space } from '@/components/theme/index';
+import { font, rs, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { MenuButton } from '@/components/ui/menu-button';
@@ -264,16 +264,23 @@ const styles = StyleSheet.create((theme) => ({
   },
   aiActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: theme.space.md,
     marginBottom: theme.space.lg,
   },
   aiAction: {
     minHeight: rs(48),
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: theme.space.sm,
     borderRadius: theme.radius.md,
     backgroundColor: theme.backgroundElement,
+  },
+  aiActionStacked: {
+    width: '100%',
+    flexGrow: 0,
   },
   discoverScroll: {
     flex: 1,
@@ -352,7 +359,7 @@ function MealSection({
   if (isLoading) {
     return (
       <View style={styles.section}>
-        <SectionHeading title={title} titleVariant="body" />
+        <SectionHeading title={title} />
         <ActivityIndicator
           accessibilityLabel={t('recipes.list.mealLoading', { title })}
           color={colors.accent}
@@ -365,7 +372,7 @@ function MealSection({
   if (isError) {
     return (
       <View style={styles.section}>
-        <SectionHeading title={title} titleVariant="body" />
+        <SectionHeading title={title} />
         <Txt variant="body" tone="secondary">
           {t('recipes.list.mealError')}
         </Txt>
@@ -377,7 +384,7 @@ function MealSection({
 
   return (
     <View style={styles.section}>
-      <SectionHeading title={title} titleVariant="body" />
+      <SectionHeading title={title} />
       <ScrollView
         horizontal
         accessibilityRole="list"
@@ -437,6 +444,8 @@ function EmptyPanel({ children }: { children: string }) {
 export function RecipesScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stackAiActions = fontScale >= font.reflowAtScale;
   const { openDrawer } = useNavigationChrome();
   const [view, setView] = useState<RecipeView>('discover');
   const [searchQuery, setSearchQuery] = useState('');
@@ -602,7 +611,7 @@ export function RecipesScreen() {
           <Press
             accessibilityRole="button"
             onPress={() => router.push('/assistant')}
-            style={styles.aiAction}>
+            style={[styles.aiAction, stackAiActions && styles.aiActionStacked]}>
             <Txt variant="body" weight="700">
               {t('recipes.list.assistant')}
             </Txt>
@@ -610,7 +619,7 @@ export function RecipesScreen() {
           <Press
             accessibilityRole="button"
             onPress={() => router.push('/recipe/import')}
-            style={styles.aiAction}>
+            style={[styles.aiAction, stackAiActions && styles.aiActionStacked]}>
             <Txt variant="body" weight="700">
               {t('recipes.list.import')}
             </Txt>
@@ -657,7 +666,6 @@ export function RecipesScreen() {
     <HubScreen
       header={{
         title: screenTitle,
-        align: 'center',
         leading:
           view === 'discover' || view === 'favorites' || view === 'household' ? (
             <MenuButton onPress={openDrawer} />
@@ -748,7 +756,7 @@ export function RecipesScreen() {
             <>
               {/* Karussell: Themenkategorien (z. B. Vegan, Schnell, High-Protein) */}
               <View style={styles.section}>
-                <SectionHeading title={t('recipes.list.categoriesHeading')} titleVariant="body" />
+                <SectionHeading title={t('recipes.list.categoriesHeading')} />
                 <CategoryCarousel
                   selectedKey={templateCategoryFilter}
                   onSelect={selectCategoryTile}
@@ -757,7 +765,7 @@ export function RecipesScreen() {
 
               {/* Karussell: Kalorien-Buckets (<400 kcal, 400-600 kcal, etc.) */}
               <View style={styles.section}>
-                <SectionHeading title={t('recipes.list.caloriesHeading')} titleVariant="body" />
+                <SectionHeading title={t('recipes.list.caloriesHeading')} />
                 <CalorieCarousel
                   selectedIndex={templateCalorieFilter}
                   onSelect={selectCalorieTile}
@@ -765,7 +773,7 @@ export function RecipesScreen() {
               </View>
 
               <View style={styles.section}>
-                <SectionHeading title={t('recipes.list.mealsHeading')} titleVariant="heading" />
+                <SectionHeading title={t('recipes.list.mealsHeading')} />
                 {MEAL_SECTIONS.map((section) => (
                   <MealSection
                     key={section.key}

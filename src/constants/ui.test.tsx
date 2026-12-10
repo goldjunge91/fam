@@ -562,7 +562,8 @@ describe('core theme UI primitives', () => {
       </ContentCard>,
     );
 
-    expect(screen.getByText('Produkt')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Produkt' })).toBeOnTheScreen();
+    expect(screen.queryByText('Produkt')).not.toBeOnTheScreen();
     expect(screen.getByText('Inhalt')).toBeOnTheScreen();
     expect(screen.getByText('Footer')).toBeOnTheScreen();
   });
@@ -692,27 +693,13 @@ describe('core theme UI primitives', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders an eyebrow, a selected title variant and a long title', async () => {
-    await render(
-      <SectionHeading
-        eyebrow="Wochenplan"
-        title="Eine sehr lange Abschnittsüberschrift bleibt vollständig erreichbar"
-        titleVariant="body"
-      />,
-    );
+  it('keeps a section name accessible without a visible heading', async () => {
+    const title = 'Eine sehr lange Abschnittsüberschrift bleibt vollständig erreichbar';
+    await render(<SectionHeading eyebrow="Wochenplan" title={title} />);
 
-    expect(screen.getByText('Wochenplan')).toHaveStyle({
-      textTransform: 'uppercase',
-      letterSpacing: 0.76,
-      color: mockColorsLight.text,
-      fontWeight: '600',
-    });
-    expect(
-      screen.getByText('Eine sehr lange Abschnittsüberschrift bleibt vollständig erreichbar'),
-    ).toHaveStyle({
-      fontSize: font.sizes.base,
-      fontWeight: '700',
-    });
+    expect(screen.queryByText('Wochenplan')).not.toBeOnTheScreen();
+    expect(screen.queryByText(title)).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
   });
 
   it('renders a native accessible action with a static touch target and forwards activation', async () => {
@@ -749,14 +736,20 @@ describe('core theme UI primitives', () => {
     await render(
       <>
         <SectionHeading title="Ohne Callback" action="Nicht ausführen" />
-        <SectionHeading title="Mit Override" style={{ marginBottom: 99 }} />
+        <SectionHeading
+          title="Mit Override"
+          action="Alle anzeigen"
+          onAction={jest.fn()}
+          style={{ marginBottom: 99 }}
+        />
       </>,
     );
 
     expect(screen.queryByRole('button', { name: 'Nicht ausführen' })).not.toBeOnTheScreen();
     expect(screen.queryByText('Nicht ausführen')).not.toBeOnTheScreen();
 
-    const root = screen.getByText('Mit Override').parent?.parent;
+    expect(screen.queryByText('Mit Override')).not.toBeOnTheScreen();
+    const root = screen.getByRole('button', { name: 'Alle anzeigen' }).parent?.parent;
     expect(root).toHaveStyle({ marginBottom: 99 });
   });
 

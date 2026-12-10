@@ -131,9 +131,13 @@ export function StorageLocationsScreen() {
   return (
     <Screen
       title={t('inventory.storageLocations.title')}
-      subtitle={currentHousehold?.name}
       back={{ label: t('inventory.storageLocations.settings'), href: '/settings' }}
       backStyle="icon">
+      {currentHousehold?.name ? (
+        <Txt variant="label" weight="700" accessibilityRole="text">
+          {currentHousehold.name}
+        </Txt>
+      ) : null}
       {/* Formular zum Anlegen eines neuen Lagerorts */}
       <ContentCard title={t('inventory.storageLocations.newTitle')}>
         <View style={styles.addForm}>

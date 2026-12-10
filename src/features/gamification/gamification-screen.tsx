@@ -67,7 +67,6 @@ export function GamificationScreen() {
         <HubScreen
           header={{
             title: t('gamification.title'),
-            titleVariant: 'brand',
             leading: (
               <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
             ),
@@ -88,8 +87,6 @@ export function GamificationScreen() {
         <HubScreen
           header={{
             title: t('gamification.title'),
-            titleVariant: 'brand',
-            align: 'center',
             leading: (
               <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
             ),
@@ -108,7 +105,6 @@ export function GamificationScreen() {
         <HubScreen
           header={{
             title: t('gamification.title'),
-            titleVariant: 'brand',
             leading: (
               <BackButton label={t('navigation.features.overview')} href="/" variant="arrow" />
             ),

@@ -1,9 +1,12 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { font } from '@/components/theme';
 import type { CardSize, DashboardCardProps } from '@/features/dashboard/registry';
 import { getCards } from '@/features/dashboard/registry';
 import { i18n } from '@/i18n';
+import { getDailyMealPlanEmptyMessageKey } from './dashboard-meals';
 import './dashboard-card';
 
 let mockMealEntries: {
@@ -14,6 +17,12 @@ let mockMealEntries: {
   recipe_cover_image_path: string | null;
   portions: number;
 }[] = [];
+let mockFontScale = 1;
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 780, scale: 1, fontScale: mockFontScale }),
+}));
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
@@ -45,6 +54,7 @@ jest.mock('@/features/dashboard/components/dashboard-card-shell', () => {
       disabled,
       accessibilityRole,
       accessibilityLabel,
+      style,
       children,
     }: {
       onPress?: () => void;
@@ -52,11 +62,13 @@ jest.mock('@/features/dashboard/components/dashboard-card-shell', () => {
       disabled?: boolean;
       accessibilityRole?: 'button';
       accessibilityLabel: string;
+      style?: StyleProp<ViewStyle>;
       children: ReactNode;
     }) => (
       <Pressable
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}
+        style={style}
         disabled={disabled}
         onPress={onPress}
         onLongPress={onLongPress}>
@@ -84,6 +96,7 @@ describe('MealPlanDashboardCard', () => {
   beforeEach(async () => {
     jest.mocked(router.push).mockClear();
     mockMealEntries = [];
+    mockFontScale = 1;
     jest.useRealTimers();
     await i18n.changeLanguage('de');
   });
@@ -105,6 +118,47 @@ describe('MealPlanDashboardCard', () => {
     await user.press(card);
 
     expect(router.push).toHaveBeenCalledWith('/meal-planner');
+  });
+
+  it('allows the small empty message to wrap beyond two lines', async () => {
+    await renderCard('small');
+
+    const emptyMessage = screen.getByText(i18n.t(getDailyMealPlanEmptyMessageKey(new Date())));
+    expect(emptyMessage.props.numberOfLines).not.toBe(2);
+  });
+
+  it('uses the full card width for text when the system font is large', async () => {
+    mockFontScale = font.reflowAtScale;
+    await renderCard('large');
+
+    const emptyMessage = screen.getByText(i18n.t(getDailyMealPlanEmptyMessageKey(new Date())));
+    expect(emptyMessage.props.numberOfLines).toBeUndefined();
+    expect(screen.getByRole('button', { name: /Essensplan/ })).toHaveStyle({
+      flexDirection: 'column',
+      alignItems: 'stretch',
+    });
+  });
+
+  it('lets a long recipe title wrap in the small card at large system text', async () => {
+    const now = new Date(2026, 9, 29, 10);
+    const title = 'Kartoffelgratin mit geröstetem Gemüse';
+    mockMealEntries = [
+      {
+        id: 'meal-lunch',
+        entry_date: localDateString(now),
+        meal_slot: 'lunch',
+        recipe_title: title,
+        recipe_cover_image_path: null,
+        portions: 2,
+      },
+    ];
+    mockFontScale = font.reflowAtScale;
+    jest.useFakeTimers({ now });
+    await renderCard('small');
+
+    expect(screen.getAllByText(title).every((text) => text.props.numberOfLines === undefined)).toBe(
+      true,
+    );
   });
 
   it('zeigt das passende Tagesmotiv in der großen leeren Karte', async () => {

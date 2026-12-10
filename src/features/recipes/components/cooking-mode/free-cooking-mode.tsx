@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { getUnitLabel } from '@/lib/units';
 import { flattenRecipeItems } from '../../domain/ingredient-mentions';
@@ -23,9 +24,6 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.space.xxl,
     paddingBottom: theme.space.xxl,
     gap: theme.space.lg,
-  },
-  title: {
-    paddingTop: theme.space.md,
   },
   instructions: {
     paddingTop: theme.space.lg,
@@ -63,9 +61,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.md,
     borderBottomWidth: 0.5,
   },
-  groupTitle: {
-    flex: 1,
-  },
   ingredientRow: {
     minHeight: rs(44),
     flexDirection: 'row',
@@ -101,9 +96,7 @@ export function FreeCookingMode({
   return (
     <CookingModeShell title={t('recipes.cooking.title')} backLabel={t('recipes.cooking.close')}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Txt variant="heading" style={styles.title}>
-          {recipe.title}
-        </Txt>
+        <AccessibleHeading label={recipe.title} />
         {temporarySwap ? (
           <Txt variant="caption" tone="secondary">
             {t('recipes.cooking.temporarySwap', {
@@ -245,9 +238,7 @@ function IngredientGroups({
         return (
           <View key={component.id}>
             <View style={[styles.groupHeader, { borderBottomColor: colors.border }]}>
-              <Txt variant="heading" style={styles.groupTitle}>
-                {component.name}
-              </Txt>
+              <AccessibleHeading label={component.name} />
               {component.serving_grams !== null || !hasImportedItems ? (
                 <Txt variant="caption" tone="secondary">
                   {t('recipes.cooking.prepared', { count: round(component.serving_grams ?? 0) })}

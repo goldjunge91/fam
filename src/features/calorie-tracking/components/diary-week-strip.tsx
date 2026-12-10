@@ -136,7 +136,7 @@ export function DiaryWeekStrip({
                 containerStyle={styles.dayContainer}
                 style={styles.day}>
                 <Txt
-                  variant="micro"
+                  variant="caption"
                   tone={isSelected ? 'accent' : 'secondary'}
                   weight={isSelected ? '700' : '600'}>
                   {day.weekday}

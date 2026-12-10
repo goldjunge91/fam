@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { font, radius, space } from '@/components/theme/index';
+import { radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import type { BrochureMarketGroup } from '../market-groups';
 import { getBrochureMarketGroupLabel } from '../market-groups';
@@ -59,7 +60,7 @@ export function BrochureFilterSheet({
           accessible={false}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.header}>
-            <Txt variant="heading">{t('brochures.filter.title')}</Txt>
+            <AccessibleHeading label={t('brochures.filter.title')} />
             <Press accessibilityRole="button" onPress={onReset} style={styles.headerAction}>
               <Txt variant="body" tone="secondary" weight="500">
                 {t('brochures.filter.reset')}
@@ -173,7 +174,7 @@ function FilterCheck({
         },
       ]}>
       {selected ? (
-        <Txt variant="caption" tone="onAccent" weight="700" style={styles.checkmark}>
+        <Txt variant="caption" tone="onAccent" weight="700">
           {selected === 'mixed' ? '−' : '✓'}
         </Txt>
       ) : null}
@@ -206,7 +207,7 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: MIN_TOUCH_SIZE,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     gap: space.lg,
     marginBottom: space.xs,
   },
@@ -251,9 +252,6 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     borderWidth: theme.borderWidth.base,
     borderRadius: radius.xs,
-  },
-  checkmark: {
-    lineHeight: font.lineHeights.compact,
   },
   applyButton: {
     minHeight: MIN_TOUCH_SIZE,

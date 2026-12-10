@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
@@ -72,19 +73,14 @@ export function PrivacyScreen() {
       <View style={styles.sectionList}>
         {SECTION_KEYS.map((key) => (
           <ContentCard key={key}>
-            {/* Die Card-Komponente setzt den Abstand zwischen Titel und Text. */}
-            <Txt variant="body" weight="700">
-              {t(`settings.groups.data.privacy.sections.${key}.title`)}
-            </Txt>
+            <AccessibleHeading label={t(`settings.groups.data.privacy.sections.${key}.title`)} />
             <Txt variant="body" tone="secondary">
               {t(`settings.groups.data.privacy.sections.${key}.body`)}
             </Txt>
           </ContentCard>
         ))}
         <ContentCard>
-          <Txt variant="body" weight="700">
-            {t('settings.groups.data.privacy.posthogSettings.title')}
-          </Txt>
+          <AccessibleHeading label={t('settings.groups.data.privacy.posthogSettings.title')} />
           <Txt variant="body" tone="secondary">
             {t(
               posthogConsent === 'granted'
@@ -104,9 +100,7 @@ export function PrivacyScreen() {
           />
         </ContentCard>
         <ContentCard>
-          <Txt variant="body" weight="700">
-            {t('settings.groups.data.privacy.adsSettings.title')}
-          </Txt>
+          <AccessibleHeading label={t('settings.groups.data.privacy.adsSettings.title')} />
           <Txt variant="body" tone="secondary">
             {t('settings.groups.data.privacy.adsSettings.description')}
           </Txt>
@@ -119,9 +113,7 @@ export function PrivacyScreen() {
           />
         </ContentCard>
         <ContentCard>
-          <Txt variant="body" weight="700">
-            {t('settings.groups.data.privacy.legalLinks.title')}
-          </Txt>
+          <AccessibleHeading label={t('settings.groups.data.privacy.legalLinks.title')} />
           <Txt variant="body" tone="secondary">
             {t('settings.groups.data.privacy.legalLinks.description')}
           </Txt>

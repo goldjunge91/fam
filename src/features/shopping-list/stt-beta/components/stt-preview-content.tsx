@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { getUnitLabel } from '@/lib/units';
 import { getClarificationSummary } from '../domain/clarification';
@@ -136,9 +137,10 @@ export function NaturalLanguageAdditionSwiftUIPreviewContent({
           <Txt variant="caption" tone="secondary">
             {t('shoppingList.speechBeta.preview.newItems')}
           </Txt>
-          <Txt variant="title" testID="Passt-das-so">
-            {t('shoppingList.speechBeta.preview.title')}
-          </Txt>
+          <AccessibleHeading
+            label={t('shoppingList.speechBeta.preview.title')}
+            testID="Passt-das-so"
+          />
         </View>
         <NaturalLanguageAdditionSheetCloseButton
           onPress={onRequestClose}

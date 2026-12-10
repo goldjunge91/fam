@@ -61,7 +61,7 @@ describe('FeedbackFormScreen', () => {
   it('rendert das Formular mit Typ-Auswahl, Betreff und Nachricht', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Feedback geben')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Feedback geben' })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Fehler' })).toBeTruthy();
     expect(screen.getByLabelText('Betreff')).toBeTruthy();
     expect(screen.getByLabelText('Nachricht')).toBeTruthy();

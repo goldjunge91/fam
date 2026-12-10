@@ -54,7 +54,7 @@ describe('AddProductScreen', () => {
     await i18n.changeLanguage('en');
     await renderScreen();
 
-    expect(screen.getByText('Add product')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Add product' })).toBeOnTheScreen();
     expect(screen.getByPlaceholderText('e.g. tomatoes (loose)')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Save' })).toBeOnTheScreen();
   });

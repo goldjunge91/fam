@@ -2,12 +2,14 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
-import { borderWidth, radius, rs, space } from '@/components/theme/index';
+import { borderWidth, font, radius, rs, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { Press, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -78,14 +80,30 @@ function catalogDietaryTagLabel(t: ReturnType<typeof useTranslation>['t'], value
 
 const styles = StyleSheet.create((theme) => ({
   detailFact: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: '30%',
     alignItems: 'center',
     paddingHorizontal: theme.space.xs,
+  },
+  detailFactStacked: {
+    width: '100%',
+    flexGrow: 0,
+    flexShrink: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 0,
+    paddingVertical: theme.space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.border,
   },
   detailFactLabel: {
     paddingTop: theme.space.md,
     textAlign: 'center',
+  },
+  detailFactLabelStacked: {
+    paddingTop: 0,
+    textAlign: 'right',
   },
   step: {
     gap: theme.space.lg,
@@ -115,9 +133,6 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'space-between',
     gap: theme.space.md,
   },
-  ingredientTitle: {
-    flex: 1,
-  },
   ingredientRow: {
     minHeight: 44,
     flexDirection: 'row',
@@ -136,32 +151,49 @@ const styles = StyleSheet.create((theme) => ({
   },
   scrollContent: {
     paddingHorizontal: theme.space.xxl,
-    paddingBottom: theme.space.xxxxl,
+    paddingBottom: theme.space.lg,
   },
   hero: {
     height: 178,
     marginHorizontal: -rs(24),
     overflow: 'hidden',
   },
-  title: {
-    paddingTop: theme.space.xl,
-  },
   tabs: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     marginTop: theme.space.xxl,
     borderBottomWidth: 1,
   },
+  tabsStacked: {
+    flexDirection: 'column',
+  },
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 3,
   },
+  tabStacked: {
+    width: '100%',
+    flexGrow: 0,
+  },
+  tabContainerStacked: {
+    width: '100%',
+    flex: 0,
+  },
   facts: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: theme.space.sm,
+    rowGap: theme.space.lg,
     paddingVertical: theme.space.xxl,
     borderBottomWidth: 1,
+  },
+  factsStacked: {
+    flexDirection: 'column',
+    rowGap: 0,
   },
   instructions: {
     paddingTop: theme.space.xxl,
@@ -226,17 +258,23 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.space.md,
   },
   footer: {
-    position: 'absolute',
-    left: space.lg,
-    right: space.lg,
-    bottom: theme.space.lg,
+    paddingHorizontal: space.lg,
+    paddingBottom: theme.space.lg,
   },
   footerActions: {
     flexDirection: 'row',
     gap: theme.space.sm,
   },
+  footerActionsLargeText: {
+    flexDirection: 'column',
+  },
   footerPress: {
     flex: 1,
+  },
+  footerPressStacked: {
+    flex: 0,
+    alignSelf: 'stretch',
+    width: '100%',
   },
   footerButton: {
     minHeight: 48,
@@ -245,6 +283,10 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     paddingHorizontal: theme.space.sm,
     borderRadius: theme.radius.sm,
+  },
+  footerButtonStacked: {
+    flex: 0,
+    alignSelf: 'stretch',
   },
   loading: {
     padding: theme.space.xxxl,
@@ -256,10 +298,12 @@ function DetailFact({
   value,
   label,
   withDivider = false,
+  stacked = false,
 }: {
   value: string;
   label: string;
   withDivider?: boolean;
+  stacked?: boolean;
 }) {
   const { colors } = useTheme();
 
@@ -267,12 +311,18 @@ function DetailFact({
     <View
       style={[
         styles.detailFact,
-        withDivider ? { borderLeftColor: colors.border, borderLeftWidth: 1 } : undefined,
+        stacked && styles.detailFactStacked,
+        withDivider && !stacked
+          ? { borderLeftColor: colors.border, borderLeftWidth: 1 }
+          : undefined,
       ]}>
       <Txt variant="heading" center>
         {value}
       </Txt>
-      <Txt variant="caption" tone="secondary" style={styles.detailFactLabel}>
+      <Txt
+        variant="caption"
+        tone="secondary"
+        style={[styles.detailFactLabel, stacked && styles.detailFactLabelStacked]}>
         {label}
       </Txt>
     </View>
@@ -355,9 +405,7 @@ function IngredientGroups({ detail, servings }: { detail: CatalogDetail; serving
                 styles.ingredientHeader,
                 { borderBottomColor: colors.border, borderBottomWidth: 1 },
               ]}>
-              <Txt variant="heading" weight="700" style={styles.ingredientTitle}>
-                {component.name}
-              </Txt>
+              <AccessibleHeading label={component.name} />
               {component.serving_grams !== null ? (
                 <Txt variant="caption" tone="secondary">
                   {t('recipes.detail.prepared', {
@@ -410,6 +458,9 @@ function IngredientGroups({ detail, servings }: { detail: CatalogDetail; serving
 }
 
 export function RecipeCatalogDetailScreen() {
+  const { fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const useStackedLayout = fontScale >= font.reflowAtScale;
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -473,7 +524,7 @@ export function RecipeCatalogDetailScreen() {
   return (
     <HubScreen
       header={{
-        title: t('recipes.detail.title'),
+        title: recipe.title,
         leading: <BackButton label={t('recipes.detail.back')} variant="header" />,
         trailing: (
           <HeaderIconButton
@@ -491,11 +542,12 @@ export function RecipeCatalogDetailScreen() {
           <HeroArtwork coverUrl={coverUrl} title={recipe.title} />
         </View>
 
-        <Txt variant="title" weight="700" style={styles.title}>
-          {recipe.title}
-        </Txt>
-
-        <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
+        <View
+          style={[
+            styles.tabs,
+            useStackedLayout && styles.tabsStacked,
+            { borderBottomColor: colors.border },
+          ]}>
           {(['details', 'ratings'] as const).map((tab) => {
             const selected = activeTab === tab;
             const label =
@@ -507,9 +559,13 @@ export function RecipeCatalogDetailScreen() {
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: selected }}
-                containerStyle={styles.footerPress}
+                containerStyle={[
+                  styles.footerPress,
+                  useStackedLayout && styles.tabContainerStacked,
+                ]}
                 style={[
                   styles.tab,
+                  useStackedLayout && styles.tabStacked,
                   { borderBottomColor: selected ? colors.accent : 'transparent' },
                 ]}>
                 <Txt variant="heading" tone={selected ? 'primary' : 'secondary'}>
@@ -522,8 +578,14 @@ export function RecipeCatalogDetailScreen() {
 
         {activeTab === 'details' ? (
           <View>
-            <View style={[styles.facts, { borderBottomColor: colors.border }]}>
+            <View
+              style={[
+                styles.facts,
+                useStackedLayout && styles.factsStacked,
+                { borderBottomColor: colors.border },
+              ]}>
               <DetailFact
+                stacked={useStackedLayout}
                 value={
                   kcalPer100g !== null
                     ? `${new Intl.NumberFormat(i18n.language).format(kcalPer100g)} ${t('recipes.calorie.kcal')}`
@@ -532,6 +594,7 @@ export function RecipeCatalogDetailScreen() {
                 label={t('recipes.detail.kcalPer100g')}
               />
               <DetailFact
+                stacked={useStackedLayout}
                 value={
                   recipe.cook_time_minutes
                     ? t('recipes.card.minutes', {
@@ -545,6 +608,7 @@ export function RecipeCatalogDetailScreen() {
                 withDivider
               />
               <DetailFact
+                stacked={useStackedLayout}
                 value={
                   recipe.difficulty
                     ? (catalogDifficultyLabel(t, recipe.difficulty) ?? recipe.difficulty)
@@ -588,9 +652,7 @@ export function RecipeCatalogDetailScreen() {
             ) : null}
 
             <View style={[styles.ingredientsHeading, { borderBottomColor: colors.border }]}>
-              <Txt variant="heading" weight="700">
-                {t('recipes.detail.ingredientsList')}
-              </Txt>
+              <AccessibleHeading label={t('recipes.detail.ingredientsList')} />
               <View style={styles.servingLabel}>
                 <Txt variant="body" weight="700">
                   {t('recipes.detail.servings')}
@@ -626,7 +688,7 @@ export function RecipeCatalogDetailScreen() {
             <IngredientGroups detail={detail} servings={scale} />
 
             <View style={[styles.preparationHeading, { borderBottomColor: colors.border }]}>
-              <Txt variant="heading">{t('recipes.detail.preparation')}</Txt>
+              <AccessibleHeading label={t('recipes.detail.preparation')} />
               <Txt variant="caption" tone="secondary" weight="500">
                 {t('recipes.detail.step', { count: detail.steps.length })}
               </Txt>
@@ -654,7 +716,6 @@ export function RecipeCatalogDetailScreen() {
           </View>
         ) : (
           <View style={styles.reviewsEmpty}>
-            <Txt variant="heading">{t('recipes.detail.noRatings')}</Txt>
             <Txt variant="body" tone="secondary" style={styles.reviewHint} center>
               {t('recipes.detail.ratingsUnavailable')}
             </Txt>
@@ -662,15 +723,16 @@ export function RecipeCatalogDetailScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <View style={styles.footerActions}>
+      <View style={[styles.footer, { paddingBottom: space.lg + insets.bottom }]}>
+        <View style={[styles.footerActions, useStackedLayout && styles.footerActionsLargeText]}>
           <Press
             onPress={() => router.push({ pathname: '/recipe/cook', params: { slug: recipe.slug } })}
             accessibilityRole="button"
             accessibilityLabel={t('recipes.detail.startCooking')}
-            containerStyle={styles.footerPress}
+            containerStyle={[styles.footerPress, useStackedLayout && styles.footerPressStacked]}
             style={[
               styles.footerButton,
+              useStackedLayout && styles.footerButtonStacked,
               {
                 backgroundColor: colors.backgroundElement,
                 borderColor: colors.accent,
@@ -686,9 +748,10 @@ export function RecipeCatalogDetailScreen() {
             disabled={buttonDisabled}
             accessibilityRole="button"
             accessibilityLabel={t('recipes.detail.copy')}
-            containerStyle={styles.footerPress}
+            containerStyle={[styles.footerPress, useStackedLayout && styles.footerPressStacked]}
             style={[
               styles.footerButton,
+              useStackedLayout && styles.footerButtonStacked,
               { backgroundColor: colors.accent, opacity: buttonDisabled ? 0.45 : 1 },
             ]}>
             {copyRecipe.isPending ? (

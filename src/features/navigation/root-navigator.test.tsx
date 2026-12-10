@@ -251,7 +251,7 @@ describe('RootNavigator', () => {
 
     await render(<RootNavigator />);
 
-    expect(screen.getByText('App konnte nicht gestartet werden')).toBeOnTheScreen();
+    expect(screen.getByRole('alert')).toHaveTextContent('App konnte nicht gestartet werden');
     expect(screen.queryByText('household')).not.toBeOnTheScreen();
   });
 

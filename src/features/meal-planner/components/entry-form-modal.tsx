@@ -4,6 +4,7 @@ import { Modal, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { WheelPickerField } from '@/components/forms/wheel-picker-field';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import {
   Button,
   Card,
@@ -221,9 +222,7 @@ function RecipeEntryFormModal({
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Txt variant="title" numberOfLines={1}>
-                {recipeTitle}
-              </Txt>
+              <AccessibleHeading label={recipeTitle} />
               <Txt variant="body" tone="secondary">
                 {getMealSlotLabel(t, mealSlot)} · {dateLabel(entryDate, i18n.language)}
               </Txt>
@@ -398,7 +397,7 @@ function CustomEntryFormModal({
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Txt variant="title">{t('mealPlanner.entry.customTitle')}</Txt>
+              <AccessibleHeading label={t('mealPlanner.entry.customTitle')} />
               <Txt variant="body" tone="secondary">
                 {getMealSlotLabel(t, mealSlot)} · {dateLabel(entryDate, i18n.language)}
               </Txt>
@@ -424,7 +423,7 @@ function CustomEntryFormModal({
             />
 
             <View style={styles.ingredientList}>
-              <Txt variant="heading">{t('mealPlanner.entry.ingredients')}</Txt>
+              <AccessibleHeading label={t('mealPlanner.entry.ingredients')} />
               {ingredients.map((ingredient, index) => (
                 <Card key={ingredient.id} soft style={styles.ingredientRow}>
                   <View style={styles.ingredientHeader}>

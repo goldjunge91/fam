@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { WheelPickerField } from '@/components/forms/wheel-picker-field';
 import { font, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, TextField, Txt } from '@/constants/ui';
 import { ProductSearchDropdown } from '@/features/inventory/product-search-dropdown';
 import type { CatalogProduct } from '@/features/product-search/types';
@@ -24,10 +25,6 @@ import type { IngredientComponentGroup } from './types';
 const styles = StyleSheet.create((theme) => ({
   eyebrow: {
     paddingTop: theme.space.md,
-  },
-  heading: {
-    paddingTop: theme.space.md,
-    paddingBottom: theme.space.lg,
   },
   cover: {
     width: '100%',
@@ -249,9 +246,9 @@ export function RecipeWizardStepBasics({
       <Txt variant="label" tone="secondary" style={styles.eyebrow} weight="500">
         {t('recipes.wizard.stepOf', { current: mode === 'details' ? 1 : 2 })}
       </Txt>
-      <Txt variant="heading" style={styles.heading}>
-        {mode === 'details' ? t('recipes.wizard.details') : t('recipes.wizard.groups')}
-      </Txt>
+      <AccessibleHeading
+        label={mode === 'details' ? t('recipes.wizard.details') : t('recipes.wizard.groups')}
+      />
 
       {mode === 'details' ? (
         <>

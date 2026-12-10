@@ -16,12 +16,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, ScrollView, Share, View } from 'react-native';
+import { Alert, Modal, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
-import { borderWidth, radius, rs } from '@/components/theme/index';
+import { borderWidth, font, radius, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { Press, Txt } from '@/constants/ui';
 import { getUnitLabel } from '@/lib/units';
@@ -53,9 +54,23 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     paddingHorizontal: theme.space.xs,
   },
+  detailFactStacked: {
+    width: '100%',
+    flex: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 0,
+    paddingVertical: theme.space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.border,
+  },
   factLabel: {
     paddingTop: theme.space.md,
     textAlign: 'center',
+  },
+  factLabelStacked: {
+    paddingTop: 0,
+    textAlign: 'right',
   },
   step: {
     gap: theme.space.lg,
@@ -126,15 +141,19 @@ const styles = StyleSheet.create((theme) => ({
     marginHorizontal: -theme.space.lg,
     overflow: 'hidden',
   },
-  title: {
-    paddingTop: theme.space.xl,
-  },
   tabs: {
     flexDirection: 'row',
     marginTop: theme.space.xxl,
   },
+  tabsStacked: {
+    flexDirection: 'column',
+  },
   tabContainer: {
     flex: 1,
+  },
+  tabContainerStacked: {
+    flex: 0,
+    width: '100%',
   },
   tab: {
     width: '100%',
@@ -145,6 +164,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   facts: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingVertical: theme.space.lg,
   },
   instructions: {
@@ -224,9 +244,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.xl,
     paddingBottom: theme.space.lg,
   },
-  noteTitle: {
-    paddingTop: theme.space.xxl,
-  },
   noteBody: {
     paddingTop: theme.space.xs,
   },
@@ -260,6 +277,10 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     paddingHorizontal: theme.space.xxl,
   },
+  floatingButtonLargeText: {
+    width: '100%',
+    paddingHorizontal: theme.space.md,
+  },
   manageBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -282,7 +303,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.space.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     gap: theme.space.sm,
   },
   manageClose: {
@@ -310,10 +331,12 @@ function DetailFact({
   value,
   label,
   withDivider = false,
+  stacked = false,
 }: {
   value: string;
   label: string;
   withDivider?: boolean;
+  stacked?: boolean;
 }) {
   const { colors } = useTheme();
 
@@ -321,12 +344,16 @@ function DetailFact({
     <View
       style={[
         styles.detailFact,
-        withDivider && { borderLeftColor: colors.border, borderLeftWidth: 1 },
+        stacked && styles.detailFactStacked,
+        withDivider && !stacked && { borderLeftColor: colors.border, borderLeftWidth: 1 },
       ]}>
       <Txt variant="heading" center>
         {value}
       </Txt>
-      <Txt variant="caption" tone="secondary" style={styles.factLabel}>
+      <Txt
+        variant="caption"
+        tone="secondary"
+        style={[styles.factLabel, stacked && styles.factLabelStacked]}>
         {label}
       </Txt>
     </View>
@@ -503,9 +530,7 @@ function IngredientGroups({ data, servings }: { data: RecipeDetail; servings: nu
                 styles.ingredientHeader,
                 { borderBottomColor: colors.border, borderBottomWidth: 1 },
               ]}>
-              <Txt variant="heading" style={styles.ingredientName}>
-                {component.name}
-              </Txt>
+              <AccessibleHeading label={component.name} />
               {preparedGrams !== null ? (
                 <Txt variant="caption" tone="secondary">
                   {t('recipes.detail.prepared', { count: preparedGrams })}
@@ -574,6 +599,8 @@ function IngredientGroups({ data, servings }: { data: RecipeDetail; servings: nu
 export function RecipeDetailScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const useStackedLayout = fontScale >= font.reflowAtScale;
   const { id } = useLocalSearchParams<{ id: string }>();
   const [servings, setServings] = useState(1);
   const [activeTab, setActiveTab] = useState<'details' | 'ratings'>('details');
@@ -647,7 +674,7 @@ export function RecipeDetailScreen() {
   return (
     <HubScreen
       header={{
-        title: t('recipes.detail.title'),
+        title: recipe.title,
         leading: <BackButton label={t('recipes.detail.back')} variant="header" />,
         trailing: (
           <>
@@ -687,13 +714,13 @@ export function RecipeDetailScreen() {
           <HeroArtwork coverUrl={coverUrl} title={recipe.title} />
         </View>
 
-        {/* Rezepttitel */}
-        <Txt variant="title" weight="700" style={styles.title}>
-          {recipe.title}
-        </Txt>
-
         {/* Tab-Leiste (Details vs. Bewertungen) */}
-        <View style={[styles.tabs, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
+        <View
+          style={[
+            styles.tabs,
+            useStackedLayout && styles.tabsStacked,
+            { borderBottomColor: colors.border, borderBottomWidth: 1 },
+          ]}>
           {(['details', 'ratings'] as const).map((tab) => {
             const selected = activeTab === tab;
             const label =
@@ -705,7 +732,10 @@ export function RecipeDetailScreen() {
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: selected }}
-                containerStyle={styles.tabContainer}
+                containerStyle={[
+                  styles.tabContainer,
+                  useStackedLayout && styles.tabContainerStacked,
+                ]}
                 style={[
                   styles.tab,
                   { borderBottomColor: selected ? colors.accent : 'transparent' },
@@ -724,12 +754,14 @@ export function RecipeDetailScreen() {
             <View
               style={[styles.facts, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
               <DetailFact
+                stacked={useStackedLayout}
                 value={
                   scaledServing ? t('recipes.log.kcal', { value: round(scaledServing.kcal) }) : '–'
                 }
                 label={t('recipes.detail.kcalPerServing')}
               />
               <DetailFact
+                stacked={useStackedLayout}
                 value={
                   recipe.cook_time_minutes
                     ? t('recipes.card.minutes', { count: recipe.cook_time_minutes })
@@ -739,6 +771,7 @@ export function RecipeDetailScreen() {
                 withDivider
               />
               <DetailFact
+                stacked={useStackedLayout}
                 value={recipe.difficulty ? getDifficultyLabel(t, recipe.difficulty) : '–'}
                 label={t('recipes.detail.difficulty')}
                 withDivider
@@ -785,7 +818,7 @@ export function RecipeDetailScreen() {
                 styles.ingredientHeaderRow,
                 { borderBottomColor: colors.border, borderBottomWidth: 1 },
               ]}>
-              <Txt variant="heading">{t('recipes.detail.ingredients')}</Txt>
+              <AccessibleHeading label={t('recipes.detail.ingredients')} />
               <View style={[styles.stepper, { backgroundColor: colors.backgroundElement }]}>
                 <Press
                   onPress={() => setServings((value) => Math.max(1, value - 1))}
@@ -867,7 +900,7 @@ export function RecipeDetailScreen() {
                 styles.preparationHeader,
                 { borderBottomColor: colors.border, borderBottomWidth: 1 },
               ]}>
-              <Txt variant="heading">{t('recipes.detail.preparation')}</Txt>
+              <AccessibleHeading label={t('recipes.detail.preparation')} />
               <Txt variant="caption" tone="secondary" weight="500">
                 {t('recipes.detail.step', { count: data.steps.length })}
               </Txt>
@@ -914,9 +947,7 @@ export function RecipeDetailScreen() {
                 {/* Eigene persönliche Notiz zum Rezept */}
                 {rating.note ? (
                   <>
-                    <Txt variant="heading" style={styles.noteTitle}>
-                      {t('recipes.detail.yourNote')}
-                    </Txt>
+                    <AccessibleHeading label={t('recipes.detail.yourNote')} />
                     <Txt variant="body" weight="500" style={styles.noteBody}>
                       {rating.note}
                     </Txt>
@@ -926,7 +957,9 @@ export function RecipeDetailScreen() {
             ) : (
               /* Leerzustand für Bewertungen */
               <View style={styles.ratingEmpty}>
-                <Txt variant="heading">{t('recipes.detail.noRating')}</Txt>
+                <Txt variant="label" weight="700">
+                  {t('recipes.detail.noRating')}
+                </Txt>
                 <Txt variant="body" tone="secondary" weight="500" style={styles.ratingHint}>
                   {t('recipes.detail.ratingHint')}
                 </Txt>
@@ -954,7 +987,11 @@ export function RecipeDetailScreen() {
           onPress={() => router.push({ pathname: '/recipe/cook', params: { id: recipe.id } })}
           accessibilityRole="button"
           accessibilityLabel={t('recipes.detail.startCooking')}
-          style={[styles.floatingButton, { backgroundColor: colors.accent }]}>
+          style={[
+            styles.floatingButton,
+            useStackedLayout && styles.floatingButtonLargeText,
+            { backgroundColor: colors.accent },
+          ]}>
           <Txt variant="heading" tone="onAccent">
             {t('recipes.detail.startCooking')}
           </Txt>
@@ -981,9 +1018,7 @@ export function RecipeDetailScreen() {
             onPress={(event) => event.stopPropagation()}>
             <View style={[styles.manageHandle, { backgroundColor: colors.border }]} />
             <View style={styles.manageHeader}>
-              <Txt variant="heading" weight="700">
-                {t('recipes.detail.manage')}
-              </Txt>
+              <AccessibleHeading label={t('recipes.detail.manage')} />
               <Press
                 onPress={() => setManageOpen(false)}
                 accessibilityRole="button"

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { borderWidth, radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { type CardSize, getCards } from '@/features/dashboard/registry';
 import { useCardSizes } from '@/features/dashboard/use-card-sizes';
@@ -100,7 +101,7 @@ export function CardGallerySheet({ visible, onClose }: CardGallerySheetProps) {
 
           <View style={styles.header}>
             <View style={styles.headerTextWrap}>
-              <Txt variant="title">{t('dashboard.gallery.title')}</Txt>
+              <AccessibleHeading label={t('dashboard.gallery.title')} />
               <Txt variant="body" tone="secondary">
                 {t('dashboard.gallery.description')}
               </Txt>

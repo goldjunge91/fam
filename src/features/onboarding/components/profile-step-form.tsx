@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { useProfile } from '@/features/profile/api';
@@ -155,9 +156,7 @@ export function ProfileStepForm({ onNext, onSkip }: ProfileStepFormProps) {
 
   return (
     <View style={styles.root}>
-      <Txt variant="subheading" weight="700">
-        {t('onboarding.profile.heading')}
-      </Txt>
+      <AccessibleHeading label={t('onboarding.profile.heading')} />
       <Txt variant="body" tone="secondary">
         {caloriesTrackingEnabled
           ? t('onboarding.profile.descriptionCalories')

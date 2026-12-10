@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { BackButton, goBackTo } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
 import { rs, withAlpha } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, SegmentedControl, Txt } from '@/constants/ui';
 import { presentCustomerCenter } from '@/features/premium/paywall';
 import { PaywallPlanCard } from '@/features/premium/paywall-plan-card';
@@ -179,7 +180,6 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
     <HubScreen
       header={{
         title: t('premium.screen.title'),
-        align: 'center',
         leading: <BackButton label={t('premium.screen.back')} href="/settings" variant="arrow" />,
       }}>
       <ScrollView
@@ -197,9 +197,7 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
 
         {/* Hero-Banner (Ueberschrift und Haushalts-Erklaerung fuer das aktive Tab-Tier) */}
         <View style={styles.hero}>
-          <Txt variant="heading" center>
-            {owned ? content.heroTitleActive : content.heroTitleInactive}
-          </Txt>
+          <AccessibleHeading label={owned ? content.heroTitleActive : content.heroTitleInactive} />
           <Txt variant="body" tone="secondary" center style={styles.heroSubtitle}>
             {owned ? content.heroSubtitleActive : content.heroSubtitleInactive}
           </Txt>

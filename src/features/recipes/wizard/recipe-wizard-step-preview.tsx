@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { StepRichContent } from '@/features/recipes/components/step-rich-content';
 import type { DietaryTag, Difficulty, DishType } from '@/features/recipes/hooks/use-recipes';
@@ -110,10 +111,6 @@ const styles = StyleSheet.create((theme) => ({
   eyebrow: {
     paddingTop: theme.space.md,
   },
-  heading: {
-    paddingTop: theme.space.md,
-    paddingBottom: theme.space.lg,
-  },
   cover: {
     width: '100%',
     height: rs(200),
@@ -122,9 +119,6 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: theme.space.xxl,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  title: {
-    marginBottom: theme.space.xxl,
   },
   tabs: {
     flexDirection: 'row',
@@ -248,9 +242,7 @@ export function RecipeWizardStepPreview({
       <Txt variant="label" tone="secondary" style={styles.eyebrow} weight="500">
         {t('recipes.wizard.stepOf', { current: 4 })}
       </Txt>
-      <Txt variant="heading" style={styles.heading}>
-        {t('recipes.wizard.preview')}
-      </Txt>
+      <AccessibleHeading label={t('recipes.wizard.preview')} />
       <View style={[styles.cover, { backgroundColor: colors.backgroundElement }]}>
         {coverPreviewUri ? (
           <Image
@@ -266,9 +258,7 @@ export function RecipeWizardStepPreview({
         )}
       </View>
 
-      <Txt variant="heading" style={styles.title}>
-        {title || t('recipes.wizard.withoutTitle')}
-      </Txt>
+      <AccessibleHeading label={title || t('recipes.wizard.withoutTitle')} />
 
       <View style={[styles.tabs, { backgroundColor: colors.backgroundElement }]}>
         <Press

@@ -120,7 +120,7 @@ describe('CategoryOrderSheet', () => {
   it('rendert Kategorienliste für den ausgewählten Markt', async () => {
     await render(<CategoryOrderSheet isOpen={true} store={mockStore} onClose={mockClose} />);
 
-    expect(screen.getByText('Reihenfolge bearbeiten')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reihenfolge bearbeiten' })).toBeOnTheScreen();
     expect(screen.getByText('Obst & Gemüse')).toBeTruthy();
     expect(screen.getByTestId('category-order-store-color')).toHaveStyle({
       backgroundColor: mockStore.color,

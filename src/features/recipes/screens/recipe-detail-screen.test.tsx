@@ -196,8 +196,11 @@ describe('RecipeDetailScreen', () => {
     const user = userEvent.setup();
     await renderScreen();
 
+    expect(screen.queryByText('Geröstetes Ofengemüse')).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Geröstetes Ofengemüse' })).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: 'Details' })).toBeSelected();
-    expect(screen.getByText('Zutaten')).toBeOnTheScreen();
+    expect(screen.queryByText('Zutaten')).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Zutaten' })).toBeOnTheScreen();
 
     await user.press(screen.getByRole('tab', { name: 'Bewertungen' }));
 

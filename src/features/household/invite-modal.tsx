@@ -6,6 +6,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { withAlpha } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { Button, CloseButton, IconButton, Press, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -37,7 +38,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   inviteToken: {
     paddingVertical: theme.space.sm,
@@ -61,9 +62,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   flex: {
     flex: 1,
-  },
-  activeHeading: {
-    marginTop: theme.space.sm,
   },
   inviteRow: {
     flexDirection: 'row',
@@ -201,9 +199,7 @@ export function InviteModal({ visible, householdId, householdName, onClose }: In
         <View style={styles.modalBox}>
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.header}>
-              <Txt variant="title" weight="600">
-                {t('household.invite.title')}
-              </Txt>
+              <AccessibleHeading label={t('household.invite.title')} />
               <CloseButton
                 onPress={onClose}
                 hitSlop={10}
@@ -277,9 +273,7 @@ export function InviteModal({ visible, householdId, householdName, onClose }: In
               />
             )}
 
-            <Txt variant="body" weight="700" style={styles.activeHeading}>
-              {t('household.invite.active')}
-            </Txt>
+            <AccessibleHeading label={t('household.invite.active')} />
             {invites.length === 0 ? (
               <Txt variant="body" tone="secondary" weight="500">
                 {t('household.invite.none')}

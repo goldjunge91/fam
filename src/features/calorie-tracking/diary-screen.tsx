@@ -2,11 +2,16 @@ import { router } from 'expo-router';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
+
 import { PlusIcon } from '@/components/icons/fam-icon';
 import { HubScreen } from '@/components/layout/hub-screen';
+import { SCREEN_BOTTOM_CLEARANCE } from '@/components/layout/screen';
+import { font } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MenuButton } from '@/components/ui/menu-button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { IconButton, Press, Txt } from '@/constants/ui';
@@ -56,13 +61,20 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.sm,
   },
   macroChip: {
-    width: '48%',
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: '45%',
     backgroundColor: theme.backgroundElement,
     borderWidth: theme.borderWidth.base,
     borderColor: theme.border,
     borderRadius: theme.radius.sm,
     padding: theme.space.lg,
     gap: theme.space.sm,
+  },
+  macroChipFullWidth: {
+    width: '100%',
+    minWidth: '100%',
+    flexGrow: 0,
   },
   mealSection: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -120,10 +132,15 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+    columnGap: theme.space.sm,
     rowGap: theme.space.sm,
     paddingBottom: theme.space.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.border,
+  },
+  macroGridStacked: {
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
   },
   textOffset: {
     marginTop: theme.space.xs,
@@ -170,14 +187,24 @@ function formatKcal(value: number, t: TFunction): string {
   return `${Math.round(value).toLocaleString(i18n.language)} ${t('calorieTracking.units.kcal')}`;
 }
 
-function MacroChip({ label, value, target }: { label: string; value: number; target: number }) {
+function MacroChip({
+  label,
+  value,
+  target,
+  fullWidth,
+}: {
+  label: string;
+  value: number;
+  target: number;
+  fullWidth: boolean;
+}) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const exceeded = target > 0 && value > target;
 
   return (
     <View
-      style={styles.macroChip}
+      style={[styles.macroChip, fullWidth && styles.macroChipFullWidth]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={
@@ -226,7 +253,7 @@ function MealSection({ meal, entries, isLast, onAdd, onEntry }: MealSectionProps
     <View style={!isLast ? styles.mealSection : undefined}>
       <View style={styles.mealHeader}>
         <View style={styles.mealHeading}>
-          <Txt variant="subheading">{getMealLabel(t, meal)}</Txt>
+          <AccessibleHeading label={getMealLabel(t, meal)} />
           <Txt variant="label" tone="secondary" style={styles.textOffset}>
             {formatKcal(mealKcal, t)}
           </Txt>
@@ -272,8 +299,11 @@ function MealSection({ meal, entries, isLast, onAdd, onEntry }: MealSectionProps
 
 /** Tagebuch: Tagesbilanz, Makros und kompakte Mahlzeitenliste. */
 export function DiaryScreen() {
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { t, i18n } = useTranslation();
+  const { fontScale } = useWindowDimensions();
+  const stackMacroChips = fontScale >= font.reflowAtScale;
   const { openDrawer } = useNavigationChrome();
   const { session } = useSession();
   const userId = session?.user.id;
@@ -358,7 +388,6 @@ export function DiaryScreen() {
     <HubScreen
       header={{
         title: t('calorieTracking.diary.title'),
-        align: 'center',
         leading: <MenuButton onPress={openDrawer} />,
         trailing: (
           <IconButton
@@ -371,8 +400,12 @@ export function DiaryScreen() {
         ),
       }}>
       <ScrollView
+        testID="diary-scroll-view"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + SCREEN_BOTTOM_CLEARANCE },
+        ]}
         contentInsetAdjustmentBehavior="never">
         <DiaryWeekStrip
           days={weekDays}
@@ -429,21 +462,24 @@ export function DiaryScreen() {
         </View>
 
         {/* Makronährstoff-Chips (Protein, Kohlenhydrate, Fett) */}
-        <View style={styles.macroGrid}>
+        <View style={[styles.macroGrid, stackMacroChips && styles.macroGridStacked]}>
           <MacroChip
             label={t('calorieTracking.diary.macroProtein')}
             value={totals.proteinG}
             target={currentGoal?.protein_g ?? 0}
+            fullWidth={stackMacroChips}
           />
           <MacroChip
             label={t('calorieTracking.diary.macroCarbs')}
             value={totals.carbsG}
             target={currentGoal?.carbs_g ?? 0}
+            fullWidth={stackMacroChips}
           />
           <MacroChip
             label={t('calorieTracking.diary.macroFat')}
             value={totals.fatG}
             target={currentGoal?.fat_g ?? 0}
+            fullWidth={stackMacroChips}
           />
         </View>
 

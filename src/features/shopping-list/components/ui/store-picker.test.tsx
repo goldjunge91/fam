@@ -119,6 +119,42 @@ describe('StorePicker Components', () => {
       expect(screen.getByText('Alle Listen')).toBeTruthy();
     });
 
+    it('does not cap the active filter label to one line', async () => {
+      await render(
+        <StorePickerMenu
+          activeFilter="all"
+          onFilterChange={jest.fn()}
+          stores={mockStores}
+          totalCount={5}
+          unassignedCount={2}
+          countForStore={() => 0}
+        />,
+        { wrapper },
+      );
+
+      expect(screen.getByText('Alle Listen').props.numberOfLines).not.toBe(1);
+    });
+
+    it('allows long store names to wrap inside the filter menu', async () => {
+      const storeName = 'Rewe Center am Hauptbahnhof';
+      const user = userEvent.setup();
+      await render(
+        <StorePickerMenu
+          activeFilter="all"
+          onFilterChange={jest.fn()}
+          stores={[{ ...mockStores[0], name: storeName }]}
+          totalCount={5}
+          unassignedCount={2}
+          countForStore={() => 0}
+        />,
+        { wrapper },
+      );
+
+      await user.press(screen.getByRole('button', { name: 'Markt filtern, aktuell: Alle Listen' }));
+
+      expect(screen.getByText(storeName).props.numberOfLines).toBeUndefined();
+    });
+
     it.each([
       ['unassigned', 'Ohne Markt'],
       ['store-1', 'Rewe'],

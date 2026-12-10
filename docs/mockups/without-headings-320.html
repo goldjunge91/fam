@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ansichten ohne Überschriften</title>
+    <style>
+      :root {
+        --page: #f0e9e9;
+        --background: #f8f4ef;
+        --surface: #fbf7f2;
+        --soft: #e9e1e7;
+        --text: #2d2830;
+        --secondary: #786f79;
+        --border: #e4dde3;
+        --accent: #8b5e63;
+        --font-body: 20px;
+        --font-label: 18px;
+        --font-title: 34px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background: var(--page);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px 18px 56px; }
+      main { max-width: 1150px; margin: auto; }
+      h1 { font-size: 30px; line-height: 1.15; margin: 0 0 8px; }
+      .intro { max-width: 820px; font-size: 16px; line-height: 1.45; color: var(--secondary); margin: 0 0 32px; }
+      section { margin: 0 0 42px; }
+      section > h2 { font-size: 22px; margin: 0 0 5px; }
+      section > p { font-size: 15px; color: var(--secondary); margin: 0 0 15px; }
+      .pair { display: grid; grid-template-columns: repeat(2, 320px); gap: 20px; }
+      figure { margin: 0; }
+      figcaption { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+      .phone { width: 320px; height: 565px; overflow: hidden; border: 6px solid #211d23; border-radius: 30px; background: var(--background); }
+      .status { height: 28px; padding: 7px 16px 0; font-size: 11px; font-weight: 700; }
+      .bar { min-height: 66px; padding: 8px 11px; display: flex; align-items: center; gap: 7px; }
+      .bar-title { flex: 1; min-width: 0; font-size: 24px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .spacer { flex: 1; }
+      .icon { flex: 0 0 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 22px; font-weight: 600; }
+      .avatar { flex: 0 0 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: white; font-size: 14px; font-weight: 700; }
+      .content { padding: 14px 16px 24px; }
+      .section-title { font-size: 25px; line-height: 1.15; font-weight: 700; margin: 16px 0 10px; }
+      .detail-title { font-size: var(--font-title); line-height: 1.08; font-weight: 700; margin: 14px 0 18px; }
+      .row { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--font-body); line-height: 1.28; }
+      .row small { display: block; font-size: var(--font-label); color: var(--secondary); margin-top: 3px; }
+      .tabs { display: flex; gap: 8px; margin: 0 0 14px; }
+      .tab { flex: 1; padding: 10px 6px; border-bottom: 3px solid transparent; text-align: center; font-size: var(--font-label); font-weight: 700; }
+      .tab.active { border-color: var(--accent); }
+      .art { height: 110px; border-radius: 13px; background: linear-gradient(130deg, #7a927c, #d2c89b); }
+      .meta { font-size: var(--font-label); color: var(--secondary); margin: 12px 0 18px; }
+      .field-label { display: block; font-size: var(--font-label); font-weight: 700; margin: 18px 0 7px; }
+      .field { min-height: 55px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--secondary); padding: 13px; font-size: var(--font-body); }
+      .button { margin-top: 18px; padding: 14px; border-radius: 12px; background: var(--accent); color: white; font-size: var(--font-body); font-weight: 700; text-align: center; }
+      .hint { margin-top: 12px; font-size: var(--font-label); line-height: 1.3; color: var(--secondary); }
+      .after .bar { border-bottom: 1px solid var(--border); }
+      .after .content { padding-top: 22px; }
+      .note { max-width: 710px; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface); font-size: 15px; line-height: 1.4; }
+      .more { display: grid; grid-template-columns: repeat(3, 320px); gap: 20px; }
+      @media (max-width: 740px) { .pair, .more { grid-template-columns: 320px; } body { padding: 18px 12px 40px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ohne Seitentitel und Inhaltsüberschriften</h1>
+      <p class="intro">Statische Vorschau bei 320 Punkt Breite und großer Systemschrift. „Danach“ entfernt Titel in der oberen Leiste und Überschriften im Inhalt. Namen von Einträgen, Feldnamen und Aktionen bleiben lesbar. Die App wurde dafür nicht geändert.</p>
+
+      <section>
+        <h2>Hauptseite · Rezepte</h2>
+        <p>Tabs bleiben, damit Nutzer zwischen den Rezeptbereichen wechseln können.</p>
+        <div class="pair">
+          <figure><figcaption>Vorher</figcaption><div class="phone"><div class="status">9:41</div><div class="bar"><span class="icon">☰</span><span class="bar-title">Rezepte</span><span class="icon">⌕</span><span class="avatar">FA</span></div><div class="content"><div class="tabs"><div class="tab active">Entdecken</div><div class="tab">Eigene</div></div><div class="section-title">Kategorien</div><div class="row">Frühstück<small>20 Rezepte</small></div><div class="row">Mittagessen<small>20 Rezepte</small></div><div class="section-title">Beliebt</div><div class="row">Hackfleisch-Kartoffel-Auflauf</div></div></div></figure>
+          <figure><figcaption>Danach · ohne Überschriften</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">⌕</span><span class="avatar">FA</span></div><div class="content"><div class="tabs"><div class="tab active">Entdecken</div><div class="tab">Eigene</div></div><div class="row">Frühstück<small>20 Rezepte</small></div><div class="row">Mittagessen<small>20 Rezepte</small></div><div class="row">Abendessen<small>20 Rezepte</small></div><div class="row">Hackfleisch-Kartoffel-Auflauf</div></div></div></figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Detailseite · Eigenes Rezept</h2>
+        <p>Auch der große Rezeptname im Inhalt entfällt. Der Name bleibt in der Rezeptliste sichtbar.</p>
+        <div class="pair">
+          <figure><figcaption>Vorher</figcaption><div class="phone"><div class="status">9:41</div><div class="bar"><span class="icon">‹</span><span class="bar-title">Rezept</span><span class="icon">♡</span><span class="icon">⋯</span></div><div class="content"><div class="art"></div><div class="detail-title">Hackfleisch-Kartoffel-Auflauf mit Spinat</div><div class="meta">4 Portionen · 35 Minuten</div><div class="section-title">Zutaten</div><div class="row">500 g Kartoffeln</div><div class="row">200 g Spinat</div><div class="section-title">Zubereitung</div><div class="row">Kartoffeln schneiden.</div></div></div></figure>
+          <figure><figcaption>Danach · ohne Überschriften</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">‹</span><span class="spacer"></span><span class="icon">♡</span><span class="icon">⋯</span></div><div class="content"><div class="art"></div><div class="meta">4 Portionen · 35 Minuten</div><div class="row">500 g Kartoffeln</div><div class="row">200 g Spinat</div><div class="row">Kartoffeln schneiden.</div><div class="row">Spinat dazugeben.</div></div></div></figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Formular · Rezept hinzufügen</h2>
+        <p>Feldnamen und Schaltflächen bleiben, weil sie Eingaben und Aktionen erklären.</p>
+        <div class="pair">
+          <figure><figcaption>Vorher</figcaption><div class="phone"><div class="status">9:41</div><div class="bar"><span class="icon">‹</span><span class="bar-title">Rezept erstellen</span></div><div class="content"><div class="section-title">Import per Link</div><div class="hint">Füge einen Rezeptlink ein.</div><span class="field-label">Rezeptlink</span><div class="field">https://…</div><div class="button">Link importieren</div></div></div></figure>
+          <figure><figcaption>Danach · ohne Überschriften</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">‹</span><span class="spacer"></span></div><div class="content"><div class="hint">Füge einen Rezeptlink ein.</div><span class="field-label">Rezeptlink</span><div class="field">https://…</div><div class="button">Link importieren</div></div></div></figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Einstellungen</h2>
+        <p>Die Zeilen bleiben. Die Gruppennamen verschwinden.</p>
+        <div class="pair">
+          <figure><figcaption>Vorher</figcaption><div class="phone"><div class="status">9:41</div><div class="bar"><span class="icon">☰</span><span class="bar-title">Einstellungen</span><span class="avatar">FA</span></div><div class="content"><div class="section-title">Haushalt</div><div class="row">Mitglieder</div><div class="row">Einladungen</div><div class="section-title">Daten</div><div class="row">Exportieren</div><div class="row">Synchronisieren</div></div></div></figure>
+          <figure><figcaption>Danach · ohne Überschriften</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="avatar">FA</span></div><div class="content"><div class="row">Mitglieder</div><div class="row">Einladungen</div><div class="row">Exportieren</div><div class="row">Synchronisieren</div></div></div></figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Weitere Ansichten nach derselben Regel</h2>
+        <p>Auch Anmeldung, Tagebuch und Filter verlieren sichtbare Seiten- und Abschnittstitel.</p>
+        <div class="more">
+          <figure><figcaption>Anmeldung</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="spacer"></span></div><div class="content"><span class="field-label">E-Mail</span><div class="field">name@beispiel.de</div><span class="field-label">Passwort</span><div class="field">••••••••</div><div class="button">Anmelden</div><div class="hint">Passwort vergessen?</div></div></div></figure>
+          <figure><figcaption>Tagebuch</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">☰</span><span class="spacer"></span><span class="icon">＋</span><span class="avatar">FA</span></div><div class="content"><div class="row">Heute · 6. Dezember</div><div class="row">Haferflocken<small>350 kcal</small></div><div class="row">Apfel<small>95 kcal</small></div><div class="button">Lebensmittel hinzufügen</div></div></div></figure>
+          <figure><figcaption>Filter</figcaption><div class="phone after"><div class="status">9:41</div><div class="bar"><span class="icon">×</span><span class="spacer"></span><span class="icon">↺</span></div><div class="content"><div class="row">Frühstück　○</div><div class="row">Mittagessen　●</div><div class="row">Abendessen　○</div><div class="button">42 Rezepte anzeigen</div></div></div></figure>
+        </div>
+      </section>
+
+      <p class="note">Diese Vorschau zeigt auch den Nachteil: Auf der Detailseite fehlt der sichtbare Rezeptname. Inhaltsbereiche ohne Überschrift lassen sich schwerer unterscheiden.</p>
+    </main>
+  </body>
+</html>

@@ -9,6 +9,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { goBackTo } from '@/components/layout/back-button';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -59,12 +60,10 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: theme.space.md,
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.md,
-  },
-  title: {
-    flex: 1,
   },
   stage: {
     flex: 1,
@@ -258,9 +257,7 @@ export function ReceiptScannerScreen() {
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
           <View style={styles.body}>
             <View style={styles.header}>
-              <Txt variant="title" style={styles.title}>
-                {t('ocr.scanner.title')}
-              </Txt>
+              <AccessibleHeading label={t('ocr.scanner.title')} />
               <HeaderIconButton
                 label={t('ocr.scanner.close')}
                 onPress={() => {

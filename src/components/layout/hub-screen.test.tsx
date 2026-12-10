@@ -1,5 +1,5 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { HubScreen } from '@/components/layout/hub-screen';
 
@@ -55,8 +55,22 @@ describe('HubScreen', () => {
       </HubScreen>,
     );
 
-    expect(screen.getByLabelText(title)).toBeOnTheScreen();
+    expect(screen.queryByText(title)).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Profil öffnen' })).toBeOnTheScreen();
+  });
+
+  it('fügt hinter der globalen Aktion keinen gefärbten oder reservierten Vollbreitenstreifen ein', async () => {
+    await render(
+      <HubScreen header={{ title: 'Essensplan' }}>
+        <Text>Planinhalt</Text>
+      </HubScreen>,
+    );
+
+    const contentStyle = StyleSheet.flatten(screen.getByTestId('hub-screen-content').props.style);
+
+    expect(contentStyle).not.toHaveProperty('paddingBottom');
+    expect(contentStyle).not.toHaveProperty('backgroundColor');
   });
 
   it('can hide the profile action for focused import flows', async () => {

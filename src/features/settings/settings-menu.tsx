@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Card, Press, Txt } from '@/constants/ui';
 
 type SettingsGroupProps = {
@@ -16,11 +17,7 @@ export function SettingsGroup({ title, children }: SettingsGroupProps) {
 
   return (
     <View style={styles.group}>
-      {title ? (
-        <Txt variant="eyebrow" tone="secondary" style={styles.groupTitle} weight="700">
-          {title.toUpperCase()}
-        </Txt>
-      ) : null}
+      {title ? <AccessibleHeading label={title} /> : null}
       <Card
         padded={false}
         style={[styles.groupBody, { backgroundColor: colors.backgroundElement }]}>
@@ -88,7 +85,7 @@ export function SettingsRow({
       </View>
 
       {value ? (
-        <Txt variant="caption" tone="secondary" numberOfLines={1} style={styles.value}>
+        <Txt variant="caption" tone="secondary" style={styles.value}>
           {value}
         </Txt>
       ) : null}
@@ -118,9 +115,6 @@ export function SettingsRow({
 const styles = StyleSheet.create({
   group: {
     gap: space.xs,
-  },
-  groupTitle: {
-    paddingHorizontal: space.sm,
   },
   groupBody: {
     borderRadius: radius.famLarge,

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -96,9 +97,6 @@ const styles = StyleSheet.create((theme) => ({
   segmentButtonIdle: {
     backgroundColor: theme.backgroundElement,
     borderColor: theme.border,
-  },
-  macroHeading: {
-    marginTop: theme.space.xs,
   },
   customRatioRow: {
     flexDirection: 'row',
@@ -344,9 +342,7 @@ export function GoalSetupScreen() {
                   />
                 ) : null}
 
-                <Txt variant="body" weight="700" style={styles.macroHeading}>
-                  {t('calorieTracking.goal.macroDistribution')}
-                </Txt>
+                <AccessibleHeading label={t('calorieTracking.goal.macroDistribution')} />
                 <View style={styles.segmentedRow}>
                   {PRESET_OPTIONS.map((p) => (
                     <Press

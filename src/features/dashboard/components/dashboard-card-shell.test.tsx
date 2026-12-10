@@ -3,9 +3,16 @@ import type { ReactNode } from 'react';
 import type { AccessibilityRole, StyleProp, ViewStyle } from 'react-native';
 import { Pressable } from 'react-native';
 
-import { borderWidth, colorsLight, dashboardCardSizes, withAlpha } from '@/components/theme';
+import { borderWidth, colorsLight, dashboardCardSizes, font, withAlpha } from '@/components/theme';
 
 import { DashboardCardShell } from './dashboard-card-shell';
+
+let mockFontScale = 1;
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 1, fontScale: mockFontScale }),
+}));
 
 type MockGlassCardProps = {
   children: ReactNode;
@@ -63,6 +70,10 @@ jest.mock('@/components/ui/glass-card', () => {
 });
 
 describe('DashboardCardShell', () => {
+  beforeEach(() => {
+    mockFontScale = 1;
+  });
+
   it.each([
     ['small', dashboardCardSizes.small.height],
     ['large', dashboardCardSizes.large.height],
@@ -81,6 +92,20 @@ describe('DashboardCardShell', () => {
       borderColor: colorsLight.border,
       backgroundColor: withAlpha(colorsLight.accent, 0.08),
     });
+  });
+
+  it('lets dashboard cards grow when the system text needs more space', async () => {
+    mockFontScale = font.reflowAtScale;
+
+    await render(
+      <DashboardCardShell size="small" accessibilityLabel="Widget">
+        <Pressable />
+      </DashboardCardShell>,
+    );
+
+    const card = screen.getByTestId('dashboard-card-shell');
+    expect(card).toHaveStyle({ minHeight: dashboardCardSizes.large.height });
+    expect(card).not.toHaveStyle({ height: dashboardCardSizes.small.height });
   });
 
   it('behält Dashboard-Rahmen und Tönung ohne Schattenauswahl', async () => {

@@ -26,7 +26,6 @@ export type TxtVariant =
   | 'label'
   | 'caption'
   | 'eyebrow'
-  | 'micro'
   | 'glyphCompact'
   | 'glyphSmall'
   | 'glyph'
@@ -115,12 +114,6 @@ const TXT: Record<TxtVariant, TxtDefinition> = {
     fontWeight: font.weight.regular,
     tone: 'textSecondary',
     letterSpacing: font.letterSpacing.eyebrow,
-  },
-  micro: {
-    fontSize: font.sizes.micro,
-    lineHeight: font.lineHeights.micro,
-    fontWeight: font.weight.regular,
-    tone: 'textSecondary',
   },
   glyphCompact: {
     fontSize: font.sizes.glyph,
@@ -264,8 +257,7 @@ export const inputTextStyles = {
     },
   },
   grams: {
-    fontSize: font.sizes.xs,
-    lineHeight: font.lineHeights.caption,
+    fontSize: font.sizes.base,
     fontWeight: font.weight.medium,
   },
   recipeStep: {

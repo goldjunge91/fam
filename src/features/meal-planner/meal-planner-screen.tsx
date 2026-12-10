@@ -2,10 +2,11 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { Alert, useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { HubScreen } from '@/components/layout/hub-screen';
+import { font } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { MenuButton } from '@/components/ui/menu-button';
@@ -76,11 +77,17 @@ const styles = StyleSheet.create((theme) => ({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: theme.space.md,
     paddingTop: theme.space.md,
   },
   actionContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
+  },
+  actionContainerStacked: {
+    width: '100%',
+    flexGrow: 0,
   },
   headerActions: {
     flexDirection: 'row',
@@ -96,6 +103,8 @@ const styles = StyleSheet.create((theme) => ({
 export function MealPlannerScreen() {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stackHeaderActions = fontScale >= font.reflowAtScale;
   const { openDrawer } = useNavigationChrome();
   const { session } = useSession();
   const userId = session?.user.id;
@@ -301,7 +310,6 @@ export function MealPlannerScreen() {
     <HubScreen
       header={{
         title: t('mealPlanner.screen.title'),
-        align: 'center',
         leading: <MenuButton onPress={openDrawer} />,
         trailing: (
           <View style={styles.headerActions}>
@@ -380,7 +388,7 @@ export function MealPlannerScreen() {
               title={t('mealPlanner.screen.reuseLastWeek')}
               variant="secondary"
               size="sm"
-              style={styles.actionContainer}
+              style={[styles.actionContainer, stackHeaderActions && styles.actionContainerStacked]}
               accessibilityLabel={t('mealPlanner.screen.reuseLastWeek')}
               onPress={handleReuseLastWeek}
             />
@@ -388,7 +396,7 @@ export function MealPlannerScreen() {
               title={t('mealPlanner.screen.prepareShopping')}
               variant="secondary"
               size="sm"
-              style={styles.actionContainer}
+              style={[styles.actionContainer, stackHeaderActions && styles.actionContainerStacked]}
               accessibilityLabel={t('mealPlanner.screen.prepareShopping')}
               disabled={!plan}
               onPress={() => {

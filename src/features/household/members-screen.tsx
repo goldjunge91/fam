@@ -238,10 +238,14 @@ export function MembersScreen() {
   return (
     <Screen
       title={t('household.members.title')}
-      subtitle={currentHousehold?.name}
       scroll={false}
       back={{ label: t('household.members.backToSettings'), href: '/settings' }}
       backStyle="icon">
+      {currentHousehold?.name ? (
+        <Txt variant="label" weight="700" accessibilityRole="text">
+          {currentHousehold.name}
+        </Txt>
+      ) : null}
       {/* Button zum Wechseln oder Beitreten eines anderen Haushalts */}
       <View style={styles.switcher}>
         <Button

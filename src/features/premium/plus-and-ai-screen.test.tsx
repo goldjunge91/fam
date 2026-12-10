@@ -104,7 +104,7 @@ describe('PlusAndAiScreen', () => {
   it('zeigt ohne Abo im Plus-Tab den Kauf-Einstieg ohne Upgrade-Banner', async () => {
     await renderScreen('plus');
 
-    expect(screen.getByText('Mehr für euren Haushalt')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mehr für euren Haushalt' })).toBeOnTheScreen();
     expect(screen.getByText(/Ein Abo schaltet Plus/)).toHaveStyle({ maxWidth: rs(320) });
     expect(screen.queryByText('✦')).not.toBeOnTheScreen();
     expect(screen.getByText('Geführter Kochmodus')).toBeOnTheScreen();
@@ -146,7 +146,7 @@ describe('PlusAndAiScreen', () => {
     mockHasPlus = true;
     await renderScreen('plus');
 
-    expect(screen.getByText('Plus ist aktiv')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Plus ist aktiv' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Abo verwalten' })).toBeOnTheScreen();
     expect(screen.queryByText('Jahresabo')).not.toBeOnTheScreen();
     expect(screen.getByText('Auf KI upgraden')).toBeOnTheScreen();
@@ -169,7 +169,7 @@ describe('PlusAndAiScreen', () => {
     mockHasAI = true;
     await renderScreen('plus');
 
-    expect(screen.getByText('Plus ist aktiv')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Plus ist aktiv' })).toBeOnTheScreen();
     expect(screen.queryByText('Auf KI upgraden')).not.toBeOnTheScreen();
   });
 
@@ -177,7 +177,7 @@ describe('PlusAndAiScreen', () => {
     await renderScreen('ai');
 
     expect(screen.getByRole('tab', { name: 'KI', selected: true })).toBeOnTheScreen();
-    expect(screen.getByText('Kochen mit KI')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Kochen mit KI' })).toBeOnTheScreen();
     expect(screen.getByText('KI-Rezeptvorschläge')).toBeOnTheScreen();
   });
 
@@ -187,7 +187,7 @@ describe('PlusAndAiScreen', () => {
 
     await user.press(screen.getByRole('tab', { name: 'KI' }));
 
-    expect(screen.getByText('Kochen mit KI')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Kochen mit KI' })).toBeOnTheScreen();
     expect(screen.queryByText('Geführter Kochmodus')).not.toBeOnTheScreen();
   });
 
@@ -199,7 +199,7 @@ describe('PlusAndAiScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Zum KI-Tab wechseln' }));
 
     expect(screen.getByRole('tab', { name: 'KI', selected: true })).toBeOnTheScreen();
-    expect(screen.getByText('Kochen mit KI')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Kochen mit KI' })).toBeOnTheScreen();
   });
 
   it('zeigt nach erfolgreichem Plus-Kauf eine Erfolgsmeldung per Alert', async () => {

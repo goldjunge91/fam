@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, onboardingStyles, Press, Surface, TextField, Txt } from '@/constants/ui';
 import {
   useCreateHouseholdMutation,
@@ -118,9 +119,7 @@ export function HouseholdStepForm({ onNext, onSkip }: HouseholdStepFormProps) {
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.content}>
-      <Txt variant="subheading" weight="700">
-        {t('onboarding.household.heading')}
-      </Txt>
+      <AccessibleHeading label={t('onboarding.household.heading')} />
       <Txt variant="body" tone="secondary">
         {t('onboarding.household.description')}
       </Txt>

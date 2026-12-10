@@ -16,22 +16,21 @@ type CalorieCarouselProps = {
 
 const styles = StyleSheet.create((theme) => ({
   content: {
-    height: 176,
-    flexDirection: 'column',
-    flexWrap: 'wrap',
-    alignContent: 'flex-start',
+    flexDirection: 'row',
     gap: theme.space.sm,
   },
   column: {
     gap: theme.space.sm,
   },
   tile: {
-    width: 108,
-    height: 84,
+    minWidth: 108,
+    minHeight: 84,
     borderWidth: theme.borderWidth.base,
     borderRadius: theme.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: theme.space.sm,
+    paddingVertical: theme.space.sm,
     marginRight: theme.space.sm,
   },
   label: {

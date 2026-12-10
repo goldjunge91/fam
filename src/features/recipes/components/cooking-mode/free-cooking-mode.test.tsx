@@ -183,9 +183,10 @@ it('zeigt gespeicherte Gruppen, Varianten von Zutaten und Schrittbilder', async 
   const user = userEvent.setup();
   await render(<FreeCookingMode data={makeData()} />);
 
-  expect(screen.getByText('Gemüsetopf')).toBeOnTheScreen();
+  expect(screen.queryByText('Gemüsetopf')).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Gemüsetopf' })).toBeOnTheScreen();
   expect(screen.getByText('Alles in einen Topf geben.')).toBeOnTheScreen();
-  expect(screen.getByText('Topf')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Topf' })).toBeOnTheScreen();
   expect(screen.getAllByText('Beilage')).toHaveLength(1);
   expect(screen.getByText('200 g zubereitet')).toBeOnTheScreen();
   expect(screen.getByText('Tomate')).toBeOnTheScreen();
@@ -260,7 +261,7 @@ it('zeigt importierte Textzeilen auch ohne Portionsgewicht mit ihren Rohwerten',
 
   await render(<FreeCookingMode data={data} />);
 
-  expect(screen.getByText('Import')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Import' })).toBeOnTheScreen();
   expect(screen.getByText('Menge fehlt')).toBeOnTheScreen();
   expect(screen.getByText('Mehl aus dem Video')).toBeOnTheScreen();
   expect(screen.getByText('Salz')).toBeOnTheScreen();
@@ -280,8 +281,8 @@ it('verwendet alle Gruppen ohne Portionsgewichte und blendet leere Abschnitte au
   });
   await render(<FreeCookingMode data={data} />);
 
-  expect(screen.getByText('Hauptteil')).toBeOnTheScreen();
-  expect(screen.getByText('Nebenbei')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Hauptteil' })).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Nebenbei' })).toBeOnTheScreen();
   expect(screen.getAllByText('0 g zubereitet')).toHaveLength(2);
   expect(screen.queryByText('Alles in einen Topf geben.')).not.toBeOnTheScreen();
   expect(screen.queryByText('Tomaten schneiden')).not.toBeOnTheScreen();
@@ -305,7 +306,7 @@ it('blendet die Gruppendarstellung aus, wenn keine Komponenten vorhanden sind', 
   const data = makeData({ components: [], items: [], steps: [] });
   await render(<FreeCookingMode data={data} />);
 
-  expect(screen.getByText('Gemüsetopf')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Gemüsetopf' })).toBeOnTheScreen();
   expect(screen.queryByText('Topf')).not.toBeOnTheScreen();
   expect(screen.getByText('Geführten Kochmodus freischalten')).toBeOnTheScreen();
 });

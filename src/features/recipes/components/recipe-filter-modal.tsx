@@ -58,7 +58,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.sm,
   },
   mealTile: {
-    width: rs(104),
+    minWidth: rs(104),
     minHeight: rs(68),
     borderRadius: theme.radius.md,
     alignItems: 'center',
@@ -151,7 +151,6 @@ export function RecipeFilterModal({
           edges={['top', 'bottom', 'left', 'right']}>
           <PageHeader
             title={t('recipes.filter.title')}
-            align="center"
             leading={
               <BackButton label={t('recipes.filter.close')} variant="header" onPress={onClose} />
             }
@@ -171,7 +170,7 @@ export function RecipeFilterModal({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}>
             <View style={styles.filterSection}>
-              <SectionHeading title={t('recipes.filter.categories')} titleVariant="body" />
+              <SectionHeading title={t('recipes.filter.categories')} />
               <CategoryCarousel
                 selectedKey={draft.categoryKey}
                 onSelect={(categoryKey) => setDraft((current) => ({ ...current, categoryKey }))}
@@ -179,7 +178,7 @@ export function RecipeFilterModal({
             </View>
 
             <View style={styles.filterSection}>
-              <SectionHeading title={t('recipes.filter.calories')} titleVariant="body" />
+              <SectionHeading title={t('recipes.filter.calories')} />
               <CalorieCarousel
                 selectedIndex={draft.calorieIndex}
                 onSelect={(calorieIndex) => setDraft((current) => ({ ...current, calorieIndex }))}
@@ -187,7 +186,7 @@ export function RecipeFilterModal({
             </View>
 
             <View style={styles.filterSection}>
-              <SectionHeading title={t('recipes.filter.meals')} titleVariant="body" />
+              <SectionHeading title={t('recipes.filter.meals')} />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -233,7 +232,7 @@ export function RecipeFilterModal({
 
             {tags.length > 0 ? (
               <View style={styles.filterSection}>
-                <SectionHeading title={t('recipes.filter.tags')} titleVariant="body" />
+                <SectionHeading title={t('recipes.filter.tags')} />
                 <View style={styles.tagRow}>
                   {tags.map((tag) => {
                     const selected = draft.tags.includes(tag);

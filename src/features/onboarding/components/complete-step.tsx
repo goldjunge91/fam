@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Surface, Txt } from '@/constants/ui';
 import { useHouseholds } from '@/features/household/api';
 import { getOnboardingErrorMessage } from '../onboarding-errors';
@@ -61,9 +62,7 @@ export function CompleteStepForm() {
         </Txt>
       </Surface>
 
-      <Txt variant="title" weight="700" center>
-        {t('onboarding.complete.title')}
-      </Txt>
+      <AccessibleHeading label={t('onboarding.complete.title')} />
       <Txt variant="body" tone="secondary" center style={styles.subtitle}>
         {t('onboarding.complete.description', { household: householdName })}
       </Txt>

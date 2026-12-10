@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
-
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
 import {
   addFoodSelection,
@@ -135,7 +135,7 @@ export function FoodRuleSelectionSheet<Code extends string>({
           <View style={foodRuleSelectionSheetStyles.handle} />
           <View style={foodRuleSelectionSheetStyles.header}>
             <View style={foodRuleSelectionSheetStyles.headerCopy}>
-              <Txt variant="heading">{title}</Txt>
+              <AccessibleHeading label={title} />
               <Txt variant="caption" tone="secondary">
                 {presets.length > 0
                   ? t('profile.foodRules.commonHint')

@@ -73,7 +73,6 @@ export function RecipeCatalogScreen() {
     <HubScreen
       header={{
         title: t('recipes.catalog.title'),
-        align: 'center',
         leading: (
           <Press onPress={() => router.back()}>
             <Txt variant="body">{t('recipes.catalog.back')}</Txt>
@@ -89,9 +88,7 @@ export function RecipeCatalogScreen() {
         ItemSeparatorComponent={CardSeparator}
         style={styles.list}
         contentContainerStyle={styles.content}
-        ListHeaderComponent={
-          <SectionHeading title={t('recipes.catalog.heading')} titleVariant="body" />
-        }
+        ListHeaderComponent={<SectionHeading title={t('recipes.catalog.heading')} />}
         ListEmptyComponent={
           isLoading ? (
             <ActivityIndicator />

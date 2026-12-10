@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import {
@@ -45,12 +46,11 @@ const styles = StyleSheet.create((theme) => ({
   chartArea: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: 154,
+    minHeight: 154,
     gap: theme.space.xs,
   },
   chartColumn: {
     flex: 1,
-    height: '100%',
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: theme.space.xs,
@@ -124,7 +124,7 @@ function Chart({ entries }: { entries: WeightEntryRow[] }) {
     return (
       <Card style={styles.chartCard}>
         <View style={styles.chartHeader}>
-          <Txt variant="subheading">{t('calorieTracking.weight.trend')}</Txt>
+          <AccessibleHeading label={t('calorieTracking.weight.trend')} />
           <Txt variant="caption" tone="secondary">
             {t('calorieTracking.weight.noMeasurements')}
           </Txt>
@@ -141,7 +141,7 @@ function Chart({ entries }: { entries: WeightEntryRow[] }) {
   return (
     <Card style={styles.chartCard}>
       <View style={styles.chartHeader}>
-        <Txt variant="subheading">{t('calorieTracking.weight.trend')}</Txt>
+        <AccessibleHeading label={t('calorieTracking.weight.trend')} />
         <Txt variant="caption" tone="secondary">
           {t('calorieTracking.weight.lastMeasurements', { count: chartEntries.length })}
         </Txt>
@@ -152,7 +152,7 @@ function Chart({ entries }: { entries: WeightEntryRow[] }) {
           return (
             <View key={entry.id} style={styles.chartColumn}>
               <View style={[styles.chartBar, { height }]} />
-              <Txt variant="micro" tone="secondary">
+              <Txt variant="caption" tone="secondary">
                 {entry.measured_on.slice(8, 10)}.
               </Txt>
             </View>
@@ -302,7 +302,7 @@ export function WeightTrackingScreen() {
 
         <Card style={styles.history}>
           <View style={styles.historyHeader}>
-            <Txt variant="subheading">{t('calorieTracking.weight.history')}</Txt>
+            <AccessibleHeading label={t('calorieTracking.weight.history')} />
             <Txt variant="caption" tone="secondary">
               {t('calorieTracking.weight.private')}
             </Txt>

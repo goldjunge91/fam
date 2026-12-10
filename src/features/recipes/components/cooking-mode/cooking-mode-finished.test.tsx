@@ -125,7 +125,7 @@ it('führt nach dem Kochen zu Wiegen, Tagebuch, Bewertung und Schließen', async
   const onBack = jest.fn();
   await render(<CookingModeFinished recipe={recipe} onBack={onBack} />);
 
-  expect(screen.getByText('Guten Appetit!')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Guten Appetit!' })).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Zubereitete Gruppen wiegen' }));
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/recipe/log',

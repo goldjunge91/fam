@@ -11,8 +11,8 @@ import {
   useSortableList,
 } from 'react-native-drax';
 import { StyleSheet } from 'react-native-unistyles';
-
-import { dashboardCardSizes, radius, space } from '@/components/theme/index';
+import { dashboardCardSizes, font, radius, space } from '@/components/theme/index';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Surface, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { type CardSize, type DashboardCardDef, getCards } from '@/features/dashboard/registry';
@@ -71,7 +71,7 @@ export function CardList({
 }: CardListProps) {
   const { t } = useTranslation();
   const { width, fontScale } = useWindowDimensions();
-  const stackSmallCards = width < 360 || fontScale >= 1.2;
+  const stackSmallCards = width < 360 || fontScale >= font.reflowAtScale;
   const { session } = useSession();
   const userId = session?.user.id;
   const { data: modules } = useModulePreferences(userId);
@@ -126,9 +126,7 @@ export function CardList({
   if (visibleCards.length === 0) {
     return (
       <Surface tone="surface" style={styles.emptyCard}>
-        <Txt variant="body" weight="700" style={styles.centeredText}>
-          {t('dashboard.empty.title')}
-        </Txt>
+        <AccessibleHeading label={t('dashboard.empty.title')} />
         <Txt variant="body" tone="secondary" style={styles.centeredText}>
           {t('dashboard.empty.description')}
         </Txt>
@@ -260,7 +258,7 @@ function EditingCardGrid({
   const dragActive = useRef(false);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const { width, fontScale } = useWindowDimensions();
-  const stackSmallCards = width < 360 || fontScale >= 1.2;
+  const stackSmallCards = width < 360 || fontScale >= font.reflowAtScale;
   const columns = 2;
   const gap = space.md;
   // Drax requires integer row spans. Use the same fixed height as the rendered

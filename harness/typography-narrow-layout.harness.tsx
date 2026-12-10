@@ -1,8 +1,16 @@
 import { I18nextProvider } from 'react-i18next';
-import { Component, type ReactNode, useRef } from 'react';
-import { PixelRatio, Platform, View } from 'react-native';
+import { Component, createElement, type ComponentType, type ReactNode, useRef } from 'react';
+import { PixelRatio, Platform, type ScrollViewProps, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { describe, expect, it, mock, render, waitFor } from 'react-native-harness';
+import {
+  describe,
+  expect,
+  it,
+  mock,
+  render,
+  requireActual,
+  waitFor,
+} from 'react-native-harness';
 import { screen, userEvent } from '@react-native-harness/ui';
 
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
@@ -11,6 +19,7 @@ import { i18n } from '@/i18n';
 import type { MealPlanEntry } from '@/features/meal-planner/use-meal-plans';
 
 const VIEWPORT_WIDTH = 320;
+const DIARY_SCROLL_OFFSET = 250;
 const LONG_FOOD_NAME = 'Kichererbsen mit gebratenem Gemüse und gerösteten Sonnenblumenkernen';
 const LONG_RECIPE_TITLE = 'Kartoffelauflauf mit Spinat und gerösteten Pinienkernen';
 const routerPushes: unknown[] = [];
@@ -57,6 +66,24 @@ mock('@/features/navigation/use-profile-initials', () => ({
   useProfileInitials: () => 'TT',
   useProfileAvatar: () => ({ initials: 'TT', avatarUrl: null }),
 }));
+
+// Der Harness bietet keine Wischgeste. Dieser Startoffset bildet das Erreichen des Eintrags nach dem Scrollen ab.
+mock('react-native/Libraries/Components/ScrollView/ScrollView', () => {
+  const nativeScrollView = requireActual<{
+    default: ComponentType<ScrollViewProps>;
+  }>('react-native/Libraries/Components/ScrollView/ScrollView');
+  return {
+    ...nativeScrollView,
+    default: (props: ScrollViewProps) =>
+      createElement(nativeScrollView.default, {
+        ...props,
+        contentOffset:
+          props.testID === 'diary-scroll-view'
+            ? { x: 0, y: DIARY_SCROLL_OFFSET }
+            : props.contentOffset,
+      }),
+  };
+});
 
 // Text layout needs native views, but no animation worklets.
 mock('react-native-reanimated', () => ({
@@ -148,7 +175,7 @@ async function renderAt320(children: ReactNode) {
 }
 
 describe('320-point native text layout', () => {
-  it('wraps the diary food name and keeps its edit action reachable', async () => {
+  it('wraps the diary food name and opens its editor after scrolling', async () => {
     expect(Platform.OS).toBe('ios');
     routerPushes.length = 0;
     await renderAt320(<DiaryScreen />);
@@ -158,8 +185,17 @@ describe('320-point native text layout', () => {
     expect(image).not.toBeNull();
     if (!image) throw new Error('Das Tagebuch-Textbild fehlt.');
     expect(screenshotHeightInPoints(image.data)).toBeGreaterThan(font.lineHeights.body);
-    await userEvent.press(await screen.findByAccessibilityLabel(`${LONG_FOOD_NAME} bearbeiten`));
-    expect(routerPushes.length).toBe(1);
+    const editAction = await screen.findByAccessibilityLabel(`${LONG_FOOD_NAME} bearbeiten`);
+    expect(editAction).toBeDefined();
+    await userEvent.press(editAction);
+    await waitFor(() =>
+      expect(routerPushes).toContainEqual(
+        expect.objectContaining({
+          pathname: '/add-food-entry',
+          params: expect.objectContaining({ mealType: 'breakfast', entryId: 'food-1' }),
+        }),
+      ),
+    );
   });
 
   it('wraps the week recipe title and keeps both cell actions reachable', async () => {

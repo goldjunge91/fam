@@ -53,7 +53,7 @@ describe('BrochureFilterSheet', () => {
   it('shows group states, store states, brochure counts, and the result action', async () => {
     await renderFilterSheet();
 
-    expect(screen.getByText('Filter')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Filter' })).toBeOnTheScreen();
     expect(
       screen.getByRole('checkbox', { name: 'Lebensmittel, 1 von 2 Märkten' }),
     ).toBePartiallyChecked();
@@ -98,7 +98,7 @@ describe('BrochureFilterSheet', () => {
     const props = await renderFilterSheet();
     const user = userEvent.setup();
 
-    await user.press(screen.getByText('Filter'));
+    await user.press(screen.getByRole('checkbox', { name: 'Aldi Süd' }));
     expect(props.onClose).not.toHaveBeenCalled();
 
     await user.press(screen.getByRole('button', { name: 'Filter schließen' }));
@@ -108,7 +108,7 @@ describe('BrochureFilterSheet', () => {
   it('does not expose the sheet controls while it is hidden', async () => {
     await renderFilterSheet({ visible: false });
 
-    expect(screen.queryByText('Filter')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Filter' })).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Zurücksetzen' })).not.toBeOnTheScreen();
   });
 });

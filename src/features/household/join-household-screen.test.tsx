@@ -65,8 +65,11 @@ describe('JoinHouseholdScreen', () => {
     mockCanGoBack = false;
     await renderScreen();
 
-    expect(screen.getAllByText('Haushalt beitreten')).toHaveLength(2); // Title and Submit button
-    expect(screen.getByText('Mit Code oder Einladungs-Link')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Haushalt beitreten' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Haushalt beitreten' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Haushalt beitreten' }).props.accessibilityHint).toBe(
+      'Mit Code oder Einladungs-Link',
+    );
     expect(screen.queryByText(/^‹/)).not.toBeOnTheScreen();
     expect(screen.queryByText('Abbrechen')).not.toBeOnTheScreen();
   });

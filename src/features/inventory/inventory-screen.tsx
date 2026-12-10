@@ -82,11 +82,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   inventorySortRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  inventorySortLabel: {
-    textTransform: 'uppercase',
+    justifyContent: 'flex-end',
+    gap: theme.space.sm,
   },
   inventoryHeader: {
     paddingBottom: theme.space.sm,
@@ -520,11 +519,6 @@ export function InventoryScreen() {
         {allItems.length > 0 ? (
           <View style={styles.inventorySortContainer}>
             <View style={styles.inventorySortRow}>
-              <Txt variant="label" tone="secondary" weight="700" style={styles.inventorySortLabel}>
-                {sortMode === 'expiry'
-                  ? t('inventory.screen.sortByExpiry')
-                  : t('inventory.screen.sortAlphabetically')}
-              </Txt>
               <Button
                 variant="link"
                 size="lg"

@@ -153,10 +153,14 @@ describe('PrivacyScreen', () => {
     await render(<PrivacyScreen />);
 
     expect(
-      screen.getByText('settings.groups.data.privacy.sections.dataProtection.title'),
+      screen.getByRole('header', {
+        name: 'settings.groups.data.privacy.sections.dataProtection.title',
+      }),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText('settings.groups.data.privacy.sections.aiProcessing.title'),
+      screen.getByRole('header', {
+        name: 'settings.groups.data.privacy.sections.aiProcessing.title',
+      }),
     ).toBeOnTheScreen();
     expect(
       screen.getByText('settings.groups.data.privacy.sections.aiProcessing.body'),

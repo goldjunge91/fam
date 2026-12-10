@@ -91,7 +91,7 @@ beforeEach(() => {
 describe('Glp1Card', () => {
   it('zeigt leeren Zustand wenn keine Injektionen oder Symptome geloggt sind', async () => {
     await render(<Glp1Card userId="user-1" />);
-    expect(screen.getByText(/GLP-1 & Medikation/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: /GLP-1 & Medikation/ })).toBeOnTheScreen();
     expect(screen.getByText('Keine Injektion erfasst')).toBeOnTheScreen();
     expect(screen.getByText('Kein Symptom-Log')).toBeOnTheScreen();
     expect(screen.getByText('Letzte Injektion').parent?.parent).toHaveStyle({

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
-
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { RecipeArtwork } from '@/features/recipes/components/recipe-preview-card';
 import { useRecipeCoverUrl } from '@/features/recipes/data/household-recipe-images';
@@ -34,7 +34,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingVertical: theme.space.lg,
   },
   empty: {
@@ -122,7 +122,7 @@ export function RecipePickerModal({
       <Surface tone="page" style={styles.root}>
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
           <View style={styles.header}>
-            <Txt variant="title">{t('mealPlanner.picker.title')}</Txt>
+            <AccessibleHeading label={t('mealPlanner.picker.title')} />
             <CloseButton onPress={onDismiss} accessibilityLabel={t('mealPlanner.picker.close')} />
           </View>
 

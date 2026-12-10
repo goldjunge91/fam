@@ -141,7 +141,7 @@ describe('PasswordRecoveryScreen', () => {
     await renderScreen();
 
     expect(mockRequestPasswordReset).not.toHaveBeenCalled();
-    expect(screen.getByText('E-Mail-Code eingeben')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'E-Mail-Code eingeben' })).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('E-Mail'), 'person@example.test');
     await fireEvent.press(screen.getByRole('button', { name: 'Code anfordern' }));
@@ -213,7 +213,7 @@ describe('PasswordRecoveryScreen', () => {
     await store.verifyCode();
     await renderScreen();
 
-    await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+    await userEvent.setup().type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
     await userEvent.setup().type(screen.getByLabelText('Passwort wiederholen'), 'Different123!');
     await userEvent.setup().press(screen.getByRole('button', { name: 'Passwort speichern' }));
 
@@ -257,13 +257,15 @@ describe('PasswordRecoveryScreen', () => {
       expect(usePasswordRecoveryStore.getState().recoveryUserId).toBe(recoveredUserId);
       const view = await renderScreen();
 
-      await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+      await userEvent
+        .setup()
+        .type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
       await userEvent
         .setup()
         .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');
       await userEvent.setup().press(screen.getByRole('button', { name: 'Passwort speichern' }));
 
-      expect(await screen.findByText('Passwort geändert')).toBeVisible();
+      expect(await screen.findByRole('header', { name: 'Passwort geändert' })).toBeVisible();
       expect(usePasswordRecoveryStore.getState()).toMatchObject({
         phase: 'updated',
         outcome: 'signed-in',
@@ -299,13 +301,13 @@ describe('PasswordRecoveryScreen', () => {
     await store.verifyCode();
     const view = await renderScreen();
 
-    await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+    await userEvent.setup().type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
     await userEvent
       .setup()
       .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');
     await userEvent.setup().press(screen.getByRole('button', { name: 'Passwort speichern' }));
 
-    expect(await screen.findByText('Passwort geändert')).toBeVisible();
+    expect(await screen.findByRole('header', { name: 'Passwort geändert' })).toBeVisible();
     expect(mockRouterReplace).not.toHaveBeenCalled();
 
     mockAppEntryReadiness = { userId: recoveredUserId, isReady: true };
@@ -328,12 +330,12 @@ describe('PasswordRecoveryScreen', () => {
     await store.verifyCode();
     const view = await renderScreen();
 
-    await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+    await userEvent.setup().type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
     await userEvent
       .setup()
       .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');
     await userEvent.setup().press(screen.getByRole('button', { name: 'Passwort speichern' }));
-    expect(await screen.findByText('Passwort geändert')).toBeVisible();
+    expect(await screen.findByRole('header', { name: 'Passwort geändert' })).toBeVisible();
 
     await userEvent.setup().press(screen.getByRole('button', { name: 'Weiter' }));
     expect(mockRouterReplace).not.toHaveBeenCalled();
@@ -411,7 +413,9 @@ describe('PasswordRecoveryScreen', () => {
       await store.verifyCode();
       await renderScreen();
 
-      await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+      await userEvent
+        .setup()
+        .type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
       await userEvent
         .setup()
         .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');
@@ -456,7 +460,9 @@ describe('PasswordRecoveryScreen', () => {
       usePasswordRecoveryStore.setState({ recoveryUserId: null });
       const view = await renderScreen();
 
-      await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+      await userEvent
+        .setup()
+        .type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
       await userEvent
         .setup()
         .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');
@@ -490,7 +496,7 @@ describe('PasswordRecoveryScreen', () => {
       .mockResolvedValueOnce({ error: new Error('save failed again') });
     await renderScreen();
 
-    await userEvent.setup().type(screen.getByLabelText('Neues Passwort'), 'StrongPassword123!');
+    await userEvent.setup().type(screen.getByTestId('recovery-new-password'), 'StrongPassword123!');
     await userEvent
       .setup()
       .type(screen.getByLabelText('Passwort wiederholen'), 'StrongPassword123!');

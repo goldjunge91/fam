@@ -55,7 +55,7 @@ describe('ForgotPasswordScreen', () => {
   it('rendert E-Mail-Eingabe zum Zurücksetzen', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Passwort zurücksetzen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Passwort zurücksetzen' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Code anfordern' })).toBeTruthy();
   });
 
@@ -63,7 +63,7 @@ describe('ForgotPasswordScreen', () => {
     await i18n.changeLanguage('en');
     await renderScreen();
 
-    expect(screen.getByText('Reset password')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reset password' })).toBeTruthy();
     expect(screen.getByLabelText('Email')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Request code' })).toBeTruthy();
   });

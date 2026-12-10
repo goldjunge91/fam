@@ -187,7 +187,7 @@ describe('RecipePickerModal', () => {
       />,
     );
 
-    expect(screen.getByText('Choose a recipe')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Choose a recipe' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Add custom dish' })).toBeOnTheScreen();
     expect(screen.getByText('No recipes yet. Create a recipe first.')).toBeOnTheScreen();
   });

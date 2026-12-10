@@ -87,16 +87,17 @@ describe('StorageLocationsScreen', () => {
   it('rendert Titel und Formular', async () => {
     await renderScreen();
 
-    expect(screen.getByText('Lagerorte verwalten')).toBeTruthy();
-    expect(screen.getByText('Neuen Lagerort hinzufügen')).toBeTruthy();
+    expect(screen.getByRole('text', { name: 'Mein Haushalt' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Lagerorte verwalten' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Neuen Lagerort hinzufügen' })).toBeTruthy();
   });
 
   it('renders storage location copy in English', async () => {
     await i18n.changeLanguage('en');
     await renderScreen();
 
-    expect(screen.getByText('Manage storage locations')).toBeOnTheScreen();
-    expect(screen.getByText('Add a storage location')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Manage storage locations' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Add a storage location' })).toBeOnTheScreen();
     expect(screen.getByText('No storage locations yet.')).toBeOnTheScreen();
   });
 

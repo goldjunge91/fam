@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Modal, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, Txt } from '@/constants/ui';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 
@@ -23,7 +23,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   householdList: {
     gap: theme.space.xs,
@@ -85,9 +85,7 @@ export function HouseholdSwitcherModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Txt variant="title" weight="600">
-              {t('household.switcher.title')}
-            </Txt>
+            <AccessibleHeading label={t('household.switcher.title')} />
             <CloseButton
               onPress={onClose}
               hitSlop={10}

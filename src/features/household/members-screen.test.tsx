@@ -120,9 +120,11 @@ describe('MembersScreen', () => {
   });
 
   it('rendert Haushaltsnamen und Mitgliederliste', async () => {
+    mockHouseholds = [{ id: 'hh-1', name: 'Familie Schmidt' }];
     await renderScreen();
 
-    expect(screen.getByText('Mitglieder')).toBeTruthy();
+    expect(screen.getByRole('text', { name: 'Familie Schmidt' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mitglieder' })).toBeTruthy();
     expect(screen.getByText(/Max Admin/)).toBeTruthy();
     expect(screen.getByText(/Erika Mitglied/)).toBeTruthy();
   });
@@ -143,7 +145,7 @@ describe('MembersScreen', () => {
     const inviteBtn = screen.getByRole('button', { name: '+ Mitglied einladen' });
     await fireEvent.press(inviteBtn);
 
-    expect(await screen.findByText('Mitglied einladen')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Mitglied einladen' })).toBeTruthy();
   });
 
   it('ändert eine Mitgliedsrolle erst nach Bestätigung', async () => {

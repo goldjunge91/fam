@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Linking, Switch, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useMicrophonePermission } from '@/lib/platform/microphone-permissions';
 import {
@@ -189,9 +190,7 @@ export function PermissionsStepForm({ onNext, onSkip }: PermissionsStepFormProps
 
   return (
     <View style={styles.root}>
-      <Txt variant="subheading" weight="700">
-        {t('onboarding.permissions.heading')}
-      </Txt>
+      <AccessibleHeading label={t('onboarding.permissions.heading')} />
       <Txt variant="body" tone="secondary">
         {t('onboarding.permissions.description')}
       </Txt>

@@ -2,9 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { radius } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
-import { Button, Card, inputTextStyles, Row, Surface, TextField, Txt } from '@/constants/ui';
+import { Button, Card, inputTextStyles, Surface, TextField, Txt } from '@/constants/ui';
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification';
 
 interface EmailVerificationPanelProps {
@@ -40,16 +39,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: theme.radius.famLarge,
-  },
-  pendingTitle: {
-    // typography-role-exception: preserve the existing tall verification-title line box.
-    lineHeight: theme.font.lineHeights.title,
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.xs,
-    backgroundColor: theme.warning,
   },
   emailCapsule: {
     paddingHorizontal: theme.space.lg,
@@ -94,12 +83,9 @@ export function EmailVerificationPanel({
         </Card>
       </View>
 
-      <Row>
-        <View style={styles.liveDot} />
-        <Txt variant="heading" style={styles.pendingTitle}>
-          {t('auth.verification.pendingTitle')}
-        </Txt>
-      </Row>
+      <Txt variant="label" tone="secondary" weight="700">
+        {t('auth.verification.pendingTitle')}
+      </Txt>
 
       <Surface tone="soft" style={styles.emailCapsule}>
         <Txt variant="body" tone="primary" weight="700">

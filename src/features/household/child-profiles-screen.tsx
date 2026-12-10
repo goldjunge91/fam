@@ -184,8 +184,12 @@ export function ChildProfilesScreen() {
   return (
     <Screen
       title={t('household.children.title')}
-      subtitle={currentHousehold?.name}
       back={{ label: t('household.children.back'), href: '/household/members' }}>
+      {currentHousehold?.name ? (
+        <Txt variant="label" weight="700" accessibilityRole="text">
+          {currentHousehold.name}
+        </Txt>
+      ) : null}
       {/* Formular zum Anlegen eines neuen Kinder-Profils (ausklappbar) */}
       {showAddForm ? (
         <ContentCard title={t('household.children.addTitle')}>

@@ -72,7 +72,17 @@ export function withMetroLaunchUrl(config, metroPort) {
 }
 
 export default async function runAppleHarness(config, harnessConfig, init) {
-  await assertTargetBinding(config);
-  const appleRunner = await loadAppleRunner();
-  return appleRunner(withMetroLaunchUrl(config, harnessConfig.metroPort), harnessConfig, init);
+  try {
+    await assertTargetBinding(config);
+    const appleRunner = await loadAppleRunner();
+    return await appleRunner(
+      withMetroLaunchUrl(config, harnessConfig.metroPort),
+      harnessConfig,
+      init,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`iOS Harness runner initialization failed: ${message}`);
+    throw error;
+  }
 }

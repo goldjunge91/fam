@@ -6,6 +6,7 @@ import { Modal, ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { useDevSettingsStore } from '@/constants/dev-settings';
 import { Button, CloseButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -316,7 +317,7 @@ function TimePicker({
         <View style={styles.modalBackdrop}>
           <Surface tone="page" style={styles.modal}>
             <View style={styles.modalHeader}>
-              <Txt variant="title">{t('profile.tracking.dayStartTitle')}</Txt>
+              <AccessibleHeading label={t('profile.tracking.dayStartTitle')} />
               <CloseButton
                 onPress={() => setModalVisible(false)}
                 accessibilityLabel={t('profile.tracking.dayStartClose')}

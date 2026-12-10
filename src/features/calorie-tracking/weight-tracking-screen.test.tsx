@@ -76,8 +76,8 @@ describe('WeightTrackingScreen', () => {
     await renderScreen();
 
     expect(screen.getByRole('button', { name: 'Zurück zu Tagebuch' })).toBeOnTheScreen();
-    expect(screen.getByText('Verlauf')).toBeOnTheScreen();
-    expect(screen.getByText('Historie')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Verlauf' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Historie' })).toBeOnTheScreen();
     expect(screen.getAllByText('80,5 kg').length).toBeGreaterThan(0);
     expect(screen.getByText('Dienstag, 18. August 2026')).toBeOnTheScreen();
   });

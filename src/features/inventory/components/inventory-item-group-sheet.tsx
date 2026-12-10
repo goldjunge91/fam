@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, IconButton, MIN_TOUCH_SIZE, Press, Row, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
 import type { FridgeItemConflict } from '@/lib/db/outbox-conflicts';
@@ -209,7 +210,7 @@ function InventoryConflictPanel({
         />
         <View style={[androidStyles.sheet, sheetStyle]}>
           <View style={androidStyles.handle} />
-          <Txt variant="title">{itemName}</Txt>
+          <AccessibleHeading label={itemName} />
           <Txt variant="caption" tone="secondary">
             {t('inventory.group.conflictTitle')}
           </Txt>

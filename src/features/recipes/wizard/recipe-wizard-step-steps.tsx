@@ -11,6 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import { StyleSheet } from 'react-native-unistyles';
 import { font, rs, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import { StepMentionText } from '@/features/recipes/components/step-mention-text';
 import {
@@ -147,7 +148,7 @@ const styles = StyleSheet.create((theme) => ({
   timerInput: {
     width: rs(70),
     borderRadius: theme.radius.md,
-    paddingHorizontal: theme.space.xxl,
+    paddingHorizontal: theme.space.xl,
     paddingVertical: theme.space.sm,
   },
   screen: {
@@ -157,9 +158,6 @@ const styles = StyleSheet.create((theme) => ({
   screenEyebrow: {
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.md,
-  },
-  screenTitle: {
-    marginBottom: theme.space.xs,
   },
   screenHint: {
     marginBottom: theme.space.sm,
@@ -600,7 +598,7 @@ function StepTimerField({ minutes, onChange }: StepTimerFieldProps) {
   const timerMinutesLabel = t('recipes.wizard.timerMinutes');
   const timerInputWidth = Math.max(
     rs(70),
-    2 * space.xxl + timerMinutesLabel.length * font.sizes.md * 0.55 * fontScale,
+    space.xxxl + timerMinutesLabel.length * font.sizes.md * 0.55 * fontScale,
   );
 
   if (minutes !== null) {
@@ -736,9 +734,7 @@ export function RecipeWizardStepSteps({
       <Txt variant="label" tone="secondary" style={styles.screenEyebrow} weight="500">
         {t('recipes.wizard.stepOf', { current: 3 })}
       </Txt>
-      <Txt variant="heading" style={styles.screenTitle}>
-        {t('recipes.wizard.steps')}
-      </Txt>
+      <AccessibleHeading label={t('recipes.wizard.steps')} />
       <Txt variant="label" tone="secondary" style={styles.screenHint}>
         {t('recipes.wizard.stepHint')}
       </Txt>

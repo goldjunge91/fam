@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { useSnackbar } from '@/components/ui/snackbar';
 import { Button, Card as FoundationCard, Txt } from '@/constants/ui';
@@ -213,9 +214,7 @@ export function Glp1Card({
     <ContentCard style={styles.card}>
       <View style={styles.header}>
         <View style={styles.headerTitle}>
-          <Txt variant="body" weight="700">
-            {t('glp1.card.title')}
-          </Txt>
+          <AccessibleHeading label={t('glp1.card.title')} />
         </View>
         <Txt variant="caption" tone="secondary">
           {t('glp1.card.private')}

@@ -194,9 +194,9 @@ function readAiModelOverrideEnabled(): boolean {
 function readAiProvider(): AiProvider {
   try {
     const value = getDeviceStorage().getString(AI_PROVIDER_STORAGE_KEY);
-    return isAiProvider(value) ? value : 'openrouter';
+    return isAiProvider(value) ? value : 'groq';
   } catch {
-    return 'openrouter';
+    return 'groq';
   }
 }
 

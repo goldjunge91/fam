@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
 
 const SLIDES = [
@@ -88,9 +89,7 @@ export function WelcomeCarousel({ onStart }: WelcomeCarouselProps) {
         </Txt>
       </Surface>
 
-      <Txt variant="subheading" weight="700" center>
-        {t(current.titleKey)}
-      </Txt>
+      <AccessibleHeading label={t(current.titleKey)} />
 
       <Txt variant="body" tone="secondary" center style={styles.subtitle}>
         {t(current.descriptionKey)}

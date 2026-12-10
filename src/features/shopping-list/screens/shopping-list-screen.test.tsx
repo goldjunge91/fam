@@ -433,7 +433,7 @@ describe('ShoppingListScreen', () => {
 
     await fireEvent.press(addButton);
 
-    expect((await screen.findAllByText('Artikel hinzufügen')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('header', { name: 'Artikel hinzufügen' })).toBeOnTheScreen();
   });
 
   it('öffnet den Beleg-Screen über die Kassenbon-Aktion', async () => {
@@ -467,7 +467,7 @@ describe('ShoppingListScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Hafermilch auswählen' }));
 
     await user.press(screen.getByRole('button', { name: 'Verschieben' }));
-    expect(await screen.findByText('Artikel verschieben')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Artikel verschieben' })).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Auf Discounter verschieben' }));
 
@@ -476,7 +476,7 @@ describe('ShoppingListScreen', () => {
       item_ids: ['item-1', 'item-2'],
       store_id: 'store-2',
     });
-    expect(screen.queryByText('Artikel verschieben')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Artikel verschieben' })).not.toBeOnTheScreen();
   });
 
   it('hakt Artikel im Einkaufsmodus ab', async () => {
@@ -552,7 +552,7 @@ describe('ShoppingListScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Barcode scannen' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Testprodukt scannen' }));
 
-    expect((await screen.findAllByText('Artikel hinzufügen')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('header', { name: 'Artikel hinzufügen' })).toBeOnTheScreen();
     expect(screen.getByDisplayValue('Hafermilch')).toBeTruthy();
   });
 
@@ -560,6 +560,6 @@ describe('ShoppingListScreen', () => {
     mockParams = { action: 'add' };
     await renderScreen();
 
-    expect((await screen.findAllByText('Artikel hinzufügen')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('header', { name: 'Artikel hinzufügen' })).toBeOnTheScreen();
   });
 });

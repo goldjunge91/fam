@@ -22,7 +22,7 @@ describe('StreakDashboardCard', () => {
   it('zeigt die allgemeine Serie im kleinen Modus kompakt an', async () => {
     await render(<StreakDashboardCard size="small" />);
 
-    expect(screen.getByText('STREAK')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'STREAK' })).toBeOnTheScreen();
     expect(screen.getByText('3')).toBeOnTheScreen();
     expect(screen.getByText('Tage')).toBeOnTheScreen();
     expect(screen.queryByText('🔥')).toBeNull();

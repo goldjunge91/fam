@@ -62,7 +62,7 @@ export function FeedbackFormScreen() {
       <Screen title={t('feedback.form.title')} back={{ label: t('feedback.detail.back') }}>
         <ContentCard>
           <View style={styles.form}>
-            <Txt variant="body" weight="700">
+            <Txt variant="body" weight="700" accessibilityRole="alert">
               {t('feedback.form.thanks')}
             </Txt>
             <Txt variant="body">{t('feedback.form.received', { number: createdTicketNumber })}</Txt>

@@ -8,6 +8,7 @@ import { DateWheelField } from '@/components/forms/date-wheel-field';
 import { BackButton } from '@/components/layout/back-button';
 import { BUTTON_DEPTH, radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Card, IconButton, Press, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
@@ -216,7 +217,9 @@ export function InventoryItemActionsSheet({
               ]}
             />
             <View style={androidStyles.itemCopy}>
-              <Txt variant="title">{displayItem.name}</Txt>
+              <Txt variant="body" weight="700">
+                {displayItem.name}
+              </Txt>
               <Txt variant="body" color={expiryPair.text}>
                 {expiry.label}
               </Txt>
@@ -314,9 +317,7 @@ function IosInventoryItemActionsView({
             <View style={styles.headerSide}>
               <BackButton label={item.name} variant="header" onPress={onClose} />
             </View>
-            <Txt variant="heading" center>
-              {t('inventory.actions.lotActions')}
-            </Txt>
+            <AccessibleHeading label={t('inventory.actions.lotActions')} />
             <View style={[styles.headerSide, styles.headerRight]}>
               <IconButton
                 icon="x"
@@ -337,7 +338,9 @@ function IosInventoryItemActionsView({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled">
             <View style={styles.detailLead}>
-              <Txt variant="title">{item.name}</Txt>
+              <Txt variant="label" weight="700">
+                {item.name}
+              </Txt>
               <Txt variant="label" tone="secondary" style={styles.detailSubtitle}>
                 {amount} ·{' '}
                 {item.opened_at ? t('inventory.actions.opened') : t('inventory.actions.sealed')} ·{' '}

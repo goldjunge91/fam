@@ -62,7 +62,9 @@ describe('NaturalLanguageAdditionSwiftUIPreviewContent', () => {
     );
 
     expect(screen.getByText('New items')).toBeOnTheScreen();
-    expect(screen.getByText('Does this look right?')).toBeOnTheScreen();
+    expect(screen.queryByText('Does this look right?')).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Does this look right?' })).toBeOnTheScreen();
+    expect(screen.getByTestId('Passt-das-so')).toBeOnTheScreen();
     expect(screen.getByLabelText('Recognized text')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Assign later' })).toBeOnTheScreen();
   });
@@ -185,10 +187,10 @@ describe('NaturalLanguageAdditionSwiftUIPreviewContent', () => {
     );
 
     const scroll = screen.getByTestId('natural-language-addition-preview-scroll');
-    const title = screen.getByText('Passt das so?');
+    const title = screen.getByRole('header', { name: 'Passt das so?' });
 
     expect(title).toBeOnTheScreen();
-    expect(within(scroll).queryByText('Passt das so?')).not.toBeOnTheScreen();
+    expect(within(scroll).queryByRole('header', { name: 'Passt das so?' })).not.toBeOnTheScreen();
   });
 
   it('forwards the selected real shopping list when confirming an unclear item', async () => {

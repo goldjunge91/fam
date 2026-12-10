@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import type { RecipeDetail } from '../../hooks/use-recipes';
 
@@ -16,9 +17,6 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 1,
     paddingHorizontal: theme.space.xxl,
     paddingBottom: theme.space.xxl,
-  },
-  title: {
-    paddingTop: theme.space.md,
   },
   instructions: {
     paddingTop: theme.space.lg,
@@ -39,9 +37,7 @@ export function CookingModeNoSteps({ recipe, onFinish }: CookingModeNoStepsProps
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Txt variant="heading" style={styles.title}>
-        {recipe.title}
-      </Txt>
+      <AccessibleHeading label={recipe.title} />
       <Txt variant="caption" tone="secondary" style={styles.instructions}>
         {recipe.instructions ?? t('recipes.cooking.noSteps')}
       </Txt>

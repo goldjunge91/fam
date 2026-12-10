@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { debugLogEvent } from '@/lib/observability/debug-log';
 import type { ReceiptDraft } from '../domain/types';
@@ -42,7 +43,7 @@ const styles = StyleSheet.create((theme) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingVertical: theme.space.md,
   },
   content: {
@@ -182,9 +183,7 @@ export function ReceiptReviewModal({
     <Surface style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
-          <Txt variant="heading" weight="700">
-            {t('ocr.review.title')}
-          </Txt>
+          <AccessibleHeading label={t('ocr.review.title')} />
           <CloseButton
             accessibilityLabel={t('ocr.review.cancel')}
             onPress={() => {

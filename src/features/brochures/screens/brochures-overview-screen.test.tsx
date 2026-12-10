@@ -281,7 +281,7 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
       isLoading: false,
     };
     const wrongPostalCode = await render(<ScreenComponent />);
-    expect(screen.getByText('Noch keine Prospekte')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Noch keine Prospekte' })).toBeOnTheScreen();
     await wrongPostalCode.unmount();
 
     mockSync = {
@@ -291,7 +291,9 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
       hasScanError: true,
     };
     const failedScan = await render(<ScreenComponent />);
-    expect(screen.getByText('Prospekte konnten nicht geladen werden')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('header', { name: 'Prospekte konnten nicht geladen werden' }),
+    ).toBeOnTheScreen();
     await failedScan.unmount();
 
     mockSync = {

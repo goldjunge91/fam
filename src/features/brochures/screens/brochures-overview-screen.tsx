@@ -8,6 +8,7 @@ import { FavoriteHeartIcon, FilterIcon, SearchIcon } from '@/components/icons/fa
 import { Screen } from '@/components/layout/screen';
 import { borderWidth, radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, SegmentedControl, Txt } from '@/constants/ui';
 import { useNavigationChrome } from '@/features/navigation/navigation-chrome-provider';
 import { useProfileAvatar } from '@/features/navigation/use-profile-initials';
@@ -123,9 +124,7 @@ export default function BrochuresOverviewScreen() {
     return (
       <Screen title={t('brochures.overview.title')} chrome={chrome}>
         <View style={[styles.locationState, { backgroundColor: colors.background }]}>
-          <Txt variant="heading" style={styles.locationTitle}>
-            {t('brochures.overview.locationRequired')}
-          </Txt>
+          <AccessibleHeading label={t('brochures.overview.locationRequired')} />
           <Txt variant="body" tone="secondary" style={styles.locationCopy}>
             {t(
               permanentlyDenied
@@ -181,9 +180,7 @@ export default function BrochuresOverviewScreen() {
     return (
       <Screen title={t('brochures.overview.title')} chrome={chrome}>
         <View style={[styles.locationState, { backgroundColor: colors.background }]}>
-          <Txt variant="heading" style={styles.locationTitle}>
-            {t('brochures.overview.loadErrorTitle')}
-          </Txt>
+          <AccessibleHeading label={t('brochures.overview.loadErrorTitle')} />
           <Txt variant="body" tone="secondary" style={styles.locationCopy}>
             {t('brochures.overview.loadError', { postalCode })}
           </Txt>
@@ -196,9 +193,7 @@ export default function BrochuresOverviewScreen() {
     return (
       <Screen title={t('brochures.overview.title')} chrome={chrome}>
         <View style={[styles.locationState, { backgroundColor: colors.background }]}>
-          <Txt variant="heading" style={styles.locationTitle}>
-            {t('brochures.overview.emptyCatalogTitle')}
-          </Txt>
+          <AccessibleHeading label={t('brochures.overview.emptyCatalogTitle')} />
           <Txt variant="body" tone="secondary" style={styles.locationCopy}>
             {t('brochures.overview.emptyCatalog', { postalCode })}
           </Txt>
@@ -335,9 +330,7 @@ export default function BrochuresOverviewScreen() {
         </View>
 
         <View style={styles.sectionHeading}>
-          <Txt variant="body" weight="600">
-            {t('brochures.overview.current')}
-          </Txt>
+          <AccessibleHeading label={t('brochures.overview.current')} />
           <Txt variant="caption" tone="secondary">
             {visibleBrochureCount}
           </Txt>
@@ -345,9 +338,7 @@ export default function BrochuresOverviewScreen() {
 
         {visibleMarketGroups.map((group) => (
           <View key={group.id} style={styles.groupSection}>
-            <Txt variant="subheading" style={styles.groupTitle}>
-              {getBrochureMarketGroupLabel(t, group.id)}
-            </Txt>
+            <AccessibleHeading label={getBrochureMarketGroupLabel(t, group.id)} />
             {group.stores.map(({ store, brochures: storeBrochures }) => (
               <View key={store.id} style={styles.marketSection}>
                 <View style={styles.marketHeaderRow}>
@@ -363,7 +354,7 @@ export default function BrochuresOverviewScreen() {
                     }}
                     containerStyle={styles.marketHeadingContainer}
                     style={styles.marketHeading}>
-                    <Txt variant="body" weight="600" style={styles.marketName} numberOfLines={1}>
+                    <Txt variant="body" weight="600" style={styles.marketName}>
                       {store.name}
                     </Txt>
                     <Txt variant="caption" tone="secondary">
@@ -410,11 +401,7 @@ export default function BrochuresOverviewScreen() {
                         contentFit="cover"
                       />
                       <View style={styles.brochureInfo}>
-                        <Txt
-                          variant="body"
-                          weight="600"
-                          style={styles.brochureTitle}
-                          numberOfLines={2}>
+                        <Txt variant="body" weight="600" style={styles.brochureTitle}>
                           {brochure.title}
                         </Txt>
                         <Txt variant="caption" tone="secondary" style={styles.brochureDate}>
@@ -502,9 +489,6 @@ const styles = StyleSheet.create({
     padding: space.xxl,
     gap: space.md,
   },
-  locationTitle: {
-    marginBottom: 0,
-  },
   locationCopy: {
     maxWidth: 360,
     textAlign: 'center',
@@ -517,6 +501,7 @@ const styles = StyleSheet.create({
   },
   postalCodeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: space.md,
     marginBottom: space.lg,
@@ -570,9 +555,6 @@ const styles = StyleSheet.create({
   groupSection: {
     marginBottom: space.lg,
   },
-  groupTitle: {
-    marginBottom: space.sm,
-  },
   marketSection: {
     marginBottom: space.md,
   },
@@ -588,6 +570,7 @@ const styles = StyleSheet.create({
   marketHeading: {
     minHeight: MIN_TOUCH_SIZE,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
@@ -599,7 +582,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   marketName: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   brochureRow: {
     gap: space.md,

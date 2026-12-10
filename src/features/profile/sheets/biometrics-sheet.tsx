@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, View } from 'react-native';
-
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import {
   ACTIVITY_OPTIONS,
@@ -95,7 +95,7 @@ export function BiometricsSheet({
           <View style={biometricsSheetStyles.handle} />
           <View style={biometricsSheetStyles.header}>
             <View style={biometricsSheetStyles.headerCopy}>
-              <Txt variant="heading">{t('profile.biometrics.title')}</Txt>
+              <AccessibleHeading label={t('profile.biometrics.title')} />
               <Txt variant="caption" tone="secondary">
                 {t('profile.biometrics.hint')}
               </Txt>

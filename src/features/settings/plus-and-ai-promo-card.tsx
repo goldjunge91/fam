@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { radius, space, withAlpha } from '@/components/theme/index';
+import { radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
-import { Card, Press, Row, Txt } from '@/constants/ui';
+import { Card, Press, Txt } from '@/constants/ui';
 import { usePremium } from '@/features/premium/premium-provider';
 
 export function PlusAndAiPromoCard() {
@@ -34,23 +34,29 @@ export function PlusAndAiPromoCard() {
         ? 'Abo verwalten (erzwungen)'
         : 'Abo verwalten'
       : 'Plus & KI ansehen';
+  const accessibilityLabel =
+    hasPlus || hasAI ? `${title}. ${actionLabel}` : `${title}. ${subtitle} ${actionLabel}`;
 
   return (
-    <Press onPress={() => router.push('/settings/plus-and-ai')} accessibilityRole="button">
+    <Press
+      onPress={() => router.push('/settings/plus-and-ai')}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}>
       <Card padded={false} style={styles.card}>
         <View
           testID="plus-and-ai-promo-surface"
           style={[styles.cardSurface, { backgroundColor: colors.premiumGradientMid }]}>
           <View style={styles.content}>
-            <Row align="flex-start" gap={space.sm}>
-              <Txt variant="title" color={colors.premiumOnSurface} style={styles.title}>
+            {hasPlus || hasAI ? (
+              <Txt
+                variant="body"
+                weight="700"
+                color={colors.premiumOnSurface}
+                accessibilityRole="text">
                 {title}
               </Txt>
-              <Txt variant="display" color={withAlpha(colors.premiumOnSurface, 0.24)}>
-                ✦
-              </Txt>
-            </Row>
-            <Txt variant="body" color={withAlpha(colors.premiumOnSurface, 0.82)}>
+            ) : null}
+            <Txt variant="body" color={colors.premiumOnSurface}>
               {subtitle}
             </Txt>
             <View style={[styles.action, { backgroundColor: colors.premiumActionBackground }]}>
@@ -82,9 +88,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
     padding: space.xl,
     gap: space.xs,
-  },
-  title: {
-    flex: 1,
   },
   action: {
     alignSelf: 'flex-start',

@@ -13,6 +13,7 @@ import { WheelPickerField } from '@/components/forms/wheel-picker-field';
 import { FamIcon } from '@/components/icons/fam-icon';
 import { radius, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { FilterChipBar } from '@/components/ui/filter-chip-bar';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { type ItemSource, ItemSourceFilterRow } from '@/components/ui/item-source-filter';
@@ -102,7 +103,7 @@ const styles = StyleSheet.create((theme, rt) => ({
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingTop: theme.space.sm,
     paddingBottom: theme.space.lg,
   },
@@ -341,7 +342,7 @@ export function AddItemScreen() {
           accessible={false}>
           <View style={styles.modalHandle} />
           <View style={styles.modalHeader}>
-            <Txt variant="heading">{t('inventory.add.title')}</Txt>
+            <AccessibleHeading label={t('inventory.add.title')} />
             <HeaderIconButton
               label={t('inventory.add.close')}
               onPress={() => router.back()}

@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import type { RecipeDetail } from '../../hooks/use-recipes';
 import { RecipeRatingSheet } from '../recipe-rating-sheet';
@@ -29,9 +30,6 @@ const styles = StyleSheet.create((theme) => ({
     width: 82,
     height: 82,
     borderRadius: theme.radius.famLarge,
-  },
-  title: {
-    paddingTop: theme.space.xl,
   },
   hint: {
     paddingTop: theme.space.md,
@@ -64,9 +62,7 @@ export function CookingModeFinished({
       onBack={onBack}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.artwork, { backgroundColor: colors.backgroundSoft }]} />
-        <Txt variant="heading" style={styles.title}>
-          {t('recipes.cooking.appetite')}
-        </Txt>
+        <AccessibleHeading label={t('recipes.cooking.appetite')} />
         <Txt variant="caption" tone="secondary" center style={styles.hint}>
           {t('recipes.cooking.optional')}
         </Txt>

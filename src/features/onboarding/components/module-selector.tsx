@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Switch, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { ModuleLockedOverlay } from '@/components/module-locked-overlay';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { getSettingsModules } from '@/constants/feature-registry';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useFeatureAccess } from '@/features/settings/use-feature-access';
@@ -63,9 +64,7 @@ export function ModuleSelectorForm({ onNext, onSkip }: ModuleSelectorFormProps) 
 
   return (
     <View style={styles.root}>
-      <Txt variant="subheading" weight="700">
-        {t('onboarding.modules.heading')}
-      </Txt>
+      <AccessibleHeading label={t('onboarding.modules.heading')} />
       <Txt variant="body" tone="secondary">
         {t('onboarding.modules.description')}
       </Txt>

@@ -81,6 +81,44 @@ describe('InventoryItemRow', () => {
     expect(screen.getByText('1 L')).toBeTruthy();
   });
 
+  it('does not cap long item names to one line', async () => {
+    const expiredItem: LocalInventoryItem = {
+      ...dummyItem,
+      name: 'Hackfleisch gemischt',
+      expiry_date: '2026-01-01',
+    };
+
+    await render(
+      <InventoryItemRow
+        item={expiredItem}
+        onPress={jest.fn()}
+        onLongPress={jest.fn()}
+        onRemove={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Hackfleisch gemischt').props.numberOfLines).not.toBe(1);
+  });
+
+  it('does not cap expiry status to one line', async () => {
+    const expiredItem: LocalInventoryItem = {
+      ...dummyItem,
+      name: 'Hackfleisch gemischt',
+      expiry_date: '2026-01-01',
+    };
+
+    await render(
+      <InventoryItemRow
+        item={expiredItem}
+        onPress={jest.fn()}
+        onLongPress={jest.fn()}
+        onRemove={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/abgelaufen/).props.numberOfLines).not.toBe(1);
+  });
+
   it('renders row labels in English', async () => {
     await i18n.changeLanguage('en');
     await render(

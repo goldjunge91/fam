@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-
-import { Card as FoundationCard, Txt } from '@/constants/ui';
+import { AccessibleHeading } from '@/components/ui/accessible-heading';
+import { Card as FoundationCard } from '@/constants/ui';
 
 type ContentCardProps = {
   children: ReactNode;
@@ -15,11 +15,7 @@ type ContentCardProps = {
 export function ContentCard({ children, title, footer, style }: ContentCardProps) {
   return (
     <FoundationCard style={[styles.content, style]}>
-      {title ? (
-        <Txt variant="body" weight="700">
-          {title}
-        </Txt>
-      ) : null}
+      {title ? <AccessibleHeading label={title} /> : null}
       {children}
       {footer}
     </FoundationCard>

@@ -95,6 +95,9 @@ function OnboardingContent() {
             <BackButton label={t('common.actions.back')} onPress={prevStep} />
             {/* ProgressBar erwartet einen echten Farbwert aus dem aktiven Theme. */}
             <ProgressBar value={currentStep / TOTAL_STEPS} color={colors.accent} />
+            <Txt variant="caption" tone="secondary">
+              {t('onboarding.header.step', { current: currentStep, total: TOTAL_STEPS })}
+            </Txt>
             {session && (
               <Press
                 onPress={() => void handleEmergencySignOut()}

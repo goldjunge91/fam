@@ -152,7 +152,6 @@ export function SettingsScreen() {
     <HubScreen
       header={{
         title: t('settings.title'),
-        align: 'center',
         leading: <MenuButton onPress={openDrawer} />,
       }}>
       <ScrollView
