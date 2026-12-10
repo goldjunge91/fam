@@ -2,7 +2,6 @@ web_search = "live"
 model_reasoning_summary = "detailed"
 model_verbosity = "medium"
 
-
 [sandbox_workspace_write]
 network_access = true
 exclude_tmpdir_env_var = false
@@ -23,3 +22,20 @@ enable_request_compression = true
 skill_mcp_dependency_install = false
 prevent_idle_sleep = true
 plugin_sharing = true
+
+[mcp_servers.Sentry]
+url = "https://mcp.sentry.dev/mcp/tozzi/mobil-app"
+
+[mcp_servers.agent-device]
+command = "npx"
+args = [
+    "-y",
+    "agent-device@0.20.10",
+    "mcp",
+]
+
+[mcp_servers.expo]
+url = "https://mcp.expo.dev/mcp"
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp?project_ref=ivvebtqasotqpikuydov&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching"
