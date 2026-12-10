@@ -1,0 +1,43 @@
+name: Generate declarative migration artifact
+
+on:
+  push:
+    branches: ["feat/i18n-migration"]
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.119.0
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - uses: ./.github/actions/setup-bun-env
+        with:
+          skip-executorch-download: true
+
+      - name: Generate migration from declarative schemas
+        run: bun run db:diff
+
+      - name: Package generated migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p agent-output/generated-db-diff
+          git ls-files --others --exclude-standard supabase/migrations > agent-output/generated-db-diff/files.txt
+          test -s agent-output/generated-db-diff/files.txt
+          tar -cf agent-output/generated-db-diff/migrations.tar -T agent-output/generated-db-diff/files.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-supabase-migration
+          path: agent-output/generated-db-diff/migrations.tar
+          if-no-files-found: error

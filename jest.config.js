@@ -57,6 +57,8 @@ module.exports = {
     "\\.css$": "<rootDir>/test/css-module.js",
     "^@/assets/(.*)$": "<rootDir>/assets/$1",
     "^@/(.*)$": "<rootDir>/src/$1",
+    // Use Expo Localization's official Jest mock instead of requiring its native module.
+    "^expo-localization$": "<rootDir>/node_modules/expo-localization/mocks/ExpoLocalization.ts",
     // Offizielles Jest-Mock des Pakets — ohne das schlaegt jeder Test fehl,
     // der (auch nur transitiv) react-native-keyboard-controller importiert,
     // mit "doesn't seem to be linked" (das native Modul existiert unter Jest

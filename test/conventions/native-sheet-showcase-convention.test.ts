@@ -11,7 +11,9 @@ describe('native sheet showcase convention', () => {
     const source = fs.readFileSync(showcasePath, 'utf8');
 
     expect(source).toContain('@expo/ui/swift-ui');
-    expect(source).toMatch(/<Subsection title="Modal und Sheets"\s*>/u);
+    expect(source).toContain(
+      "<Subsection title={t('settings.developer.designSystem.components.controls.modalAndSheets')}>",
+    );
     expect(source).toContain('<ClassicModalDemo />');
     expect(source).toContain('<ClassicBottomSheetDemo />');
     expect(source).toContain('<NativeBottomSheetExample />');

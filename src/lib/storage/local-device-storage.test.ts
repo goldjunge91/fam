@@ -9,6 +9,7 @@ describe('device storage', () => {
   it('verwendet eine eigene unverschlüsselte Instanz nur für Geräte-UI', () => {
     const storage = { id: 'fam-device-v1' };
     jest.mocked(createMMKV).mockReturnValue(storage as never);
+    jest.mocked(createMMKV).mockClear();
 
     expect(getDeviceStorage()).toBe(storage);
     expect(getDeviceStorage()).toBe(storage);

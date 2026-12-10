@@ -42,7 +42,7 @@ describe('modal comparison showcase', () => {
     expect(source).toContain('<Modal');
     expect(source).toContain('<ModalComparisonHostedContent');
     expect(source).toContain('<ModalComparisonScrollContent');
-    expect(source).toContain('title="Voice"');
+    expect(source).toContain("t('settings.developer.designSystem.modalComparison.openVoiceFlow')");
     expect(source).toContain("setMode('input')");
     expect(source).toContain("setMode('preview')");
     expect(source).toContain('containerColor={colors.backgroundElement}');
