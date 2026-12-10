@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+<!-- bd-doctor-divergence: ok -->
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Erklärungs- & Schreibstil (80 % ASD-STE100 Issue 9)

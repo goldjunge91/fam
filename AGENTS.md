@@ -283,6 +283,12 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 <!-- END BEADS INTEGRATION -->
 
+## Repo-spezifische PR-Prüfungen
+
+Dieses Expo-Projekt enthält kein Go-Modul. `bd preflight --check` prüft Beads-Go-Quellen und passt hier nicht.
+Nutze für App-Änderungen `bun run check`, `bun run typecheck` und gezielte Tests.
+Nutze `bd doctor --check=conventions` für Beads-Konventionen.
+
 ## Beads-Namensregel (verbindlich, keine Ausnahme)
 
 Jeder Bead, den ein Agent anlegt oder bearbeitet, muss immer den Namen
