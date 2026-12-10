@@ -121,8 +121,8 @@ _Of note: Most developer contributions are often controlled remotely. This means
 - **Niemals Migrationen von Hand schreiben oder editieren:** Ändere stets `supabase/schemas/*.sql`, erzeuge die Migration mit `bun run db:diff` und wende sie mit `bun run db:reset` an.
 - **Lokale Supabase ist wegwerfbar:** Die mit `supabase start` laufende lokale Instanz dient ausschließlich Entwicklung, App-/Integrationstests, pgTAP/RLS-Prüfungen sowie Schema- und Seed-Abnahmen. Ihre lokalen Daten sind weder dauerhaft noch schützenswert. `bun run db:reset` darf jederzeit und ohne gesonderte Rückfrage eine reproduzierbare Ausgangslage herstellen; kein Guard soll diesen Reset verhindern. Prüfe Supabase-Verhalten gegen die reale lokale Instanz und lege dafür keine Fake-Docker- oder Fake-Supabase-Programme im Repository an. Diese Freigabe gilt niemals für `--linked`, gehostete oder fremde Instanzen.
 - **Niemals `bun test` ausführen:** Führe immer `bun run test` aus. `bun test` nutzt die native Bun-Engine, ignoriert `jest.config.js` und schlägt fehl.
-- **Niemals vollständige bun run Testsuite ausführen:** Führe nur die Tests aus, die du gerade ändern willst und das Abhänigkeiten zu dein änderung hat. `bun run test` ist teuer und dauert lange. Nutze `bun run test <file>` oder `bun run test:db <file>` für gezielte Tests.
-- **Kein `apply_migration` oder Einweg-SQL:** Nutze für Tests die pgTAP-Suite in `supabase/tests/` via `bun run test:db`.
+- **Niemals die vollständige App-Testsuite lokal ausführen:** Führe nur gezielte Prüfungen aus, die deine Änderung betreffen. Wähle den Befehl nach dem betroffenen Bereich, siehe Feature-Arbeit.
+- **Kein `apply_migration` oder Einweg-SQL:** Nutze pgTAP-Dateien in `supabase/tests/` über `bun run test:db <file>`.
 - **Keine stillen Native-Module-Installationen:** Das Hinzufügen nativer Abhängigkeiten erfordert einen Rebuild des Dev-Clients. Weise den Nutzer immer darauf hin.
 
 ---
@@ -133,6 +133,19 @@ _Of note: Most developer contributions are often controlled remotely. This means
 - **Reverse States Rule:** Zu jeder UI-Aktion (z. B. `check_item`, `add_favorite`, `archive_recipe`) muss das logische Gegenstück (`uncheck_item`, `remove_favorite`, `unarchive_recipe`) implementiert werden.
 - **Typ-Synchronisation:** `src/lib/database.types.ts` ist ein automatisch erzeugtes Artefakt. Die Datei wird ausschließlich mit `bun run db:types` aus dem lokalen Supabase-Schema erstellt und niemals von Hand editiert. Nach jeder Datenbankänderung muss dieser Generator ausgeführt werden; ist die lokale Datenbank nicht verfügbar, bleibt die Änderung bis zur erfolgreichen Generierung offen.
 - **Offline- & Outbox-Parität:** Schema-Erweiterungen an synchronisierten Entitäten müssen sowohl im lokalen SQLite-Schema als auch im Sync-Handler berücksichtigt werden.
+
+## Feature-Arbeit: Verhalten, Tests und Coverage
+
+- **Verhalten:** Ergänze Tests im selben PR, die neues oder geändertes Verhalten prüfen. Decke relevante Erfolgs-, Fehler- und Grenzfälle ab.
+- **Testdaten:** Aktualisiere Fixtures, Factory-Daten und Mocks bei Änderungen an Pflichtfeldern, Typen oder Schemas. Typisiere Fixtures mit dem zuständigen Typ oder nutze `satisfies`, damit TypeScript fehlende Felder meldet.
+- **Coverage:** Ergänze gezielte Tests für neue oder geänderte Produktivlogik. Die CI prüft die gesamte Coverage unter `src/`. Vergleiche Meldungen mit dem Basisbranch oder dessen CI-Lauf, bevor du eine Lücke als Bestand einordnest. Änderungen an Tests oder Mocks können auch Dateien ohne Quellcodeänderung beeinflussen. Behebe Coverage-Verluste aus deiner Änderung. Ohne Vergleich bleibt die Ursache ungeklärt.
+- **Prüfung:** Wähle die Prüfung nach dem betroffenen Bereich:
+  - App-Code: `bun run typecheck` und `bun run test <file>`.
+  - Edge Functions: `bun run check:functions` und `bun run test:functions <file>`.
+  - pgTAP: `bun run test:db <file>`.
+  - Integrationstests: `bun run test:integration <file>`.
+  - RNTL-Tests folgen `.agents/rules/react-native-testing-library.md`.
+- **Abschluss:** Führe lokal nur betroffene Tests aus. Die betroffenen Tests und der Typecheck müssen bestehen. Der PR gilt erst als fertig, wenn die CI-Prüfung `Unit-Coverage` besteht.
 
 ---
 
@@ -227,15 +240,15 @@ This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full 
 ```bash
 bd ready              # Find available work
 bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
+bd update <id> --claim --actor <agent-name>  # Claim work
+bd close <id> --actor <agent-name>           # Complete work
 ```
 
 ### Rules
 
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
 - Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
+- Use `bd remember "<insight>" --actor <agent-name>` for persistent knowledge. Do NOT use MEMORY.md files.
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See <https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md> for details and anti-patterns.
 
@@ -262,7 +275,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
    # Team-maintainer opt-in only, unless current instructions forbid it:
    git pull --rebase
-   bd dolt push
+   bd dolt push --actor <agent-name>
    git push
    git status
    ```
@@ -276,8 +289,8 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - If a required sync or push is blocked, stop and report the exact command and error.
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or
   markdown TODO lists.
-- Keep persistent project memory in Beads via `bd remember` — do NOT create
-  MEMORY.md files.
+- Keep persistent project memory in Beads via `bd remember "<insight>" --actor <agent-name>`.
+  Do NOT create MEMORY.md files.
 - Codex 0.129.0+ can load Beads context automatically via native hooks; use
   `/hooks` to inspect/toggle. Otherwise run `bd prime` manually.
 
