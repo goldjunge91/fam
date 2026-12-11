@@ -33,18 +33,17 @@ Der produktive Kernpfad verläuft über diese Owner:
    Tombstones und RLS-Policies für `shopping_list_items`. Die lokale
    Spiegeldefinition liegt in `src/lib/db/schemas/shopping.ts`.
 
-Der Abschluss eines Einkaufs ist ein eigener Grenzfall:
-`hooks/use-complete-shopping-run.ts` orchestriert drei getrennte lokale
-Schreibpfade: pro Transfer `fridge_items` plus `transactions` über
-`enqueueMutations`, pro geprüftem Artikel ein direktes `shopping_history`-Insert
-und pro geprüftem Artikel ein separates `shopping_list_items`-Soft-Delete über
-`enqueueMutation`. Die Transfer-Bündel und Soft-Deletes werden jeweils separat
-geschrieben; eine gemeinsame Transaktion für den gesamten Abschluss ist nicht
-belegt. Die Atomaritätskorrektur ist als `fam-ie54` erfasst. Ein
-SQLite-Lesefehler wird im
-Hauptscreen derzeit noch nicht von einem leeren Zustand unterschieden
-(`fam-gng6`). Die serverseitige `shopping_history`-Policy ist trotz des
-Append-only-Vertrags noch `FOR ALL`; ihre RLS-Korrektur ist `fam-jlkw`.
+Der Abschluss eines Einkaufs nutzt heute eine exklusive lokale SQLite-Transaktion.
+`hooks/use-complete-shopping-run.ts` prüft zuerst die Zuordnung der Artikel und Transfers.
+Danach schreibt ein gemeinsamer Pfad Vorrat, Ledger, Verlauf, Tombstones und Outbox.
+`use-complete-shopping-run.sqlite.test.ts` belegt den Commit und Rollback bei Schreibfehlern.
+Dieser lokale Commit belegt keine gemeinsame Transaktion mit dem Server.
+
+Der Screen unterscheidet heute fehlende Query-Daten von einem geladenen Leerzustand.
+Bei Lesefehlern zeigt er Retry und erhält vorhandene Daten sowie offene Formulare.
+`fam-nt1f` dokumentiert diese Screen-Korrektur getrennt vom historischen Abschluss `fam-gng6`.
+Die Supabase-History-Policy erlaubt heute SELECT und INSERT für Haushaltsmitglieder.
+`fam-0i2m` dokumentiert diese RLS-Korrektur getrennt vom historischen Abschluss `fam-jlkw`.
 
 ## Stage-3-Befunde: Owner, Vertrag und Testbeleg
 
@@ -54,6 +53,9 @@ aus `CONTEXT.md`; Produktionscode und fokussierte Tests belegen das aktuelle
 Verhalten.
 
 ### Vertikaler Kernpfad
+
+Dieser Abschnitt hält den dokumentierten Stand vom 2026-09-23 fest.
+Die gezielte Nachprüfung vom 2026-12-10 folgt nach den historischen Befunden.
 
 | Grenze               | Aktueller Owner und Beleg                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -123,6 +125,56 @@ Run-Invarianten) und `fam-ymz7.11` (SectionList-Prüfung gegen den
 FlashList-Vertrag) behandeln diese Befunde separat; diese Datei nimmt ihre
 Umsetzung nicht vorweg.
 
+## Gezielte Nachprüfung am 2026-12-10
+
+Diese Nachprüfung ergänzt den historischen Stand vom 2026-09-23.
+Sie beschreibt den heutigen Code und die gezielten Nachweise.
+
+### Historische Bead-Abschlüsse
+
+- `fam-ie54` wurde auf ausdrücklichen Wunsch am 2026-09-23 verworfen.
+  Der damalige Abschluss belegte keine technische Behebung.
+- `fam-gng6` wurde am 2026-09-23 verworfen, weil damals keine Screen-Änderung gewünscht war.
+  Der damalige Abschluss belegte keine technische Behebung.
+- `fam-jlkw` wurde am 2026-09-23 verworfen, weil damals keine History-RLS-Änderung gewünscht war.
+  Der damalige Abschluss belegte keine technische Behebung.
+- Die jetzigen Änderungen laufen getrennt unter `fam-nt1f` und `fam-0i2m`.
+  Sie ändern nicht den historischen Grund der früheren Abschlüsse.
+
+### Einkaufsabschluss und Transfer-Prüfung
+
+`use-complete-shopping-run.ts:122-176` validiert die Eingaben vor dem ersten Write.
+Die Prüfung verlangt genau einen Transfer pro abgehaktem Artikel.
+Sie prüft Haushalt, Eindeutigkeit, Inhalt, Menge, Packungsdaten, Datum und Lagerort.
+`use-complete-shopping-run.test.tsx:354-417` belegt Fehler vor dem ersten Bestandszugang.
+
+`outbox.ts:267-300` führt den Builder in einer exklusiven SQLite-Transaktion aus.
+Der Hook schreibt dort Inventory, Ledger, Run-Evidence, Verlauf und Quell-Tombstones.
+Die Outbox-Einträge entstehen im gleichen Transaktions-Handle.
+Die lokale `shopping_history` bleibt ohne Push-, Pull- oder Realtime-Pfad.
+
+`use-complete-shopping-run.sqlite.test.ts:225-352` nutzt echtes SQLite.
+Die Fehlerfälle rollen Inventory, Ledger, History, Run-Evidence, Tombstones und Outbox zurück.
+Der Erfolgsfall prüft alle Schreibgruppen und ihre Transfer-Zuordnung.
+Der Hook-Test belegt zusätzlich Wiederholungen und geänderte oder fehlende Quellen.
+
+### Einkaufslisten-Lesefehler
+
+`shopping-list-screen.tsx` unterscheidet `undefined` von einem geladenen leeren Array.
+Ein initialer Fehler zeigt eine Meldung und Retry im Listeninhalt.
+Ein Fehler bei vorhandenen Daten lässt Artikel oder Leerzustand sichtbar.
+Modal, Formular und Sprachcontroller bleiben im Screen-Baum montiert.
+`shopping-list-screen.test.tsx` prüft Retry, beide Cache-Zustände und den Formularübergang.
+Der neue Screen-Bead `fam-nt1f` trägt den aktuellen Änderungsnachweis.
+
+### Einkaufshistorie und RLS
+
+`08_inventory.sql:1830-1846` definiert separate SELECT- und INSERT-Policies.
+Für `shopping_history` gibt es keine UPDATE- oder DELETE-Policy.
+`07_inventory.test.sql:166-272` prüft Zugriff, unveränderte Zeilen und fehlende FOR ALL-Policy.
+Der Test enthält 25 Assertions; der gezielte Lauf führte nur diese Datei aus.
+Der neue RLS-Bead `fam-0i2m` trägt den aktuellen Änderungsnachweis.
+
 ## `screens/` (eigene Route/Vollbild)
 
 | Datei                      | Zweck                                                                                                                                                 |
@@ -167,7 +219,7 @@ Umsetzung nicht vorweg.
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `use-shopping-list.ts`                | Liest Artikel aus SQLite, gruppiert nach Kategorie/Laufstrecke.                                                                                                                                                            |
 | `use-shopping-list-mutations.ts`      | Hinzufügen/Abhaken/Löschen/Verschieben von Artikeln (Outbox-Sync).                                                                                                                                                         |
-| `use-complete-shopping-run.ts`        | Orchestriert getrennte Schreibpfade: `fridge_items` + `transactions` pro Transfer, `shopping_history` direkt und `shopping_list_items` als separates Soft-Delete; keine gemeinsame Transaktion für den gesamten Abschluss. |
+| `use-complete-shopping-run.ts`        | Prüft Transfer-Zuordnungen und schreibt Inventory, Ledger, lokale History, Run-Evidence, Tombstones und Outbox in einer exklusiven SQLite-Transaktion. |
 | `use-stores.ts`                       | Märkte lesen/anlegen/ändern/löschen, inkl. `category_order`-Persistenz.                                                                                                                                                    |
 | `use-shopping-product-suggestions.ts` | Zuletzt/häufig gekaufte Produkte für die Vorschlagsliste.                                                                                                                                                                  |
 

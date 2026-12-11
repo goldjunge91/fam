@@ -1,5 +1,85 @@
 # iOS Simulator
 
+Ein Befehl startet die App und sammelt überprüfbare Belege. Der Ablauf wartet auf Metro, Simulator, App-Oberfläche und Aufnahme.
+
+## Lokaler Start mit Aufnahme
+
+Führe den Ablauf in macOS Terminal aus:
+
+```bash
+bash scripts/local-ios-simulator-workflow.sh --udid "<Simulator-UDID>" --record-seconds 30
+```
+
+Finde eine Simulator-ID mit `xcrun simctl list devices available`. Der Ablauf nutzt Bun, Expo, Watchman, Xcode und Agent Device.
+Die ID bindet Boot, App-Start, Aufnahme und Rückstart an dasselbe Gerät.
+Der passende Development-Build muss dort bereits installiert sein. Fehlt er, installiere ihn mit den Build-Befehlen weiter unten.
+Er prüft standardmäßig den sichtbaren Titel `Übersicht`. Danach prüft er App-Identität und bedienbare Schaltflächen.
+Simulator.app öffnet sich, falls die Xcode-Installation diese Oberfläche enthält. Agent Device steuert den Simulator direkt.
+
+Für einen anderen erwarteten Text auf dem Startbildschirm setzt du:
+
+```bash
+bash scripts/local-ios-simulator-workflow.sh \
+  --udid "<Simulator-UDID>" \
+  --expect-text "Kalorien heute" \
+  --record-seconds 60
+```
+
+Der Text muss nach dem App-Start sichtbar sein. Diese Prüfung wechselt keine Seite.
+Danach wartet der Ablauf auf 1,5 Sekunden Ruhe. Ohne Textprüfung wartet er direkt auf diese stabile Oberfläche.
+Während der Aufnahme öffnet Agent Device das App-Menü, hält es offen und schließt es wieder.
+Diese Navigation ändert keine Haushaltsdaten. Der Ablauf prüft die tatsächliche MP4-Dauer mit `ffprobe`.
+
+```mermaid
+flowchart TD
+  A[Watchman beobachten lassen] --> B[Metro Status prüfen]
+  B --> C[Simulator bis zu zehn Minuten booten]
+  C --> D[Development-App mit Metro verbinden]
+  D --> E[Text prüfen oder Oberfläche stabilisieren]
+  E --> F[Screenshot und UI-Snapshot sichern]
+  F --> G[Menü öffnen, halten und schließen]
+  G --> H[MP4-Dauer prüfen und Kontaktblatt decodieren]
+  H --> I[Agent-Device-Sitzung schließen, App zurückstarten]
+  I --> J[Artefakte und Prüfergebnis schreiben]
+```
+
+### Bereitschafts- und Fehlerprüfungen
+
+| Bereich | Wartezeit | Erfolgskriterium | Beleg bei Fehler |
+| --- | ---: | --- | --- |
+| Simulator-ID | sofort | UDID steht in `simctl list devices available` | `simulators.txt` und `simulators.log` |
+| Watchman | sofort | `watchman watch-project` beobachtet das Projekt vor Metro | `watchman.json` und `watchman.log` |
+| Metro | 180 Sekunden | `/status` liefert `packager-status:running` | `metro.log` |
+| Simulatorstart | 600 Sekunden | Agent Device bestätigt den ausgewählten Simulator | `simulator-boot.log` |
+| App-Start | 600 Sekunden | Agent Device öffnet das App-Bundle und liefert den Start-Snapshot | `app-launch.log` und `native-launch-console.log` |
+| Sichtbarer Text | 120 Sekunden | `Übersicht` oder `--expect-text` erscheint in der Oberfläche | `app-text-check.log` |
+| Stabile Oberfläche | 60 Sekunden | Agent Device meldet 1,5 Sekunden Ruhe | `app-ready.log` |
+| Oberfläche | sofort | Snapshot enthält einen App-Knoten und mindestens eine Schaltfläche | `snapshot.txt` |
+| Menü öffnen | bis zu 3 Versuche, je 10 Sekunden | Stabiler Snapshot enthält `Menü schließen` | `menu-open-attempt-*.log` und `menu-open-attempt-*-snapshot.txt` |
+| Menü schließen | bis zu 3 Versuche, je 10 Sekunden | Stabiler Snapshot enthält `Menü öffnen` und erwarteten Text | `menu-close-attempt-*.log` und `menu-restored-snapshot.txt` |
+| Belegvideo | gewählte Haltezeit | `ffprobe` bestätigt die MP4-Dauer; Kontaktblatt decodiert das Video | `ffprobe.log` und `contact-sheet.log` |
+| App-Rückstart | sofort | Agent Device schließt die Sitzung; `simctl launch` startet die App erneut | `session-close.log` und `app-relaunch.log` |
+
+Der Ablauf prüft einen laufenden Metro-Server anhand seines Projektordners und `/status`. Fremde Server bleiben unangetastet.
+Bei belegtem Port wählt der Ablauf einen freien Port zwischen 8081 und 8099.
+Beim Kaltstart wartet Agent Device bis zu zehn Minuten. Es nutzt keinen kurzen Standard-Timeout.
+Eine ungültige Simulator-ID beendet den Lauf vor Metro. Ein falscher sichtbarer Text beendet ihn mit Diagnose-Dateien.
+Der Ablauf prüft Menüänderungen in UI-Snapshots und wiederholt fehlende Übergänge höchstens dreimal.
+Er meldet erst Erfolg, wenn Screenshot, Video und Kontaktblatt vorliegen und die App erneut startet.
+`--record-seconds` steuert die Menü-Haltezeit. Der MP4-Clip muss diese Zeit mindestens erreichen.
+
+Agent-Device-Konfiguration, CLI-Protokolle, Simulator-Runner, Swift-Helfer, Watchman-Status und Laufbelege bleiben unter `/Volumes/Programme`.
+Runner-Dateien liegen in `.tmp/local-ios-workflow/`. Belege liegen in `build/tmp/local-ios-workflow/runs/`.
+Ein vorhandener Metro-Server aus diesem Projekt bleibt aktiv. Der nächste Lauf erkennt ihn und verwendet denselben Port.
+
+Wenn `simulators.log` oder `simulator-boot.log` `CoreSimulatorService`, `Connection invalid` oder `Operation not permitted` meldet, starte denselben Befehl in Terminal.app.
+Die Codex-Befehls-Sandbox kann Xcode-Simulator-Dienste blockieren. Terminal.app verwendet die lokale macOS-Berechtigung des Benutzers.
+Der Ablauf speichert diesen Fehler samt Protokoll und markiert den Lauf als fehlgeschlagen.
+
+Agent Device dokumentiert den Simulator-Start, die Start-Timeouts, die UI-Wartebefehle und die Video-Decodierung in der [CLI-Anleitung](https://agent-device.dev/docs/commands).
+Die [Konfigurationsanleitung](https://agent-device.dev/docs/configuration) beschreibt den Runner-Cachepfad unter `.tmp/`.
+Metro-Einstellungen folgen der [Expo-SDK-57-Dokumentation](https://docs.expo.dev/versions/v57.0.0/config/metro/).
+
 Development-Build lokal über Expo/Xcode erstellen und starten. Vollständige
 Befehle für Simulator, echtes iPhone und TestFlight stehen in der
 [Build-Anleitung](architecture/LOCAL_NATIVE_BUILDS.md). Für den Simulator:

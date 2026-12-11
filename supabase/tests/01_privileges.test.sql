@@ -6,7 +6,7 @@
 -- ist der generierte Diff dafuer blind. Genau so war create_household() nach dem
 -- ersten Push fuer anon aufrufbar, obwohl die Schemadatei den Entzug deklarierte.
 --
--- Mit `supabase test db --linked` laufen diese Tests auch gegen das echte
+-- Mit `supabase test db --remote` laufen diese Tests auch gegen das echte
 -- Projekt und faenden das dort.
 
 begin;

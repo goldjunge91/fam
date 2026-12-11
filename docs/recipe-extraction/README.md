@@ -64,15 +64,11 @@ privaten `recipe-catalog`-Bucket und schreibt den Pfad in Supabase.
 Die erzeugte Datei kann direkt gegen `POST /api/validate` geprüft und danach
 gegen `POST /api/import` importiert werden.
 
-Der aktuelle deutsche Arbeitsstand
-`waivy-fam-catalog-import.de.translation-validated-2547-4710.json` enthält den
-vollständigen Katalog mit 7.641 Datensätzen, davon 2.164 vollständig geprüfte
-deutsche Rezepte in den Bereichen `sortOrder` 2547–4710. Alle übrigen
-Datensätze bleiben dort absichtlich in der Quellsprache. Die Datei ist noch
-kein Importstand für die App, bis der gesamte Katalog übersetzt und validiert
-ist. Sie ist der einzige behaltene konsolidierte Übersetzungszwischenstand;
-fehlgeschlagene Slices und alte Zwischenstände werden nicht als
-Projektdateien geführt.
+Der deutsche Waivy-Importstand
+[`waivy-fam-catalog-import.de.manual-final-0-7640.json`](./waivy-fam-catalog-import.de.manual-final-0-7640.json)
+enthält alle 7.641 Rezepte in SchemaVersion 2. Der vollständige
+Übersetzungsworkflow meldet keine Übersetzungsbefunde, geschützten
+Feldabweichungen oder Zahlenabweichungen.
 
 Die Ausgabe startet absichtlich mit `status: "published"`, damit die Rezepte
 nach dem Import direkt im Katalog erscheinen. Für einen Redaktionsimport kann

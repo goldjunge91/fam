@@ -1804,8 +1804,8 @@ alter table public.shopping_list_items enable row level security;
 alter table public.shopping_history enable row level security;
 alter table public.transactions enable row level security;
 
--- Geteilte Haushaltsdaten: Jedes Mitglied darf alles. Die Grenze verlaeuft am
--- Haushalt, nicht an der Person — das ist der ganze Zweck des Features.
+-- Geteilte Bestands- und Einkaufslistendaten: Jedes Mitglied darf sie aendern.
+-- Die Grenze verlaeuft am Haushalt, nicht an der Person.
 create policy storage_locations_all_member on public.storage_locations
   for all to authenticated
   using ((select private.is_household_member(household_id)))
@@ -1826,9 +1826,13 @@ create policy shopping_list_items_all_member on public.shopping_list_items
   using ((select private.is_household_member(household_id)))
   with check ((select private.is_household_member(household_id)));
 
-create policy shopping_history_all_member on public.shopping_history
-  for all to authenticated
-  using ((select private.is_household_member(household_id)))
+-- Die Einkaufshistorie ist append-only: Mitglieder duerfen lesen und anfuegen.
+create policy shopping_history_select_member on public.shopping_history
+  for select to authenticated
+  using ((select private.is_household_member(household_id)));
+
+create policy shopping_history_insert_member on public.shopping_history
+  for insert to authenticated
   with check ((select private.is_household_member(household_id)));
 
 create policy transactions_select_member on public.transactions

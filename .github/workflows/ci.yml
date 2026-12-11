@@ -23,7 +23,7 @@ concurrency:
 env:
   # Muss mit der lokal verwendeten Version uebereinstimmen, damit die
   # generierten DB-Typen in CI und Workspace identisch sind.
-  SUPABASE_CLI_VERSION: 2.119.0
+  SUPABASE_CLI_VERSION: 3.4.0
 
 jobs:
   # Schnelles Feedback ohne Docker: Typecheck, Linter, Edge-Pruefungen und mock-freie Unit-Tests.
@@ -163,23 +163,16 @@ jobs:
       - name: Integrationstests (echte lokale Instanz, #52-#58)
         run: bun run test:integration
 
-      - name: Schema-Diff muss leer sein (Declarative-Schema-Workflow, AGENTS.md)
+      - name: Declarative Schema muss mit Migrationen uebereinstimmen
         run: |
-          # --output-format explizit auf text, statt uns auf den Default zu
-          # verlassen: der lieferte in Tests auch ohne Aenderungen ein JSON-
-          # Objekt ({"diff":"",...}) statt leerem stdout — die naive
-          # Leerpruefung waere dadurch immer fehlgeschlagen.
-          diff_output="$(supabase db diff --use-pg-delta --output-format text)"
-          if [ -n "$diff_output" ]; then
-            echo "$diff_output"
-            echo
+          if ! bun run db:diff -- --check; then
             echo "supabase/schemas/ und die angewendeten Migrationen weichen voneinander ab."
-            echo "Neue Migration mit 'bun run db:diff -- -f <name>' erzeugen und committen."
+            echo "Neue Migration mit 'bun run db:diff' erzeugen und committen."
             exit 1
           fi
 
       - name: Security-Advisors (blockierend)
-        run: supabase db advisors --local --type security --fail-on error
+        run: supabase db advisors --type security --fail-on error
 
       - name: Performance-Advisors (informativ)
-        run: supabase db advisors --local --type performance --fail-on none
+        run: supabase db advisors --type performance --fail-on none

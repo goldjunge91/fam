@@ -10,6 +10,7 @@ import {
 } from '@/features/shopping-list/hooks/use-shopping-list';
 
 const mockDbGetAllAsync = jest.fn();
+const mockGetDatabase = jest.fn();
 const mockUpdateWidgetSnapshot = jest.fn();
 
 jest.mock('@/widgets/shopping-list-widget', () => ({
@@ -44,9 +45,7 @@ function shoppingRow(name: string, checkedAt: string | null = null) {
 }
 
 jest.mock('@/lib/db/local-client', () => ({
-  getDatabase: jest.fn().mockResolvedValue({
-    getAllAsync: (...args: unknown[]) => mockDbGetAllAsync(...args),
-  }),
+  getDatabase: (...args: unknown[]) => mockGetDatabase(...args),
 }));
 
 describe('use-shopping-list', () => {
@@ -59,6 +58,9 @@ describe('use-shopping-list', () => {
   beforeEach(() => {
     onlineManager.setOnline(true);
     mockDbGetAllAsync.mockReset();
+    mockGetDatabase.mockReset().mockResolvedValue({
+      getAllAsync: (...args: unknown[]) => mockDbGetAllAsync(...args),
+    });
     mockUpdateWidgetSnapshot.mockReset();
     queryClient = new QueryClient({
       defaultOptions: {
@@ -80,6 +82,16 @@ describe('use-shopping-list', () => {
 
     await waitFor(() => expect(result.current.data?.[0]?.items[0]?.name).toBe('Milch'));
     expect(mockDbGetAllAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('deaktiviert die lokale Abfrage ohne Haushalt', async () => {
+    const { result } = await renderHook(() => useShoppingList(undefined), { wrapper });
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(result.current.isError).toBe(false);
+    expect(result.current.isLoading).toBe(false);
+    expect(mockGetDatabase).not.toHaveBeenCalled();
+    expect(mockDbGetAllAsync).not.toHaveBeenCalled();
   });
 
   it('liest nur abgehakte Artikel für den Transfer aus SQLite', async () => {
