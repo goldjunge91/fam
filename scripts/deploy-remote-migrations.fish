@@ -83,7 +83,7 @@ function run_seeds
         return 0
     end
     info "Seed-Schritt: deploy-remote-seeds.fish auf $project_ref ..."
-    fish scripts/deploy-remote-seeds.fish --yes --project-ref $project_ref
+    fish scripts/deploy-remote-seeds.fish --yes --project-ref "$project_ref"
     or fail "Migrationen angewendet, aber Seed-Schritt fehlgeschlagen — danach: fish scripts/deploy-remote-seeds.fish --project-ref $project_ref"
 end
 
@@ -106,8 +106,8 @@ or fail "Link auf $project_ref fehlgeschlagen (pausiert? Netz? Auth?)."
 # --- Migrationsstand ----------------------------------------------------------
 info "Migrationsstand gegen Remote ..."
 command -q jq; or fail "jq fehlt im PATH; JSON-Migrationsstatus kann nicht gelesen werden."
-set -l list_out (supabase migration list --remote --output-format json | string collect)
-or fail "supabase migration list --remote fehlgeschlagen."
+set -l list_out (supabase migration list --remote="$project_ref" --output-format json | string collect)
+or fail "supabase migration list --remote=$project_ref fehlgeschlagen."
 
 # Zeilen mit leerem Remote-Feld: `20261124153242` | `` | ...
 set -l pending_versions (printf '%s\n' "$list_out" | jq -r '.migrations[] | select(.remote == "") | .local')
@@ -159,17 +159,13 @@ if test $assume_yes -eq 0
 end
 
 # --- Push ----------------------------------------------------------------------
-info "supabase db push --remote ..."
-if test $assume_yes -eq 1
-    supabase db push --remote --yes
-else
-    supabase db push --remote
-end
+info "supabase db push --remote=$project_ref --yes ..."
+supabase db push --remote="$project_ref" --yes
 or fail "db push fehlgeschlagen — Remote-Zustand prüfen, nicht erneut blind pushen."
 
 # --- Nachverifikation -----------------------------------------------------------
 info "Nachverifikation des Migrationsstands ..."
-set -l verify_out (supabase migration list --remote --output-format json | string collect)
+set -l verify_out (supabase migration list --remote="$project_ref" --output-format json | string collect)
 or fail "Nachverifikation nicht lesbar."
 set -l still_pending (printf '%s\n' "$verify_out" | jq -r '.migrations[] | select(.remote == "") | .local')
 if test (count $still_pending) -gt 0

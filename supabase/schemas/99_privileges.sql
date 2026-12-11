@@ -240,7 +240,7 @@ revoke execute on function private.broadcast_brochure_zip_scan_finished()
 -- EXECUTE auf neue public-Funktionen zusaetzlich direkt an `anon`. Der Entzug
 -- `from public` erreicht diesen separaten Grant nicht, und der Diff sieht ihn
 -- nicht, weil er lokal nicht existiert. Deshalb steht `anon` hier ausdruecklich
--- mit drin — und `bash scripts/check-privileges.sh --linked` prueft es nach
+-- mit drin — und `bash scripts/check-privileges.sh --remote` prueft es nach
 -- jedem Push nach.
 revoke execute on function public.create_household(text) from public, anon;
 grant execute on function public.create_household(text) to authenticated;

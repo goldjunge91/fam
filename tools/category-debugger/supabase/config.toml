@@ -33,7 +33,7 @@ enabled = false
 [db]
 # Port to use for the local database URL.
 port = 55322
-# Port used by db diff command to initialize the shadow database.
+# Port used by declarative schema sync to initialize the shadow database.
 shadow_port = 55320
 # Maximum amount of time to wait for health check when starting the local database.
 health_timeout = "2m"

@@ -24,6 +24,9 @@
   "screen": {
     "title": "Shopping list",
     "subtitle": "Shared list",
+    "loadError": "Shopping list could not be loaded.",
+    "updateError": "Shopping list could not be refreshed.",
+    "retry": "Try again",
     "noHousehold": {
       "title": "No household yet",
       "hint": "Create a household in your profile or join one."

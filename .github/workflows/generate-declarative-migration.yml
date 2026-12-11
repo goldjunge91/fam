@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  SUPABASE_CLI_VERSION: 2.119.0
+  SUPABASE_CLI_VERSION: 3.4.0
 
 jobs:
   generate:

@@ -11,6 +11,7 @@ generated_file="$temporary_directory/database.types.ts"
 formatter_config="$temporary_directory/oxfmt.json"
 ignore_file="$temporary_directory/oxfmt.ignore"
 supabase_workspace="$temporary_directory/supabase"
+export SUPABASE_HOME="$temporary_directory/supabase-home"
 
 mkdir -p "$supabase_workspace"
 cp "$project_root/supabase/config.toml" "$supabase_workspace/config.toml"
@@ -26,6 +27,6 @@ EOF
 : > "$ignore_file"
 
 cd "$temporary_directory"
-supabase --workdir "$temporary_directory" gen types typescript --local > "$generated_file"
+supabase --workdir "$temporary_directory" gen types typescript > "$generated_file"
 bunx oxfmt --config "$formatter_config" --ignore-path "$ignore_file" "$generated_file"
 mv "$generated_file" "$project_root/src/lib/database.types.ts"

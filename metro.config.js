@@ -15,6 +15,8 @@ const config = getPostHogExpoConfig(__dirname, {
   },
 });
 
+config.resolver.useWatchman = true;
+
 config.resolver.sourceExts.push("sql");
 // Plattformdateien in `.android.tsx` müssen vor der gemeinsamen `.ts`-Datei
 // aufgelöst werden, damit Android die native Variante verwendet.

@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(18);
+select plan(25);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob@example.com');
@@ -165,21 +165,107 @@ select is(
 
 -- ----------------------------------------------------------- Einkaufshistorie
 select tests.authenticate_as('11111111-1111-1111-1111-111111111111');
-insert into public.shopping_history (household_id, completed_by, completed_at, item_name, quantity, unit, location_kind)
-values (:'hid', '11111111-1111-1111-1111-111111111111', now(), 'Vollmilch', 2, 'l', 'fridge');
+select lives_ok(
+  format(
+    $$ insert into public.shopping_history
+       (id, household_id, completed_by, completed_at, item_name, quantity, unit, location_kind)
+       values (%L, %L, %L, now(), %L, 2, 'l', 'fridge') $$,
+    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    :'hid',
+    '11111111-1111-1111-1111-111111111111',
+    'Vollmilch'
+  ),
+  'Haushaltsmitglied kann Einkaufshistorie anfuegen'
+);
+
+select tests.as_postgres();
+select to_jsonb(history) as history_before
+from public.shopping_history as history
+where history.id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid
+\gset
 
 select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
 select is(
-  (select count(*)::int from public.shopping_history),
+  (select count(*)::int from public.shopping_history
+   where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid),
   1,
   'Haushaltsmitglieder koennen die Einkaufshistorie lesen'
 );
 
 select tests.authenticate_as('33333333-3333-3333-3333-333333333333');
 select is(
-  (select count(*)::int from public.shopping_history),
+  (select count(*)::int from public.shopping_history
+   where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid),
   0,
   'Aussenstehende sehen fremde Einkaufshistorie nicht'
+);
+
+select throws_ok(
+  format(
+    $$ insert into public.shopping_history
+       (id, household_id, completed_by, completed_at, item_name, quantity, unit, location_kind)
+       values (%L, %L, %L, now(), 'Eingeschleust', 1, 'l', 'fridge') $$,
+    'cccccccc-cccc-cccc-cccc-cccccccccccc',
+    :'hid',
+    '33333333-3333-3333-3333-333333333333'
+  ),
+  '42501',
+  null,
+  'Aussenstehende koennen keine Einkaufshistorie anfuegen'
+);
+
+select tests.authenticate_as_anon();
+select is(
+  (select count(*)::int from public.shopping_history
+   where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid),
+  0,
+  'Anonyme Clients sehen keine Einkaufshistorie'
+);
+
+select throws_ok(
+  format(
+    $$ insert into public.shopping_history
+       (id, household_id, completed_at, item_name, quantity, unit, location_kind)
+       values (%L, %L, now(), 'Anonym', 1, 'l', 'fridge') $$,
+    'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    :'hid'
+  ),
+  '42501',
+  null,
+  'Anonyme Clients koennen keine Einkaufshistorie anfuegen'
+);
+
+select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
+update public.shopping_history
+set item_name = 'Geaendert'
+where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid;
+
+select is(
+  (select to_jsonb(history) from public.shopping_history as history
+   where history.id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid),
+  :'history_before'::jsonb,
+  'Mitglied kann eine History-Zeile nicht aendern'
+);
+
+delete from public.shopping_history
+where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid;
+
+select is(
+  (select to_jsonb(history) from public.shopping_history as history
+   where history.id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid),
+  :'history_before'::jsonb,
+  'Mitglied kann eine History-Zeile nicht loeschen'
+);
+
+select tests.as_postgres();
+select is(
+  (select count(*)::int
+   from pg_policies
+   where schemaname = 'public'
+     and tablename = 'shopping_history'
+     and (policyname = 'shopping_history_all_member' or cmd = 'ALL')),
+  0,
+  'Einkaufshistorie besitzt keine breite FOR ALL-Policy'
 );
 
 select * from finish();

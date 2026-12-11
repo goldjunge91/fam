@@ -1,6 +1,6 @@
 # Plan: Einkaufsliste und Einkaufshistorie absichern
 
-Status: wartet auf Freigabe vor Produktcode-Änderungen.
+Status: freigegeben. Shopping- und CLI-v3-Änderungen sind umgesetzt und lokal geprüft. Das Astra-Abschlussreview fand keine offenen Befunde. Die CI-Unit-Coverage-Prüfung steht im PR noch aus.
 Task-Liste: Beads. Dieser Plan ordnet die Aufgaben und Grenzen.
 
 ## Ziel
@@ -23,6 +23,13 @@ Die Einkaufshistorie begrenzt Haushaltszugriffe auf Lesen und Einfügen.
   bleibt außerhalb dieses Scopes.
 - Die vorhandenen Runner-Änderungen stammen aus fremder Arbeit im gemeinsamen Worktree.
 - `package.json`, `scripts/run-test-db.sh`, `AGENTS.md` und `CLAUDE.md` bleiben außerhalb dieses Beads und unangetastet.
+
+## Separater Auftrag nach der Freigabe
+
+Der Maintainer bat danach um eine gemeinsame Supabase-CLI-v3-Version.
+Der separate Auftrag `fam-a0xe` richtet die CLI auf 3.4.0 aus.
+Seine Änderungen an Paketdateien, CI, Skripten und Anleitungen gehören nicht zu den Shopping-Beads.
+Die DB-Prüfungen des Shopping-Plans liefen lokal mit der aktualisierten CLI.
 
 ## Abhängigkeiten
 
@@ -347,5 +354,5 @@ Quellenabgleich: 10. Dezember 2026. Diese Belege beschreiben den Ausgangsstand v
 
 ## Freigabe
 
-Der Produktcode bleibt unverändert, bis der Maintainer diesen Plan freigibt.
-Die vorhandenen Runner-Dateien bleiben ausdrücklich außerhalb des freizugebenden Bead-Umfangs.
+Der Maintainer hat diesen Plan vor den Produktcode-Änderungen freigegeben.
+Die ausgeschlossenen Dateien blieben außerhalb der Shopping-Beads; die CLI-v3-Änderungen liefen getrennt über `fam-a0xe`.

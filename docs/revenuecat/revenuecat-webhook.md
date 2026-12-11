@@ -104,9 +104,9 @@ Die Reihenfolge für ein neues RevenueCat-/Supabase-Setup ist:
    supabase secrets set \
      REVENUECAT_WEBHOOK_SECRET='<starkes-zufälliges-secret>' \
      REVENUECAT_SECRET_API_KEY='<geheimer-revenuecat-api-v1-key>' \
-     --project-ref ivvebtqasotqpikuydov
+     --remote=ivvebtqasotqpikuydov
    supabase functions deploy revenuecat-webhook \
-     --project-ref ivvebtqasotqpikuydov \
+     --remote=ivvebtqasotqpikuydov \
      --no-verify-jwt
    ```
 
@@ -154,10 +154,10 @@ hinterlegt:
 supabase secrets set \
   REVENUECAT_WEBHOOK_SECRET='<starkes-zufälliges-secret>' \
   REVENUECAT_SECRET_API_KEY='<geheimer-revenuecat-api-v1-key>' \
-  --project-ref ivvebtqasotqpikuydov
+  --remote=ivvebtqasotqpikuydov
 
 supabase functions deploy revenuecat-webhook \
-  --project-ref ivvebtqasotqpikuydov \
+  --remote=ivvebtqasotqpikuydov \
   --no-verify-jwt
 ```
 
@@ -292,7 +292,7 @@ Transfer-Replay, veraltete Transfers und API-Fehler ab.
   öffentlichen Tabellen-/RPC-Rechte oder fehlendes RLS übrig sind:
 
   ```bash
-  bun run db:check -- --linked
+  bun run db:check -- --remote
   ```
 
   Der Check muss ohne Rechteverstöße durchlaufen.

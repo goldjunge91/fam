@@ -66,6 +66,16 @@ CATEGORY_ML_DATA_DIR=/Volumes/Programme/off-dump-data
 `.env.local` ist ignoriert und darf nicht committed werden. Der Publishable
 Key und Expo-Umgebungsvariablen werden für dieses Tool nicht benötigt.
 
+Verknüpfe die Supabase-CLI mit derselben Evaluation-Instanz aus `SUPABASE_URL`:
+
+```bash
+supabase link --project-ref <evaluation-project-ref>
+supabase migration list --remote
+```
+
+Prüfe vor `db:push` und `db:types` die ausgegebene `Target:`-Zeile. Sie muss
+die Projekt-Referenz der Evaluation-Instanz zeigen.
+
 ## Nutzung
 
 ```bash
@@ -219,15 +229,19 @@ Das deklarative Schema in `supabase/schemas/` ist die Wahrheit. Migrationen
 werden ausschließlich aus diesem Schema erzeugt:
 
 ```bash
-bun run db:diff -- -f <name>
+bun run db:diff -- --workdir . --name <name>
 bun run db:push
 bun run db:types
 ```
 
+`db:diff` erzeugt lokal eine Migration aus den deklarativen Schemas und wendet
+sie nicht lokal an. `db:push` fragt vor dem Remote-Schreibzugriff nach.
+`db:types` liest die Typen von der verknüpften Evaluation-Instanz.
+
 Sicherheits- und Schematests liegen in `supabase/tests/`.
 
 ```bash
-supabase test db --linked
+supabase test db --remote
 ```
 
 ## Verifikation

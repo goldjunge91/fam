@@ -24,9 +24,9 @@
     "ml:setup": "bun scripts/setup-ml.ts setup",
     "ml:status": "bun scripts/setup-ml.ts status",
     "ml:smoke": "bun scripts/smoke-ml.ts",
-    "db:diff": "supabase db diff --use-pg-delta",
-    "db:push": "supabase db push --linked",
-    "db:types": "supabase gen types typescript --schema public > src/database.types.ts"
+    "db:diff": "supabase db schema declarative sync --no-apply",
+    "db:push": "supabase db push --remote",
+    "db:types": "bash scripts/generate-database-types.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.112.3",

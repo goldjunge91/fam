@@ -91,7 +91,19 @@ set -g counts_query "select 'source_definitions' as k, count(*)::text as v from 
 
 # Zaehlt einen Schluessel robust aus der Counts-JSON (kein String-Matching).
 function count_of
-    jq -r --arg k "$argv[1]" '.rows[] | select(.k == $k) | .v' $counts_file
+    jq -er --arg k "$argv[1]" '.[] | select(.k == $k) | .v' "$counts_file"
+    or fail "Zaehlung ohne Wert fuer $argv[1]."
+end
+
+# Die v3-CLI liefert ein Array. Pruefe alle vier Schluessel vor jedem Seed-Schreibzugriff.
+function validate_counts
+    jq -e '
+        type == "array"
+        and length == 4
+        and (map(.k) | sort) == ["achievement_definitions", "household_challenge_definitions", "source_definitions", "xp_rules"]
+        and all(.[]; (.k | type) == "string" and (.v | type) == "string" and (.v | test("^[0-9]+$")))
+    ' "$counts_file" >/dev/null
+    or fail "Zaehlung war leer, ungueltig oder unvollstaendig; kein Seed-Schreibzugriff."
 end
 
 set -g counts_file $seed_workdir/counts.json
@@ -101,8 +113,9 @@ set -g want_achievements 7
 set -g want_household_challenges 9
 
 info "Ziel: $project_ref"
-supabase db query --remote --read-only --output-format json "$counts_query" > $counts_file
+supabase db query --remote="$project_ref" --read-only --output-format json --agent no "$counts_query" > $counts_file
 or fail "Zaehlung vor dem Seed fehlgeschlagen (CLI-Login? Netz? Projekt pausiert?)."
+validate_counts
 set -l have_sources (count_of source_definitions)
 set -l have_rules (count_of xp_rules)
 set -l have_achievements (count_of achievement_definitions)
@@ -131,7 +144,7 @@ end
 # --- Seed anwenden (idempotent per on conflict in seed.sql) --------------------
 if test $seeds_current -eq 0
     info "Wende Gamification-Seeds an ..."
-    supabase db query --remote --yes --file $seed_file > $seed_response_file
+    supabase db query --remote="$project_ref" --yes --file "$seed_file" > "$seed_response_file"
     or fail "Seed-Anwendung fehlgeschlagen (kein Blind-Retry; Remote-Stand prüfen)."
 else
     info "Definitionen sind aktuell; gleiche aktive Instanzen mit ensure ab."
@@ -139,12 +152,13 @@ end
 
 # Vorhandene Haushalte erhalten sofort ihr aktuelles Wochen-Set und Starter.
 set -g ensure_query "select private.ensure_gamification_household_challenge_instances(participation.household_id) from (select distinct household_id from public.gamification_household_participation where state = 'enabled') as participation"
-supabase db query --remote --yes "$ensure_query" > $seed_response_file
+supabase db query --remote="$project_ref" --yes "$ensure_query" > "$seed_response_file"
 or fail "Definitionen sind vorhanden, aber Challenge-Instanzen konnten nicht erzeugt werden."
 
 # --- Nachverifikation -----------------------------------------------------------
-supabase db query --remote --read-only --output-format json "$counts_query" > $counts_file
+supabase db query --remote="$project_ref" --read-only --output-format json --agent no "$counts_query" > "$counts_file"
 or fail "Nachverifikation nicht lesbar."
+validate_counts
 set -l after_sources (count_of source_definitions)
 set -l after_rules (count_of xp_rules)
 set -l after_achievements (count_of achievement_definitions)
