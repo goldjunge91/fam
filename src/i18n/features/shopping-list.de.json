@@ -24,6 +24,9 @@
   "screen": {
     "title": "Einkaufsliste",
     "subtitle": "Gemeinsame Liste",
+    "loadError": "Einkaufsliste konnte nicht geladen werden.",
+    "updateError": "Einkaufsliste konnte nicht aktualisiert werden.",
+    "retry": "Erneut versuchen",
     "noHousehold": {
       "title": "Noch kein Haushalt",
       "hint": "Lege im Profil einen Haushalt an oder tritt einem bei."

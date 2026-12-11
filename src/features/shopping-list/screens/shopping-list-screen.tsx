@@ -107,6 +107,10 @@ const styles = StyleSheet.create((theme) => ({
   emptyState: {
     paddingTop: theme.space.xxxl,
   },
+  errorState: {
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
 }));
 
 export function ShoppingListScreen() {
@@ -161,7 +165,9 @@ export function ShoppingListScreen() {
   const { activeHouseholdId } = useActiveHousehold();
   const householdId = activeHouseholdId ?? undefined;
 
-  const { data: groups = [], isLoading } = useShoppingList(householdId);
+  const { data: shoppingGroups, isLoading, isError, refetch } = useShoppingList(householdId);
+  const groups = shoppingGroups ?? [];
+  const hasLoadedShoppingList = shoppingGroups !== undefined;
   const { data: stores = [] } = useStores(householdId);
 
   useEffect(() => {
@@ -320,6 +326,21 @@ export function ShoppingListScreen() {
     barcodeLookup.reset();
   }
 
+  const shoppingListError = isError ? (
+    <View style={styles.errorState}>
+      <Txt variant="body" tone="danger" accessibilityRole="alert">
+        {hasLoadedShoppingList
+          ? t('shoppingList.screen.updateError')
+          : t('shoppingList.screen.loadError')}
+      </Txt>
+      <Button
+        title={t('shoppingList.screen.retry')}
+        variant="secondary"
+        onPress={() => void refetch()}
+      />
+    </View>
+  ) : null;
+
   if (!householdId) {
     return (
       <Screen
@@ -455,6 +476,7 @@ export function ShoppingListScreen() {
           }}
         />
       ) : null}
+      {shoppingListError}
     </View>
   );
 
@@ -498,7 +520,9 @@ export function ShoppingListScreen() {
 
   return (
     <Screen title={t('shoppingList.screen.title')} scroll={false} chrome={chrome}>
-      {isLoading ? null : isAllFilter ? (
+      {isLoading ? null : isError && !hasLoadedShoppingList ? (
+        <ContentCard>{shoppingListError}</ContentCard>
+      ) : isAllFilter ? (
         /* Gesamtübersicht: Zusammenfassung aller Märkte & Gesamtschätzung */
         <ScrollView
           ref={scrollRef}

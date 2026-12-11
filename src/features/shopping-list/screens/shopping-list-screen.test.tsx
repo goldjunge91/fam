@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colorsLight } from '@/components/theme';
 import { i18n } from '@/i18n';
 import { categorySurfaceColors } from '../components/category-surface-colors';
+import type { GroupedShoppingItems, LocalShoppingItem } from '../hooks/use-shopping-list';
 import type { TransferItem } from '../sheets/complete-run-sheet';
 
 import { ShoppingListScreen } from './shopping-list-screen';
@@ -12,13 +13,74 @@ import { ShoppingListScreen } from './shopping-list-screen';
 let mockParams: { action?: string } = {};
 let mockShoppingListEmpty = false;
 let mockShoppingListChecked = false;
+let mockShoppingListError = false;
+let mockShoppingListLoading = false;
+let mockShoppingListDataUnavailable = false;
+let mockActiveHouseholdId: string | undefined = 'hh-1';
+const mockShoppingListRefetch = jest.fn().mockResolvedValue({});
 const mockSession = { user: { id: 'user-1' } };
 const mockRouterPush = jest.fn();
+const mockRouterSetParams = jest.fn();
+
+const mockShoppingListItems: LocalShoppingItem[] = [
+  {
+    id: 'item-1',
+    household_id: 'hh-1',
+    product_id: null,
+    name: 'Bananen',
+    quantity: 3,
+    unit: 'Stk',
+    package_size: null,
+    package_size_unit: null,
+    category_id: 'produce',
+    category_source: 'name_fallback',
+    category_classifier_version: null,
+    category: 'Obst & Gemüse',
+    store_id: 'store-1',
+    price_estimate: null,
+    recipe_names: [],
+    checked_at: null,
+    checked_by: null,
+    sort_index: 0,
+    created_at: '2026-03-29T10:00:00Z',
+    updated_at: '2026-03-29T10:00:00Z',
+  },
+  {
+    id: 'item-2',
+    household_id: 'hh-1',
+    product_id: null,
+    name: 'Hafermilch',
+    quantity: 1,
+    unit: 'l',
+    package_size: null,
+    package_size_unit: null,
+    category_id: 'beverages',
+    category_source: 'name_fallback',
+    category_classifier_version: null,
+    category: 'Getränke',
+    store_id: 'store-1',
+    price_estimate: null,
+    recipe_names: [],
+    checked_at: null,
+    checked_by: null,
+    sort_index: 1,
+    created_at: '2026-03-29T10:00:00Z',
+    updated_at: '2026-03-29T10:00:00Z',
+  },
+];
+const mockShoppingListGroups: GroupedShoppingItems[] = [
+  { category: 'Obst & Gemüse', items: mockShoppingListItems.slice(0, 1) },
+  { category: 'Getränke', items: mockShoppingListItems.slice(1, 2) },
+];
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ push: mockRouterPush, back: jest.fn() }),
+  useRouter: () => ({ push: mockRouterPush, back: jest.fn(), setParams: mockRouterSetParams }),
   router: { push: mockRouterPush },
+}));
+
+jest.mock('@/features/settings/use-feature-access', () => ({
+  useFeatureAccess: () => ({ isFeatureEnabled: () => false }),
 }));
 
 jest.mock('expo-speech-recognition', () => ({
@@ -42,8 +104,8 @@ jest.mock('@/features/auth/session-provider', () => ({
 }));
 
 jest.mock('@/features/household/active-household-provider', () => ({
-  useActiveHousehold: () => ({ activeHouseholdId: 'hh-1' }),
-  useOptionalActiveHousehold: () => ({ activeHouseholdId: 'hh-1' }),
+  useActiveHousehold: () => ({ activeHouseholdId: mockActiveHouseholdId }),
+  useOptionalActiveHousehold: () => ({ activeHouseholdId: mockActiveHouseholdId }),
 }));
 
 const mockToggleMutateAsync = jest.fn();
@@ -103,54 +165,21 @@ jest.mock('../hooks/use-shopping-list', () => {
   return {
     ...actual,
     useShoppingList: () => ({
-      data: mockShoppingListEmpty
-        ? []
-        : [
-            {
-              category: 'Obst & Gemüse',
-              items: [
-                {
-                  id: 'item-1',
-                  household_id: 'hh-1',
-                  name: 'Bananen',
-                  quantity: 3,
-                  unit: 'Stk',
-                  category_id: 'produce',
-                  category_source: 'name_fallback',
-                  category_classifier_version: null,
-                  category: 'Obst & Gemüse',
-                  checked_at: mockShoppingListChecked ? '2026-03-29T11:00:00Z' : null,
-                  checked_by: mockShoppingListChecked ? 'user-1' : null,
-                  store_id: 'store-1',
-                  notes: null,
-                  recipe_names: [],
-                  sort_order: 0,
-                  product_id: null,
-                  updated_at: '2026-03-29T10:00:00Z',
-                },
-                {
-                  id: 'item-2',
-                  household_id: 'hh-1',
-                  name: 'Hafermilch',
-                  quantity: 1,
-                  unit: 'l',
-                  category_id: 'beverages',
-                  category_source: 'name_fallback',
-                  category_classifier_version: null,
-                  category: 'Getränke',
-                  checked_at: mockShoppingListChecked ? '2026-03-29T11:00:00Z' : null,
-                  checked_by: mockShoppingListChecked ? 'user-1' : null,
-                  store_id: 'store-1',
-                  notes: null,
-                  recipe_names: [],
-                  sort_order: 1,
-                  product_id: null,
-                  updated_at: '2026-03-29T10:00:00Z',
-                },
-              ],
-            },
-          ],
-      isLoading: false,
+      data: mockShoppingListDataUnavailable
+        ? undefined
+        : mockShoppingListEmpty
+          ? []
+          : mockShoppingListGroups.map((group) => ({
+              ...group,
+              items: group.items.map((item) => ({
+                ...item,
+                checked_at: mockShoppingListChecked ? '2026-03-29T11:00:00Z' : null,
+                checked_by: mockShoppingListChecked ? 'user-1' : null,
+              })),
+            })),
+      isLoading: mockShoppingListLoading,
+      isError: mockShoppingListError,
+      refetch: mockShoppingListRefetch,
     }),
   };
 });
@@ -269,7 +298,12 @@ describe('ShoppingListScreen', () => {
     mockParams = {};
     mockShoppingListEmpty = false;
     mockShoppingListChecked = false;
+    mockShoppingListError = false;
+    mockShoppingListLoading = false;
+    mockShoppingListDataUnavailable = false;
+    mockActiveHouseholdId = 'hh-1';
     jest.clearAllMocks();
+    mockShoppingListRefetch.mockResolvedValue({});
     await i18n.changeLanguage('de');
   });
 
@@ -283,7 +317,7 @@ describe('ShoppingListScreen', () => {
   });
 
   async function renderScreen() {
-    return render(
+    const tree = () => (
       <SafeAreaProvider
         initialMetrics={{
           frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -292,9 +326,141 @@ describe('ShoppingListScreen', () => {
         <QueryClientProvider client={queryClient}>
           <ShoppingListScreen />
         </QueryClientProvider>
-      </SafeAreaProvider>,
+      </SafeAreaProvider>
     );
+    const rendered = await render(tree());
+    return { ...rendered, rerenderScreen: () => rendered.rerender(tree()) };
   }
+
+  it('zeigt bei einem Lesefehler statt des Leerzustands einen Retry', async () => {
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListError = true;
+    await renderScreen();
+
+    expect(screen.getByText('Einkaufsliste konnte nicht geladen werden.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
+    expect(screen.queryByText('Einkaufsliste ist leer')).not.toBeOnTheScreen();
+  });
+
+  it('zeigt den Lesefehler auch im Marktfilter, wenn keine Daten vorliegen', async () => {
+    const rendered = await renderScreen();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await user.press(screen.getByRole('button', { name: /Supermarkt/ }));
+    await act(() => {
+      jest.advanceTimersByTime(60);
+    });
+    expect(await screen.findByText('Bananen')).toBeOnTheScreen();
+
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListError = true;
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Einkaufsliste konnte nicht geladen werden.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
+    expect(screen.queryByText('Einkaufsliste ist leer')).not.toBeOnTheScreen();
+  });
+
+  it('zeigt Artikel nach einem erfolgreichen Retry', async () => {
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListError = true;
+    const rendered = await renderScreen();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockShoppingListRefetch).toHaveBeenCalledTimes(1);
+
+    mockShoppingListDataUnavailable = false;
+    mockShoppingListError = false;
+    await rendered.rerenderScreen();
+
+    expect(screen.queryByText('Einkaufsliste konnte nicht geladen werden.')).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /Supermarkt/ }));
+    await act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(await screen.findByText('Bananen')).toBeOnTheScreen();
+  });
+
+  it('zeigt den echten Leerzustand, wenn der Retry erfolgreich keine Artikel findet', async () => {
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListError = true;
+    const rendered = await renderScreen();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    mockShoppingListDataUnavailable = false;
+    mockShoppingListEmpty = true;
+    mockShoppingListError = false;
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Einkaufsliste ist leer')).toBeOnTheScreen();
+    expect(screen.queryByText('Einkaufsliste konnte nicht geladen werden.')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeOnTheScreen();
+  });
+
+  it('lässt einen erneuten Retry nach einem weiteren Lesefehler zu', async () => {
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListError = true;
+    const rendered = await renderScreen();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Einkaufsliste konnte nicht geladen werden.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
+    expect(screen.queryByText('Einkaufsliste ist leer')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockShoppingListRefetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('behält gecachte Artikel bei einem Refresh-Fehler und zeigt Retry', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const rendered = await renderScreen();
+    await user.press(screen.getByRole('button', { name: /Supermarkt/ }));
+    await act(() => {
+      jest.advanceTimersByTime(60);
+    });
+    expect(await screen.findByText('Bananen')).toBeOnTheScreen();
+
+    mockShoppingListError = true;
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Bananen')).toBeOnTheScreen();
+    expect(screen.getByText('Einkaufsliste konnte nicht aktualisiert werden.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
+    expect(screen.queryByText('Einkaufsliste ist leer')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockShoppingListRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('behält den bekannten Leerzustand bei einem Refresh-Fehler', async () => {
+    mockShoppingListEmpty = true;
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const rendered = await renderScreen();
+
+    expect(screen.getByText('Einkaufsliste ist leer')).toBeOnTheScreen();
+    mockShoppingListError = true;
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Einkaufsliste konnte nicht aktualisiert werden.')).toBeOnTheScreen();
+    expect(screen.getByText('Einkaufsliste ist leer')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockShoppingListRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt ohne Haushalt weder einen Listenfehler noch einen Retry', async () => {
+    mockActiveHouseholdId = undefined;
+    mockShoppingListDataUnavailable = true;
+    await renderScreen();
+
+    expect(screen.getByText('Noch kein Haushalt')).toBeOnTheScreen();
+    expect(screen.queryByText('Einkaufsliste konnte nicht geladen werden.')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeOnTheScreen();
+  });
 
   it('rendert Markt-Übersicht in der Gesamtansicht', async () => {
     await renderScreen();
@@ -306,6 +472,8 @@ describe('ShoppingListScreen', () => {
     mockShoppingListEmpty = true;
     await renderScreen();
 
+    expect(screen.getByText('Einkaufsliste ist leer')).toBeOnTheScreen();
+    expect(screen.queryByText('Einkaufsliste konnte nicht geladen werden.')).not.toBeOnTheScreen();
     expect(screen.queryByText('Einkaufen')).not.toBeOnTheScreen();
     expect(screen.queryByText('Abschließen')).not.toBeOnTheScreen();
     expect(screen.getAllByRole('button', { name: 'Artikel hinzufügen' })).toHaveLength(2);
@@ -561,5 +729,32 @@ describe('ShoppingListScreen', () => {
     await renderScreen();
 
     expect(await screen.findByRole('header', { name: 'Artikel hinzufügen' })).toBeOnTheScreen();
+  });
+
+  it('erhält den Add-Entwurf und den Sprachcontroller beim Übergang von Laden zu Fehler', async () => {
+    mockParams = { action: 'add' };
+    mockShoppingListDataUnavailable = true;
+    mockShoppingListLoading = true;
+    const rendered = await renderScreen();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const nameInput = await screen.findByPlaceholderText('Artikel suchen');
+
+    await user.type(nameInput, 'Hafermilch entkoffeiniert');
+    expect(nameInput).toHaveDisplayValue('Hafermilch entkoffeiniert');
+
+    mockShoppingListLoading = false;
+    mockShoppingListError = true;
+    await rendered.rerenderScreen();
+
+    expect(screen.getByText('Einkaufsliste konnte nicht geladen werden.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Artikel hinzufügen' })).toBeOnTheScreen();
+    expect(screen.getByPlaceholderText('Artikel suchen')).toHaveDisplayValue(
+      'Hafermilch entkoffeiniert',
+    );
+
+    mockParams = { action: 'voice' };
+    await rendered.rerenderScreen();
+
+    expect(mockRouterSetParams).toHaveBeenCalledWith({ action: undefined });
   });
 });
