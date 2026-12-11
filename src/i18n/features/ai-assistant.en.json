@@ -26,7 +26,24 @@
     "ingredients": "Ingredients",
     "steps": "Method",
     "notes": "Note",
-    "warnings": "Please note"
+    "warnings": "Please note",
+    "quantityUnknown": "Check quantity",
+    "stockSufficient": "Enough in stock: {{amount}}",
+    "stockInsufficient": "Shopping needed: {{missing}}; in stock: {{available}}",
+    "stockUnknown": "Check stock: quantity or unit unclear",
+    "purchaseNeeded": "Shopping needed: {{amount}}"
+  },
+  "recipeChoice": {
+    "title": "May missing ingredients be purchased?",
+    "message": "This choice uses no credits. Nothing is added to the shopping list.",
+    "inventoryOnly": "No, use only my stock",
+    "shoppingAllowed": "Yes, shopping is okay"
+  },
+  "recipeInventory": {
+    "inStock": "In stock: {{amount}} {{name}}",
+    "toBuy": "Buy: {{amount}} {{name}}",
+    "check": "Check stock: {{name}}",
+    "incomplete": "Some recipe ingredients could not be checked."
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} servings",
@@ -182,6 +199,9 @@
     "portionPlural": "portions"
   },
   "errors": {
+    "invalidRecipeProposal": "The recipe quantities could not be verified reliably. Please try again.",
+    "inventoryRecipeUnavailable": "No recipe with sufficient quantities could be created from this stock. Please choose other ingredients.",
+    "recipeShoppingChoiceRequired": "Before receiving a recipe, choose whether missing ingredients may be purchased. Tap Try again.",
     "aiSubscriptionRequired": "You need this household's AI subscription to use the Assistant.",
     "creditLimitExceeded": "The monthly AI credit limit has been reached.",
     "foodRuleSnapshotUnavailable": "The food rules for everyone sharing the meal could not be checked completely. The Assistant is therefore not creating a meal suggestion right now.",

@@ -143,6 +143,27 @@ describe('assistant account storage', () => {
     ]);
   });
 
+  it('restores recipe context but rejects malformed lot selections', async () => {
+    const contexts = [
+      { focusedInventoryLotIds: ['lot-tomato'] },
+      { inventoryFocus: 'soon_to_use' },
+      {},
+      { focusedInventoryLotIds: [4] },
+      { inventoryFocus: 'all' },
+      null,
+    ];
+    const records = contexts.map((recipeContext, index) =>
+      thread(`recipe-${index}`, '2026-11-08', {
+        messages: [
+          { id: 'request', role: 'user', text: 'Kochen', createdAt: '2026-11-08', recipeContext },
+        ],
+      }),
+    );
+    values.set('ai-assistant.threads.v1', JSON.stringify(records));
+    const restored = await loadAssistantThreads('user-1', 'household-1');
+    expect(restored).toEqual(records.slice(0, 3));
+  });
+
   it('rejects malformed meal proposals and accepts valid ingredient-swap history', async () => {
     const invalid = [
       { ...validProposal, foodRulesUpdatedAt: 4 },

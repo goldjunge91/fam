@@ -1,7 +1,9 @@
 import { i18n } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import { formatAmount } from '@/lib/format/package-size';
 import { debugWarn } from '@/lib/observability/debug-log';
 import type { AiProvider } from '../model-catalog';
+import type { RecipeShoppingMode } from '../recipe-shopping-mode';
 import type {
   AiCreditStatus,
   AssistantAttachment,
@@ -21,6 +23,7 @@ type SendAssistantMessageInput = {
   history: readonly AssistantHistoryMessage[];
   includeHouseholdContext: boolean;
   focusedInventoryLotIds?: readonly string[];
+  recipeShoppingMode?: RecipeShoppingMode;
   inventoryFocus?: 'soon_to_use';
   pageContext?: AssistantPageContext;
   attachments?: readonly AssistantAttachment[];
@@ -65,7 +68,37 @@ function isAssistantRecipeReference(value: unknown): value is AssistantRecipeRef
     (value.slug === undefined || (typeof value.slug === 'string' && value.slug.length <= 160)) &&
     (value.coverImagePath === undefined ||
       value.coverImagePath === null ||
-      (typeof value.coverImagePath === 'string' && value.coverImagePath.length <= 500))
+      (typeof value.coverImagePath === 'string' && value.coverImagePath.length <= 500)) &&
+    (value.inventoryComplete === undefined || typeof value.inventoryComplete === 'boolean') &&
+    (value.inventory === undefined ||
+      (Array.isArray(value.inventory) &&
+        value.inventory.length <= 60 &&
+        value.inventory.every(
+          (item) =>
+            isRecord(item) &&
+            typeof item.id === 'string' &&
+            item.id.length > 0 &&
+            item.id.length <= 180 &&
+            typeof item.name === 'string' &&
+            item.name.length > 0 &&
+            item.name.length <= 300 &&
+            (item.recipeQuantity === null ||
+              (typeof item.recipeQuantity === 'number' &&
+                Number.isFinite(item.recipeQuantity) &&
+                item.recipeQuantity > 0)) &&
+            (item.recipeUnit === null ||
+              (typeof item.recipeUnit === 'string' && item.recipeUnit.length <= 20)) &&
+            ['sufficient', 'insufficient', 'unknown', 'unlinked'].includes(String(item.status)) &&
+            (item.availableQuantity === null ||
+              (typeof item.availableQuantity === 'number' &&
+                Number.isFinite(item.availableQuantity) &&
+                item.availableQuantity >= 0)) &&
+            (item.missingQuantity === null ||
+              (typeof item.missingQuantity === 'number' &&
+                Number.isFinite(item.missingQuantity) &&
+                item.missingQuantity >= 0)) &&
+            (item.unit === null || (typeof item.unit === 'string' && item.unit.length <= 20)),
+        )))
   );
 }
 
@@ -185,6 +218,40 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
   );
 }
 
+type RecipeInventoryCheck =
+  | {
+      status: 'sufficient' | 'insufficient';
+      availableQuantity: number;
+      missingQuantity: number;
+      unit: string;
+    }
+  | {
+      status: 'unknown' | 'unlinked';
+      availableQuantity: null;
+      missingQuantity: null;
+      unit: null;
+    };
+
+function isRecipeInventoryCheck(value: unknown): value is RecipeInventoryCheck {
+  if (!isRecord(value)) return false;
+  if (value.status === 'unknown' || value.status === 'unlinked') {
+    return (
+      value.availableQuantity === null && value.missingQuantity === null && value.unit === null
+    );
+  }
+  return (
+    (value.status === 'sufficient' || value.status === 'insufficient') &&
+    typeof value.availableQuantity === 'number' &&
+    Number.isFinite(value.availableQuantity) &&
+    value.availableQuantity >= 0 &&
+    typeof value.missingQuantity === 'number' &&
+    Number.isFinite(value.missingQuantity) &&
+    (value.status === 'sufficient' ? value.missingQuantity === 0 : value.missingQuantity > 0) &&
+    typeof value.unit === 'string' &&
+    value.unit.trim().length > 0
+  );
+}
+
 type AssistantRecipeDraft = {
   kind: 'recipe_proposal.v1';
   title: string;
@@ -194,6 +261,7 @@ type AssistantRecipeDraft = {
     quantity: number | null;
     unit: string | null;
     confidence: 'high' | 'medium' | 'low';
+    inventoryCheck?: RecipeInventoryCheck;
   }>;
   steps: string[];
   notes: string | null;
@@ -222,10 +290,14 @@ function isAssistantRecipeDraft(value: unknown): value is AssistantRecipeDraft {
         ingredient.name.trim().length > 0 &&
         ingredient.name.length <= 300 &&
         (ingredient.quantity === null ||
-          (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity))) &&
+          (typeof ingredient.quantity === 'number' &&
+            Number.isFinite(ingredient.quantity) &&
+            ingredient.quantity > 0)) &&
         (ingredient.unit === null ||
           (typeof ingredient.unit === 'string' && ingredient.unit.length <= 20)) &&
-        ['high', 'medium', 'low'].includes(String(ingredient.confidence)),
+        ['high', 'medium', 'low'].includes(String(ingredient.confidence)) &&
+        (ingredient.inventoryCheck === undefined ||
+          isRecipeInventoryCheck(ingredient.inventoryCheck)),
     ) &&
     Array.isArray(value.steps) &&
     value.steps.length > 0 &&
@@ -242,10 +314,33 @@ function isAssistantRecipeDraft(value: unknown): value is AssistantRecipeDraft {
 
 /** Preserves a gateway recipe draft as readable chat text without losing the reply. */
 function formatAssistantRecipeDraft(draft: AssistantRecipeDraft): string {
-  const ingredientLines = draft.ingredients.map(
-    ({ name, quantity, unit }) =>
-      `• ${quantity === null ? '' : `${quantity}${unit ? ` ${unit}` : ' '}`}${name}`,
-  );
+  const amount = (quantity: number, unit: string) =>
+    formatAmount(quantity, unit, i18n.t, i18n.language);
+  const ingredientLines = draft.ingredients.map(({ name, quantity, unit, inventoryCheck }) => {
+    const label = [quantity === null ? '' : amount(quantity, unit ?? ''), name.trim()]
+      .filter(Boolean)
+      .join(' ');
+    const stock =
+      inventoryCheck?.status === 'sufficient'
+        ? i18n.t('aiAssistant.recipeDraft.stockSufficient', {
+            amount: amount(inventoryCheck.availableQuantity, inventoryCheck.unit),
+          })
+        : inventoryCheck?.status === 'insufficient'
+          ? i18n.t('aiAssistant.recipeDraft.stockInsufficient', {
+              available: amount(inventoryCheck.availableQuantity, inventoryCheck.unit),
+              missing: amount(inventoryCheck.missingQuantity, inventoryCheck.unit),
+            })
+          : inventoryCheck?.status === 'unlinked' && quantity !== null && unit
+            ? i18n.t('aiAssistant.recipeDraft.purchaseNeeded', { amount: amount(quantity, unit) })
+            : i18n.t('aiAssistant.recipeDraft.stockUnknown');
+    const details = [
+      quantity === null ? i18n.t('aiAssistant.recipeDraft.quantityUnknown') : null,
+      stock,
+    ]
+      .filter(Boolean)
+      .join('; ');
+    return `• ${label} (${details})`;
+  });
   const sections = [
     `${i18n.t('aiAssistant.recipeDraft.title')}: ${draft.title}`,
     i18n.t('aiAssistant.recipeDraft.notSaved'),
@@ -265,20 +360,6 @@ function formatAssistantRecipeDraft(draft: AssistantRecipeDraft): string {
       : null,
   ];
   return sections.filter((section): section is string => section !== null).join('\n');
-}
-
-/** Removes spatial references that misdescribe where the appended draft appears. */
-function normalizeRecipeDraftReferences(text: string): string {
-  const draftReference = i18n.t('aiAssistant.recipeDraft.reference');
-  return text
-    .replace(
-      /\b(der|den|dieser|diesen)\s+obigen?\s+Entwurf\b/giu,
-      (_match, article: string) => `${article} ${draftReference}`,
-    )
-    .replace(
-      /\bthe\s+(?:draft\s+above|above\s+draft)\b/giu,
-      (match) => `${match.startsWith('The ') ? 'The' : 'the'} ${draftReference}`,
-    );
 }
 
 const ASSISTANT_TOOL_NAMES: AssistantToolName[] = [
@@ -356,9 +437,11 @@ function parseAssistantReply(value: unknown): AssistantReply {
   const cost =
     typeof usage?.cost === 'number' && Number.isFinite(usage.cost) ? usage.cost : undefined;
   const recipeDrafts = value.result.proposals.filter(isAssistantRecipeDraft);
-  const assistantText =
-    recipeDrafts.length > 0 ? normalizeRecipeDraftReferences(value.result.text) : value.result.text;
-  const replyText = [assistantText, ...recipeDrafts.map(formatAssistantRecipeDraft)].join('\n\n');
+  // The checked draft owns amount and availability claims; model prose may contradict it.
+  const replyText =
+    recipeDrafts.length > 0
+      ? recipeDrafts.map(formatAssistantRecipeDraft).join('\n\n')
+      : value.result.text;
   return {
     requestId: value.requestId,
     skill: 'fam-assistant',
@@ -391,6 +474,7 @@ export async function sendAssistantMessage(
     message: input.message,
     history: input.history.slice(-12),
     includeHouseholdContext: input.includeHouseholdContext,
+    ...(input.recipeShoppingMode ? { recipeShoppingMode: input.recipeShoppingMode } : {}),
     ...(input.focusedInventoryLotIds !== undefined
       ? { focusedInventoryLotIds: input.focusedInventoryLotIds }
       : {}),
@@ -408,6 +492,17 @@ export async function sendAssistantMessage(
 
   if (error) {
     const code = await getGatewayErrorCode(error, data);
+    if (code === 'inventory_recipe_unavailable') {
+      throw gatewayError(i18n.t('aiAssistant.errors.inventoryRecipeUnavailable'));
+    }
+    if (code === 'recipe_shopping_choice_required') {
+      throw Object.assign(
+        gatewayError(i18n.t('aiAssistant.errors.recipeShoppingChoiceRequired'), true),
+        {
+          requiresRecipeShoppingChoice: true,
+        },
+      );
+    }
     if (code === 'ai_subscription_required') {
       throw gatewayError('Für den Assistant brauchst du das AI-Abo dieses Haushalts.');
     }
@@ -438,6 +533,9 @@ export async function sendAssistantMessage(
         'Die KI hat gerade eine ungültige Antwort geliefert. Bitte versuche es erneut.',
         true,
       );
+    }
+    if (code === 'invalid_recipe_proposal') {
+      throw gatewayError(i18n.t('aiAssistant.errors.invalidRecipeProposal'), true);
     }
     if (code === 'provider_not_configured') {
       throw gatewayError(

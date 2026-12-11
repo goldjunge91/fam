@@ -10,10 +10,12 @@ import { HubScreen } from '@/components/layout/hub-screen';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Surface, Txt } from '@/constants/ui';
+import { requestRecipeShoppingMode } from '@/features/ai-assistant/recipe-shopping-mode';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { EXPIRY_BAR_TONE, type ExpiryInfo, getExpiryInfo } from '@/features/inventory/expiry';
 import { useInventoryItems } from '@/features/inventory/use-inventory-items';
 import { usePremium } from '@/features/premium/premium-provider';
+import { formatAmount } from '@/lib/format/package-size';
 
 import { selectCookableItems } from '../cookable-items';
 import { buildHandoverMessage } from '../handover-message';
@@ -97,7 +99,7 @@ function expiryCopy(
 }
 
 export function ChefKochScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { activeHouseholdId } = useActiveHousehold();
   const { hasAI } = usePremium();
@@ -150,21 +152,24 @@ export function ChefKochScreen() {
   }
 
   function openAssistant(selectedItems: typeof selectableItems, mhdAcknowledgement?: string) {
-    router.push({
-      pathname: '/assistant',
-      params: {
-        initialMessage: buildHandoverMessage(
-          selectedItems,
-          {
-            question: t('dashboard.chefKoch.handover.question'),
-            items: (names) => t('dashboard.chefKoch.handover.items', { items: names.join(', ') }),
-          },
-          mhdAcknowledgement,
-        ),
-        newThread: '1',
-        focusedInventoryLotIds: selectedItems.map((item) => item.id).join(','),
-      },
-    });
+    requestRecipeShoppingMode(t, (recipeShoppingMode) =>
+      router.push({
+        pathname: '/assistant',
+        params: {
+          initialMessage: buildHandoverMessage(
+            selectedItems,
+            {
+              question: t('dashboard.chefKoch.handover.question'),
+              items: (names) => t('dashboard.chefKoch.handover.items', { items: names.join(', ') }),
+            },
+            mhdAcknowledgement,
+          ),
+          newThread: '1',
+          focusedInventoryLotIds: selectedItems.map((item) => item.id).join(','),
+          recipeShoppingMode,
+        },
+      }),
+    );
   }
 
   if (!hasAI) {
@@ -247,7 +252,7 @@ export function ChefKochScreen() {
             return (
               <Press
                 accessibilityRole="checkbox"
-                accessibilityLabel={`${item.name}, ${item.quantity} ${item.unit}, ${expiryText}`}
+                accessibilityLabel={`${item.name}, ${formatAmount(item.quantity, item.unit, t, i18n.language)}, ${expiryText}`}
                 accessibilityState={{ checked: selected }}
                 haptic="selection"
                 onPress={() => toggleItem(item.id)}
@@ -259,7 +264,7 @@ export function ChefKochScreen() {
                     {item.name}
                   </Txt>
                   <Txt variant="caption" tone="secondary">
-                    {`${item.quantity} ${item.unit} · ${expiryText}`}
+                    {`${formatAmount(item.quantity, item.unit, t, i18n.language)} · ${expiryText}`}
                   </Txt>
                 </View>
                 <View style={[styles.checkbox, selected && styles.checkboxSelected]}>

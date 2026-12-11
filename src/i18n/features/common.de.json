@@ -75,6 +75,12 @@
     "packagePlural": "Packungen",
     "portion": "Portion",
     "portionPlural": "Portionen",
+    "cup": "Tasse",
+    "cupPlural": "Tassen",
+    "tbsp": "EL",
+    "tsp": "TL",
+    "pinch": "Prise",
+    "pinchPlural": "Prisen",
     "perPackage": "je Packung"
   },
   "modules": {

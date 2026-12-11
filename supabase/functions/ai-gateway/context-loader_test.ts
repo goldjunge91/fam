@@ -431,6 +431,46 @@ Deno.test('keeps page-context recipe priority over an additional household selec
   assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), ['recipe-page']);
 });
 
+Deno.test('loads displayed inventory amounts and package contents from stored thousandths', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const { client, calls } = fakeClient({
+    fridge_items: [{
+      data: [{
+        id: 'lot-passata',
+        product_id: null,
+        name: 'Passierte Tomaten',
+        quantity: 1000,
+        unit: 'package',
+        package_size: 500000,
+        package_size_unit: 'g',
+        expiry_date: null,
+        location_id: null,
+      }],
+      error: null,
+      count: 1,
+    }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+  });
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    undefined,
+    client as never,
+  );
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  const lot = result.context.inventory.lots[0];
+  assertEquals(lot.quantity, 1);
+  assertEquals(lot.packageSize, 500);
+  assertEquals(lot.packageSizeUnit, 'g');
+  assertEquals(
+    calls.find((call) => call.table === 'fridge_items')?.select?.includes('package_size'),
+    true,
+  );
+});
+
 Deno.test('loads inventory by expiry relevance before applying the lot cap', async () => {
   const { loadCookingContext } = await loadContextModule();
   const undatedRows = Array.from(

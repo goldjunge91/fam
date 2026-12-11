@@ -26,7 +26,24 @@
     "ingredients": "Zutaten",
     "steps": "Zubereitung",
     "notes": "Hinweis",
-    "warnings": "Bitte beachten"
+    "warnings": "Bitte beachten",
+    "quantityUnknown": "Menge prüfen",
+    "stockSufficient": "Vorrat reicht: {{amount}}",
+    "stockInsufficient": "Einkauf nötig: {{missing}}; im Vorrat: {{available}}",
+    "stockUnknown": "Vorrat prüfen: Menge oder Einheit unklar",
+    "purchaseNeeded": "Einkauf nötig: {{amount}}"
+  },
+  "recipeChoice": {
+    "title": "Dürfen Zutaten eingekauft werden?",
+    "message": "Diese Auswahl kostet keine Credits. Es wird nichts auf die Einkaufsliste gesetzt.",
+    "inventoryOnly": "Nein, nur aus dem Vorrat",
+    "shoppingAllowed": "Ja, Einkauf ist okay"
+  },
+  "recipeInventory": {
+    "inStock": "Im Vorrat: {{amount}} {{name}}",
+    "toBuy": "Einkauf: {{amount}} {{name}}",
+    "check": "Bestand prüfen: {{name}}",
+    "incomplete": "Weitere Zutaten konnten nicht geprüft werden."
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} Portionen",
@@ -182,6 +199,9 @@
     "portionPlural": "Portionen"
   },
   "errors": {
+    "invalidRecipeProposal": "Die Rezeptmengen konnten nicht zuverlässig geprüft werden. Bitte versuche es erneut.",
+    "inventoryRecipeUnavailable": "Mit diesen Vorräten konnte kein Rezept mit ausreichenden Mengen erstellt werden. Bitte wähle andere Vorräte.",
+    "recipeShoppingChoiceRequired": "Bitte wähle vor dem Rezeptvorschlag, ob fehlende Zutaten eingekauft werden dürfen. Tippe auf Erneut versuchen.",
     "aiSubscriptionRequired": "Für den Assistant brauchst du das AI-Abo dieses Haushalts.",
     "creditLimitExceeded": "Das monatliche AI-Credit-Limit ist erreicht.",
     "foodRuleSnapshotUnavailable": "Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.",

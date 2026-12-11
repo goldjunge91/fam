@@ -167,6 +167,16 @@ function isAssistantThread(value: unknown): value is AssistantThread {
             message.attachments.length <= 5 &&
             message.attachments.every(isAssistantAttachmentMetadata))) &&
         (message.pageContext === undefined || isAssistantPageContext(message.pageContext)) &&
+        (message.recipeContext === undefined ||
+          (isRecord(message.recipeContext) &&
+            (message.recipeContext.focusedInventoryLotIds === undefined ||
+              (Array.isArray(message.recipeContext.focusedInventoryLotIds) &&
+                message.recipeContext.focusedInventoryLotIds.length <= 50 &&
+                message.recipeContext.focusedInventoryLotIds.every(
+                  (id) => typeof id === 'string' && id.length > 0,
+                ))) &&
+            (message.recipeContext.inventoryFocus === undefined ||
+              message.recipeContext.inventoryFocus === 'soon_to_use'))) &&
         (message.proposals === undefined ||
           (Array.isArray(message.proposals) && message.proposals.every(isAssistantProposal))) &&
         (message.toolTrace === undefined ||

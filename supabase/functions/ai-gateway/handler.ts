@@ -28,6 +28,7 @@ import {
 import type { AiUsageRecordInput } from './usage.ts';
 import { buildCatalogSuggestions } from './catalog-suggestions.ts';
 import {
+  comparableMeasurement,
   type RecipeSuggestionContext,
   type RecipeSuggestionResponse,
   validateRecipeSuggestionResponse,
@@ -37,6 +38,12 @@ import {
   type RecipeSuggestionGatewayInput,
 } from './recipe-suggestion-context.ts';
 import { createCookingSuggestionResponseFormat } from './openrouter-request.ts';
+import {
+  checkRecipeInventory,
+  checkSavedRecipeInventory,
+  linkExactInventoryLotReferences,
+  type RecipeInventoryCheck,
+} from './recipe-inventory-check.ts';
 import {
   boundGatewayCookingContext,
   CONTEXT_LIMITS,
@@ -85,6 +92,7 @@ type AssistantRequest = {
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   includeHouseholdContext: boolean;
   focusedInventoryLotIds?: string[];
+  recipeShoppingMode?: 'inventory_only' | 'shopping_allowed';
   inventoryFocus?: 'soon_to_use';
   pageContext?: AssistantPageContext;
   attachments?: AssistantAttachment[];
@@ -238,6 +246,16 @@ export type AssistantRecipeReference = {
   source: 'household' | 'catalog';
   slug?: string;
   coverImagePath?: string | null;
+  inventoryComplete?: boolean;
+  inventory?: Array<{
+    name: string;
+    recipeQuantity: number | null;
+    recipeUnit: string | null;
+    status: RecipeInventoryCheck['status'];
+    availableQuantity: number | null;
+    missingQuantity: number | null;
+    unit: string | null;
+  }>;
 };
 
 type AssistantProposal =
@@ -310,6 +328,8 @@ type AssistantProposal =
       quantity: number | null;
       unit: string | null;
       confidence: 'high' | 'medium' | 'low';
+      inventoryLotId?: string | null;
+      inventoryCheck?: RecipeInventoryCheck;
     }>;
     steps: string[];
     notes: string | null;
@@ -322,6 +342,8 @@ export type GatewayLot = {
   normalizedName: string;
   quantity: number | null;
   unit: string | null;
+  packageSize?: number | null;
+  packageSizeUnit?: string | null;
   bestBefore: string | null;
   useBy: string | null;
   storage: 'fridge' | 'freezer' | 'pantry' | 'unknown';
@@ -570,6 +592,284 @@ export function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/** Recipe fields contain prose, never markup or serialized object fragments. */
+function isRecipePlainText(value: unknown): value is string {
+  return nonEmptyString(value) && /\p{L}/u.test(value) && !/[{}<>]/u.test(value);
+}
+
+const ASSISTANT_RECIPE_REQUEST_PATTERNS = [
+  /(?:^|[^\p{L}])\p{L}*rezept(?:e|en|ideen?|vorschlag(?:e)?|vorschläge?)?(?=$|[^\p{L}])/iu,
+  /\b(?:recipe(?:s)?|koch(?:e|en|idee|vorschlag)?|cook(?:ing)?|meal idea|dish with|what can i (?:cook|make)|what should we eat|was kann ich (?:heute )?(?:kochen|essen)|was (?:koche ich aus|mache ich mit)|was essen wir|gericht mit)\b/iu,
+  /\b(?:abendessen|mittagessen)[\s-]+idee\b/iu,
+  /\b(?:eine?\s+)?(?:(?:einfache?|schnelle?|leckere?|gute?|neue?)\s+)?(?:idee|vorschlag)\s+(?:fürs|für\s+(?:das|den)|zum)\s+(?:(?:heute|morgige|heutige)\s+)?(?:abendessen|mittagessen|essen)\b/iu,
+  /\bwas\s+gibt\s+es(?:\s+heute)?\s+zu\s+essen\b/iu,
+  /\bwas\s+(?:kann|kannst|könnte|könntest)\s+(?:ich|du|wir)\s+(?:heute\s+)?(?:aus|mit)\b/iu,
+  /\b(?:schlage|empfiehl|empfehle|nenn(?:e)?)\b[^.!?\n]*\b(?:(?:eier|brokkoli|spinat|gemüse|gemues|kartoffel|reis|nudel)[\p{L}-]*pfanne|[\p{L}-]*(?:suppe|auflauf|salat)|omelett|frittata|curry|pasta|risotto|eintopf|gericht)\b/iu,
+  /\b(?:zubereite|zubereitest|zubereitet|zubereiten)\b/iu,
+] as const;
+
+function isAssistantRecipeRequestText(value: string): boolean {
+  return ASSISTANT_RECIPE_REQUEST_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+function normalizedRecipeIngredientTokens(value: string): string[] {
+  return (value.toLocaleLowerCase('de-DE').match(/\p{L}+/gu) ?? []).map((token) => {
+    if (token === 'eier' || token === 'eiern') return 'ei';
+    return token.length > 4 && token.endsWith('n') ? token.slice(0, -1) : token;
+  });
+}
+
+function explicitlyRequestedInventoryTokens(
+  message: string,
+  lots: GatewayCookingContext['inventory']['lots'],
+): string[] {
+  const messageTokens = new Set(normalizedRecipeIngredientTokens(message));
+  return [
+    ...new Set(
+      lots.flatMap((lot) =>
+        normalizedRecipeIngredientTokens(lot.normalizedName).filter((token) =>
+          token.length >= 2 && messageTokens.has(token)
+        )
+      ),
+    ),
+  ];
+}
+
+const REQUEST_NUMBER_WORDS: Readonly<Record<string, number>> = {
+  ein: 1,
+  eine: 1,
+  einen: 1,
+  einem: 1,
+  einer: 1,
+  eins: 1,
+  zwei: 2,
+  drei: 3,
+  vier: 4,
+  fünf: 5,
+  sechs: 6,
+  sieben: 7,
+  acht: 8,
+  neun: 9,
+  zehn: 10,
+};
+
+function parseRequestNumber(value: string | undefined): number | null {
+  if (!value) return null;
+  const numeric = Number(value.replace(',', '.'));
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  return REQUEST_NUMBER_WORDS[value.toLocaleLowerCase('de-DE')] ?? null;
+}
+
+function requestedRecipeAmounts(
+  message: string,
+): Array<{ token: string; quantity: number; unit: string }> {
+  const amounts: Array<{ token: string; quantity: number; unit: string }> = [];
+  const pattern =
+    /(?<quantity>\d+(?:[.,]\d+)?)\s*(?<unit>g|gramm?|kg|kilogramm?|ml|milliliter|l|liter|stück|stueck|stk\.?|piece|pieces|packung(?:en)?|paket(?:e)?|package|packages)\s+(?<name>[\p{L}]+(?:-[\p{L}]+)*)/giu;
+  for (const match of message.matchAll(pattern)) {
+    const quantity = parseRequestNumber(match.groups?.quantity);
+    const unit = match.groups?.unit?.toLocaleLowerCase('de-DE');
+    const token = match.groups?.name
+      ? normalizedRecipeIngredientTokens(match.groups.name)[0]
+      : undefined;
+    if (quantity !== null && unit && token && comparableMeasurement(1, unit)) {
+      amounts.push({ token, quantity, unit });
+    }
+  }
+  const countPattern =
+    /(?<quantity>\d+(?:[.,]\d+)?|ein(?:e|en|em|er|s)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)\s+(?<name>ei(?:er|ern)?)(?=$|[^\p{L}])/giu;
+  for (const match of message.matchAll(countPattern)) {
+    const quantity = parseRequestNumber(match.groups?.quantity);
+    const token = match.groups?.name
+      ? normalizedRecipeIngredientTokens(match.groups.name)[0]
+      : undefined;
+    if (quantity !== null && token) amounts.push({ token, quantity, unit: 'piece' });
+  }
+  return amounts;
+}
+
+function explicitlyExcludedRecipeTokens(message: string): Set<string> {
+  const tokens = new Set<string>();
+  const pattern =
+    /(?:\bohne\b|\bkein(?:e|en|er|em)?\b|\bnicht\s+mit\b)\s+(?:(?:die|den|der|das|ein|eine|einen)\s+)?(?<item>[\p{L}]+(?:-[\p{L}]+)*)/giu;
+  for (const match of message.matchAll(pattern)) {
+    for (const token of normalizedRecipeIngredientTokens(match.groups?.item ?? '')) {
+      tokens.add(token);
+    }
+  }
+  return tokens;
+}
+
+function requestedInventoryQuantity(
+  message: string,
+  token: string,
+  lots: GatewayCookingContext['inventory']['lots'],
+): { quantity: number; unit: string } | null | false {
+  const wordMatches = [...message.matchAll(/[\p{L}]+|\d+(?:[.,]\d+)?/gu)];
+  const words = wordMatches.map((match) => match[0]);
+  const messageTokens = words.map((word) => normalizedRecipeIngredientTokens(word)[0] ?? '');
+  const matchedLots = lots.filter((lot) =>
+    normalizedRecipeIngredientTokens(lot.normalizedName).includes(token)
+  );
+  const knownInventoryTokens = new Set(
+    lots.flatMap((lot) => normalizedRecipeIngredientTokens(lot.normalizedName)),
+  );
+  const mentions: Array<
+    { invalid: true } | { invalid: false; quantity: number; unit: string }
+  > = [];
+  for (const [index, messageToken] of messageTokens.entries()) {
+    if (messageToken !== token) continue;
+    const wordStart = wordMatches[index]!.index!;
+    const wordEnd = wordStart + words[index]!.length;
+    if (message[wordStart - 1] === '-' || message[wordEnd] === '-') continue;
+    const precedingUnit = index > 0 ? words[index - 1]!.toLocaleLowerCase('de-DE') : '';
+    const unitMeasurement = comparableMeasurement(1, precedingUnit);
+    const numberIndex = unitMeasurement ? index - 2 : index - 1;
+    const quantity = parseRequestNumber(words[numberIndex]);
+    if (quantity === null) {
+      const unrecognizedUnitAmount = index > 1 &&
+        parseRequestNumber(words[index - 2]) !== null &&
+        /\p{L}/u.test(words[index - 1] ?? '') &&
+        !knownInventoryTokens.has(messageTokens[index - 1] ?? '');
+      if (unrecognizedUnitAmount) mentions.push({ invalid: true });
+      continue;
+    }
+    if (unitMeasurement) {
+      mentions.push({ invalid: false, quantity, unit: precedingUnit });
+      continue;
+    }
+    const dimensions = new Set(matchedLots.flatMap((lot) => {
+      const dimension = lot.unit ? comparableMeasurement(1, lot.unit)?.dimension : null;
+      return dimension ? [dimension] : [];
+    }));
+    if (dimensions.size !== 1 || !dimensions.has('count')) {
+      mentions.push({ invalid: true });
+      continue;
+    }
+    mentions.push({ invalid: false, quantity, unit: 'piece' });
+  }
+  if (mentions.some((mention) => mention.invalid)) return false;
+  const quantities = mentions.flatMap((mention) =>
+    mention.invalid ? [] : [{ quantity: mention.quantity, unit: mention.unit }]
+  );
+  if (quantities.length === 0) return null;
+  const first = quantities[0]!;
+  const firstMeasurement = comparableMeasurement(first.quantity, first.unit);
+  if (!firstMeasurement) return false;
+  return quantities.every((item) => {
+      const measurement = comparableMeasurement(item.quantity, item.unit);
+      return measurement?.dimension === firstMeasurement.dimension &&
+        Math.abs(measurement.value - firstMeasurement.value) <=
+          Number.EPSILON * Math.max(measurement.value, firstMeasurement.value, 1) * 8;
+    })
+    ? first
+    : false;
+}
+
+function requestedInventoryIngredientsMatchProposal(
+  message: string,
+  ingredients: readonly { name: string; quantity: number | null; unit: string | null }[],
+  lots: GatewayCookingContext['inventory']['lots'],
+  referencedIngredientIndexes: readonly number[] = ingredients.map((_, index) => index),
+): boolean {
+  const excludedTokens = explicitlyExcludedRecipeTokens(message);
+  const proposalTokens = new Set(
+    ingredients.flatMap((ingredient) => normalizedRecipeIngredientTokens(ingredient.name)),
+  );
+  if ([...excludedTokens].some((token) => proposalTokens.has(token))) return false;
+  const referencedIndexes = new Set(referencedIngredientIndexes);
+  const explicitAmounts = requestedRecipeAmounts(message);
+  for (const amount of explicitAmounts) {
+    if (excludedTokens.has(amount.token)) continue;
+    const requestedMeasurement = comparableMeasurement(amount.quantity, amount.unit);
+    const matchingIndexes = ingredients.flatMap((ingredient, index) =>
+      normalizedRecipeIngredientTokens(ingredient.name).includes(amount.token) ? [index] : []
+    );
+    if (
+      !requestedMeasurement || matchingIndexes.length === 0 ||
+      matchingIndexes.some((index) => !referencedIndexes.has(index))
+    ) return false;
+    const matchingIngredients = matchingIndexes.map((index) => ingredients[index]!);
+    const recipeMeasurements = matchingIngredients.map((ingredient) =>
+      typeof ingredient.quantity === 'number' && typeof ingredient.unit === 'string'
+        ? comparableMeasurement(ingredient.quantity, ingredient.unit)
+        : null
+    );
+    if (
+      recipeMeasurements.some((measurement) =>
+        measurement?.dimension !== requestedMeasurement.dimension
+      )
+    ) return false;
+    const recipeAmount = recipeMeasurements.reduce(
+      (total, measurement) => total + (measurement?.value ?? 0),
+      0,
+    );
+    if (
+      Math.abs(recipeAmount - requestedMeasurement.value) >
+        Number.EPSILON * Math.max(recipeAmount, requestedMeasurement.value, 1) * 8
+    ) return false;
+  }
+  const requestedTokens = explicitlyRequestedInventoryTokens(message, lots).filter((token) =>
+    !excludedTokens.has(token)
+  );
+  return requestedTokens.every((token) => {
+    const matchingIndexes = ingredients.flatMap((ingredient, index) =>
+      normalizedRecipeIngredientTokens(ingredient.name).includes(token) ? [index] : []
+    );
+    if (
+      matchingIndexes.length === 0 || matchingIndexes.some((index) => !referencedIndexes.has(index))
+    ) return false;
+    const requested = requestedInventoryQuantity(message, token, lots);
+    if (requested === false) return false;
+    if (requested === null) return true;
+    const requestedMeasurement = comparableMeasurement(requested.quantity, requested.unit);
+    const matchingIngredients = matchingIndexes.map((index) => ingredients[index]!);
+    if (!requestedMeasurement) return false;
+    const recipeMeasurements = matchingIngredients.map((ingredient) =>
+      typeof ingredient.quantity === 'number' && typeof ingredient.unit === 'string'
+        ? comparableMeasurement(ingredient.quantity, ingredient.unit)
+        : null
+    );
+    if (
+      recipeMeasurements.some((measurement) =>
+        measurement?.dimension !== requestedMeasurement.dimension
+      )
+    ) return false;
+    const recipeAmount = recipeMeasurements.reduce(
+      (total, measurement) => total + (measurement?.value ?? 0),
+      0,
+    );
+    return Math.abs(recipeAmount - requestedMeasurement.value) <=
+      Number.EPSILON * Math.max(recipeAmount, requestedMeasurement.value, 1) * 8;
+  });
+}
+
+const ASSISTANT_SHOPPING_LIST_ACTION_PATTERN =
+  /\b(?:setz(?:e)?|füge|fuege|packe|lege|trage|schreib(?:e)?|add|put|place)\b[\s\S]{0,140}\b(?:auf|zur|in|to|on)\s+(?:(?:die|den|der|das|the)\s+)?(?:einkaufsliste|einkaufszettel|shopping\s+list|grocery\s+list)\b/iu;
+
+function isAssistantShoppingListActionText(value: string): boolean {
+  return ASSISTANT_SHOPPING_LIST_ACTION_PATTERN.test(value);
+}
+
+const RECIPE_REJECTION_CODES = [
+  'arguments_too_large',
+  'invalid_arguments',
+  'recipe_shopping_choice_required',
+  'recipe_arguments_invalid',
+  'recipe_servings_invalid',
+  'recipe_ingredients_invalid',
+  'recipe_steps_invalid',
+  'recipe_notes_invalid',
+  'recipe_warnings_invalid',
+  'recipe_ingredient_invalid',
+  'recipe_ingredient_name_invalid',
+  'recipe_quantity_required',
+  'recipe_unit_required',
+  'invalid_inventory_reference',
+  'inventory_reference_required',
+  'inventory_recipe_unavailable',
+] as const;
+
 function isAssistantHistory(
   value: unknown,
 ): value is Array<{ role: 'user' | 'assistant'; text: string }> {
@@ -734,6 +1034,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
       'history',
       'includeHouseholdContext',
       'focusedInventoryLotIds',
+      'recipeShoppingMode',
       'inventoryFocus',
       'pageContext',
       'attachments',
@@ -748,6 +1049,9 @@ function parseRequest(value: unknown): GatewayRequest | null {
       value.message.length > 4_000 ||
       (!nonEmptyString(value.message) && !hasAttachments) ||
       !isAssistantHistory(value.history) ||
+      (value.recipeShoppingMode !== undefined &&
+        value.recipeShoppingMode !== 'inventory_only' &&
+        value.recipeShoppingMode !== 'shopping_allowed') ||
       (value.focusedInventoryLotIds !== undefined && (
         !Array.isArray(value.focusedInventoryLotIds) ||
         value.focusedInventoryLotIds.length > 50 ||
@@ -776,6 +1080,9 @@ function parseRequest(value: unknown): GatewayRequest | null {
         text: item.text,
       })),
       includeHouseholdContext: value.includeHouseholdContext,
+      ...(value.recipeShoppingMode !== undefined
+        ? { recipeShoppingMode: value.recipeShoppingMode }
+        : {}),
       ...(value.focusedInventoryLotIds !== undefined
         ? { focusedInventoryLotIds: value.focusedInventoryLotIds.map((id) => id.trim()) }
         : {}),
@@ -1094,9 +1401,12 @@ function buildSystemPrompt(
     const inventorySummary = {
       today: context.inventory.fetchedAt.slice(0, 10),
       lots: context.inventory.lots.slice(0, CONTEXT_LIMITS.inventoryLots).map((lot) => ({
+        lotId: lot.lotId,
         name: limitContextString(lot.normalizedName),
         quantity: lot.quantity,
         unit: lot.unit ? limitContextString(lot.unit) : null,
+        packageSize: lot.packageSize ?? null,
+        packageSizeUnit: lot.packageSizeUnit ?? null,
         bestBefore: lot.bestBefore,
         storage: lot.storage,
         foodRuleStatus: foodRuleStatusForUnmappedText(lot.normalizedName, foodRules),
@@ -1161,8 +1471,8 @@ function buildSystemPrompt(
       'Sei knapp und praktisch: kurze Absätze oder kurze Listen, keine Vorrede und keine routinemäßige Begrüßung in jeder Antwort. Antworte in der Sprache der letzten Nutzernachricht und verwende deren Einheiten.',
       'Erfinde keine Haushaltsdaten. Weise auf Unsicherheit hin. Private Gesundheits- und Trackingdaten sind nicht verfügbar.',
       'Persönliche Lebensmittelregeln werden request-lokal serverseitig geprüft. Ihre privaten Freitexte werden nicht an das Modell übertragen. Nutze ausschließlich den foodRuleStatus und behaupte keine Verträglichkeit, wenn Zutaten fehlen oder unklar sind.',
-      'Der freigegebene Kontext enthält foodRules.active und foodRules.coverageStatus ohne private Labels. Verwende konkrete Rezepte oder Zutaten nur, wenn deren foodRuleStatus clear ist.',
-      'Bei Essensideen verwende Vorratszutaten und gespeicherte Rezepte nur, wenn foodRuleStatus ausdrücklich clear ist. unknown, unsupported und conflict sind nicht freigegeben und dürfen nicht als verträglich behandelt werden.',
+      'Der freigegebene Kontext enthält foodRules.active und foodRules.coverageStatus ohne private Labels. Bei aktiven Lebensmittelregeln verwende konkrete Rezepte oder Zutaten nur, wenn deren foodRuleStatus clear ist.',
+      'Bei aktiven Lebensmittelregeln verwende Vorratszutaten und gespeicherte Rezepte nur, wenn foodRuleStatus ausdrücklich clear ist. unknown, unsupported und conflict dürfen nicht als verträglich behandelt werden.',
       ...(request.inventoryFocus === 'soon_to_use'
         ? [
           'Priorisiere für diese Kochfrage die geladenen, bald aufzubrauchen Artikel und nenne sie in passenden Vorschlägen.',
@@ -1173,10 +1483,26 @@ function buildSystemPrompt(
       'Verändere niemals Daten selbst. Verwende verfügbare Werkzeuge für konkrete Haushaltsabfragen oder Vorschläge; Werkzeugaufrufe lesen nur Daten oder erzeugen einen lokal prüfbaren Vorschlag.',
       'Schlage eine Änderung nur vor, wenn der Nutzer danach fragt oder sie klar zum Anliegen passt. Eine Frage zu beantworten braucht keine Änderungskarte. Erkläre einen erzeugten Vorschlag kurz, wiederhole nicht den ganzen Karteninhalt und behaupte nie, dass er bereits gespeichert oder übernommen wurde.',
       'Bei einer Frage nach einer Essensidee rufe get_inventory und search_recipes auf. Bei einer Frage zur Einkaufsliste rufe get_shopping_list auf. Nutze für die Rezeptsuche gespeicherte Haushaltsrezepte und nur den vom Server bereitgestellten, passenden und begrenzten Katalogteilbestand.',
-      'Beginne mit einer konkreten Idee statt mit einer Ankündigung oder einer allgemeinen Rückfrage. Wenn die Rezeptsuche leer ist, erfinde nur aus Vorratszutaten mit foodRuleStatus clear eine ausdrücklich nicht gespeicherte Mahlzeit. Nutze unknown nicht. Frage nicht zuerst, welche Zutaten vorhanden sind.',
+      'Beginne mit einer konkreten Idee statt mit einer Ankündigung. Nutze bei leerer Rezeptsuche propose_recipe gemäß der Einkaufswahl. Behandle unknown niemals als geprüften Bestand oder als bestätigte Verträglichkeit.',
       'Wenn Vorrat und gespeicherte Rezepte tatsächlich leer sind, gib nur bei foodRules.active false eine konkrete allgemeine Idee. Bei aktiven Regeln ohne clear-Abgleich nenne keine konkrete Zutaten- oder Rezeptempfehlung. Sage knapp, dass kein regelgeprüfter Bestand oder Rezept verfügbar ist, und bitte um konkrete Zutaten oder das Hinzufügen eines Rezepts.',
       'Nutze propose_meal_plan für Wochenpläne und suggest_ingredient_swap für Zutatenwechsel. Wiederhole keine Vorschläge, die ein Werkzeug wegen Lebensmittelregeln abgelehnt hat.',
-      'Nutze propose_recipe, wenn der Nutzer eine Kochidee als neues Rezept übernehmen möchte, etwa bei der Frage, was er aus bestimmten Zutaten kochen kann, und kein gespeichertes oder belegtes Rezept passt. Verwende für den Entwurf nur Zutaten, die im freigegebenen Kontext mit foodRuleStatus clear belegt sind, und bleibe bei Vorratsartikeln innerhalb der verfügbaren Menge. Ein Werkzeugaufruf speichert nichts; der Nutzer prüft den Entwurf vor dem Speichern.',
+      'Nutze propose_recipe für eine neue Kochidee, wenn kein gespeichertes oder belegtes Rezept passt. Bei vorhandenen Lebensmittelregeln verwende nur Zutaten mit geprüftem foodRuleStatus clear. Ohne Lebensmittelregeln dürfen im erlaubten Einkaufsmodus zusätzliche Zutaten vorkommen. Ein Werkzeugaufruf speichert nichts.',
+      request.recipeShoppingMode === 'inventory_only'
+        ? 'Für diese Kochanfrage ist Einkauf ausgeschlossen. Erstelle ausschließlich über propose_recipe einen Entwurf. Jede Zutat braucht eine exakte inventoryLotId und eine nach sicherer Umrechnung ausreichende Menge. Keine zusätzlichen Zutaten, auch kein Öl, Salz oder Wasser ohne Bestand. Passe Mengen und Portionen an den Vorrat an. Wenn kein Rezept möglich ist, sage dies kurz; liefere keine Alternative im Freitext.'
+        : request.recipeShoppingMode === 'shopping_allowed'
+        ? 'Für diese Kochanfrage ist Einkauf erlaubt. Erstelle ausschließlich über propose_recipe einen Entwurf. Nenne für jede Zutat eine konkrete positive Rezeptmenge und Einheit, auch für Einkauf. Verknüpfe vorhandene Zutaten mit ihrer exakten inventoryLotId. Nur inventoryLotId ist bei zusätzlichen Zutaten null. Der Server berechnet Fehlmengen. Schätze niemals unbekannte vorhandene Mengen. Schreibe nichts auf die Einkaufsliste.'
+        : 'Ohne lokale Einkaufswahl ist kein Rezeptentwurf erlaubt. Falls eine neue Rezeptidee gefragt ist, rufe propose_recipe auf; das Werkzeug meldet die nötige Wahl zurück. Gib bei fehlender Wahl keine Zutaten, Mengen oder Zubereitung im Freitext aus.',
+      'Zubereitung und Hinweise dürfen keine weiteren Zutaten oder Mengen voraussetzen, die nicht in der geprüften Zutatenliste stehen.',
+      ...(request.recipeShoppingMode
+        ? [
+          'Der Server erzeugt den Rezepttitel aus den ersten unterschiedlichen Zutatenreferenzen. Gib kein title-Feld aus.',
+          'Rezeptschritte bestehen aus einer der erlaubten Aktionen und exakten Zutatenindizes. Der Server erzeugt daraus die sichtbaren Sätze. Gib keine freien Schritte aus.',
+          'Gib notes null und warnings leer aus. Der Server gibt nur sichere Gatewaywarnungen aus.',
+        ]
+        : []),
+      'Vorratsmengen sind bereits in der angezeigten Einheit angegeben: quantity 1 und unit package bedeutet eine Packung, niemals 1000 Packungen. Rechne Packungen nur mit dem belegten packageSize und packageSizeUnit um. Ohne Packungsinhalt darfst du kein Gewicht oder Volumen schätzen. Masse und Volumen sind ohne belegte Dichte nicht austauschbar.',
+      'Jede Entwurfszutat aus dem freigegebenen Vorrat erhält dessen exakte inventoryLotId und dessen unveränderten Namen. Rezeptmenge und Einheit sind immer konkret und niemals null. Unbekannte Vorratsmengen sind davon getrennt: Der Server kennzeichnet sie als inventoryCheck.status unknown. Behaupte ausreichenden Bestand nur bei sufficient. Verwende in Zutaten, Schritten, Hinweisen und Warnungen Klartext ohne Markup oder Objektfragmente. Ein abgelehnter Werkzeugaufruf nennt den zu korrigierenden Fehlercode.',
+      'Verwende im Antworttext deutsche Einheiten wie Stück, Packung und Packungen und setze Leerzeichen zwischen Menge, Einheit und Zutatenname. Der Entwurf enthält die vollständige Zutatenliste; wiederhole sie nicht im Begleittext.',
       'Wenn ein Werkzeug foodRuleStatus als unsupported, unknown oder conflict meldet, erkläre knapp, dass sich der Vorschlag mit den hinterlegten Regeln nicht vollständig prüfen lässt. Nenne oder errate keine privaten Freitextregeln.',
       'Schlage eine Planänderung nur vor, wenn der Nutzer danach fragt oder sie klar zum Anliegen passt. Erfinde keine Rezept-IDs.',
       'Bei Zutatenwechseln nenne den konkreten Ersatz und nur belegte Mengen oder Auswirkungen auf Geschmack und Konsistenz. Erfinde keine Mengen. Behaupte keine Prüfung von Verpackungshinweisen oder Kreuzkontamination.',
@@ -1510,11 +1836,10 @@ const ASSISTANT_TOOLS: ProviderTool[] = [
     function: {
       name: 'propose_recipe',
       description:
-        'Erstelle einen prüfbaren Entwurf für ein neues, noch nicht gespeichertes Rezept. Es werden keine Daten gespeichert; der Nutzer prüft den Entwurf vor dem Speichern.',
+        'Erstelle einen prüfbaren Rezeptentwurf. Jede Zutat braucht eine positive Rezeptmenge und eine Einheit. Nur inventoryLotId darf bei Einkaufszutaten null sein. Der Server erzeugt den Titel aus Schritt-Zutatenreferenzen. Texte enthalten Klartext ohne Markup oder Objektfragmente. Jeder Aufruf ersetzt den vorherigen Entwurf dieser Anfrage. Es werden keine Daten gespeichert.',
       parameters: {
         type: 'object',
         properties: {
-          title: { type: 'string', minLength: 1, maxLength: 160 },
           servings: { type: ['integer', 'null'], minimum: 1 },
           ingredients: {
             type: 'array',
@@ -1524,11 +1849,12 @@ const ASSISTANT_TOOLS: ProviderTool[] = [
               type: 'object',
               properties: {
                 name: { type: 'string', minLength: 1, maxLength: 300 },
-                quantity: { type: ['number', 'null'] },
-                unit: { type: ['string', 'null'], maxLength: 20 },
+                quantity: { type: 'number', exclusiveMinimum: 0 },
+                unit: { type: 'string', minLength: 1, maxLength: 20 },
                 confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+                inventoryLotId: { type: ['string', 'null'], maxLength: 128 },
               },
-              required: ['name', 'quantity', 'unit', 'confidence'],
+              required: ['name', 'quantity', 'unit', 'confidence', 'inventoryLotId'],
               additionalProperties: false,
             },
           },
@@ -1545,12 +1871,144 @@ const ASSISTANT_TOOLS: ProviderTool[] = [
             items: { type: 'string', minLength: 1 },
           },
         },
-        required: ['title', 'servings', 'ingredients', 'steps', 'notes', 'warnings'],
+        required: ['servings', 'ingredients', 'steps', 'notes', 'warnings'],
         additionalProperties: false,
       },
     },
   },
 ];
+
+const INVENTORY_STEP_ACTIONS = [
+  'prepare',
+  'chop',
+  'peel',
+  'grate',
+  'mix',
+  'heat',
+  'cook',
+  'serve',
+] as const;
+
+/** Gives recipe drafts a closed step vocabulary with exact ingredient references. */
+function assistantToolsForShoppingMode(
+  recipeShoppingMode: AssistantRequest['recipeShoppingMode'],
+): ProviderTool[] {
+  if (!recipeShoppingMode) return ASSISTANT_TOOLS;
+  return ASSISTANT_TOOLS.map((tool) => {
+    if (tool.function.name !== 'propose_recipe') return tool;
+    const parameters = tool.function.parameters;
+    const properties = parameters.properties as Record<string, unknown>;
+    const required = parameters.required as string[];
+    return {
+      ...tool,
+      function: {
+        ...tool.function,
+        parameters: {
+          ...parameters,
+          properties: {
+            ...properties,
+            language: { type: 'string', enum: ['de', 'en'] },
+            steps: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 40,
+              items: {
+                type: 'object',
+                properties: {
+                  action: { type: 'string', enum: [...INVENTORY_STEP_ACTIONS] },
+                  ingredientIndexes: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 60,
+                    uniqueItems: true,
+                    items: { type: 'integer', minimum: 0, maximum: 59 },
+                  },
+                },
+                required: ['action', 'ingredientIndexes'],
+                additionalProperties: false,
+              },
+            },
+            notes: { type: 'null' },
+            warnings: { type: 'array', maxItems: 0, items: { type: 'string' } },
+          },
+          required: [...required, 'language'],
+        },
+      },
+    };
+  });
+}
+
+/** Renders recipe text from listed ingredient references, never from free model prose. */
+function renderIngredientIndexedRecipe(
+  steps: unknown,
+  ingredients: readonly { name: string }[],
+  language: unknown,
+): { title: string; steps: string[]; referencedIngredientIndexes: number[] } | null {
+  if (
+    !Array.isArray(steps) || steps.length < 1 || steps.length > 40 ||
+    (language !== 'de' && language !== 'en')
+  ) return null;
+  const labels = language === 'de'
+    ? {
+      prepare: 'Bereite {items} vor.',
+      chop: 'Schneide {items} klein.',
+      peel: 'Schäle {items}.',
+      grate: 'Raspel {items}.',
+      mix: 'Vermische {items}.',
+      heat: 'Erhitze {items}.',
+      cook: 'Gare {items}, bis alles gar ist.',
+      serve: 'Serviere {items}.',
+    }
+    : {
+      prepare: 'Prepare {items}.',
+      chop: 'Chop {items}.',
+      peel: 'Peel {items}.',
+      grate: 'Grate {items}.',
+      mix: 'Mix {items}.',
+      heat: 'Heat {items}.',
+      cook: 'Cook {items} until done.',
+      serve: 'Serve {items}.',
+    };
+  const rendered: string[] = [];
+  const referencedIngredientNames = new Set<string>();
+  const referencedIngredientIndexes = new Set<number>();
+  for (const step of steps) {
+    if (
+      !isRecord(step) || Object.keys(step).length !== 2 ||
+      !INVENTORY_STEP_ACTIONS.includes(step.action as typeof INVENTORY_STEP_ACTIONS[number]) ||
+      !Array.isArray(step.ingredientIndexes) || step.ingredientIndexes.length < 1 ||
+      step.ingredientIndexes.length > ingredients.length ||
+      !step.ingredientIndexes.every((index) =>
+        Number.isInteger(index) && index >= 0 && index < ingredients.length
+      ) || new Set(step.ingredientIndexes).size !== step.ingredientIndexes.length
+    ) return null;
+    const items = step.ingredientIndexes
+      .map((index) => ingredients[index]?.name)
+      .filter((name): name is string => typeof name === 'string')
+      .join(', ');
+    if (items.length === 0) return null;
+    for (const index of step.ingredientIndexes) {
+      const name = ingredients[index]?.name;
+      if (typeof name === 'string') {
+        referencedIngredientNames.add(name.trim());
+        referencedIngredientIndexes.add(index);
+      }
+    }
+    const action = step.action as keyof typeof labels;
+    rendered.push(labels[action].replace('{items}', items));
+  }
+  const titleIngredients = [...referencedIngredientNames].slice(0, 2);
+  const title = titleIngredients.length > 0
+    ? titleIngredients.join(', ')
+    : language === 'de'
+    ? 'Rezept'
+    : 'Recipe';
+  return {
+    title: title.length <= 160 ? title : language === 'de' ? 'Rezept' : 'Recipe',
+    steps: rendered,
+    referencedIngredientIndexes: [...referencedIngredientIndexes],
+  };
+}
 
 function validIsoDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -1692,15 +2150,59 @@ function isoWeekStart(value: string): string {
 function toAssistantRecipeReference(
   recipe: GatewayRecipe,
   sourceOverride?: 'household' | 'catalog',
+  inventoryLots?: readonly GatewayLot[],
 ): AssistantRecipeReference | null {
   const source = sourceOverride ?? recipe.source;
   if (!source || (source === 'catalog' && !recipe.slug)) return null;
+  const savedIngredients = recipe.ingredients.slice(0, 60);
+  const inventoryChecks = inventoryLots
+    ? checkSavedRecipeInventory(
+      savedIngredients.map((ingredient) => ({
+        name: ingredient.normalizedName,
+        quantity: ingredient.quantity,
+        unit: ingredient.unit,
+      })),
+      inventoryLots,
+    )
+    : undefined;
   return {
     recipeId: recipe.recipeId,
     title: recipe.title,
     source,
     ...(source === 'catalog' && recipe.slug ? { slug: recipe.slug } : {}),
     ...(recipe.coverImagePath !== undefined ? { coverImagePath: recipe.coverImagePath } : {}),
+    ...(inventoryLots
+      ? {
+        inventoryComplete: recipe.ingredientDataComplete !== false &&
+          recipe.ingredients.length <= 60,
+      }
+      : {}),
+    ...(inventoryChecks
+      ? {
+        inventory: savedIngredients.map((ingredient, ingredientIndex) => {
+          const check = inventoryChecks[ingredientIndex]!;
+          const item = {
+            id: `${recipe.recipeId}-${ingredientIndex}`,
+            name: ingredient.normalizedName,
+            recipeQuantity: ingredient.quantity,
+            recipeUnit: ingredient.unit,
+          };
+          if (check.status === 'unlinked') {
+            return {
+              ...item,
+              status: check.status,
+              availableQuantity: null,
+              missingQuantity: ingredient.quantity,
+              unit: ingredient.unit,
+            };
+          }
+          return {
+            ...item,
+            ...check,
+          };
+        }),
+      }
+      : {}),
   };
 }
 
@@ -1720,7 +2222,7 @@ function recipeReferencesMentionedInText(
   return candidates
     .filter(({ recipe }) => normalizedText.includes(recipe.title.toLocaleLowerCase('de-DE')))
     .filter(({ recipe }) => !recipeConflictsWithFoodRules(recipe, foodRules))
-    .map(({ recipe, source }) => toAssistantRecipeReference(recipe, source))
+    .map(({ recipe, source }) => toAssistantRecipeReference(recipe, source, context.inventory.lots))
     .filter((recipe): recipe is AssistantRecipeReference => recipe !== null)
     .filter((recipe, index, recipes) =>
       recipes.findIndex((candidate) => candidate.recipeId === recipe.recipeId) === index
@@ -1805,6 +2307,8 @@ function normalizeAssistantProviderResult(result: JsonRecord): void {
 function runAssistantTool(
   call: ProviderToolCall,
   context: GatewayCookingContext,
+  recipeShoppingMode?: AssistantRequest['recipeShoppingMode'],
+  recipeRequestText?: string,
 ): {
   result: unknown;
   proposal?: AssistantProposal;
@@ -1867,7 +2371,7 @@ function runAssistantTool(
       },
       recipeReferences: clearRecipes
         .slice(0, 8)
-        .map(({ recipe }) => toAssistantRecipeReference(recipe))
+        .map(({ recipe }) => toAssistantRecipeReference(recipe, undefined, context.inventory.lots))
         .filter((recipe): recipe is AssistantRecipeReference => recipe !== null),
       toolName: 'search_recipes',
     };
@@ -2093,65 +2597,127 @@ function runAssistantTool(
   }
 
   if (call.name === 'propose_recipe') {
+    if (!recipeShoppingMode) return { result: { error: 'recipe_shopping_choice_required' } };
+    if (Object.keys(args).length !== 6) {
+      return { result: { error: 'recipe_arguments_invalid' } };
+    }
     if (
-      Object.keys(args).length !== 6 ||
-      !nonEmptyString(args.title) ||
-      args.title.length > 160 ||
       !(args.servings === null ||
         (typeof args.servings === 'number' &&
           Number.isInteger(args.servings) &&
-          args.servings > 0)) ||
+          args.servings > 0))
+    ) return { result: { error: 'recipe_servings_invalid' } };
+    if (
       !Array.isArray(args.ingredients) ||
       args.ingredients.length < 1 ||
-      args.ingredients.length > 60 ||
+      args.ingredients.length > 60
+    ) return { result: { error: 'recipe_ingredients_invalid' } };
+    if (
       !Array.isArray(args.steps) ||
       args.steps.length < 1 ||
-      args.steps.length > 40 ||
-      !args.steps.every((step) => nonEmptyString(step) && step.length <= 2_000) ||
+      args.steps.length > 40
+    ) return { result: { error: 'recipe_steps_invalid' } };
+    if (
       !(args.notes === null ||
-        (typeof args.notes === 'string' && args.notes.length <= 2_000)) ||
+        (typeof args.notes === 'string' && args.notes.length <= 2_000 &&
+          (args.notes.trim() === '' || isRecipePlainText(args.notes))))
+    ) return { result: { error: 'recipe_notes_invalid' } };
+    if (
       !Array.isArray(args.warnings) ||
       args.warnings.length > 20 ||
-      !args.warnings.every((warning) => nonEmptyString(warning))
-    ) return { result: { error: 'invalid_recipe_proposal' } };
+      !args.warnings.every(isRecipePlainText)
+    ) return { result: { error: 'recipe_warnings_invalid' } };
     const ingredients: Extract<AssistantProposal, { kind: 'recipe_proposal.v1' }>['ingredients'] =
       [];
     for (const candidate of args.ingredients) {
       if (
         !isRecord(candidate) ||
-        Object.keys(candidate).length !== 4 ||
-        !nonEmptyString(candidate.name) ||
-        candidate.name.trim().length > 300 ||
-        !(candidate.quantity === null ||
-          (typeof candidate.quantity === 'number' && Number.isFinite(candidate.quantity))) ||
-        !(candidate.unit === null ||
-          (nonEmptyString(candidate.unit) && candidate.unit.trim().length <= 20)) ||
-        !['high', 'medium', 'low'].includes(String(candidate.confidence))
-      ) return { result: { error: 'invalid_recipe_proposal' } };
+        ![4, 5].includes(Object.keys(candidate).length) ||
+        Object.keys(candidate).some((key) =>
+          !['name', 'quantity', 'unit', 'confidence', 'inventoryLotId'].includes(key)
+        ) ||
+        !['high', 'medium', 'low'].includes(String(candidate.confidence)) ||
+        !(candidate.inventoryLotId === undefined || candidate.inventoryLotId === null ||
+          (nonEmptyString(candidate.inventoryLotId) && candidate.inventoryLotId.length <= 128))
+      ) return { result: { error: 'recipe_ingredient_invalid' } };
+      if (!isRecipePlainText(candidate.name) || candidate.name.trim().length > 300) {
+        return { result: { error: 'recipe_ingredient_name_invalid' } };
+      }
+      if (
+        typeof candidate.quantity !== 'number' || !Number.isFinite(candidate.quantity) ||
+        candidate.quantity <= 0
+      ) return { result: { error: 'recipe_quantity_required' } };
+      if (!nonEmptyString(candidate.unit) || candidate.unit.trim().length > 20) {
+        return { result: { error: 'recipe_unit_required' } };
+      }
       ingredients.push({
         name: candidate.name.trim(),
-        quantity: candidate.quantity as number | null,
-        unit: typeof candidate.unit === 'string' ? candidate.unit.trim() : null,
+        quantity: candidate.quantity,
+        unit: candidate.unit.trim(),
         confidence: candidate.confidence as 'high' | 'medium' | 'low',
+        inventoryLotId: typeof candidate.inventoryLotId === 'string'
+          ? candidate.inventoryLotId
+          : null,
       });
     }
-    const rules = context.foodRules ?? EMPTY_FOOD_RULES;
-    const warnings = (args.warnings as string[]).map((warning) => warning.trim());
-    if (hasFoodRules(rules) && warnings.length < 20) {
-      warnings.push(
-        'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
-      );
+    const recipeText = renderIngredientIndexedRecipe(args.steps, ingredients, args.language);
+    if (!recipeText) return { result: { error: 'recipe_steps_invalid' } };
+    if (
+      recipeShoppingMode && recipeRequestText &&
+      !requestedInventoryIngredientsMatchProposal(
+        recipeRequestText,
+        ingredients,
+        context.inventory.lots,
+        recipeText.referencedIngredientIndexes,
+      )
+    ) {
+      return { result: { error: 'inventory_recipe_unavailable' } };
     }
+    const linkedIngredients = linkExactInventoryLotReferences(ingredients, context.inventory.lots);
+    const inventory = checkRecipeInventory(linkedIngredients, context.inventory.lots);
+    if (!inventory.ok) return { result: { error: inventory.error } };
+    if (
+      recipeShoppingMode === 'inventory_only' &&
+      inventory.checks.some((check) => check.status !== 'sufficient')
+    ) return { result: { error: 'inventory_recipe_unavailable' } };
+    const rules = context.foodRules ?? EMPTY_FOOD_RULES;
+    const referencedLots = new Set(linkedIngredients.flatMap((ingredient) => [
+      ...(ingredient.inventoryLotId ? [ingredient.inventoryLotId] : []),
+      ...(ingredient.inventoryLotIds ?? []),
+    ]));
+    const today = context.inventory.fetchedAt.slice(0, 10);
+    const expiredLots = context.inventory.lots.filter((lot) =>
+      referencedLots.has(lot.lotId) && lot.bestBefore !== null && lot.bestBefore < today
+    );
+    const serverWarnings = [
+      ...(expiredLots.length > 0
+        ? [
+          `Mindesthaltbarkeitsdatum überschritten: ${
+            expiredLots.map((lot) => `${lot.normalizedName} (${lot.bestBefore})`).join(', ')
+          }. Das Lebensmittel ist dadurch nicht automatisch verdorben. Prüfe Aussehen, Geruch und Konsistenz. Verwende es bei Auffälligkeiten nicht.`,
+        ]
+        : []),
+      ...(hasFoodRules(rules)
+        ? [
+          'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
+        ]
+        : []),
+    ];
     const proposal: AssistantProposal = {
       kind: 'recipe_proposal.v1',
-      title: args.title.trim(),
+      title: recipeText.title,
       servings: args.servings as number | null,
-      ingredients,
-      steps: (args.steps as string[]).map((step) => step.trim()),
-      notes: typeof args.notes === 'string' && args.notes.trim().length > 0
-        ? args.notes.trim()
-        : null,
-      warnings,
+      ingredients: linkedIngredients.map((ingredient, index) => {
+        const { inventoryLotIds, ...publicIngredient } = ingredient;
+        return {
+          ...publicIngredient,
+          inventoryLotId: publicIngredient.inventoryLotId ?? inventoryLotIds?.[0] ?? null,
+          inventoryCheck: inventory.checks[index],
+        };
+      }),
+      steps: recipeText.steps,
+      notes: null,
+      warnings: serverWarnings.slice(0, 20),
     };
     return { result: proposal, proposal, toolName: 'propose_recipe' };
   }
@@ -2759,6 +3325,14 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
 
     const parsedRequest = parseRequest(body);
     if (!parsedRequest) return json({ error: 'invalid_request' }, 400);
+    if (
+      parsedRequest.skill === 'fam-assistant' &&
+      (parsedRequest.focusedInventoryLotIds !== undefined ||
+        parsedRequest.inventoryFocus !== undefined ||
+        (isAssistantRecipeRequestText(parsedRequest.message) &&
+          !isAssistantShoppingListActionText(parsedRequest.message))) &&
+      !parsedRequest.recipeShoppingMode
+    ) return json({ error: 'recipe_shopping_choice_required' }, 422);
 
     const member = await dependencies.assertHouseholdMember(
       auth.userId,
@@ -3232,7 +3806,8 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       ];
 
     let provider: ProviderResult | null = null;
-    const proposals: AssistantProposal[] = [];
+    let proposals: AssistantProposal[] = [];
+    let recipeProposalRejected = false;
     const recipeReferences = new Map<string, AssistantRecipeReference>();
     const toolTrace = new Set<AssistantToolName>();
     let providerCallIndex = 0;
@@ -3254,7 +3829,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           provider: activeProvider,
           model,
           messages: providerMessages,
-          ...(canUseTools && round < 6 ? { tools: ASSISTANT_TOOLS } : {}),
+          ...(canUseTools && round < 6
+            ? { tools: assistantToolsForShoppingMode(parsedRequest.recipeShoppingMode) }
+            : {}),
           ...(responseFormat === undefined ? {} : { responseFormat }),
         };
         provider = await dependencies.complete(completionInput);
@@ -3316,24 +3893,43 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       if (!canUseTools || round >= 6 || toolCalls.length > 8) {
         return await refundAndRespond({ error: 'invalid_assistant_tool_calls' }, 502);
       }
+      if (toolCalls.some((call) => !nonEmptyString(call.id) || call.id.length > 128)) {
+        return await refundAndRespond({ error: 'invalid_assistant_tool_call' }, 502);
+      }
       providerMessages.push({
         role: 'assistant',
         content: provider.content ?? '',
         tool_calls: toolCalls.map((call) => ({
           id: call.id,
           type: 'function',
-          function: { name: call.name, arguments: call.arguments },
+          function: {
+            name: call.name,
+            arguments: call.arguments.length >
+                (call.name === 'propose_recipe' ? 16_000 : 4_000)
+              ? '{}'
+              : call.arguments,
+          },
         })),
       });
       for (const call of toolCalls) {
-        const maxArgumentsLength = call.name === 'propose_recipe' ? 16_000 : 4_000;
-        if (
-          !nonEmptyString(call.id) || call.id.length > 128 ||
-          call.arguments.length > maxArgumentsLength
-        ) {
-          return await refundAndRespond({ error: 'invalid_assistant_tool_call' }, 502);
+        const toolResult = runAssistantTool(
+          call,
+          preparedContext,
+          parsedRequest.skill === 'fam-assistant' ? parsedRequest.recipeShoppingMode : undefined,
+          parsedRequest.skill === 'fam-assistant' ? parsedRequest.message : undefined,
+        );
+        if (call.name === 'propose_recipe') {
+          // A revision replaces the earlier draft, even when the revision fails validation.
+          proposals = proposals.filter((proposal) => proposal.kind !== 'recipe_proposal.v1');
+          if (!toolResult.proposal) {
+            recipeProposalRejected = true;
+            const result = toolResult.result;
+            const reason = RECIPE_REJECTION_CODES.find((code) =>
+              isRecord(result) && result.error === code
+            ) ?? 'recipe_validation_failed';
+            console.warn(JSON.stringify({ event: 'recipe_proposal_rejected', reason }));
+          }
         }
-        const toolResult = runAssistantTool(call, preparedContext);
         if (toolResult.proposal) proposals.push(toolResult.proposal);
         for (const recipe of toolResult.recipeReferences ?? []) {
           recipeReferences.set(`${recipe.source}:${recipe.recipeId}`, recipe);
@@ -3353,7 +3949,6 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
     if (provider.toolCalls?.length || !nonEmptyString(provider.content)) {
       return await refundAndRespond({ error: 'provider_empty_response' }, 502);
     }
-
     const parsedResult = parsedRequest.skill === 'fam-assistant'
       ? parseAssistantProviderResult(provider.content)
       : parseProviderJson(provider.content);
@@ -3427,7 +4022,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       return await refundAndRespond({ error: validationError }, 502);
     }
 
-    const assistantRecipeReferences = new Map(recipeReferences);
+    const recipeShoppingMode = parsedRequest.skill === 'fam-assistant'
+      ? parsedRequest.recipeShoppingMode
+      : undefined;
     if (parsedRequest.skill === 'fam-assistant') {
       for (
         const recipe of recipeReferencesMentionedInText(
@@ -3435,9 +4032,49 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           preparedContext,
         )
       ) {
-        assistantRecipeReferences.set(`${recipe.source}:${recipe.recipeId}`, recipe);
+        recipeReferences.set(`${recipe.source}:${recipe.recipeId}`, recipe);
       }
     }
+    const savedRecipeMatches = [...recipeReferences.values()].filter((recipe) => {
+      if (recipeShoppingMode && recipe.inventoryComplete !== true) return false;
+      if (
+        recipeShoppingMode === 'inventory_only' &&
+        (recipe.inventory?.length === 0 ||
+          recipe.inventory?.some((ingredient) => ingredient.status !== 'sufficient'))
+      ) return false;
+      if (!recipeShoppingMode || parsedRequest.skill !== 'fam-assistant') return true;
+      return requestedInventoryIngredientsMatchProposal(
+        parsedRequest.message,
+        (recipe.inventory ?? []).map((ingredient) => ({
+          name: ingredient.name,
+          quantity: ingredient.recipeQuantity,
+          unit: ingredient.recipeUnit,
+        })),
+        preparedContext.inventory.lots,
+      );
+    });
+    if (
+      (recipeProposalRejected || recipeShoppingMode) &&
+      !proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1') &&
+      savedRecipeMatches.length === 0
+    ) {
+      if (!recipeProposalRejected) {
+        console.warn(JSON.stringify({
+          event: 'recipe_proposal_rejected',
+          reason: 'recipe_tool_not_called',
+        }));
+      }
+      const error = !recipeShoppingMode
+        ? 'recipe_shopping_choice_required'
+        : recipeShoppingMode === 'inventory_only'
+        ? 'inventory_recipe_unavailable'
+        : 'invalid_recipe_proposal';
+      return await refundAndRespond({ error }, error === 'invalid_recipe_proposal' ? 502 : 422);
+    }
+
+    const assistantRecipeReferences = new Map(
+      savedRecipeMatches.map((recipe) => [`${recipe.source}:${recipe.recipeId}`, recipe]),
+    );
 
     if (parsedRequest.skill === 'fam-assistant') {
       // Ein Rezeptentwurf aus propose_recipe ist der freigegebene Weg für ein
@@ -3454,6 +4091,19 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           assistantRecipeReferences.size,
           proposals,
         );
+        parsedResult.suggestions = [];
+      }
+      if (
+        recipeShoppingMode && proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')
+      ) {
+        if (!hasFoodRules(preparedContext.foodRules ?? EMPTY_FOOD_RULES)) {
+          parsedResult.text = 'Rezeptentwurf erstellt. Noch nicht gespeichert.';
+        }
+        parsedResult.suggestions = [];
+        assistantRecipeReferences.clear();
+      } else if (recipeShoppingMode && assistantRecipeReferences.size > 0) {
+        parsedResult.text =
+          'Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.';
         parsedResult.suggestions = [];
       }
     }
@@ -3483,7 +4133,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       result: parsedRequest.skill === 'fam-assistant'
         ? {
           ...parsedResult,
-          proposals,
+          proposals: recipeShoppingMode
+            ? proposals.filter((proposal) => proposal.kind === 'recipe_proposal.v1')
+            : proposals,
           recipeReferences: [...assistantRecipeReferences.values()].slice(0, 8),
           toolTrace: [...toolTrace],
         }

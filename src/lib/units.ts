@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-/** Canonical unit values stored in local and remote data. */
+/** Stable unit identifiers stored in local and remote data. */
 export const UNIT_VALUES = ['piece', 'g', 'kg', 'ml', 'l', 'package', 'portion'] as const;
 export type UnitValue = (typeof UNIT_VALUES)[number];
 
@@ -22,7 +22,7 @@ export const UNIT_OPTIONS: readonly { value: string; label: string }[] = [
 
 /**
  * Builds display options from the active translation function. Values stay
- * canonical so callers can persist and normalize them without locale data.
+ * stable so callers can persist and normalize them without locale data.
  */
 export function getUnitOptions(t: TFunction): readonly UnitOption[] {
   return UNIT_VALUES.map((value) => ({
@@ -35,17 +35,17 @@ function isUnitValue(value: string): value is UnitValue {
   return UNIT_VALUES.includes(value as UnitValue);
 }
 
-function resolveKnownUnit(rawUnit: string | undefined | null): UnitValue | null {
+export function resolveKnownUnit(rawUnit: string | undefined | null): UnitValue | null {
   if (!rawUnit) return null;
   const u = rawUnit.toLowerCase().trim();
-  if (u === 'l' || u === 'liter' || u === 'litre') return 'l';
-  if (u === 'g' || u === 'gramm' || u === 'gram') return 'g';
-  if (u === 'kg' || u === 'kilogramm' || u === 'kilo') return 'kg';
-  if (u === 'ml' || u === 'milliliter') return 'ml';
-  if (u === 'piece' || u === 'stk' || u === 'stk.' || u === 'stück' || u === 'stueck')
-    return 'piece';
-  if (u === 'package' || u === 'packung' || u === 'pkg') return 'package';
-  if (u === 'portion' || u === 'pck') return 'portion';
+  if (['l', 'liter', 'litre', 'liters', 'litres'].includes(u)) return 'l';
+  if (['g', 'gramm', 'gram', 'grams'].includes(u)) return 'g';
+  if (['kg', 'kilogramm', 'kilo', 'kilogram', 'kilograms'].includes(u)) return 'kg';
+  if (['ml', 'milliliter', 'millilitre', 'milliliters', 'millilitres'].includes(u)) return 'ml';
+  if (['piece', 'pieces', 'stk', 'stk.', 'stück', 'stueck'].includes(u)) return 'piece';
+  if (['package', 'packages', 'packung', 'packungen', 'paket', 'pakete', 'pkg', 'pck'].includes(u))
+    return 'package';
+  if (['portion', 'portions', 'portionen'].includes(u)) return 'portion';
   return isUnitValue(u) ? u : null;
 }
 

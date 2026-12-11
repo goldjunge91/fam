@@ -79,6 +79,9 @@ jest.mock('react-i18next', () => ({
       },
     ) => {
       const values: Record<string, string> = {
+        'aiAssistant.recipeChoice.title': 'Dürfen Zutaten eingekauft werden?',
+        'aiAssistant.recipeChoice.inventoryOnly': 'Nein, nur aus dem Vorrat',
+        'aiAssistant.recipeChoice.shoppingAllowed': 'Ja, Einkauf ist okay',
         'dashboard.chefKoch.title': 'Aus Vorrat kochen',
         'dashboard.chefKoch.entry': 'Aus Vorrat kochen',
         'dashboard.chefKoch.intro': 'Finde passende Mahlzeiten aus eurem Bestand.',
@@ -199,12 +202,21 @@ describe('ChefKochScreen', () => {
     mockRouterPush.mockClear();
   });
 
-  it('übergibt die ausgewählten Artikel als Nachricht an den Chef-Koch-Chat', async () => {
+  it.each([
+    ['Nein, nur aus dem Vorrat', 'inventory_only'],
+    ['Ja, Einkauf ist okay', 'shopping_allowed'],
+  ])('fragt vor der Übergabe kostenlos nach der Einkaufswahl: %s', async (label, mode) => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const user = userEvent.setup();
     await render(<ChefKochScreen />);
 
     await user.press(screen.getByRole('checkbox', { name: /Tomate/ }));
     await user.press(screen.getByRole('button', { name: 'An Chef-Koch übergeben' }));
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(alertSpy.mock.calls.at(-1)?.[0]).toBe('Dürfen Zutaten eingekauft werden?');
+    const choice = alertSpy.mock.calls.at(-1)?.[2]?.find((button) => button.text === label);
+    expect(choice).toBeDefined();
+    await act(async () => choice?.onPress?.());
 
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/assistant',
@@ -212,8 +224,10 @@ describe('ChefKochScreen', () => {
         initialMessage: 'Was kann ich aus diesen Vorräten kochen?\nTomate',
         newThread: '1',
         focusedInventoryLotIds: 'lot-tomato',
+        recipeShoppingMode: mode,
       },
     });
+    alertSpy.mockRestore();
   });
 
   it('warnt lokalisiert bei überschrittenem MHD und übergibt nach Bestätigung', async () => {
@@ -232,6 +246,11 @@ describe('ChefKochScreen', () => {
 
     const continueButton = buttons?.find((button) => button.text === 'Trotzdem fortfahren');
     await act(async () => continueButton?.onPress?.());
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    const choice = alertSpy.mock.calls
+      .at(-1)?.[2]
+      ?.find((button) => button.text === 'Nein, nur aus dem Vorrat');
+    await act(async () => choice?.onPress?.());
 
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/assistant',

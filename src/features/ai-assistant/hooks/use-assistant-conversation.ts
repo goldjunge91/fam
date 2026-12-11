@@ -2,6 +2,12 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendAssistantMessage } from '../data/assistant-api';
 import { encodeAssistantAttachments } from '../data/assistant-attachments';
+import {
+  isRecipeFollowupText,
+  isRecipeRequestText,
+  type RecipeShoppingMode,
+  requestRecipeShoppingMode,
+} from '../recipe-shopping-mode';
 import type {
   AssistantAttachment,
   AssistantAttachmentInput,
@@ -19,6 +25,7 @@ export type FailedAssistantMessage = {
   attachments?: AssistantAttachment[];
   focusedInventoryLotIds?: string[];
   inventoryFocus?: 'soon_to_use';
+  recipeRequest?: boolean;
   retryable: boolean;
 };
 
@@ -116,7 +123,7 @@ export function useAssistantConversation({
   }
 
   /** Retries the last failed request while preserving its original context. */
-  async function retryFailedMessage() {
+  async function retryFailedMessage(recipeShoppingMode?: RecipeShoppingMode) {
     const failed = failedMessage;
     if (!failed || !userId || !householdId || isSending) return;
     const failedThread = threads.find((thread) => thread.id === failed.threadId);
@@ -125,6 +132,10 @@ export function useAssistantConversation({
       setFailedMessage(null);
       setError(t('aiAssistant.screen.retryMissing'));
       setMessage(failed.text);
+      return;
+    }
+    if (failed.recipeRequest && !recipeShoppingMode) {
+      requestRecipeShoppingMode(t, (mode) => void retryFailedMessage(mode));
       return;
     }
 
@@ -137,6 +148,7 @@ export function useAssistantConversation({
         householdId,
         message: failed.text,
         includeHouseholdContext: true,
+        ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
         ...(failed.focusedInventoryLotIds !== undefined
           ? { focusedInventoryLotIds: failed.focusedInventoryLotIds }
           : {}),
@@ -161,7 +173,23 @@ export function useAssistantConversation({
       const completedThread: AssistantThread = {
         ...failedThread,
         model: reply.model,
-        messages: [...failedThread.messages, assistantMessage].slice(-60),
+        messages: [
+          ...failedThread.messages.slice(0, -1),
+          {
+            ...lastMessage,
+            ...(recipeShoppingMode
+              ? {
+                  recipeContext: {
+                    ...(failed.focusedInventoryLotIds !== undefined
+                      ? { focusedInventoryLotIds: failed.focusedInventoryLotIds }
+                      : {}),
+                    ...(failed.inventoryFocus ? { inventoryFocus: failed.inventoryFocus } : {}),
+                  },
+                }
+              : {}),
+          },
+          assistantMessage,
+        ].slice(-60),
         updatedAt: assistantMessage.createdAt,
       };
       await persistThreads(upsertAssistantThread(threads, completedThread));
@@ -194,10 +222,27 @@ export function useAssistantConversation({
       startNewThread?: boolean;
       focusedInventoryLotIds?: string[];
       inventoryFocus?: 'soon_to_use';
+      recipeShoppingMode?: RecipeShoppingMode;
     } = {},
   ) {
-    const { startNewThread = false, focusedInventoryLotIds, inventoryFocus } = options;
+    const { startNewThread = false, recipeShoppingMode } = options;
     const text = (textOverride ?? message).trim();
+    const previousRecipeContext = startNewThread
+      ? undefined
+      : activeThread?.messages.findLast((item) => item.recipeContext !== undefined)?.recipeContext;
+    const inheritsRecipeContext = previousRecipeContext !== undefined && isRecipeFollowupText(text);
+    const inheritedRecipeContext = inheritsRecipeContext ? previousRecipeContext : undefined;
+    const focusedInventoryLotIds =
+      options.focusedInventoryLotIds ?? inheritedRecipeContext?.focusedInventoryLotIds;
+    const inventoryFocus = focusedInventoryLotIds
+      ? undefined
+      : (options.inventoryFocus ?? inheritedRecipeContext?.inventoryFocus);
+    const recipeRequest =
+      recipeShoppingMode !== undefined ||
+      isRecipeRequestText(text) ||
+      inheritsRecipeContext ||
+      focusedInventoryLotIds !== undefined ||
+      inventoryFocus !== undefined;
     if (!userId || !householdId || !hasAI || (!text && attachments.length === 0) || isSending) {
       return;
     }
@@ -206,7 +251,14 @@ export function useAssistantConversation({
       failedMessage?.threadId === activeThreadId &&
       failedMessage.text === text
     ) {
-      await retryFailedMessage();
+      await retryFailedMessage(recipeShoppingMode);
+      return;
+    }
+    if (recipeRequest && !recipeShoppingMode) {
+      requestRecipeShoppingMode(
+        t,
+        (mode) => void sendMessage(text, { ...options, recipeShoppingMode: mode }),
+      );
       return;
     }
 
@@ -233,6 +285,14 @@ export function useAssistantConversation({
         role: 'user',
         text,
         createdAt: timestamp,
+        ...(recipeRequest
+          ? {
+              recipeContext: {
+                ...(focusedInventoryLotIds !== undefined ? { focusedInventoryLotIds } : {}),
+                ...(inventoryFocus ? { inventoryFocus } : {}),
+              },
+            }
+          : {}),
         ...(encodedAttachments.length > 0
           ? {
               attachments: encodedAttachments.map(({ filename, mimeType }) => ({
@@ -265,6 +325,7 @@ export function useAssistantConversation({
         householdId,
         message: text,
         includeHouseholdContext: true,
+        ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
         ...(focusedInventoryLotIds !== undefined ? { focusedInventoryLotIds } : {}),
         ...(inventoryFocus ? { inventoryFocus } : {}),
         ...(pageContext ? { pageContext } : {}),
@@ -312,6 +373,9 @@ export function useAssistantConversation({
           ...(encodedAttachments.length > 0 ? { attachments: encodedAttachments } : {}),
           ...(focusedInventoryLotIds !== undefined ? { focusedInventoryLotIds } : {}),
           ...(inventoryFocus ? { inventoryFocus } : {}),
+          recipeRequest:
+            recipeRequest ||
+            (sendError instanceof Error && 'requiresRecipeShoppingChoice' in sendError),
           retryable,
         });
         if (!retryable) setMessage(text);

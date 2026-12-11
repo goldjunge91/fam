@@ -44,6 +44,7 @@ import { isLocalSupabaseUrl } from '../_shared/revenuecat-environment.ts';
 import { requireSupabaseSecretKey } from '../_shared/env.ts';
 import { isPublicHttpsUrl, loadRecipePage } from './recipe-source.ts';
 import { CONTEXT_LIMITS, limitContextArray, limitContextString } from './context-limits.ts';
+import { decodeInventoryAmount } from './recipe-inventory-check.ts';
 import {
   loadRelevantCatalogRecipes,
   type RecipeContextClient,
@@ -486,7 +487,10 @@ export async function loadCookingContext(
 
   let inventoryQuery = client
     .from('fridge_items')
-    .select('id, product_id, name, quantity, unit, expiry_date, location_id', { count: 'exact' })
+    .select(
+      'id, product_id, name, quantity, unit, package_size, package_size_unit, expiry_date, location_id',
+      { count: 'exact' },
+    )
     .eq('household_id', householdId)
     .is('deleted_at', null)
     .gt('quantity', 0);
@@ -553,8 +557,12 @@ export async function loadCookingContext(
       lotId: limitContextString(row.id),
       productId: row.product_id ? limitContextString(row.product_id) : null,
       normalizedName: limitContextString(String(row.name)),
-      quantity: typeof row.quantity === 'number' ? row.quantity : null,
+      quantity: decodeInventoryAmount(row.quantity),
       unit: typeof row.unit === 'string' ? limitContextString(row.unit) : null,
+      packageSize: decodeInventoryAmount(row.package_size),
+      packageSizeUnit: typeof row.package_size_unit === 'string'
+        ? limitContextString(row.package_size_unit)
+        : null,
       bestBefore: normalizeDate(row.expiry_date),
       useBy: null,
       storage: storageKind(

@@ -30,6 +30,17 @@ export type AssistantRecipeReference = {
   source: 'household' | 'catalog';
   slug?: string;
   coverImagePath?: string | null;
+  inventoryComplete?: boolean;
+  inventory?: Array<{
+    id: string;
+    name: string;
+    recipeQuantity: number | null;
+    recipeUnit: string | null;
+    status: 'sufficient' | 'insufficient' | 'unknown' | 'unlinked';
+    availableQuantity: number | null;
+    missingQuantity: number | null;
+    unit: string | null;
+  }>;
 };
 
 export type AssistantMessage = {
@@ -40,6 +51,10 @@ export type AssistantMessage = {
   attachmentName?: string;
   attachments?: AssistantAttachmentMetadata[];
   pageContext?: AssistantPageContext;
+  recipeContext?: {
+    focusedInventoryLotIds?: string[];
+    inventoryFocus?: 'soon_to_use';
+  };
   suggestions?: string[];
   recipeReferences?: AssistantRecipeReference[];
   proposals?: AssistantProposal[];

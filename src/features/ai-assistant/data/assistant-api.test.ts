@@ -92,6 +92,80 @@ describe('assistant API', () => {
     } as never);
   });
 
+  it.each(['inventory_only', 'shopping_allowed'] as const)(
+    'sends the explicit recipe mode %s',
+    async (recipeShoppingMode) => {
+      mockInvoke.mockResolvedValue({ data: reply(), error: null });
+      await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Kochen',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode,
+      });
+      expect(mockInvoke).toHaveBeenCalledWith('ai-gateway', {
+        body: expect.objectContaining({ recipeShoppingMode }),
+      });
+    },
+  );
+
+  it('accepts inventory details for saved recipe references', async () => {
+    const base = reply();
+    mockInvoke.mockResolvedValue({
+      data: {
+        ...base,
+        result: {
+          ...base.result,
+          recipeReferences: [
+            {
+              recipeId: 'recipe-1',
+              title: 'Brokkoli-Auflauf',
+              source: 'household',
+              inventoryComplete: true,
+              inventory: [
+                {
+                  id: 'recipe-1-0',
+                  name: 'Brokkoli',
+                  recipeQuantity: 300,
+                  recipeUnit: 'g',
+                  status: 'unlinked',
+                  availableQuantity: null,
+                  missingQuantity: 300,
+                  unit: 'g',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Ein gespeichertes Rezept',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(result.result.recipeReferences[0]?.inventory?.[0]?.missingQuantity).toBe(300);
+  });
+
+  it.each([
+    ['inventory_recipe_unavailable', 'Bitte wähle andere Vorräte.'],
+    ['recipe_shopping_choice_required', 'Bitte wähle vor dem Rezeptvorschlag'],
+  ])('explains the recipe gate %s without provider fallback', async (error, message) => {
+    mockInvoke.mockResolvedValue({ data: { error }, error: new Error('gateway') });
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Kochen',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow(message);
+  });
+
   it('sends a bounded conversation with household context and parses evidence-backed proposals', async () => {
     mockInvoke.mockResolvedValue({
       data: { ...reply(), usage: { total_tokens: 124, cost: 0.002 } },
@@ -232,6 +306,60 @@ describe('assistant API', () => {
     expect(result.result.toolTrace).toEqual(['propose_shopping_list_item']);
   });
 
+  it('erklärt abgelehnte Rezeptmengen als erneut prüfbaren Fehler', async () => {
+    mockInvoke.mockResolvedValue({
+      data: { error: 'invalid_recipe_proposal' },
+      error: new Error('Rejected'),
+    });
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toMatchObject({
+      message:
+        'Die Rezeptmengen konnten nicht zuverlässig geprüft werden. Bitte versuche es erneut.',
+      retryable: true,
+    });
+  });
+
+  it('weist widersprüchliche Bestandsnachweise zurück', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          proposals: [
+            {
+              ...recipeDraftProposal,
+              ingredients: [
+                {
+                  ...recipeDraftProposal.ingredients[0],
+                  inventoryCheck: {
+                    status: 'sufficient',
+                    availableQuantity: -1,
+                    missingQuantity: 0,
+                    unit: 'piece',
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      error: null,
+    });
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
+  });
+
   it('keeps gateway recipe drafts readable in the assistant reply', async () => {
     mockInvoke.mockResolvedValue({
       data: reply({
@@ -253,15 +381,103 @@ describe('assistant API', () => {
     });
 
     expect(result.result.text).toContain('Gemüsepfanne');
-    expect(result.result.text).toContain('Der Rezeptentwurf bleibt also der Vorschlag.');
+    expect(result.result.text).not.toContain('Der obige Entwurf');
     expect(result.result.text).not.toContain('obige Entwurf');
     expect(result.result.text).toMatch(/Noch nicht gespeichert|Not saved yet/);
     expect(result.result.text).toContain('Zucchini');
-    expect(result.result.text).toContain('1 piece');
+    expect(result.result.text).toContain(
+      '• 1 Stück Zucchini (Vorrat prüfen: Menge oder Einheit unklar)',
+    );
+    expect(result.result.text).toContain(
+      '• Öl (Menge prüfen; Vorrat prüfen: Menge oder Einheit unklar)',
+    );
+    expect(result.result.text).not.toContain('piece');
     expect(result.result.text).toContain('Gemüse schneiden.');
     expect(result.result.text).toContain('Mengen prüfen.');
     expect(result.result.proposals).toEqual([]);
     expect(result.result.toolTrace).toEqual(['get_inventory', 'propose_recipe']);
+  });
+
+  it('zeigt geprüfte Vorratsmengen und Fehlmengen je Zutat ohne widersprüchlichen Modelltext', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          text: 'Alles ist ausreichend vorhanden.',
+          proposals: [
+            {
+              ...recipeDraftProposal,
+              ingredients: [
+                {
+                  name: 'Passierte Tomaten',
+                  quantity: 750,
+                  unit: 'g',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'insufficient',
+                    availableQuantity: 500,
+                    missingQuantity: 250,
+                    unit: 'g',
+                  },
+                },
+                {
+                  name: 'Zwiebel',
+                  quantity: 1,
+                  unit: 'piece',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'sufficient',
+                    availableQuantity: 2,
+                    missingQuantity: 0,
+                    unit: 'piece',
+                  },
+                },
+                {
+                  name: 'Reis',
+                  quantity: 2,
+                  unit: 'package',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'unknown',
+                    availableQuantity: null,
+                    missingQuantity: null,
+                    unit: null,
+                  },
+                },
+                {
+                  name: 'Öl',
+                  quantity: 1,
+                  unit: 'portion',
+                  confidence: 'low',
+                  inventoryCheck: {
+                    status: 'unlinked',
+                    availableQuantity: null,
+                    missingQuantity: null,
+                    unit: null,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      error: null,
+    });
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich kochen?',
+      history: [],
+      includeHouseholdContext: true,
+    });
+    expect(result.result.text).toContain(
+      '• 750 g Passierte Tomaten (Einkauf nötig: 250 g; im Vorrat: 500 g)',
+    );
+    expect(result.result.text).toContain('• 1 Stück Zwiebel (Vorrat reicht: 2 Stück)');
+    expect(result.result.text).toContain(
+      '• 2 Packungen Reis (Vorrat prüfen: Menge oder Einheit unklar)',
+    );
+    expect(result.result.text).toContain('• 1 Portion Öl (Einkauf nötig: 1 Portion)');
+    expect(result.result.text).not.toContain('Alles ist ausreichend vorhanden.');
   });
 
   it('sends the optional recipe page reference with the household request', async () => {

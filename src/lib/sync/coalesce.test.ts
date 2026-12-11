@@ -237,7 +237,7 @@ describe('coalesce', () => {
     ['stk.', 'piece'],
     ['stueck', 'piece'],
     ['pkg', 'package'],
-    ['pck', 'portion'],
+    ['pck', 'package'],
   ])('normalisiert die kanonische Unit-Variante %s zu %s', (input, expected) => {
     const result = coalesce([entry('insert', { name: 'Vorrat', unit: input })]);
 

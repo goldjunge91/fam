@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next';
+import { resolveKnownUnit } from '@/lib/units';
 
 function formatNumber(value: number, locale: string): string {
   return value.toLocaleString(locale, { maximumFractionDigits: 3 });
 }
 
 function formatUnitLabel(quantity: number, unit: string, t?: TFunction): string {
-  switch (unit) {
+  switch (resolveKnownUnit(unit)) {
     case 'g':
       return 'g';
     case 'kg':
@@ -27,7 +28,34 @@ function formatUnitLabel(quantity: number, unit: string, t?: TFunction): string 
         ? (t?.('common.units.package') ?? 'Packung')
         : (t?.('common.units.packagePlural') ?? 'Packungen');
     default:
-      return unit;
+      switch (unit.trim().toLowerCase()) {
+        case 'cup':
+        case 'cups':
+        case 'tasse':
+        case 'tassen':
+          return quantity === 1
+            ? (t?.('common.units.cup') ?? 'Tasse')
+            : (t?.('common.units.cupPlural') ?? 'Tassen');
+        case 'tbsp':
+        case 'tablespoon':
+        case 'tablespoons':
+        case 'el':
+          return t?.('common.units.tbsp') ?? 'EL';
+        case 'tsp':
+        case 'teaspoon':
+        case 'teaspoons':
+        case 'tl':
+          return t?.('common.units.tsp') ?? 'TL';
+        case 'pinch':
+        case 'pinches':
+        case 'prise':
+        case 'prisen':
+          return quantity === 1
+            ? (t?.('common.units.pinch') ?? 'Prise')
+            : (t?.('common.units.pinchPlural') ?? 'Prisen');
+        default:
+          return unit.trim();
+      }
   }
 }
 
@@ -37,7 +65,9 @@ export function formatAmount(
   t?: TFunction,
   locale = 'de-DE',
 ): string {
-  return `${formatNumber(quantity, locale)} ${formatUnitLabel(quantity, unit, t)}`;
+  return [formatNumber(quantity, locale), formatUnitLabel(quantity, unit, t)]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function formatPackageSize(
