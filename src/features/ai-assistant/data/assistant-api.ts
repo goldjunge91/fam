@@ -1,4 +1,4 @@
-import { i18n } from '@/i18n';
+import { DEFAULT_LANGUAGE, i18n, resolveLanguage } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { formatAmount } from '@/lib/format/package-size';
 import { debugWarn } from '@/lib/observability/debug-log';
@@ -15,6 +15,7 @@ import type {
   AssistantReply,
   AssistantToolName,
 } from '../types';
+import { limitAssistantHistory } from './assistant-history';
 import { getDevAiModelSelection } from './dev-ai-model-selection';
 
 type SendAssistantMessageInput = {
@@ -437,11 +438,21 @@ function parseAssistantReply(value: unknown): AssistantReply {
   const cost =
     typeof usage?.cost === 'number' && Number.isFinite(usage.cost) ? usage.cost : undefined;
   const recipeDrafts = value.result.proposals.filter(isAssistantRecipeDraft);
+  const status = value.result.recipeReferenceStatus;
+  const savedRecipeStatus = status === 'linked' || status === 'food_rules_checked';
+  const language =
+    value.result.language === 'de' || value.result.language === 'en'
+      ? value.result.language
+      : savedRecipeStatus
+        ? (resolveLanguage(i18n.language) ?? DEFAULT_LANGUAGE)
+        : undefined;
   // The checked draft owns amount and availability claims; model prose may contradict it.
   const replyText =
     recipeDrafts.length > 0
       ? recipeDrafts.map(formatAssistantRecipeDraft).join('\n\n')
-      : value.result.text;
+      : savedRecipeStatus
+        ? i18n.t(`aiAssistant.recipeInventory.${status}`, { lng: language })
+        : value.result.text;
   return {
     requestId: value.requestId,
     skill: 'fam-assistant',
@@ -449,6 +460,7 @@ function parseAssistantReply(value: unknown): AssistantReply {
     result: {
       kind: 'assistant_reply.v1',
       text: replyText,
+      ...(language ? { language } : {}),
       suggestions: value.result.suggestions,
       recipeReferences: Array.isArray(value.result.recipeReferences)
         ? value.result.recipeReferences
@@ -472,7 +484,7 @@ export async function sendAssistantMessage(
     householdId: input.householdId,
     ...(modelSelection ?? {}),
     message: input.message,
-    history: input.history.slice(-12),
+    history: limitAssistantHistory(input.history),
     includeHouseholdContext: input.includeHouseholdContext,
     ...(input.recipeShoppingMode ? { recipeShoppingMode: input.recipeShoppingMode } : {}),
     ...(input.focusedInventoryLotIds !== undefined

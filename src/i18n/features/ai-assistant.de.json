@@ -40,6 +40,8 @@
     "shoppingAllowed": "Ja, Einkauf ist okay"
   },
   "recipeInventory": {
+    "linked": "Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.",
+    "food_rules_checked": "Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.",
     "inStock": "Im Vorrat: {{amount}} {{name}}",
     "toBuy": "Einkauf: {{amount}} {{name}}",
     "check": "Bestand prüfen: {{name}}",

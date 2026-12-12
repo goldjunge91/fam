@@ -37,6 +37,7 @@ const mockSaveThreads = jest.fn();
 const mockDeleteAssistantThread = jest.fn();
 const mockGetCreditStatus = jest.fn();
 const mockSendMessage = jest.fn();
+const mockInvokeGateway = jest.fn();
 const mockApplyProposal = jest.fn();
 const mockApplyIngredientSwap = jest.fn();
 const mockApplyShoppingList = jest.fn();
@@ -137,8 +138,12 @@ jest.mock('react-i18next', () => {
   };
 
   return {
+    initReactI18next: jest.requireActual('react-i18next').initReactI18next,
     useTranslation: () => ({
-      i18n: { language: mockAssistantLanguage },
+      i18n: {
+        language: mockAssistantLanguage,
+        getFixedT: (language: 'de' | 'en') => translations[language],
+      },
       t: translations[mockAssistantLanguage],
     }),
   };
@@ -366,6 +371,9 @@ jest.mock('../data/apply-shopping-list-proposal', () => ({
 jest.mock('../data/assistant-api', () => ({
   getAiCreditStatus: (...args: unknown[]) => mockGetCreditStatus(...args),
   sendAssistantMessage: (...args: unknown[]) => mockSendMessage(...args),
+}));
+jest.mock('@/lib/backend/supabase/remote-client', () => ({
+  getSupabase: () => ({ functions: { invoke: mockInvokeGateway } }),
 }));
 jest.mock('../data/assistant-attachments', () => ({
   encodeAssistantAttachments: (...args: unknown[]) => mockEncodeAttachments(...args),
@@ -1407,6 +1415,55 @@ describe('AssistantScreen', () => {
     });
   });
 
+  it('uses the answer language for saved recipe status when the app language differs', async () => {
+    mockAssistantLanguage = 'de';
+    mockSendMessage.mockResolvedValueOnce({
+      result: {
+        text: 'Each saved recipe shows what you have and what you need to buy.',
+        language: 'en',
+        suggestions: [],
+        recipeReferences: [
+          {
+            recipeId: 'catalog-1',
+            title: 'Chickpea bake',
+            source: 'catalog',
+            slug: 'chickpea-bake',
+            inventory: [
+              {
+                id: 'catalog-1-0',
+                name: 'Chickpeas',
+                recipeQuantity: 250,
+                recipeUnit: 'g',
+                status: 'unlinked',
+                availableQuantity: null,
+                missingQuantity: 250,
+                unit: 'g',
+              },
+            ],
+          },
+        ],
+        proposals: [],
+        toolTrace: [],
+      },
+    });
+
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText('Nachricht an den Assistant'),
+      'Show me a recipe with chickpeas.',
+    );
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await chooseShoppingMode();
+
+    expect(await screen.findByText('Buy: 250 g Chickpeas')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Each saved recipe shows what you have and what you need to buy.'),
+    ).toBeOnTheScreen();
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[] | undefined;
+    expect(savedThreads?.[0]?.messages[1]?.replyLanguage).toBe('en');
+  });
+
   it('shows visible progress while the Assistant is working', async () => {
     let resolveReply: ((value: unknown) => void) | undefined;
     mockSendMessage.mockImplementationOnce(
@@ -1497,6 +1554,59 @@ describe('AssistantScreen', () => {
     ).toBeOnTheScreen();
     expect(mockSendMessage).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+  });
+
+  it('retains the complete saved recipe when sending and retrying a follow-up', async () => {
+    const recipe = [
+      'Rezeptentwurf: Gemüsepfanne',
+      'Zutaten',
+      '• 2 Stück Eier',
+      'Zubereitung',
+      'Das Gemüse in einer Pfanne anbraten. '.repeat(130),
+    ].join('\n');
+    mockThreads = [
+      assistantThread([{ id: 'draft', role: 'assistant', text: recipe, createdAt: 'now' }]),
+    ];
+    const { sendAssistantMessage } =
+      jest.requireActual<typeof import('../data/assistant-api')>('../data/assistant-api');
+    mockSendMessage
+      .mockImplementationOnce(sendAssistantMessage)
+      .mockImplementationOnce(sendAssistantMessage);
+    mockInvokeGateway
+      .mockResolvedValueOnce({ data: { error: 'provider_unavailable' }, error: new Error() })
+      .mockResolvedValueOnce({
+        data: {
+          skill: 'fam-assistant',
+          requestId: 'reply',
+          model: 'test',
+          result: {
+            kind: 'assistant_reply.v1',
+            text: 'Ja, das geht.',
+            suggestions: [],
+            toolTrace: [],
+            proposals: [],
+          },
+        },
+        error: null,
+      });
+
+    await renderAssistant();
+    const user = userEvent.setup();
+    expect(await screen.findByText(recipe.trim())).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), 'Geht das auch ohne Ei?');
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+
+    expect(await screen.findByText('Ja, das geht.')).toBeOnTheScreen();
+    expect(screen.getByText(recipe.trim())).toBeOnTheScreen();
+    expect(mockInvokeGateway).toHaveBeenCalledTimes(2);
+    for (const [, { body }] of mockInvokeGateway.mock.calls) {
+      expect(body.history).toHaveLength(1);
+      expect(body.history[0].text).toContain('2 Stück Eier');
+      expect(body.history[0].text.length).toBeLessThanOrEqual(4_000);
+    }
+    const saved = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[];
+    expect(saved[0]?.messages[0]?.text).toBe(recipe);
   });
 
   it('retries a refunded provider response without duplicating the user message', async () => {

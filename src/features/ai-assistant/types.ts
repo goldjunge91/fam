@@ -51,6 +51,8 @@ export type AssistantMessage = {
   attachmentName?: string;
   attachments?: AssistantAttachmentMetadata[];
   pageContext?: AssistantPageContext;
+  /** Language chosen by the Gateway for the reply, when returned. */
+  replyLanguage?: 'de' | 'en';
   recipeContext?: {
     focusedInventoryLotIds?: string[];
     inventoryFocus?: 'soon_to_use';
@@ -149,6 +151,7 @@ export type AssistantReply = {
   result: {
     kind: 'assistant_reply.v1';
     text: string;
+    language?: 'de' | 'en';
     suggestions: string[];
     recipeReferences: AssistantRecipeReference[];
     proposals: AssistantProposal[];

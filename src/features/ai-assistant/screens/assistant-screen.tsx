@@ -861,12 +861,18 @@ export function AssistantScreen() {
                               />
                               {recipe.inventory?.map((ingredient) => (
                                 <Txt key={ingredient.id} variant="caption" tone="secondary">
-                                  {recipeInventoryLine(t, i18n.language, ingredient)}
+                                  {recipeInventoryLine(
+                                    i18n.getFixedT(item.replyLanguage ?? i18n.language),
+                                    item.replyLanguage ?? i18n.language,
+                                    ingredient,
+                                  )}
                                 </Txt>
                               ))}
                               {recipe.inventoryComplete === false ? (
                                 <Txt variant="caption" tone="secondary">
-                                  {t('aiAssistant.recipeInventory.incomplete')}
+                                  {i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                    'aiAssistant.recipeInventory.incomplete',
+                                  )}
                                 </Txt>
                               ) : null}
                             </View>

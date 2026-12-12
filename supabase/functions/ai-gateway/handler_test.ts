@@ -2204,7 +2204,8 @@ Deno.test('assistant includes pantry stock and reports matching catalog recipe a
   assertEquals(body.result.proposals, []);
   assertEquals(body.result.recipeReferences[0].title, 'Tomatenpfanne');
   assertEquals(body.result.recipeReferences[0].inventory[0].status, 'sufficient');
-  assertStringIncludes(body.result.text, 'Vorrat und Fehlmengen');
+  assertEquals(body.result.recipeReferenceStatus, 'linked');
+  assertEquals(body.result.text, '');
 });
 
 Deno.test('assistant applies server-side soon-to-use inventory focus', async () => {
@@ -2329,7 +2330,8 @@ Deno.test('shopping choice accepts a matching saved recipe and reports its missi
     missingQuantity: 300,
     unit: 'g',
   }]);
-  assertStringIncludes(body.result.text, 'Fehlmengen');
+  assertEquals(body.result.recipeReferenceStatus, 'linked');
+  assertEquals(body.result.text, '');
   assertEquals(calls[0]?.toolMessageNames, []);
 
   const mentionedWithoutSearch = setup({
@@ -2377,6 +2379,47 @@ Deno.test('shopping choice accepts a matching saved recipe and reports its missi
   assertEquals(stockOnlyResponse.status, 422);
   assertEquals((await stockOnlyResponse.json()).error, 'inventory_recipe_unavailable');
   assertEquals(stockOnly.refunds.length, 1);
+});
+
+Deno.test('localizes a saved recipe mentioned in the final answer using its response language', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'household-broccoli',
+    source: 'household' as const,
+    title: 'Brokkoli-Auflauf',
+    ingredients: [{
+      productId: null,
+      normalizedName: 'Brokkoli',
+      quantity: 300,
+      unit: 'g',
+    }],
+  };
+  const { handler, calls } = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The saved recipe Brokkoli-Auflauf matches.',
+      suggestions: [],
+      language: 'en',
+    }),
+  });
+
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Show me a recipe with Brokkoli.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.language, 'en');
+  assertEquals(body.result.recipeReferenceStatus, 'linked');
+  assertEquals(body.result.text, '');
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 300);
+  assertEquals(calls[0]?.toolMessageNames, []);
 });
 
 Deno.test('stock-only saved recipes reserve repeated amounts and accept proven known stock', async () => {

@@ -1507,11 +1507,11 @@ function buildSystemPrompt(
       'Schlage eine Planänderung nur vor, wenn der Nutzer danach fragt oder sie klar zum Anliegen passt. Erfinde keine Rezept-IDs.',
       'Bei Zutatenwechseln nenne den konkreten Ersatz und nur belegte Mengen oder Auswirkungen auf Geschmack und Konsistenz. Erfinde keine Mengen. Behaupte keine Prüfung von Verpackungshinweisen oder Kreuzkontamination.',
       'Nutze propose_shopping_list_item für genau einen ausdrücklich gewünschten Artikel und propose_shopping_list_items für mehrere Artikel. Ein Werkzeugaufruf speichert nichts; behaupte nie, dass ein Artikel übernommen wurde. Bei foodRuleStatus unknown weise darauf hin, dass Freitextartikel nicht zuverlässig mit persönlichen Lebensmittelregeln abgeglichen werden können, und bitte den Nutzer, die Artikel vor dem Kauf zu prüfen.',
-      'Nenne niemals technische Feldnamen oder rohe Statuswerte wie foodRuleStatus, clear, unknown, unsupported oder conflict gegenüber dem Nutzer. Übersetze Hinweise in natürliches Deutsch. Bei einem Einkaufsartikel mit foodRuleStatus clear sind keine persönlichen Lebensmittelregeln hinterlegt; behaupte dafür keine Allergenprüfung. Halte die Antwort bei einer Einkaufskartenaktion kurz und sage, dass der Vorschlag erst nach Bestätigung übernommen wird.',
+      'Nenne niemals technische Feldnamen oder rohe Statuswerte wie foodRuleStatus, clear, unknown, unsupported oder conflict gegenüber dem Nutzer. Übersetze Hinweise in natürliche Sprache der letzten Nutzernachricht. Bei einem Einkaufsartikel mit foodRuleStatus clear sind keine persönlichen Lebensmittelregeln hinterlegt; behaupte dafür keine Allergenprüfung. Halte die Antwort bei einer Einkaufskartenaktion kurz und sage, dass der Vorschlag erst nach Bestätigung übernommen wird.',
       'Nenne im Antworttext keine ungespeicherten oder frei erfundenen Rezepte. Verwende im Text nur Rezepte, die im freigegebenen Kontext oder im Suchwerkzeug belegt sind. Wenn kein belegtes Rezept passt, sage das klar. Ein neues, noch nicht gespeichertes Rezept lieferst du ausschließlich als Entwurf über das Werkzeug propose_recipe und wiederholst seinen Inhalt nicht im Antworttext.',
       'Der optionale Seitenkontext ist vom Haushaltskontext getrennt. Wenn er vorhanden ist, beziehe dich auf das angezeigte Rezept oder die angezeigte Planwoche; wenn er null ist, erfinde keinen aktuellen Seitenbezug.',
-      'Gib ausschließlich gültiges JSON mit genau kind, text und suggestions zurück.',
-      'kind muss assistant_reply.v1 sein. text ist eine Antwort, suggestions ist ein Array mit höchstens drei kurzen Folgefragen. Wenn du mehrere Alternativen oder Fragen stellst, gib jede konkrete Frage als eigenen suggestions-Eintrag zurück; verbinde keine zwei Aktionen in einem Eintrag.',
+      'Gib ausschließlich gültiges JSON mit genau kind, text, suggestions und language zurück.',
+      'kind muss assistant_reply.v1 sein. language ist de oder en und muss der Sprache deiner Antwort sowie der letzten Nutzernachricht entsprechen. text ist eine Antwort, suggestions ist ein Array mit höchstens drei kurzen Folgefragen. Wenn du mehrere Alternativen oder Fragen stellst, gib jede konkrete Frage als eigenen suggestions-Eintrag zurück; verbinde keine zwei Aktionen in einem Eintrag.',
       request.includeHouseholdContext
         ? 'Der Nutzer hat diesen Haushaltskontext ausdrücklich für diese Anfrage freigegeben. Nutze für gezielte Suche die bereitgestellten Werkzeuge: ' +
           JSON.stringify(householdSummary)
@@ -1657,12 +1657,13 @@ function numericUsage(value: unknown): Record<string, number> {
 }
 
 function isValidAssistantResult(result: JsonRecord): boolean {
-  return Object.keys(result).length === 3 &&
-    Object.keys(result).every((key) => ['kind', 'text', 'suggestions'].includes(key)) &&
+  return Object.keys(result).length >= 3 &&
+    Object.keys(result).every((key) => ['kind', 'text', 'suggestions', 'language'].includes(key)) &&
     result.kind === 'assistant_reply.v1' &&
     nonEmptyString(result.text) &&
     validStringArray(result.suggestions) &&
-    result.suggestions.length <= 3;
+    result.suggestions.length <= 3 &&
+    (result.language === undefined || result.language === 'de' || result.language === 'en');
 }
 
 function logProviderResponseShape(input: {
@@ -2257,18 +2258,12 @@ function sanitizeUnverifiedRecipeClaims(text: string, hasVerifiedRecipe: boolean
   return 'Ich habe kein vollständig verifiziertes Rezept für diesen Vorschlag gefunden.';
 }
 
-function assistantTextForActiveFoodRules(
-  recipeReferenceCount: number,
-  proposals: readonly AssistantProposal[],
-): string {
+function assistantTextForActiveFoodRules(proposals: readonly AssistantProposal[]): string {
   if (proposals.some((proposal) => proposal.kind === 'meal_plan_proposal.v1')) {
     return 'Ich habe einen mit den Lebensmittelregeln aller Mitessenden abgeglichenen Wochenplan zur Bestätigung vorbereitet.';
   }
   if (proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')) {
     return 'Ich habe einen Rezeptentwurf vorbereitet. Er konnte nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe ihn vor dem Speichern.';
-  }
-  if (recipeReferenceCount > 0) {
-    return 'Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.';
   }
   if (
     proposals.some((proposal) =>
@@ -2282,6 +2277,7 @@ function assistantTextForActiveFoodRules(
 }
 
 function normalizeAssistantProviderResult(result: JsonRecord): void {
+  if (result.language !== 'de' && result.language !== 'en') delete result.language;
   const initialText = result.text;
   if (typeof initialText !== 'string') return;
   const trailingSuggestions = initialText.match(
@@ -4075,6 +4071,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
     const assistantRecipeReferences = new Map(
       savedRecipeMatches.map((recipe) => [`${recipe.source}:${recipe.recipeId}`, recipe]),
     );
+    let recipeReferenceStatus: 'linked' | 'food_rules_checked' | undefined;
 
     if (parsedRequest.skill === 'fam-assistant') {
       // Ein Rezeptentwurf aus propose_recipe ist der freigegebene Weg für ein
@@ -4087,10 +4084,11 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         );
       }
       if (hasFoodRules(preparedContext.foodRules ?? EMPTY_FOOD_RULES)) {
-        parsedResult.text = assistantTextForActiveFoodRules(
-          assistantRecipeReferences.size,
-          proposals,
-        );
+        if (assistantRecipeReferences.size > 0 && proposals.length === 0) {
+          recipeReferenceStatus = 'food_rules_checked';
+        } else {
+          parsedResult.text = assistantTextForActiveFoodRules(proposals);
+        }
         parsedResult.suggestions = [];
       }
       if (
@@ -4102,10 +4100,10 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         parsedResult.suggestions = [];
         assistantRecipeReferences.clear();
       } else if (recipeShoppingMode && assistantRecipeReferences.size > 0) {
-        parsedResult.text =
-          'Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.';
+        recipeReferenceStatus ??= 'linked';
         parsedResult.suggestions = [];
       }
+      if (recipeReferenceStatus) parsedResult.text = '';
     }
 
     if (householdFoodRules) {
@@ -4133,6 +4131,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       result: parsedRequest.skill === 'fam-assistant'
         ? {
           ...parsedResult,
+          ...(recipeReferenceStatus ? { recipeReferenceStatus } : {}),
           proposals: recipeShoppingMode
             ? proposals.filter((proposal) => proposal.kind === 'recipe_proposal.v1')
             : proposals,

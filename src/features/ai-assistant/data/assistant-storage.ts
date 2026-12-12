@@ -160,6 +160,9 @@ function isAssistantThread(value: unknown): value is AssistantThread {
         typeof message.id === 'string' &&
         (message.role === 'user' || message.role === 'assistant') &&
         typeof message.text === 'string' &&
+        (message.replyLanguage === undefined ||
+          message.replyLanguage === 'de' ||
+          message.replyLanguage === 'en') &&
         typeof message.createdAt === 'string' &&
         (message.attachments === undefined ||
           (Array.isArray(message.attachments) &&

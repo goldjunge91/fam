@@ -40,6 +40,8 @@
     "shoppingAllowed": "Yes, shopping is okay"
   },
   "recipeInventory": {
+    "linked": "Each saved recipe shows what you have and what you need to buy.",
+    "food_rules_checked": "We checked these recipes against the food rules for everyone sharing the meal.",
     "inStock": "In stock: {{amount}} {{name}}",
     "toBuy": "Buy: {{amount}} {{name}}",
     "check": "Check stock: {{name}}",

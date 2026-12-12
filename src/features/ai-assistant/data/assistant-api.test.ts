@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import type { AssistantProposal } from '../types';
 import {
@@ -152,6 +153,60 @@ describe('assistant API', () => {
   });
 
   it.each([
+    ['de', 'en', 'linked', 'Each saved recipe shows what you have and what you need to buy.'],
+    [
+      'en',
+      'de',
+      'linked',
+      'Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.',
+    ],
+    [
+      'de',
+      'en',
+      'food_rules_checked',
+      'We checked these recipes against the food rules for everyone sharing the meal.',
+    ],
+    [
+      'en',
+      'de',
+      'food_rules_checked',
+      'Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.',
+    ],
+    ['en', undefined, 'linked', 'Each saved recipe shows what you have and what you need to buy.'],
+  ] as const)(
+    'renders verified recipe status for app %s, answer %s and status %s',
+    async (appLanguage, language, recipeReferenceStatus, expectedText) => {
+      await i18n.changeLanguage(appLanguage);
+      const base = reply();
+      mockInvoke.mockResolvedValue({
+        data: {
+          ...base,
+          result: {
+            ...base.result,
+            proposals: [],
+            text: '',
+            language,
+            recipeReferenceStatus,
+            recipeReferences: [{ recipeId: 'recipe-1', title: 'Reis', source: 'household' }],
+          },
+        },
+        error: null,
+      });
+
+      const result = await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'What is in stock?',
+        history: [],
+        includeHouseholdContext: true,
+      });
+
+      expect(result.result.language).toBe(language ?? appLanguage);
+      expect(result.result.text).toBe(expectedText);
+      expect(result.result.recipeReferences[0]?.recipeId).toBe('recipe-1');
+    },
+  );
+
+  it.each([
     ['inventory_recipe_unavailable', 'Bitte wähle andere Vorräte.'],
     ['recipe_shopping_choice_required', 'Bitte wähle vor dem Rezeptvorschlag'],
   ])('explains the recipe gate %s without provider fallback', async (error, message) => {
@@ -196,6 +251,46 @@ describe('assistant API', () => {
     });
     expect(result.result.proposals).toEqual([mealPlanProposal]);
     expect(result.usage).toEqual({ total_tokens: 124, cost: 0.002 });
+  });
+
+  it('limits only the sent copy of long history entries and keeps exact-limit entries intact', async () => {
+    mockInvoke.mockResolvedValue({ data: reply(), error: null });
+    const ingredientLines = Array.from(
+      { length: 60 },
+      (_, index) =>
+        `• ${index + 1} g Ingredient ${index + 1} with fresh herbs (Shopping needed: 1 g; in stock: 0 g)`,
+    );
+    const recipeText = [
+      'Recipe draft: Lentil soup',
+      'Ingredients',
+      ...ingredientLines,
+      'Method',
+      ...Array.from({ length: 50 }, (_, index) => `${index + 1}. `.padEnd(120, 'cook')),
+    ].join('\n');
+    const atLimit = 'x'.repeat(4_000);
+    const history = [
+      { role: 'assistant' as const, text: recipeText },
+      { role: 'user' as const, text: atLimit },
+    ];
+
+    await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'What can I cook with it?',
+      history,
+      includeHouseholdContext: true,
+    });
+
+    const sentHistory = mockInvoke.mock.calls[0]?.[1].body.history;
+    expect(sentHistory[0].text.length).toBeLessThanOrEqual(4_000);
+    expect(sentHistory[0].text).toContain('Recipe draft: Lentil soup');
+    expect(sentHistory[0].text).toContain('• 60 g Ingredient 60');
+    expect(sentHistory[0].text).not.toContain('Shopping needed:');
+    expect(sentHistory[1]).toEqual(history[1]);
+    expect(history[0]?.text).toBe(recipeText);
+    expect(ingredientLines.join('\n').length).toBeGreaterThan(4_000);
+    expect(
+      ingredientLines.map((line) => line.replace(/\s+\([^)]*\)$/, '')).join('\n').length,
+    ).toBeLessThan(4_000);
   });
 
   it('passes automatic soon-to-use inventory focus to the gateway', async () => {
