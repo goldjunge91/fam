@@ -326,22 +326,6 @@ async function runLocalDrizzleMigrations(
   );
 }
 
-let rawDatabase: import('expo-sqlite').SQLiteDatabase | null = null;
-let database: SerializedSqlDatabase | null = null;
-let drizzleDatabase: DrizzleDatabase | null = null;
-let opening: Promise<SerializedSqlDatabase> | null = null;
-let lifecycleClosing: Promise<DatabaseLifecycleCloseResult> | null = null;
-let wipeInProgress: Promise<void> | null = null;
-let lifecycleGeneration = 0;
-let openSequence = 0;
-let connectionContextKey: string | null = null;
-let connectionAccount: ActiveDatabaseAccount | null = null;
-const pendingDatabaseCleanups = new Map<
-  import('expo-sqlite').SQLiteDatabase,
-  PendingDatabaseCleanup
->();
-let openingContextKey: string | null = null;
-
 const NO_ACTIVE_USER_ERROR = 'Ohne angemeldeten Nutzer ist die lokale Datenbank gesperrt.';
 const DATABASE_CLOSING_ERROR = 'Die lokale Datenbank wird geschlossen.';
 
@@ -370,30 +354,141 @@ async function runStartupStep(
   }
 }
 
-/** Der zuletzt gemeldete angemeldete Nutzer. `null` = noch unbekannt oder abgemeldet. */
-let activeUserId: string | null = null;
-// Der Sync-Pfad liest die Account-ID ohne statischen Import dieses Moduls
-// (native/ESM-Kette, siehe src/lib/sync/active-account.ts).
-registerActiveAccountResolver(() => activeUserId);
-/** Für welche Nutzer-Id die geöffnete Datei bereits geprüft wurde. */
-let checkedUserId: string | null = null;
+type DatabaseConnectionManagerState = {
+  rawDatabase: import('expo-sqlite').SQLiteDatabase | null;
+  database: SerializedSqlDatabase | null;
+  drizzleDatabase: DrizzleDatabase | null;
+  opening: Promise<SerializedSqlDatabase> | null;
+  lifecycleClosing: Promise<DatabaseLifecycleCloseResult> | null;
+  wipeInProgress: Promise<void> | null;
+  lifecycleGeneration: number;
+  openSequence: number;
+  connectionContextKey: string | null;
+  connectionAccount: ActiveDatabaseAccount | null;
+  pendingDatabaseCleanups: Map<import('expo-sqlite').SQLiteDatabase, PendingDatabaseCleanup>;
+  openingContextKey: string | null;
+  activeUserId: string | null;
+  checkedUserId: string | null;
+};
+
+class DatabaseConnectionManager {
+  readonly state: DatabaseConnectionManagerState = {
+    rawDatabase: null,
+    database: null,
+    drizzleDatabase: null,
+    opening: null,
+    lifecycleClosing: null,
+    wipeInProgress: null,
+    lifecycleGeneration: 0,
+    openSequence: 0,
+    connectionContextKey: null,
+    connectionAccount: null,
+    pendingDatabaseCleanups: new Map(),
+    openingContextKey: null,
+    activeUserId: null,
+    checkedUserId: null,
+  };
+
+  getActiveDatabaseAccount(): ActiveDatabaseAccount {
+    return { userId: this.state.activeUserId, generation: this.state.lifecycleGeneration };
+  }
+
+  setActiveUserId(userId: string | null): void {
+    if (this.state.activeUserId !== userId) this.state.lifecycleGeneration += 1;
+    this.state.activeUserId = userId;
+  }
+
+  open(
+    openId: number,
+    generation: number,
+    userId: string,
+    context: DatabaseExecutionContext,
+  ): Promise<SerializedSqlDatabase> {
+    return openAndVerify(openId, generation, userId, context);
+  }
+
+  getDatabase(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<SerializedSqlDatabase> {
+    return getDatabaseInternal(context);
+  }
+
+  getDrizzleDatabase(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<DrizzleDatabase> {
+    return getDrizzleDatabaseInternal(context);
+  }
+
+  runWithCurrentDatabase<T>(
+    action: (db: SerializedSqlDatabase) => Promise<T>,
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<T> {
+    return runWithCurrentDatabaseInternal(action, context);
+  }
+
+  close(expectedAccount?: ActiveDatabaseAccount): Promise<DatabaseLifecycleCloseResult> {
+    return closeDatabaseForLifecycleInternal(expectedAccount);
+  }
+
+  deleteLocalDatabase(context: DatabaseExecutionContext = FOREGROUND_CONTEXT): Promise<void> {
+    return deleteLocalDatabaseInternal(context);
+  }
+}
+
+function createDatabaseConnectionManager(): DatabaseConnectionManager {
+  return new DatabaseConnectionManager();
+}
+
+const databaseConnectionManager = createDatabaseConnectionManager();
+const managerState = databaseConnectionManager.state;
+registerActiveAccountResolver(() => databaseConnectionManager.getActiveDatabaseAccount().userId);
 
 export function getActiveDatabaseAccount(): ActiveDatabaseAccount {
-  return { userId: activeUserId, generation: lifecycleGeneration };
+  return databaseConnectionManager.getActiveDatabaseAccount();
 }
 
 export function setActiveUserId(userId: string | null): void {
-  if (activeUserId !== userId) lifecycleGeneration += 1;
-  activeUserId = userId;
+  databaseConnectionManager.setActiveUserId(userId);
+}
+
+export function getDatabase(
+  context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+): Promise<SerializedSqlDatabase> {
+  return databaseConnectionManager.getDatabase(context);
+}
+
+export function getDrizzleDatabase(
+  context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+): Promise<DrizzleDatabase> {
+  return databaseConnectionManager.getDrizzleDatabase(context);
+}
+
+export function runWithCurrentDatabase<T>(
+  action: (db: SerializedSqlDatabase) => Promise<T>,
+  context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+): Promise<T> {
+  return databaseConnectionManager.runWithCurrentDatabase(action, context);
+}
+
+export function closeDatabaseForLifecycle(
+  expectedAccount?: ActiveDatabaseAccount,
+): Promise<DatabaseLifecycleCloseResult> {
+  return databaseConnectionManager.close(expectedAccount);
+}
+
+export function deleteLocalDatabase(
+  context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+): Promise<void> {
+  return databaseConnectionManager.deleteLocalDatabase(context);
 }
 
 function isVerifiedForActiveUser(): boolean {
   return (
-    activeUserId !== null &&
-    checkedUserId === activeUserId &&
-    connectionAccount !== null &&
-    connectionAccount.userId === activeUserId &&
-    connectionAccount.generation === lifecycleGeneration
+    managerState.activeUserId !== null &&
+    managerState.checkedUserId === managerState.activeUserId &&
+    managerState.connectionAccount !== null &&
+    managerState.connectionAccount.userId === managerState.activeUserId &&
+    managerState.connectionAccount.generation === managerState.lifecycleGeneration
   );
 }
 
@@ -402,25 +497,29 @@ function sameAccount(left: ActiveDatabaseAccount, right: ActiveDatabaseAccount):
 }
 
 function currentDatabaseConnection(): DatabaseConnection | null {
-  if (!database && !rawDatabase) return null;
-  if (!database || !rawDatabase || !connectionAccount) {
+  if (!managerState.database && !managerState.rawDatabase) return null;
+  if (!managerState.database || !managerState.rawDatabase || !managerState.connectionAccount) {
     throw new Error('Der lokale Datenbankzustand besitzt keine eindeutige Connection-Ownership.');
   }
-  return { db: database, raw: rawDatabase, account: connectionAccount };
+  return {
+    db: managerState.database,
+    raw: managerState.rawDatabase,
+    account: managerState.connectionAccount,
+  };
 }
 
 function clearCurrentConnection(raw: import('expo-sqlite').SQLiteDatabase): void {
-  if (rawDatabase !== raw) return;
-  rawDatabase = null;
-  database = null;
-  drizzleDatabase = null;
-  connectionContextKey = null;
-  connectionAccount = null;
+  if (managerState.rawDatabase !== raw) return;
+  managerState.rawDatabase = null;
+  managerState.database = null;
+  managerState.drizzleDatabase = null;
+  managerState.connectionContextKey = null;
+  managerState.connectionAccount = null;
   resetOffDumpAttachment();
 }
 
 function hasUnresolvedDatabaseCleanup(): boolean {
-  for (const pending of pendingDatabaseCleanups.values()) {
+  for (const pending of managerState.pendingDatabaseCleanups.values()) {
     if (pending.state === 'unresolved') return true;
   }
   return false;
@@ -431,7 +530,7 @@ function registerDatabaseHandle(
   account: ActiveDatabaseAccount,
   openId: number,
 ): PendingDatabaseCleanup {
-  const existing = pendingDatabaseCleanups.get(raw);
+  const existing = managerState.pendingDatabaseCleanups.get(raw);
   if (existing) {
     if (existing.openId !== openId || !sameAccount(existing.account, account)) {
       throw new Error('Ein SQLite-Handle besitzt bereits eine andere Lifecycle-Ownership.');
@@ -446,7 +545,7 @@ function registerDatabaseHandle(
     state: 'opening',
     close: () => raw.closeAsync(),
   };
-  pendingDatabaseCleanups.set(raw, pending);
+  managerState.pendingDatabaseCleanups.set(raw, pending);
   return pending;
 }
 
@@ -455,7 +554,7 @@ function setDatabaseHandleCleanup(
   close: () => Promise<void>,
   state?: PendingDatabaseCleanup['state'],
 ): void {
-  const pending = pendingDatabaseCleanups.get(raw);
+  const pending = managerState.pendingDatabaseCleanups.get(raw);
   if (!pending) {
     throw new Error('Ein geöffneter SQLite-Handle besitzt keine Lifecycle-Ownership.');
   }
@@ -476,7 +575,7 @@ function isClosedResourceError(error: unknown): boolean {
 async function closeRegisteredDatabaseHandle(
   raw: import('expo-sqlite').SQLiteDatabase,
 ): Promise<void> {
-  const pending = pendingDatabaseCleanups.get(raw);
+  const pending = managerState.pendingDatabaseCleanups.get(raw);
   if (!pending) {
     try {
       await raw.closeAsync();
@@ -495,12 +594,13 @@ async function closeRegisteredDatabaseHandle(
     pending.state = 'unresolved';
     throw error;
   }
-  if (pendingDatabaseCleanups.get(raw) === pending) pendingDatabaseCleanups.delete(raw);
+  if (managerState.pendingDatabaseCleanups.get(raw) === pending)
+    managerState.pendingDatabaseCleanups.delete(raw);
 }
 
 async function closeOpeningDatabaseHandles(openId: number): Promise<unknown[]> {
   const errors: unknown[] = [];
-  const openingHandles = [...pendingDatabaseCleanups.values()].filter(
+  const openingHandles = [...managerState.pendingDatabaseCleanups.values()].filter(
     (pending) => pending.openId === openId && pending.state === 'opening',
   );
   for (const pending of openingHandles) {
@@ -516,7 +616,7 @@ async function closeOpeningDatabaseHandles(openId: number): Promise<unknown[]> {
 async function closePendingDatabaseCleanups(
   expectedAccount?: ActiveDatabaseAccount,
 ): Promise<DatabaseLifecycleCloseResult | null> {
-  const pending = [...pendingDatabaseCleanups.values()];
+  const pending = [...managerState.pendingDatabaseCleanups.values()];
   if (pending.length === 0) return null;
 
   if (expectedAccount) {
@@ -543,7 +643,11 @@ function assertLifecycle(
 ): void {
   assertDatabaseAdmission(context);
   if (hasUnresolvedDatabaseCleanup()) throw new Error(DATABASE_CLOSING_ERROR);
-  if (generation !== lifecycleGeneration || activeUserId !== userId || wipeInProgress !== null) {
+  if (
+    generation !== managerState.lifecycleGeneration ||
+    managerState.activeUserId !== userId ||
+    managerState.wipeInProgress !== null
+  ) {
     throw new Error('Der Datenbankzugriff wurde durch einen Accountwechsel abgebrochen.');
   }
 }
@@ -657,11 +761,11 @@ async function open(
       try {
         await openedDatabase.closeAsync();
       } catch (error) {
-        const pending = pendingDatabaseCleanups.get(openedDatabase);
+        const pending = managerState.pendingDatabaseCleanups.get(openedDatabase);
         if (pending) pending.state = 'unresolved';
         throw error;
       }
-      pendingDatabaseCleanups.delete(openedDatabase);
+      managerState.pendingDatabaseCleanups.delete(openedDatabase);
       clearCurrentConnection(openedDatabase);
     },
   });
@@ -728,7 +832,7 @@ async function openAndVerify(
   context: DatabaseExecutionContext,
 ): Promise<SerializedSqlDatabase> {
   dbTrace('VERIFY-START', {
-    hasCachedConnection: Boolean(database && rawDatabase),
+    hasCachedConnection: Boolean(managerState.database && managerState.rawDatabase),
     openId,
   });
   const requestedAccount = { userId, generation };
@@ -736,7 +840,10 @@ async function openAndVerify(
 
   try {
     assertLifecycle(generation, userId, context);
-    if (checkedUserId !== userId || !sameAccount(connection.account, requestedAccount)) {
+    if (
+      managerState.checkedUserId !== userId ||
+      !sameAccount(connection.account, requestedAccount)
+    ) {
       const verified = await ensureDatabaseBelongsTo(
         connection.db,
         userId,
@@ -757,21 +864,21 @@ async function openAndVerify(
     }
 
     assertLifecycle(generation, userId, context);
-    rawDatabase = connection.raw;
-    database = connection.db;
-    connectionContextKey = contextKey(context);
-    connectionAccount = requestedAccount;
-    checkedUserId = userId;
+    managerState.rawDatabase = connection.raw;
+    managerState.database = connection.db;
+    managerState.connectionContextKey = contextKey(context);
+    managerState.connectionAccount = requestedAccount;
+    managerState.checkedUserId = userId;
     // Publication and registry release are synchronous, so the raw handle is
     // always owned by either pending cleanup or the active connection.
-    pendingDatabaseCleanups.delete(connection.raw);
+    managerState.pendingDatabaseCleanups.delete(connection.raw);
     dbTrace('READY', { openId });
     return connection.db;
   } catch (error) {
     dbTrace('VERIFY-FAIL', { error: errorMessage(error), openId });
     // Eine noch nicht veröffentlichte Connection gehört ausschließlich diesem
     // fehlgeschlagenen Open-Lauf und darf nicht bis nach dem Wipe offen bleiben.
-    if (connection.raw !== rawDatabase) {
+    if (connection.raw !== managerState.rawDatabase) {
       try {
         await closeRegisteredDatabaseHandle(connection.raw);
       } catch (closeError) {
@@ -784,13 +891,13 @@ async function openAndVerify(
   }
 }
 
-export function getDatabase(
+function getDatabaseInternal(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<SerializedSqlDatabase> {
-  if (activeUserId === null) {
+  if (managerState.activeUserId === null) {
     return Promise.reject(new Error(NO_ACTIVE_USER_ERROR));
   }
-  if (wipeInProgress) {
+  if (managerState.wipeInProgress) {
     return Promise.reject(new Error('Die lokale Datenbank wird gerade gelöscht.'));
   }
   if (hasUnresolvedDatabaseCleanup()) {
@@ -804,55 +911,55 @@ export function getDatabase(
   }
 
   const requestedContextKey = contextKey(context);
-  if (lifecycleClosing) {
-    return lifecycleClosing.then(() => getDatabase(context));
+  if (managerState.lifecycleClosing) {
+    return managerState.lifecycleClosing.then(() => getDatabase(context));
   }
-  if (database && isVerifiedForActiveUser()) {
-    if (connectionContextKey !== requestedContextKey) {
+  if (managerState.database && isVerifiedForActiveUser()) {
+    if (managerState.connectionContextKey !== requestedContextKey) {
       return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
     }
-    return Promise.resolve(database);
+    return Promise.resolve(managerState.database);
   }
 
-  if (opening) {
-    if (openingContextKey !== requestedContextKey) {
+  if (managerState.opening) {
+    if (managerState.openingContextKey !== requestedContextKey) {
       return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
     }
     dbTrace('REQUEST-JOINED');
-    return opening;
+    return managerState.opening;
   }
 
-  openSequence += 1;
-  const openId = openSequence;
-  const generation = lifecycleGeneration;
-  const userId = activeUserId;
-  openingContextKey = requestedContextKey;
+  managerState.openSequence += 1;
+  const openId = managerState.openSequence;
+  const generation = managerState.lifecycleGeneration;
+  const userId = managerState.activeUserId;
+  managerState.openingContextKey = requestedContextKey;
   dbTrace('REQUEST-NEW', { generation, openId });
   const pending = measureOperation('db.open', async () => {
     try {
-      return await openAndVerify(openId, generation, userId, context);
+      return await databaseConnectionManager.open(openId, generation, userId, context);
     } catch (error) {
       dbTrace('REQUEST-FAIL', { error: errorMessage(error), openId });
       throw error;
     }
   }).finally(() => {
     dbTrace('REQUEST-SETTLED', { openId });
-    if (opening === pending) {
-      opening = null;
-      openingContextKey = null;
+    if (managerState.opening === pending) {
+      managerState.opening = null;
+      managerState.openingContextKey = null;
     }
   });
-  opening = pending;
+  managerState.opening = pending;
 
-  return opening;
+  return managerState.opening;
 }
 
-export async function getDrizzleDatabase(
+async function getDrizzleDatabaseInternal(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<DrizzleDatabase> {
   const db = await getDatabase(context);
-  drizzleDatabase ??= createDrizzleDatabase(db);
-  return drizzleDatabase;
+  managerState.drizzleDatabase ??= createDrizzleDatabase(db);
+  return managerState.drizzleDatabase;
 }
 
 /**
@@ -861,13 +968,13 @@ export async function getDrizzleDatabase(
  * own lifecycle reservation; wait for that close and retry only while the
  * same account generation remains active.
  */
-export async function runWithCurrentDatabase<T>(
+async function runWithCurrentDatabaseInternal<T>(
   action: (db: SerializedSqlDatabase) => Promise<T>,
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<T> {
-  const userId = activeUserId;
+  const userId = managerState.activeUserId;
   if (userId === null) throw new Error(NO_ACTIVE_USER_ERROR);
-  const generation = lifecycleGeneration;
+  const generation = managerState.lifecycleGeneration;
 
   while (true) {
     assertLifecycle(generation, userId, context);
@@ -877,7 +984,7 @@ export async function runWithCurrentDatabase<T>(
     try {
       return await action(db);
     } catch (error) {
-      const closing = lifecycleClosing;
+      const closing = managerState.lifecycleClosing;
       if (errorMessage(error) !== DATABASE_CLOSING_ERROR) throw error;
       if (closing) {
         await closing;
@@ -895,18 +1002,18 @@ export async function runWithCurrentDatabase<T>(
 }
 
 /** Schließt die SQLite-Verbindung nach dem Leeren der serialisierten Query-Warteschlange. */
-export function closeDatabaseForLifecycle(
+function closeDatabaseForLifecycleInternal(
   expectedAccount?: ActiveDatabaseAccount,
 ): Promise<DatabaseLifecycleCloseResult> {
-  if (lifecycleClosing) {
-    if (!expectedAccount) return lifecycleClosing;
-    return lifecycleClosing.then(() => closeDatabaseForLifecycle(expectedAccount));
+  if (managerState.lifecycleClosing) {
+    if (!expectedAccount) return managerState.lifecycleClosing;
+    return managerState.lifecycleClosing.then(() => closeDatabaseForLifecycle(expectedAccount));
   }
 
   const closing = (async (): Promise<DatabaseLifecycleCloseResult> => {
-    if (opening) {
+    if (managerState.opening) {
       try {
-        await opening;
+        await managerState.opening;
       } catch {
         // A failed open may have retained a raw handle because its own close
         // failed. Continue and inspect the retained connection directly.
@@ -914,7 +1021,7 @@ export function closeDatabaseForLifecycle(
     }
 
     let pendingCleanupResult: DatabaseLifecycleCloseResult | null = null;
-    if (pendingDatabaseCleanups.size > 0) {
+    if (managerState.pendingDatabaseCleanups.size > 0) {
       try {
         pendingCleanupResult = await closePendingDatabaseCleanups(expectedAccount);
       } catch (error) {
@@ -940,9 +1047,9 @@ export function closeDatabaseForLifecycle(
       throw error;
     }
   })().finally(() => {
-    if (lifecycleClosing === closing) lifecycleClosing = null;
+    if (managerState.lifecycleClosing === closing) managerState.lifecycleClosing = null;
   });
-  lifecycleClosing = closing;
+  managerState.lifecycleClosing = closing;
   return closing;
 }
 
@@ -956,16 +1063,23 @@ async function closeAndDeleteFile(
   const connectionToClose = connection ?? currentDatabaseConnection();
 
   if (connectionToClose) {
-    const isPublishedConnection = connectionToClose.raw === rawDatabase;
-    if (!isPublishedConnection && !pendingDatabaseCleanups.has(connectionToClose.raw)) {
-      registerDatabaseHandle(connectionToClose.raw, connectionToClose.account, openSequence);
+    const isPublishedConnection = connectionToClose.raw === managerState.rawDatabase;
+    if (
+      !isPublishedConnection &&
+      !managerState.pendingDatabaseCleanups.has(connectionToClose.raw)
+    ) {
+      registerDatabaseHandle(
+        connectionToClose.raw,
+        connectionToClose.account,
+        managerState.openSequence,
+      );
       setDatabaseHandleCleanup(connectionToClose.raw, () =>
         connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync()),
       );
     }
 
     try {
-      if (pendingDatabaseCleanups.has(connectionToClose.raw)) {
+      if (managerState.pendingDatabaseCleanups.has(connectionToClose.raw)) {
         await closeRegisteredDatabaseHandle(connectionToClose.raw);
       } else {
         await connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync());
@@ -977,7 +1091,7 @@ async function closeAndDeleteFile(
     }
   }
 
-  if (pendingDatabaseCleanups.size > 0) {
+  if (managerState.pendingDatabaseCleanups.size > 0) {
     try {
       await closePendingDatabaseCleanups();
     } catch (error) {
@@ -1050,15 +1164,15 @@ async function closeAndDeleteFile(
   await deleteDatabaseEncryptionKey(createDatabaseWriterOwner(context));
 }
 
-export function deleteLocalDatabase(
+function deleteLocalDatabaseInternal(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<void> {
-  if (wipeInProgress) return wipeInProgress;
+  if (managerState.wipeInProgress) return managerState.wipeInProgress;
 
   // Synchronous barrier: Jeder bereits gestartete Open-Lauf wird stale, und
   // jeder neue Aufruf sieht `wipeInProgress`, bevor der erste await erreicht ist.
-  lifecycleGeneration += 1;
-  const pendingOpening = opening;
+  managerState.lifecycleGeneration += 1;
+  const pendingOpening = managerState.opening;
   const wipe = (async () => {
     if (pendingOpening) {
       try {
@@ -1070,11 +1184,11 @@ export function deleteLocalDatabase(
     }
 
     await closeAndDeleteFile(undefined, context);
-    checkedUserId = null;
+    managerState.checkedUserId = null;
   })().finally(() => {
-    if (wipeInProgress === wipe) wipeInProgress = null;
+    if (managerState.wipeInProgress === wipe) managerState.wipeInProgress = null;
   });
 
-  wipeInProgress = wipe;
+  managerState.wipeInProgress = wipe;
   return wipe;
 }
