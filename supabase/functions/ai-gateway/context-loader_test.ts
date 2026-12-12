@@ -431,6 +431,58 @@ Deno.test('keeps page-context recipe priority over an additional household selec
   assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), ['recipe-page']);
 });
 
+Deno.test('loads valid imported recipe positions without inventing product or food-rule mappings', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  for (const sourceType of ['import_source', 'recipe_text']) {
+    const rows = recipeRows();
+    const { client, calls } = fakeClient({
+      fridge_items: [{ data: [], error: null, count: 0 }],
+      shopping_list_items: [{ data: [], error: null, count: 0 }],
+      recipes: [{ data: [pageRecipeData()], error: null }],
+      ...rows,
+      recipe_component_items: [{
+        data: [{
+          ...rows.recipe_component_items[0].data[0],
+          product_id: null,
+          products: null,
+          source_text: 'Kartoffeln',
+          ingredient_source_type: sourceType,
+          quantity: 300,
+          unit: 'g',
+        }],
+        error: null,
+      }],
+    });
+    const result = await loadCookingContext(
+      'household-1',
+      'Bearer user-token',
+      EMPTY_RULE_SNAPSHOT,
+      [],
+      { kind: 'recipe', recipeId: 'recipe-page' },
+      client as never,
+    );
+    assertEquals(result.ok, true);
+    if (!result.ok) throw new Error('expected context to load');
+    if (sourceType === 'import_source') {
+      const recipe = result.context.householdRecipes?.[0];
+      assertEquals(recipe?.ingredients[0]?.normalizedName, 'Kartoffeln');
+      assertEquals(recipe?.ingredients[0]?.quantity, 300);
+      assertEquals(recipe?.ingredients[0]?.unit, 'g');
+      assertEquals(recipe?.ingredients[0]?.productId, null);
+      assertEquals(recipe?.canonicalIngredientMappingComplete, false);
+      assertEquals(
+        calls.find((call) => call.table === 'recipe_component_items')?.select?.includes(
+          'source_text',
+        ),
+        true,
+      );
+    } else {
+      assertEquals(result.context.householdRecipes, []);
+      assertEquals(result.context.unavailableRecipeIds, ['recipe-page']);
+    }
+  }
+});
+
 Deno.test('loads displayed inventory amounts and package contents from stored thousandths', async () => {
   const { loadCookingContext } = await loadContextModule();
   const { client, calls } = fakeClient({

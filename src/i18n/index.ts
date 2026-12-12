@@ -139,9 +139,13 @@ export function getDeviceLanguage(): AppLanguage {
   );
 }
 
-/** Der App-Start verwendet nur einen expliziten Dev-Override oder die Gerätesprache. */
-export function getInitialLanguage(): AppLanguage {
+function getConfiguredLanguage(): AppLanguage {
   return getLanguageOverride() ?? getDeviceLanguage();
+}
+
+/** Der App-Start verwendet den Entwickler-Override oder die Gerätesprache. */
+export function getInitialLanguage(): AppLanguage {
+  return getConfiguredLanguage();
 }
 
 export const i18n = i18next;
@@ -154,6 +158,15 @@ void i18n.use(initReactI18next).init({
   supportedLngs: SUPPORTED_LANGUAGES,
   react: { useSuspense: false },
 });
+
+/** Resolves the active app language for a new assistant request. */
+export function getCurrentAppLanguage(): AppLanguage {
+  return (
+    getLanguageOverride() ??
+    resolveLanguage(i18n.resolvedLanguage ?? i18n.language) ??
+    getDeviceLanguage()
+  );
+}
 
 /** Setzt oder entfernt den Dev-Override und aktualisiert alle react-i18next-Consumer. */
 export async function setLanguageOverride(language: AppLanguage | null): Promise<void> {

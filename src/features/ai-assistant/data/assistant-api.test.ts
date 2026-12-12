@@ -1,4 +1,4 @@
-import { i18n } from '@/i18n';
+import { i18n, setLanguageOverride } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import type { AssistantProposal } from '../types';
 import {
@@ -84,14 +84,134 @@ function reply(overrides: Record<string, unknown> = {}) {
 }
 
 describe('assistant API', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await i18n.changeLanguage('de');
     mockDevModelSelection.mockReturnValue(null);
     mockDevModelSelection.mockReturnValue(null);
     jest.mocked(getSupabase).mockReturnValue({
       functions: { invoke: mockInvoke },
     } as never);
   });
+
+  it('sends the active app language with assistant and model-test requests', async () => {
+    await setLanguageOverride('en');
+    mockInvoke
+      .mockResolvedValueOnce({ data: reply(), error: null })
+      .mockResolvedValueOnce({
+        data: {
+          skill: 'fam-ai-model-test',
+          provider: 'groq',
+          model: 'test-model',
+          text: 'A quick dinner.',
+          durationMs: 120,
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: reply(), error: null });
+
+    try {
+      await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'What can I cook?',
+        history: [],
+        includeHouseholdContext: true,
+      });
+      await testAiModel({
+        householdId: 'household-1',
+        provider: 'groq',
+        model: 'test-model',
+        prompt: 'Suggest dinner.',
+      });
+      await setLanguageOverride('de');
+      await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+      });
+    } finally {
+      await setLanguageOverride(null);
+    }
+
+    expect(mockInvoke).toHaveBeenNthCalledWith(
+      1,
+      'ai-gateway',
+      expect.objectContaining({ body: expect.objectContaining({ language: 'en' }) }),
+    );
+    expect(mockInvoke).toHaveBeenNthCalledWith(2, 'ai-gateway', {
+      body: expect.objectContaining({
+        skill: 'fam-ai-model-test',
+        householdId: 'household-1',
+        provider: 'groq',
+        model: 'test-model',
+        prompt: 'Suggest dinner.',
+        language: 'en',
+      }),
+    });
+    expect(mockInvoke).toHaveBeenNthCalledWith(
+      3,
+      'ai-gateway',
+      expect.objectContaining({ body: expect.objectContaining({ language: 'de' }) }),
+    );
+  });
+
+  it('localizes assistant gateway errors in the active app language and keeps the gateway code', async () => {
+    await setLanguageOverride('en');
+    mockInvoke.mockResolvedValue({
+      data: { error: 'model_not_allowed' },
+      error: { message: 'gateway failed' },
+    });
+
+    try {
+      const error = await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'What can I cook?',
+        history: [],
+        includeHouseholdContext: true,
+      }).catch((value: unknown) => value);
+      expect(error).toMatchObject({
+        message: 'This AI model is currently unavailable.',
+        code: 'model_not_allowed',
+        retryable: false,
+      });
+    } finally {
+      await setLanguageOverride(null);
+    }
+  });
+
+  it.each([
+    [
+      'de',
+      'Die Zutaten dieses Rezepts konnten nicht vollständig geladen werden. Öffne das Rezept und prüfe Zutatenmengen und Produktverknüpfungen. Versuche es erst nach der Korrektur erneut.',
+    ],
+    [
+      'en',
+      'The ingredients for this recipe could not be fully loaded. Open the recipe and check ingredient amounts and product links. Try again only after correcting the recipe.',
+    ],
+  ] as const)(
+    'localizes incomplete selected recipe errors in %s without allowing retry',
+    async (language, expectedMessage) => {
+      await i18n.changeLanguage(language);
+      mockInvoke.mockResolvedValue({
+        data: { error: 'recipe_ingredients_unavailable' },
+        error: new Error('gateway failed'),
+      });
+
+      const error = await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Please check this recipe.',
+        history: [],
+        includeHouseholdContext: true,
+      }).catch((value: unknown) => value);
+
+      expect(error).toMatchObject({
+        message: expectedMessage,
+        code: 'recipe_ingredients_unavailable',
+        retryable: false,
+      });
+    },
+  );
 
   it.each(['inventory_only', 'shopping_allowed'] as const)(
     'sends the explicit recipe mode %s',
@@ -134,6 +254,26 @@ describe('assistant API', () => {
                   missingQuantity: 300,
                   unit: 'g',
                 },
+                {
+                  id: 'recipe-1-1',
+                  name: 'Spinat',
+                  recipeQuantity: 300,
+                  recipeUnit: 'g',
+                  status: 'insufficient',
+                  availableQuantity: 125,
+                  missingQuantity: 175,
+                  unit: 'g',
+                },
+                {
+                  id: 'recipe-1-2',
+                  name: 'Gouda',
+                  recipeQuantity: null,
+                  recipeUnit: null,
+                  status: 'unknown',
+                  availableQuantity: null,
+                  missingQuantity: null,
+                  unit: null,
+                },
               ],
             },
           ],
@@ -150,6 +290,12 @@ describe('assistant API', () => {
     });
 
     expect(result.result.recipeReferences[0]?.inventory?.[0]?.missingQuantity).toBe(300);
+    expect(result.result.recipeReferences[0]?.inventory?.[1]).toMatchObject({
+      recipeQuantity: 300,
+      availableQuantity: 125,
+      missingQuantity: 175,
+    });
+    expect(result.result.recipeReferences[0]?.inventory?.[2]?.missingQuantity).toBeNull();
   });
 
   it.each([
@@ -243,6 +389,7 @@ describe('assistant API', () => {
       body: {
         skill: 'fam-assistant',
         householdId: 'household-1',
+        language: 'de',
         message: 'Was essen wir?',
         history: history.slice(-12),
         includeHouseholdContext: true,
@@ -308,6 +455,7 @@ describe('assistant API', () => {
       body: {
         skill: 'fam-assistant',
         householdId: 'household-1',
+        language: 'de',
         message: 'Was kann ich heute kochen?',
         history: [],
         includeHouseholdContext: true,
@@ -347,6 +495,7 @@ describe('assistant API', () => {
       body: {
         skill: 'fam-assistant',
         householdId: 'household-1',
+        language: 'de',
         message: 'Was kann ich heute kochen?',
         history: [],
         includeHouseholdContext: true,
@@ -983,6 +1132,7 @@ describe('assistant API', () => {
       body: {
         skill: 'fam-ai-model-test',
         householdId: 'household-1',
+        language: 'de',
         provider: 'groq',
         model: 'openai/gpt-oss-120b',
         prompt: 'Schlage ein schnelles Gericht mit Linsen vor.',
@@ -998,13 +1148,16 @@ describe('assistant API', () => {
   });
 
   it.each([
-    ['provider_not_configured', 'Der Groq-API-Key fehlt in der lokalen Functions-Umgebung.'],
+    [
+      'provider_not_configured',
+      'Der Groq-API-Key fehlt in der lokalen Supabase-Functions-Umgebung.',
+    ],
     [
       'model_testing_unavailable',
       'Modelltests sind nur mit der lokalen Supabase-Instanz verfügbar.',
     ],
-    ['model_not_allowed', 'Die Modell-ID ist nicht in der lokalen Allowlist für Groq freigegeben.'],
-    ['unknown_model_error', 'unknown_model_error'],
+    ['model_not_allowed', 'Dieses AI-Modell ist derzeit nicht verfügbar.'],
+    ['unknown_model_error', 'Der Modelltest konnte nicht abgeschlossen werden.'],
   ])('maps local model test error %s', async (code, expected) => {
     mockInvoke.mockResolvedValue({ data: { error: code }, error: { message: 'invoke failed' } });
     await expect(
@@ -1024,8 +1177,9 @@ describe('assistant API', () => {
       prompt: 'test',
     }).catch((value: unknown) => value);
     expect(error).toMatchObject({
-      message: 'Der Groq-API-Key fehlt in der lokalen Functions-Umgebung.',
+      message: 'Der Groq-API-Key fehlt in der lokalen Supabase-Functions-Umgebung.',
       retryable: false,
+      code: 'provider_not_configured',
     });
   });
 

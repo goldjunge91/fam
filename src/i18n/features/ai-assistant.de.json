@@ -42,9 +42,11 @@
   "recipeInventory": {
     "linked": "Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.",
     "food_rules_checked": "Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.",
-    "inStock": "Im Vorrat: {{amount}} {{name}}",
+    "inStock": "{{amount}} {{name}} · Vorrat: {{available}}",
+    "shortfall": "{{amount}} {{name}} · Vorrat: {{available}} · Fehlt: {{missing}}",
+    "missingAmount": "{{name}} · Rezeptmenge oder Einheit fehlt",
     "toBuy": "Einkauf: {{amount}} {{name}}",
-    "check": "Bestand prüfen: {{name}}",
+    "check": "{{amount}} {{name}} · Bestand prüfen",
     "incomplete": "Weitere Zutaten konnten nicht geprüft werden."
   },
   "mealPlan": {
@@ -202,6 +204,7 @@
   },
   "errors": {
     "invalidRecipeProposal": "Die Rezeptmengen konnten nicht zuverlässig geprüft werden. Bitte versuche es erneut.",
+    "recipeIngredientsUnavailable": "Die Zutaten dieses Rezepts konnten nicht vollständig geladen werden. Öffne das Rezept und prüfe Zutatenmengen und Produktverknüpfungen. Versuche es erst nach der Korrektur erneut.",
     "inventoryRecipeUnavailable": "Mit diesen Vorräten konnte kein Rezept mit ausreichenden Mengen erstellt werden. Bitte wähle andere Vorräte.",
     "recipeShoppingChoiceRequired": "Bitte wähle vor dem Rezeptvorschlag, ob fehlende Zutaten eingekauft werden dürfen. Tippe auf Erneut versuchen.",
     "aiSubscriptionRequired": "Für den Assistant brauchst du das AI-Abo dieses Haushalts.",
@@ -218,6 +221,10 @@
     "providerRequestFailed": "Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.",
     "assistantUnavailable": "Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.",
     "chatSyncFailed": "Der Chat konnte nicht mit dem Haushalt synchronisiert werden. Bitte prüfe deine Verbindung und versuche es erneut.",
-    "invalidAssistantResponse": "Die Antwort des Assistant hatte ein ungültiges Format."
+    "invalidAssistantResponse": "Die Antwort des Assistant hatte ein ungültiges Format.",
+    "modelTestProviderNotConfigured": "Der {{provider}}-API-Key fehlt in der lokalen Supabase-Functions-Umgebung.",
+    "modelTestingUnavailable": "Modelltests sind nur mit der lokalen Supabase-Instanz verfügbar.",
+    "modelTestFailed": "Der Modelltest konnte nicht abgeschlossen werden.",
+    "invalidModelTestResponse": "Der Modelltest lieferte eine ungültige Antwort."
   }
 }

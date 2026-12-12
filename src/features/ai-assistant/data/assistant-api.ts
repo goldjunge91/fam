@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, i18n, resolveLanguage } from '@/i18n';
+import { getCurrentAppLanguage, i18n } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { formatAmount } from '@/lib/format/package-size';
 import { debugWarn } from '@/lib/observability/debug-log';
@@ -40,8 +40,8 @@ function validIsoDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function gatewayError(message: string, retryable = false): Error {
-  return Object.assign(new Error(message), { retryable });
+function gatewayError(message: string, retryable = false, code?: string): Error {
+  return Object.assign(new Error(message), { retryable, ...(code ? { code } : {}) });
 }
 
 function isAiCreditStatus(value: unknown): value is AiCreditStatus {
@@ -427,7 +427,11 @@ function parseAssistantReply(value: unknown): AssistantReply {
       ASSISTANT_TOOL_NAMES.includes(tool as AssistantToolName),
     )
   ) {
-    throw new Error('Die Antwort des Assistant hatte ein ungültiges Format.');
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.invalidAssistantResponse'),
+      false,
+      'invalid_assistant_reply',
+    );
   }
 
   const usage = isRecord(value.usage) ? value.usage : undefined;
@@ -444,7 +448,7 @@ function parseAssistantReply(value: unknown): AssistantReply {
     value.result.language === 'de' || value.result.language === 'en'
       ? value.result.language
       : savedRecipeStatus
-        ? (resolveLanguage(i18n.language) ?? DEFAULT_LANGUAGE)
+        ? getCurrentAppLanguage()
         : undefined;
   // The checked draft owns amount and availability claims; model prose may contradict it.
   const replyText =
@@ -482,6 +486,7 @@ export async function sendAssistantMessage(
   const gatewayBody = {
     skill: 'fam-assistant',
     householdId: input.householdId,
+    language: getCurrentAppLanguage(),
     ...(modelSelection ?? {}),
     message: input.message,
     history: limitAssistantHistory(input.history),
@@ -505,55 +510,45 @@ export async function sendAssistantMessage(
   if (error) {
     const code = await getGatewayErrorCode(error, data);
     if (code === 'inventory_recipe_unavailable') {
-      throw gatewayError(i18n.t('aiAssistant.errors.inventoryRecipeUnavailable'));
+      throw gatewayError(i18n.t('aiAssistant.errors.inventoryRecipeUnavailable'), false, code);
+    }
+    if (code === 'recipe_ingredients_unavailable') {
+      throw gatewayError(i18n.t('aiAssistant.errors.recipeIngredientsUnavailable'), false, code);
     }
     if (code === 'recipe_shopping_choice_required') {
       throw Object.assign(
-        gatewayError(i18n.t('aiAssistant.errors.recipeShoppingChoiceRequired'), true),
+        gatewayError(i18n.t('aiAssistant.errors.recipeShoppingChoiceRequired'), true, code),
         {
           requiresRecipeShoppingChoice: true,
         },
       );
     }
     if (code === 'ai_subscription_required') {
-      throw gatewayError('Für den Assistant brauchst du das AI-Abo dieses Haushalts.');
+      throw gatewayError(i18n.t('aiAssistant.errors.aiSubscriptionRequired'), false, code);
     }
     if (code === 'ai_credit_limit_exceeded') {
-      throw gatewayError('Das monatliche AI-Credit-Limit ist erreicht.');
+      throw gatewayError(i18n.t('aiAssistant.errors.creditLimitExceeded'), false, code);
     }
     if (code === 'food_rule_snapshot_incomplete' || code === 'food_rule_snapshot_unavailable') {
-      throw gatewayError(
-        'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.foodRuleSnapshotUnavailable'), false, code);
     }
     if (code === 'food_rule_snapshot_changed') {
-      throw gatewayError(
-        'Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.foodRuleSnapshotChanged'), true, code);
     }
     if (code === 'model_not_allowed') {
-      throw gatewayError('Dieses AI-Modell ist derzeit nicht verfügbar.');
+      throw gatewayError(i18n.t('aiAssistant.errors.modelNotAllowed'), false, code);
     }
     if (code === 'model_override_unavailable') {
-      throw gatewayError(
-        'Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.',
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.modelOverrideUnavailable'), false, code);
     }
     if (code === 'invalid_assistant_reply') {
-      throw gatewayError(
-        'Die KI hat gerade eine ungültige Antwort geliefert. Bitte versuche es erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.invalidReply'), true, code);
     }
     if (code === 'invalid_recipe_proposal') {
-      throw gatewayError(i18n.t('aiAssistant.errors.invalidRecipeProposal'), true);
+      throw gatewayError(i18n.t('aiAssistant.errors.invalidRecipeProposal'), true, code);
     }
     if (code === 'provider_not_configured') {
-      throw gatewayError(
-        'Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.',
-        false,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerNotConfigured'), false, code);
     }
     if (code === 'provider_invalid_json') {
       debugWarn('[Assistant] ai-gateway could not parse provider output', {
@@ -561,7 +556,7 @@ export async function sendAssistantMessage(
         status: getGatewayErrorStatus(error),
         errorType: error instanceof Error ? error.name : typeof error,
       });
-      throw gatewayError('Die KI konnte gerade keine passende Antwort erstellen.', true);
+      throw gatewayError(i18n.t('aiAssistant.errors.providerInvalidJson'), true, code);
     }
     if (code === 'provider_invalid_response' || code === 'provider_empty_response') {
       debugWarn('[Assistant] ai-gateway returned an unusable provider response', {
@@ -569,27 +564,19 @@ export async function sendAssistantMessage(
         status: getGatewayErrorStatus(error),
         errorType: error instanceof Error ? error.name : typeof error,
       });
-      throw gatewayError('Die KI konnte gerade keine passende Antwort erstellen.', true);
+      throw gatewayError(i18n.t('aiAssistant.errors.providerInvalidJson'), true, code);
     }
     if (code === 'provider_unavailable') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerUnavailable'), true, code);
     }
     if (code === 'provider_rate_limited') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerRateLimited'), true, code);
     }
     if (code === 'provider_request_failed') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.',
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerRequestFailed'), false, code);
     }
     debugWarn('[Assistant] ai-gateway request failed', {
       code: code ?? 'missing',
@@ -597,7 +584,9 @@ export async function sendAssistantMessage(
       errorType: error instanceof Error ? error.name : typeof error,
     });
     throw gatewayError(
-      'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
+      i18n.t('aiAssistant.errors.assistantUnavailable'),
+      false,
+      code ?? 'assistant_unavailable',
     );
   }
   return parseAssistantReply(data);
@@ -621,6 +610,7 @@ export async function testAiModel(input: {
     body: {
       skill: 'fam-ai-model-test',
       householdId: input.householdId,
+      language: getCurrentAppLanguage(),
       provider: input.provider,
       model: input.model,
       prompt: input.prompt,
@@ -630,19 +620,24 @@ export async function testAiModel(input: {
     const code = await getGatewayErrorCode(error, data);
     if (code === 'provider_not_configured') {
       throw gatewayError(
-        `Der ${input.provider === 'groq' ? 'Groq' : 'OpenRouter'}-API-Key fehlt in der lokalen Functions-Umgebung.`,
+        i18n.t('aiAssistant.errors.modelTestProviderNotConfigured', {
+          provider: input.provider === 'groq' ? 'Groq' : 'OpenRouter',
+        }),
         false,
+        code,
       );
     }
     if (code === 'model_testing_unavailable') {
-      throw new Error('Modelltests sind nur mit der lokalen Supabase-Instanz verfügbar.');
+      throw gatewayError(i18n.t('aiAssistant.errors.modelTestingUnavailable'), false, code);
     }
     if (code === 'model_not_allowed') {
-      throw new Error(
-        `Die Modell-ID ist nicht in der lokalen Allowlist für ${input.provider === 'groq' ? 'Groq' : 'OpenRouter'} freigegeben.`,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.modelNotAllowed'), false, code);
     }
-    throw new Error(code ?? error.message);
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.modelTestFailed'),
+      false,
+      code ?? 'model_test_failed',
+    );
   }
   if (
     !isRecord(data) ||
@@ -652,7 +647,11 @@ export async function testAiModel(input: {
     typeof data.text !== 'string' ||
     typeof data.durationMs !== 'number'
   ) {
-    throw new Error('Die Modelltest-Antwort hatte ein ungültiges Format.');
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.invalidModelTestResponse'),
+      false,
+      'invalid_model_test_response',
+    );
   }
   const usage = isRecord(data.usage) ? data.usage : undefined;
   return {

@@ -51,6 +51,7 @@ import {
 } from './context-limits.ts';
 
 type ModelSelection = { provider?: GatewayProvider; model?: string };
+type GatewayLanguage = 'de' | 'en';
 
 type CaptureRequest = {
   skill: 'fam-inventory-capture';
@@ -62,6 +63,7 @@ type CaptureRequest = {
 type CookingRequest = {
   skill: 'fam-cook-from-inventory';
   householdId: string;
+  language: GatewayLanguage;
   userText: string;
   servings: number | null;
   maxMinutes: number | null;
@@ -88,6 +90,7 @@ type AssistantAttachment = {
 type AssistantRequest = {
   skill: 'fam-assistant';
   householdId: string;
+  language: GatewayLanguage;
   message: string;
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   includeHouseholdContext: boolean;
@@ -116,6 +119,7 @@ type RecipeImportRequest = {
 type AiModelTestRequest = {
   skill: 'fam-ai-model-test';
   householdId: string;
+  language: GatewayLanguage;
   provider: GatewayProvider;
   model: string;
   prompt: string;
@@ -592,6 +596,20 @@ export function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isGatewayLanguage(value: unknown): value is GatewayLanguage {
+  return value === 'de' || value === 'en';
+}
+
+function requestLanguage(request: { language?: GatewayLanguage }): GatewayLanguage {
+  return request.language ?? 'de';
+}
+
+function outputLanguageInstruction(language: GatewayLanguage): string {
+  return language === 'de'
+    ? 'Antworte auf Deutsch, unabhängig von der Sprache der Nutzernachricht und des Verlaufs.'
+    : 'Reply only in English, regardless of the language in the user message or history.';
+}
+
 /** Recipe fields contain prose, never markup or serialized object fragments. */
 function isRecipePlainText(value: unknown): value is string {
   return nonEmptyString(value) && /\p{L}/u.test(value) && !/[{}<>]/u.test(value);
@@ -614,7 +632,7 @@ function isAssistantRecipeRequestText(value: string): boolean {
 
 function normalizedRecipeIngredientTokens(value: string): string[] {
   return (value.toLocaleLowerCase('de-DE').match(/\p{L}+/gu) ?? []).map((token) => {
-    if (token === 'eier' || token === 'eiern') return 'ei';
+    if (token === 'eier' || token === 'eiern' || token === 'egg' || token === 'eggs') return 'ei';
     return token.length > 4 && token.endsWith('n') ? token.slice(0, -1) : token;
   });
 }
@@ -642,15 +660,25 @@ const REQUEST_NUMBER_WORDS: Readonly<Record<string, number>> = {
   einem: 1,
   einer: 1,
   eins: 1,
+  one: 1,
   zwei: 2,
+  two: 2,
   drei: 3,
+  three: 3,
   vier: 4,
+  four: 4,
   fünf: 5,
+  five: 5,
   sechs: 6,
+  six: 6,
   sieben: 7,
+  seven: 7,
   acht: 8,
+  eight: 8,
   neun: 9,
+  nine: 9,
   zehn: 10,
+  ten: 10,
 };
 
 function parseRequestNumber(value: string | undefined): number | null {
@@ -677,7 +705,7 @@ function requestedRecipeAmounts(
     }
   }
   const countPattern =
-    /(?<quantity>\d+(?:[.,]\d+)?|ein(?:e|en|em|er|s)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)\s+(?<name>ei(?:er|ern)?)(?=$|[^\p{L}])/giu;
+    /(?<quantity>\d+(?:[.,]\d+)?|ein(?:e|en|em|er|s)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?<name>ei(?:er|ern)?|eggs?)(?=$|[^\p{L}])/giu;
   for (const match of message.matchAll(countPattern)) {
     const quantity = parseRequestNumber(match.groups?.quantity);
     const token = match.groups?.name
@@ -691,7 +719,7 @@ function requestedRecipeAmounts(
 function explicitlyExcludedRecipeTokens(message: string): Set<string> {
   const tokens = new Set<string>();
   const pattern =
-    /(?:\bohne\b|\bkein(?:e|en|er|em)?\b|\bnicht\s+mit\b)\s+(?:(?:die|den|der|das|ein|eine|einen)\s+)?(?<item>[\p{L}]+(?:-[\p{L}]+)*)/giu;
+    /(?:\bohne\b|\bkein(?:e|en|er|em)?\b|\bnicht\s+mit\b|\bwithout\b|\bno\b|\bnot\s+with\b)\s+(?:(?:die|den|der|das|ein|eine|einen|a|an|the|any)\s+)?(?<item>[\p{L}]+(?:-[\p{L}]+)*)/giu;
   for (const match of message.matchAll(pattern)) {
     for (const token of normalizedRecipeIngredientTokens(match.groups?.item ?? '')) {
       tokens.add(token);
@@ -986,9 +1014,17 @@ function parseRequest(value: unknown): GatewayRequest | null {
   }
 
   if (value.skill === 'fam-ai-model-test') {
-    const allowedKeys = new Set(['skill', 'householdId', 'provider', 'model', 'prompt']);
+    const allowedKeys = new Set([
+      'skill',
+      'householdId',
+      'language',
+      'provider',
+      'model',
+      'prompt',
+    ]);
     if (
       Object.keys(value).some((key) => !allowedKeys.has(key)) ||
+      (value.language !== undefined && !isGatewayLanguage(value.language)) ||
       (value.provider !== 'openrouter' && value.provider !== 'groq') ||
       !nonEmptyString(value.model) || value.model.length > 160 ||
       !nonEmptyString(value.prompt) || value.prompt.length > 2_000
@@ -996,6 +1032,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
     return {
       skill: value.skill,
       householdId: value.householdId.trim(),
+      language: isGatewayLanguage(value.language) ? value.language : 'de',
       provider: value.provider,
       model: value.model.trim(),
       prompt: value.prompt.trim(),
@@ -1030,6 +1067,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
     const allowedKeys = new Set([
       'skill',
       'householdId',
+      'language',
       'message',
       'history',
       'includeHouseholdContext',
@@ -1045,6 +1083,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
     const hasAttachments = Array.isArray(value.attachments) && value.attachments.length > 0;
     if (
       typeof value.includeHouseholdContext !== 'boolean' ||
+      (value.language !== undefined && !isGatewayLanguage(value.language)) ||
       typeof value.message !== 'string' ||
       value.message.length > 4_000 ||
       (!nonEmptyString(value.message) && !hasAttachments) ||
@@ -1074,6 +1113,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
     return {
       skill: value.skill,
       householdId: value.householdId.trim(),
+      language: isGatewayLanguage(value.language) ? value.language : 'de',
       message: value.message.trim(),
       history: value.history.map((item) => ({
         role: item.role,
@@ -1178,6 +1218,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
   const allowedKeys = new Set([
     'skill',
     'householdId',
+    'language',
     'userText',
     'servings',
     'maxMinutes',
@@ -1206,6 +1247,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
   return nonEmptyString(value.userText) &&
       validNullableInteger(value.servings) &&
       validNullableInteger(value.maxMinutes) &&
+      (value.language === undefined || isGatewayLanguage(value.language)) &&
       (value.dietaryPattern === null || nonEmptyString(value.dietaryPattern)) &&
       Array.isArray(value.allergies) &&
       value.allergies.every(nonEmptyString) &&
@@ -1214,6 +1256,7 @@ function parseRequest(value: unknown): GatewayRequest | null {
     ? {
       skill: value.skill,
       householdId: value.householdId.trim(),
+      language: isGatewayLanguage(value.language) ? value.language : 'de',
       userText: value.userText.trim(),
       servings: value.servings,
       maxMinutes: value.maxMinutes,
@@ -1320,6 +1363,7 @@ function assistantPageContextSummary(
 
 function buildRecipeSuggestionSystemPrompt(
   context: RecipeSuggestionContext,
+  language: GatewayLanguage,
 ): string {
   // Keep private household rule labels out of the provider prompt. The full
   // context remains server-side for the post-response validator.
@@ -1332,6 +1376,12 @@ function buildRecipeSuggestionSystemPrompt(
   };
   return [
     'Du bist der read-only Kochvorschlagsdienst von fam.',
+    language === 'de'
+      ? 'Antworte ausschließlich auf Deutsch, unabhängig von der Sprache der Anfrage.'
+      : 'Reply only in English, regardless of the language in the request.',
+    language === 'de'
+      ? 'Schreibe Titel, Zubereitungsschritte und Hinweise auf Deutsch.'
+      : 'Write titles, preparation steps, and notes in English.',
     'Antworte ausschließlich als gültiges JSON ohne Markdown, Kommentare oder zusätzliche Felder.',
     'Nutze nur die im Kontext genannten Vorratsartikel, Einkaufsartikel und Rezeptkandidaten.',
     'Erfinde keine IDs, Mengen oder Zutaten. Ein Vorratsartikel darf nur mit kompatibler Einheit und höchstens seiner verfügbaren Menge verwendet werden.',
@@ -1350,7 +1400,7 @@ function buildSystemPrompt(
 ): string {
   context = boundGatewayCookingContext(context);
   if (request.skill === 'fam-cook-from-inventory' && recipeSuggestionContext !== undefined) {
-    return buildRecipeSuggestionSystemPrompt(recipeSuggestionContext);
+    return buildRecipeSuggestionSystemPrompt(recipeSuggestionContext, requestLanguage(request));
   }
   if (request.skill === 'fam-recipe-import') {
     const isInstagramImport = request.sourceType === 'video' &&
@@ -1466,9 +1516,15 @@ function buildSystemPrompt(
         ),
       },
     };
+    const language = requestLanguage(request);
     return [
-      'Du bist der Küchenassistent von fam und hilfst bei Rezepten, Vorräten, Essensideen und Wochenplanung.',
-      'Sei knapp und praktisch: kurze Absätze oder kurze Listen, keine Vorrede und keine routinemäßige Begrüßung in jeder Antwort. Antworte in der Sprache der letzten Nutzernachricht und verwende deren Einheiten.',
+      language === 'de'
+        ? 'Du bist der Küchenassistent von fam und hilfst bei Rezepten, Vorräten, Essensideen und Wochenplanung.'
+        : 'You are fam’s cooking assistant. You help with recipes, pantry items, meal ideas, and weekly planning.',
+      outputLanguageInstruction(language),
+      language === 'de'
+        ? 'Sei knapp und praktisch: kurze Absätze oder kurze Listen, keine Vorrede und keine routinemäßige Begrüßung in jeder Antwort. Verwende die Einheiten der Anfrage.'
+        : 'Be concise and practical. Use short paragraphs or lists, skip introductions and routine greetings, and use the units in the request.',
       'Erfinde keine Haushaltsdaten. Weise auf Unsicherheit hin. Private Gesundheits- und Trackingdaten sind nicht verfügbar.',
       'Persönliche Lebensmittelregeln werden request-lokal serverseitig geprüft. Ihre privaten Freitexte werden nicht an das Modell übertragen. Nutze ausschließlich den foodRuleStatus und behaupte keine Verträglichkeit, wenn Zutaten fehlen oder unklar sind.',
       'Der freigegebene Kontext enthält foodRules.active und foodRules.coverageStatus ohne private Labels. Bei aktiven Lebensmittelregeln verwende konkrete Rezepte oder Zutaten nur, wenn deren foodRuleStatus clear ist.',
@@ -1495,23 +1551,39 @@ function buildSystemPrompt(
       'Zubereitung und Hinweise dürfen keine weiteren Zutaten oder Mengen voraussetzen, die nicht in der geprüften Zutatenliste stehen.',
       ...(request.recipeShoppingMode
         ? [
-          'Der Server erzeugt den Rezepttitel aus den ersten unterschiedlichen Zutatenreferenzen. Gib kein title-Feld aus.',
-          'Rezeptschritte bestehen aus einer der erlaubten Aktionen und exakten Zutatenindizes. Der Server erzeugt daraus die sichtbaren Sätze. Gib keine freien Schritte aus.',
+          language === 'de'
+            ? 'Erzeuge einen kurzen Gerichtstitel aus einer erlaubten Kochmethode und den referenzierten Hauptzutaten. Gib kein title-Feld aus.'
+            : 'Create a short dish title from an allowed cooking method and the referenced main ingredients. Do not send a title field.',
+          language === 'de'
+            ? 'Ordne die Schritte in Kochreihenfolge. Nutze passende Schnittaktionen und mindestens eine konkrete Kochmethode. Vermeide pauschale Schritte wie „bis alles gar ist“.'
+            : 'Put the steps in cooking order. Use suitable cutting actions and at least one concrete cooking method. Avoid vague steps such as “until done”.',
+          language === 'de'
+            ? 'Jeder Schritt nutzt eine erlaubte Aktion und exakte Zutatenindizes. Der Server rendert die Sätze. Wiederhole nicht die vollständige Zutatenliste in mehreren Schritten.'
+            : 'Each step uses an allowed action and exact ingredient indexes. The server renders the sentences. Do not repeat the full ingredient list across steps.',
+          language === 'de'
+            ? 'Bevorzuge erkennbare Garzeichen. Erfinde keine festen Zeiten für unbekannte Zutatenmengen.'
+            : 'Prefer observable doneness cues. Do not invent fixed cook times for unknown ingredient amounts.',
           'Gib notes null und warnings leer aus. Der Server gibt nur sichere Gatewaywarnungen aus.',
         ]
         : []),
       'Vorratsmengen sind bereits in der angezeigten Einheit angegeben: quantity 1 und unit package bedeutet eine Packung, niemals 1000 Packungen. Rechne Packungen nur mit dem belegten packageSize und packageSizeUnit um. Ohne Packungsinhalt darfst du kein Gewicht oder Volumen schätzen. Masse und Volumen sind ohne belegte Dichte nicht austauschbar.',
       'Jede Entwurfszutat aus dem freigegebenen Vorrat erhält dessen exakte inventoryLotId und dessen unveränderten Namen. Rezeptmenge und Einheit sind immer konkret und niemals null. Unbekannte Vorratsmengen sind davon getrennt: Der Server kennzeichnet sie als inventoryCheck.status unknown. Behaupte ausreichenden Bestand nur bei sufficient. Verwende in Zutaten, Schritten, Hinweisen und Warnungen Klartext ohne Markup oder Objektfragmente. Ein abgelehnter Werkzeugaufruf nennt den zu korrigierenden Fehlercode.',
-      'Verwende im Antworttext deutsche Einheiten wie Stück, Packung und Packungen und setze Leerzeichen zwischen Menge, Einheit und Zutatenname. Der Entwurf enthält die vollständige Zutatenliste; wiederhole sie nicht im Begleittext.',
+      language === 'de'
+        ? 'Verwende im Antworttext deutsche Einheiten wie Stück, Packung und Packungen und setze Leerzeichen zwischen Menge, Einheit und Zutatenname. Der Entwurf enthält die vollständige Zutatenliste; wiederhole sie nicht im Begleittext.'
+        : 'Use English units such as piece and package. Separate quantities, units, and ingredient names with spaces. The draft contains the full ingredient list; do not repeat it in the accompanying text.',
       'Wenn ein Werkzeug foodRuleStatus als unsupported, unknown oder conflict meldet, erkläre knapp, dass sich der Vorschlag mit den hinterlegten Regeln nicht vollständig prüfen lässt. Nenne oder errate keine privaten Freitextregeln.',
       'Schlage eine Planänderung nur vor, wenn der Nutzer danach fragt oder sie klar zum Anliegen passt. Erfinde keine Rezept-IDs.',
       'Bei Zutatenwechseln nenne den konkreten Ersatz und nur belegte Mengen oder Auswirkungen auf Geschmack und Konsistenz. Erfinde keine Mengen. Behaupte keine Prüfung von Verpackungshinweisen oder Kreuzkontamination.',
       'Nutze propose_shopping_list_item für genau einen ausdrücklich gewünschten Artikel und propose_shopping_list_items für mehrere Artikel. Ein Werkzeugaufruf speichert nichts; behaupte nie, dass ein Artikel übernommen wurde. Bei foodRuleStatus unknown weise darauf hin, dass Freitextartikel nicht zuverlässig mit persönlichen Lebensmittelregeln abgeglichen werden können, und bitte den Nutzer, die Artikel vor dem Kauf zu prüfen.',
-      'Nenne niemals technische Feldnamen oder rohe Statuswerte wie foodRuleStatus, clear, unknown, unsupported oder conflict gegenüber dem Nutzer. Übersetze Hinweise in natürliche Sprache der letzten Nutzernachricht. Bei einem Einkaufsartikel mit foodRuleStatus clear sind keine persönlichen Lebensmittelregeln hinterlegt; behaupte dafür keine Allergenprüfung. Halte die Antwort bei einer Einkaufskartenaktion kurz und sage, dass der Vorschlag erst nach Bestätigung übernommen wird.',
+      language === 'de'
+        ? 'Nenne niemals technische Feldnamen oder rohe Statuswerte wie foodRuleStatus, clear, unknown, unsupported oder conflict gegenüber dem Nutzer. Übersetze Hinweise in natürliche Sprache auf Deutsch. Bei einem Einkaufsartikel mit foodRuleStatus clear sind keine persönlichen Lebensmittelregeln hinterlegt; behaupte dafür keine Allergenprüfung. Halte die Antwort bei einer Einkaufskartenaktion kurz und sage, dass der Vorschlag erst nach Bestätigung übernommen wird.'
+        : 'Never show technical field names or raw statuses such as foodRuleStatus, clear, unknown, unsupported, or conflict. Write user-facing notices in natural English. A shopping item with foodRuleStatus clear has no saved personal food rules; do not claim an allergen check. Keep shopping-card replies brief and say the suggestion needs confirmation.',
       'Nenne im Antworttext keine ungespeicherten oder frei erfundenen Rezepte. Verwende im Text nur Rezepte, die im freigegebenen Kontext oder im Suchwerkzeug belegt sind. Wenn kein belegtes Rezept passt, sage das klar. Ein neues, noch nicht gespeichertes Rezept lieferst du ausschließlich als Entwurf über das Werkzeug propose_recipe und wiederholst seinen Inhalt nicht im Antworttext.',
       'Der optionale Seitenkontext ist vom Haushaltskontext getrennt. Wenn er vorhanden ist, beziehe dich auf das angezeigte Rezept oder die angezeigte Planwoche; wenn er null ist, erfinde keinen aktuellen Seitenbezug.',
       'Gib ausschließlich gültiges JSON mit genau kind, text, suggestions und language zurück.',
-      'kind muss assistant_reply.v1 sein. language ist de oder en und muss der Sprache deiner Antwort sowie der letzten Nutzernachricht entsprechen. text ist eine Antwort, suggestions ist ein Array mit höchstens drei kurzen Folgefragen. Wenn du mehrere Alternativen oder Fragen stellst, gib jede konkrete Frage als eigenen suggestions-Eintrag zurück; verbinde keine zwei Aktionen in einem Eintrag.',
+      language === 'de'
+        ? 'kind muss assistant_reply.v1 sein. language muss de sein und zu deiner Antwort passen. text ist eine Antwort, suggestions ist ein Array mit höchstens drei kurzen Folgefragen. Wenn du mehrere Alternativen oder Fragen stellst, gib jede konkrete Frage als eigenen suggestions-Eintrag zurück; verbinde keine zwei Aktionen in einem Eintrag.'
+        : 'kind must be assistant_reply.v1. language must be en and match your response. text is one answer, and suggestions is an array of up to three short follow-up questions. Put each concrete question in its own suggestions entry; do not combine actions in one entry.',
       request.includeHouseholdContext
         ? 'Der Nutzer hat diesen Haushaltskontext ausdrücklich für diese Anfrage freigegeben. Nutze für gezielte Suche die bereitgestellten Werkzeuge: ' +
           JSON.stringify(householdSummary)
@@ -1837,7 +1909,7 @@ const ASSISTANT_TOOLS: ProviderTool[] = [
     function: {
       name: 'propose_recipe',
       description:
-        'Erstelle einen prüfbaren Rezeptentwurf. Jede Zutat braucht eine positive Rezeptmenge und eine Einheit. Nur inventoryLotId darf bei Einkaufszutaten null sein. Der Server erzeugt den Titel aus Schritt-Zutatenreferenzen. Texte enthalten Klartext ohne Markup oder Objektfragmente. Jeder Aufruf ersetzt den vorherigen Entwurf dieser Anfrage. Es werden keine Daten gespeichert.',
+        'Erstelle einen prüfbaren Rezeptentwurf. Jede Zutat braucht eine positive Menge und Einheit. Nur inventoryLotId darf bei Einkaufszutaten null sein. Verwende request.language; das Werkzeug bindet language auf die Anfragesprache. Schritte verwenden geschlossene Kochaktionen und Zutatenindizes. Der Server erzeugt Titel und Schritte. Es werden keine Daten gespeichert.',
       parameters: {
         type: 'object',
         properties: {
@@ -1887,12 +1959,19 @@ const INVENTORY_STEP_ACTIONS = [
   'mix',
   'heat',
   'cook',
+  'dice',
+  'slice',
+  'pan_fry',
+  'scramble_eggs',
+  'bake',
+  'simmer',
   'serve',
 ] as const;
 
 /** Gives recipe drafts a closed step vocabulary with exact ingredient references. */
 function assistantToolsForShoppingMode(
   recipeShoppingMode: AssistantRequest['recipeShoppingMode'],
+  language: GatewayLanguage,
 ): ProviderTool[] {
   if (!recipeShoppingMode) return ASSISTANT_TOOLS;
   return ASSISTANT_TOOLS.map((tool) => {
@@ -1908,7 +1987,7 @@ function assistantToolsForShoppingMode(
           ...parameters,
           properties: {
             ...properties,
-            language: { type: 'string', enum: ['de', 'en'] },
+            language: { type: 'string', enum: [language] },
             steps: {
               type: 'array',
               minItems: 1,
@@ -1939,39 +2018,189 @@ function assistantToolsForShoppingMode(
   });
 }
 
+type ValidatedRecipeStep = {
+  action: typeof INVENTORY_STEP_ACTIONS[number];
+  ingredientIndexes: number[];
+};
+
+function joinRecipeNames(names: readonly string[], language: GatewayLanguage): string {
+  if (names.length < 2) return names[0] ?? '';
+  const conjunction = language === 'de' ? 'und' : 'and';
+  return `${names.slice(0, -1).join(', ')} ${conjunction} ${names.at(-1)}`;
+}
+
+function recipeTitle(
+  ingredients: readonly { name: string }[],
+  referencedIngredientIndexes: ReadonlySet<number>,
+  steps: readonly ValidatedRecipeStep[],
+  language: GatewayLanguage,
+): string {
+  const names = [...referencedIngredientIndexes].flatMap((index) => {
+    const name = ingredients[index]?.name.trim();
+    return name && !/\b(?:salt|salz|pepper|pfeffer|oil|öl|water|wasser)\b/iu.test(name)
+      ? [name]
+      : [];
+  }).slice(0, 3);
+  const nameList = joinRecipeNames(names, language) ||
+    (language === 'de' ? 'Zutaten' : 'ingredients');
+  const hasPanMethod = steps.some((step) => step.action === 'pan_fry') ||
+    steps.some((step) => step.action === 'heat') && steps.some((step) => step.action === 'cook');
+  const method = steps.some((step) => step.action === 'scramble_eggs')
+    ? 'scramble_eggs'
+    : steps.some((step) => step.action === 'bake')
+    ? 'bake'
+    : steps.some((step) => step.action === 'simmer')
+    ? 'simmer'
+    : hasPanMethod
+    ? 'pan_fry'
+    : 'dish';
+  if (language === 'de') {
+    if (method === 'scramble_eggs') return `Rührei mit ${nameList}`;
+    if (method === 'bake') return `Auflauf mit ${nameList}`;
+    if (method === 'simmer') return `Eintopf mit ${nameList}`;
+    if (method === 'pan_fry') return `Pfanne mit ${nameList}`;
+    return `Gericht mit ${nameList}`;
+  }
+  if (method === 'scramble_eggs') return `Scrambled eggs with ${nameList}`;
+  if (method === 'bake') return `Casserole with ${nameList}`;
+  if (method === 'simmer') return `Stew with ${nameList}`;
+  if (method === 'pan_fry') return `Skillet with ${nameList}`;
+  return `Dish with ${nameList}`;
+}
+
+function renderEggCookingStep(
+  names: readonly string[],
+  repeatFullList: boolean,
+  panMethod: boolean,
+  language: GatewayLanguage,
+): string {
+  const eggNames = names.filter((name) => /\b(?:ei|eier|egg)s?\b/iu.test(name));
+  const mainNames = names.filter((name) =>
+    !eggNames.includes(name) &&
+    !/(?:\bsalt\b|\bsalz\b|\bpepper\b|\bpfeffer\b|\bwater\b|\bwasser\b|(?:oil|öl)\b)/iu.test(name)
+  );
+  const mainIngredients = joinRecipeNames(mainNames, language);
+  const eggMixture = repeatFullList || mainNames.length === 0
+    ? language === 'de' ? 'die Mischung' : 'the mixture'
+    : mainIngredients;
+  const prepareMainIngredients = mainIngredients
+    ? language === 'de'
+      ? panMethod
+        ? `Gare ${mainIngredients} in der Pfanne, bis die Zutaten vollständig durchgegart sind.`
+        : `Gare ${mainIngredients}, bis die Zutaten vollständig durchgegart sind.`
+      : panMethod
+      ? `Cook ${mainIngredients} in the pan until the ingredients are cooked through.`
+      : `Cook ${mainIngredients} until the ingredients are cooked through.`
+    : null;
+  const eggLabel = joinRecipeNames(eggNames, language);
+  const singularEgg = language === 'de' &&
+    !eggNames.some((name) => /\b(?:eier|eggs)\b/iu.test(name));
+  const scrambleEggs = language === 'de'
+    ? `Rühre ${prepareMainIngredients ? 'dann ' : ''}${eggLabel} in ${eggMixture} ein und gare ${
+      singularEgg ? 'es, bis es gerade gestockt ist.' : 'sie, bis sie gerade gestockt sind.'
+    }`
+    : `${
+      prepareMainIngredients ? 'Then ' : ''
+    }stir ${eggLabel} into ${eggMixture} and cook until just set.`;
+  return prepareMainIngredients ? `${prepareMainIngredients} ${scrambleEggs}` : scrambleEggs;
+}
+
+function renderIngredientIndexedStep(
+  action: typeof INVENTORY_STEP_ACTIONS[number],
+  names: readonly string[],
+  newNames: readonly string[],
+  repeatFullList: boolean,
+  panMethod: boolean,
+  language: GatewayLanguage,
+): string {
+  const allItems = joinRecipeNames(names, language);
+  const referencedItems = repeatFullList ? newNames : names;
+  const items = joinRecipeNames(referencedItems, language);
+  const subject = items ||
+    (repeatFullList
+      ? language === 'de' ? 'die Mischung' : 'the mixture'
+      : language === 'de'
+      ? 'die vorbereiteten Zutaten'
+      : 'the prepared ingredients');
+  if (action === 'prepare') {
+    return language === 'de' ? `Bereite ${subject} vor.` : `Prepare ${subject}.`;
+  }
+  if (action === 'chop' || action === 'dice') {
+    return language === 'de'
+      ? `Schneide ${subject} in kleine, gleichmäßige Stücke.`
+      : `Cut ${subject} into small, even pieces.`;
+  }
+  if (action === 'slice') {
+    return language === 'de'
+      ? `Schneide ${subject} in dünne Scheiben.`
+      : `Slice ${subject} thinly.`;
+  }
+  if (action === 'peel') return language === 'de' ? `Schäle ${subject}.` : `Peel ${subject}.`;
+  if (action === 'grate') {
+    return language === 'de' ? `Raspele ${subject} grob.` : `Grate ${subject} coarsely.`;
+  }
+  if (action === 'mix') {
+    return language === 'de'
+      ? `Vermische ${repeatFullList ? subject : allItems}, bis alles gleichmäßig verteilt ist.`
+      : `Mix ${repeatFullList ? subject : allItems} until evenly combined.`;
+  }
+  if (action === 'heat') {
+    const hasOil = names.some((name) => /(?:oil|öl)\b/iu.test(name));
+    return language === 'de'
+      ? hasOil
+        ? `Erhitze ${items || 'das Öl'} in einer Pfanne bei mittlerer Hitze, bis es schimmert.`
+        : 'Erhitze die Pfanne bei mittlerer Hitze.'
+      : hasOil
+      ? `Heat ${items || 'the oil'} in a pan over medium heat until it shimmers.`
+      : 'Heat the pan over medium heat.';
+  }
+  if (action === 'pan_fry') {
+    return language === 'de'
+      ? `Brate ${subject} in der Pfanne bei mittlerer Hitze, bis die Stücke gebräunt und durchgegart sind.`
+      : `Cook ${subject} in the pan over medium heat until browned and cooked through.`;
+  }
+  if (action === 'scramble_eggs') {
+    return renderEggCookingStep(names, repeatFullList, panMethod, language);
+  }
+  if (action === 'bake') {
+    return language === 'de'
+      ? `Backe ${subject}, bis die Mitte durchgegart und die Oberfläche gebräunt ist.`
+      : `Bake ${subject} until the center is cooked through and the surface is browned.`;
+  }
+  if (action === 'simmer') {
+    return language === 'de'
+      ? `Köchele ${subject} sanft, bis die Zutaten weich sind.`
+      : `Simmer ${subject} gently until the ingredients are tender.`;
+  }
+  if (action === 'cook') {
+    const eggNames = names.filter((name) => /\b(?:ei|eier|egg)s?\b/iu.test(name));
+    if (eggNames.length > 0) {
+      return renderEggCookingStep(names, repeatFullList, panMethod, language);
+    }
+    if (panMethod) {
+      return language === 'de'
+        ? `Brate ${subject} in der Pfanne bei mittlerer Hitze, bis die Stücke gebräunt und durchgegart sind.`
+        : `Cook ${subject} in the pan over medium heat until browned and cooked through.`;
+    }
+    return language === 'de'
+      ? `Gare ${subject} vollständig durch und prüfe die dickste Stelle.`
+      : `Cook ${subject} through and check the thickest part.`;
+  }
+  return language === 'de'
+    ? panMethod ? 'Serviere die Pfanne heiß.' : 'Serviere das Gericht warm.'
+    : panMethod
+    ? 'Serve the skillet hot.'
+    : 'Serve the dish warm.';
+}
+
 /** Renders recipe text from listed ingredient references, never from free model prose. */
 function renderIngredientIndexedRecipe(
   steps: unknown,
   ingredients: readonly { name: string }[],
-  language: unknown,
+  language: GatewayLanguage,
 ): { title: string; steps: string[]; referencedIngredientIndexes: number[] } | null {
-  if (
-    !Array.isArray(steps) || steps.length < 1 || steps.length > 40 ||
-    (language !== 'de' && language !== 'en')
-  ) return null;
-  const labels = language === 'de'
-    ? {
-      prepare: 'Bereite {items} vor.',
-      chop: 'Schneide {items} klein.',
-      peel: 'Schäle {items}.',
-      grate: 'Raspel {items}.',
-      mix: 'Vermische {items}.',
-      heat: 'Erhitze {items}.',
-      cook: 'Gare {items}, bis alles gar ist.',
-      serve: 'Serviere {items}.',
-    }
-    : {
-      prepare: 'Prepare {items}.',
-      chop: 'Chop {items}.',
-      peel: 'Peel {items}.',
-      grate: 'Grate {items}.',
-      mix: 'Mix {items}.',
-      heat: 'Heat {items}.',
-      cook: 'Cook {items} until done.',
-      serve: 'Serve {items}.',
-    };
-  const rendered: string[] = [];
-  const referencedIngredientNames = new Set<string>();
+  if (!Array.isArray(steps) || steps.length < 1 || steps.length > 40) return null;
+  const validatedSteps: ValidatedRecipeStep[] = [];
   const referencedIngredientIndexes = new Set<number>();
   for (const step of steps) {
     if (
@@ -1983,29 +2212,51 @@ function renderIngredientIndexedRecipe(
         Number.isInteger(index) && index >= 0 && index < ingredients.length
       ) || new Set(step.ingredientIndexes).size !== step.ingredientIndexes.length
     ) return null;
-    const items = step.ingredientIndexes
-      .map((index) => ingredients[index]?.name)
-      .filter((name): name is string => typeof name === 'string')
-      .join(', ');
-    if (items.length === 0) return null;
-    for (const index of step.ingredientIndexes) {
-      const name = ingredients[index]?.name;
-      if (typeof name === 'string') {
-        referencedIngredientNames.add(name.trim());
-        referencedIngredientIndexes.add(index);
-      }
-    }
-    const action = step.action as keyof typeof labels;
-    rendered.push(labels[action].replace('{items}', items));
+    const ingredientIndexes = step.ingredientIndexes as number[];
+    if (
+      step.action === 'scramble_eggs' &&
+      !ingredientIndexes.some((index) =>
+        /\b(?:ei|eier|egg)s?\b/iu.test(ingredients[index]?.name ?? '')
+      )
+    ) return null;
+    for (const index of ingredientIndexes) referencedIngredientIndexes.add(index);
+    validatedSteps.push({
+      action: step.action as typeof INVENTORY_STEP_ACTIONS[number],
+      ingredientIndexes,
+    });
   }
-  const titleIngredients = [...referencedIngredientNames].slice(0, 2);
-  const title = titleIngredients.length > 0
-    ? titleIngredients.join(', ')
-    : language === 'de'
-    ? 'Rezept'
-    : 'Recipe';
+  if (referencedIngredientIndexes.size === 0) return null;
+  const pan = validatedSteps.some((step) => step.action === 'pan_fry') ||
+    validatedSteps.findIndex((step) => step.action === 'heat') >= 0 &&
+      validatedSteps.findIndex((step) => step.action === 'heat') <
+        validatedSteps.findIndex((step) => step.action === 'cook');
+  const mentionedIndexes = new Set<number>();
+  const rendered = validatedSteps.map((step) => {
+    const names = step.ingredientIndexes.flatMap((index) => {
+      const name = ingredients[index]?.name.trim();
+      return name ? [name] : [];
+    });
+    const newNames = step.ingredientIndexes.flatMap((index) => {
+      const name = ingredients[index]?.name.trim();
+      return name && !mentionedIndexes.has(index) ? [name] : [];
+    });
+    const repeatsFullList = ingredients.length > 1 &&
+      step.ingredientIndexes.length === ingredients.length &&
+      newNames.length < names.length;
+    const output = renderIngredientIndexedStep(
+      step.action,
+      names,
+      newNames,
+      repeatsFullList,
+      pan,
+      language,
+    );
+    for (const index of step.ingredientIndexes) mentionedIndexes.add(index);
+    return output;
+  });
+  const title = recipeTitle(ingredients, referencedIngredientIndexes, validatedSteps, language);
   return {
-    title: title.length <= 160 ? title : language === 'de' ? 'Rezept' : 'Recipe',
+    title: title.length <= 160 ? title : language === 'de' ? 'Gericht' : 'Dish',
     steps: rendered,
     referencedIngredientIndexes: [...referencedIngredientIndexes],
   };
@@ -2155,7 +2406,11 @@ function toAssistantRecipeReference(
 ): AssistantRecipeReference | null {
   const source = sourceOverride ?? recipe.source;
   if (!source || (source === 'catalog' && !recipe.slug)) return null;
-  const savedIngredients = recipe.ingredients.slice(0, 60);
+  // Imported rows may retain non-positive source values. They cannot establish a shortage.
+  const savedIngredients = recipe.ingredients.slice(0, 60).map((ingredient) => ({
+    ...ingredient,
+    quantity: ingredient.quantity !== null && ingredient.quantity > 0 ? ingredient.quantity : null,
+  }));
   const inventoryChecks = inventoryLots
     ? checkSavedRecipeInventory(
       savedIngredients.map((ingredient) => ({
@@ -2193,7 +2448,7 @@ function toAssistantRecipeReference(
               ...item,
               status: check.status,
               availableQuantity: null,
-              missingQuantity: ingredient.quantity,
+              missingQuantity: ingredient.unit ? ingredient.quantity : null,
               unit: ingredient.unit,
             };
           }
@@ -2205,6 +2460,26 @@ function toAssistantRecipeReference(
       }
       : {}),
   };
+}
+
+/** A stock check can refer to the open recipe without repeating its title in the reply. */
+function requestedPageRecipe(
+  request: AssistantRequest,
+  context: GatewayCookingContext,
+): AssistantRecipeReference | null {
+  const page = request.pageContext;
+  if (page?.kind !== 'recipe' || !request.recipeShoppingMode) return null;
+  const recipe = context.householdRecipes?.find((item) => item.recipeId === page.recipeId);
+  if (!recipe?.ingredients.length) return null;
+  const message = request.message.toLowerCase();
+  const refersToPage = message.includes(recipe.title.toLowerCase()) ||
+    /\b(?:this recipe|dies(?:es|em|en) rezept)\b/u.test(message);
+  const checksStock =
+    /\b(?:stock|inventory|pantry|missing|summari[sz]e|vorrat|bestand|fehl\w*|fass\w*)\b/u
+      .test(message);
+  if (!refersToPage || !checksStock) return null;
+  if (recipeConflictsWithFoodRules(recipe, context.foodRules ?? EMPTY_FOOD_RULES)) return null;
+  return toAssistantRecipeReference(recipe, 'household', context.inventory.lots);
 }
 
 function recipeReferencesMentionedInText(
@@ -2236,7 +2511,7 @@ function extractAssistantSuggestions(text: string): string[] {
   return questions
     .filter((question) => question.length > 0)
     .flatMap((question) => {
-      const match = question.match(/^(.*?\?)\s+oder\s+(.*\?)$/i);
+      const match = question.match(/^(.*?\?)\s+(?:oder|or)\s+(.*\?)$/i);
       if (!match) return [question];
       const prefix = match[1]?.replace(/\?$/, '').trim();
       const second = match[2]?.trim();
@@ -2246,24 +2521,39 @@ function extractAssistantSuggestions(text: string): string[] {
     .slice(0, 3);
 }
 
-function sanitizeUnverifiedRecipeClaims(text: string, hasVerifiedRecipe: boolean): string {
+function sanitizeUnverifiedRecipeClaims(
+  text: string,
+  hasVerifiedRecipe: boolean,
+  language: GatewayLanguage,
+): string {
   const marker = text.search(
-    /(?:^|\n)\s*(?:alternative|weitere ideen?|schnelle alternative|nicht gespeichert|rezeptvorschlag)\b/i,
+    /(?:^|\n)\s*(?:alternative|weitere ideen?|schnelle alternative|nicht gespeichert|rezeptvorschlag|more ideas?|quick alternative|not saved|recipe suggestion)\b/i,
   );
   if (marker < 0) return text;
   const verifiedPrefix = text.slice(0, marker).trim();
   if (hasVerifiedRecipe && verifiedPrefix.length > 0) {
-    return `${verifiedPrefix}\n\nWeitere nicht verifizierte Rezeptideen wurden ausgeblendet.`;
+    return language === 'en'
+      ? `${verifiedPrefix}\n\nAdditional unverified recipe ideas were hidden.`
+      : `${verifiedPrefix}\n\nWeitere nicht verifizierte Rezeptideen wurden ausgeblendet.`;
   }
-  return 'Ich habe kein vollständig verifiziertes Rezept für diesen Vorschlag gefunden.';
+  return language === 'en'
+    ? 'I could not find a fully verified recipe for this suggestion.'
+    : 'Ich habe kein vollständig verifiziertes Rezept für diesen Vorschlag gefunden.';
 }
 
-function assistantTextForActiveFoodRules(proposals: readonly AssistantProposal[]): string {
+function assistantTextForActiveFoodRules(
+  proposals: readonly AssistantProposal[],
+  language: GatewayLanguage,
+): string {
   if (proposals.some((proposal) => proposal.kind === 'meal_plan_proposal.v1')) {
-    return 'Ich habe einen mit den Lebensmittelregeln aller Mitessenden abgeglichenen Wochenplan zur Bestätigung vorbereitet.';
+    return language === 'en'
+      ? 'I prepared a weekly plan checked against the food rules of everyone sharing the meal. Please review it.'
+      : 'Ich habe einen mit den Lebensmittelregeln aller Mitessenden abgeglichenen Wochenplan zur Bestätigung vorbereitet.';
   }
   if (proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')) {
-    return 'Ich habe einen Rezeptentwurf vorbereitet. Er konnte nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe ihn vor dem Speichern.';
+    return language === 'en'
+      ? 'I prepared a recipe draft. It could not be checked against all food rules. Review it before saving.'
+      : 'Ich habe einen Rezeptentwurf vorbereitet. Er konnte nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe ihn vor dem Speichern.';
   }
   if (
     proposals.some((proposal) =>
@@ -2271,13 +2561,20 @@ function assistantTextForActiveFoodRules(proposals: readonly AssistantProposal[]
       proposal.kind === 'shopping_list_proposal.v1'
     )
   ) {
-    return 'Die Einkaufsartikel konnten nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe sie vor dem Übernehmen.';
+    return language === 'en'
+      ? 'The shopping items could not be checked against all food rules. Review them before applying.'
+      : 'Die Einkaufsartikel konnten nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe sie vor dem Übernehmen.';
   }
-  return 'Ich habe gerade keinen Bestand oder ein Rezept zum Abgleich. Nenne mir konkrete Zutaten oder füge ein Rezept hinzu.';
+  return language === 'en'
+    ? 'I could not find pantry items or a recipe to check. Name some ingredients or add a recipe.'
+    : 'Ich habe gerade keinen Bestand oder ein Rezept zum Abgleich. Nenne mir konkrete Zutaten oder füge ein Rezept hinzu.';
 }
 
-function normalizeAssistantProviderResult(result: JsonRecord): void {
-  if (result.language !== 'de' && result.language !== 'en') delete result.language;
+function normalizeAssistantProviderResult(
+  result: JsonRecord,
+  language: GatewayLanguage,
+): void {
+  result.language = language;
   const initialText = result.text;
   if (typeof initialText !== 'string') return;
   const trailingSuggestions = initialText.match(
@@ -2305,6 +2602,7 @@ function runAssistantTool(
   context: GatewayCookingContext,
   recipeShoppingMode?: AssistantRequest['recipeShoppingMode'],
   recipeRequestText?: string,
+  language: GatewayLanguage = 'de',
 ): {
   result: unknown;
   proposal?: AssistantProposal;
@@ -2482,8 +2780,9 @@ function runAssistantTool(
         rulesUpdatedAt: context.foodRules?.updatedAt ?? null,
         recipeVersions,
       },
-      safetyNote:
-        'Die verfügbare Zutatenliste wurde mit den hinterlegten Regeln aller Mitessenden abgeglichen. Produktkennzeichnung und Kreuzkontamination werden nicht geprüft.',
+      safetyNote: language === 'en'
+        ? "The available ingredients were checked against everyone's saved food rules. Product labels and cross-contamination are not checked."
+        : 'Die verfügbare Zutatenliste wurde mit den hinterlegten Regeln aller Mitessenden abgeglichen. Produktkennzeichnung und Kreuzkontamination werden nicht geprüft.',
     };
     return { result: proposal, proposal, toolName: 'propose_meal_plan' };
   }
@@ -2586,15 +2885,16 @@ function runAssistantTool(
       ingredientName: ingredient.normalizedName,
       replacement: args.replacement.trim(),
       rationale: args.rationale.trim(),
-      safetyNote:
-        'Der Ersatz und die verfügbare Zutatenliste wurden mit den hinterlegten Regeln aller Mitessenden abgeglichen. Produktkennzeichnung und Kreuzkontamination werden nicht geprüft.',
+      safetyNote: language === 'en'
+        ? "The replacement and available ingredients were checked against everyone's saved food rules. Product labels and cross-contamination are not checked."
+        : 'Der Ersatz und die verfügbare Zutatenliste wurden mit den hinterlegten Regeln aller Mitessenden abgeglichen. Produktkennzeichnung und Kreuzkontamination werden nicht geprüft.',
     };
     return { result: proposal, proposal, toolName: 'suggest_ingredient_swap' };
   }
 
   if (call.name === 'propose_recipe') {
     if (!recipeShoppingMode) return { result: { error: 'recipe_shopping_choice_required' } };
-    if (Object.keys(args).length !== 6) {
+    if (Object.keys(args).length !== 6 || args.language !== language) {
       return { result: { error: 'recipe_arguments_invalid' } };
     }
     if (
@@ -2656,28 +2956,37 @@ function runAssistantTool(
           : null,
       });
     }
-    const recipeText = renderIngredientIndexedRecipe(args.steps, ingredients, args.language);
+    const linkedIngredients = linkExactInventoryLotReferences(ingredients, context.inventory.lots);
+    const displayIngredients = linkedIngredients.map((ingredient) => {
+      const exactStockName = Boolean(
+        ingredient.inventoryLotId || ingredient.inventoryLotIds?.length,
+      );
+      if (exactStockName || !/\bschwarzgerieben\w*\s+pfeffer\b/iu.test(ingredient.name)) {
+        return ingredient;
+      }
+      return { ...ingredient, name: language === 'de' ? 'Schwarzer Pfeffer' : 'Black pepper' };
+    });
+    const recipeText = renderIngredientIndexedRecipe(args.steps, displayIngredients, language);
     if (!recipeText) return { result: { error: 'recipe_steps_invalid' } };
     if (
       recipeShoppingMode && recipeRequestText &&
       !requestedInventoryIngredientsMatchProposal(
         recipeRequestText,
-        ingredients,
+        displayIngredients,
         context.inventory.lots,
         recipeText.referencedIngredientIndexes,
       )
     ) {
       return { result: { error: 'inventory_recipe_unavailable' } };
     }
-    const linkedIngredients = linkExactInventoryLotReferences(ingredients, context.inventory.lots);
-    const inventory = checkRecipeInventory(linkedIngredients, context.inventory.lots);
+    const inventory = checkRecipeInventory(displayIngredients, context.inventory.lots);
     if (!inventory.ok) return { result: { error: inventory.error } };
     if (
       recipeShoppingMode === 'inventory_only' &&
       inventory.checks.some((check) => check.status !== 'sufficient')
     ) return { result: { error: 'inventory_recipe_unavailable' } };
     const rules = context.foodRules ?? EMPTY_FOOD_RULES;
-    const referencedLots = new Set(linkedIngredients.flatMap((ingredient) => [
+    const referencedLots = new Set(displayIngredients.flatMap((ingredient) => [
       ...(ingredient.inventoryLotId ? [ingredient.inventoryLotId] : []),
       ...(ingredient.inventoryLotIds ?? []),
     ]));
@@ -2688,14 +2997,20 @@ function runAssistantTool(
     const serverWarnings = [
       ...(expiredLots.length > 0
         ? [
-          `Mindesthaltbarkeitsdatum überschritten: ${
-            expiredLots.map((lot) => `${lot.normalizedName} (${lot.bestBefore})`).join(', ')
-          }. Das Lebensmittel ist dadurch nicht automatisch verdorben. Prüfe Aussehen, Geruch und Konsistenz. Verwende es bei Auffälligkeiten nicht.`,
+          language === 'en'
+            ? `Best-before date passed: ${
+              expiredLots.map((lot) => `${lot.normalizedName} (${lot.bestBefore})`).join(', ')
+            }. The food is not automatically spoiled. Check appearance, smell, and texture. Do not use it if anything seems unusual.`
+            : `Mindesthaltbarkeitsdatum überschritten: ${
+              expiredLots.map((lot) => `${lot.normalizedName} (${lot.bestBefore})`).join(', ')
+            }. Das Lebensmittel ist dadurch nicht automatisch verdorben. Prüfe Aussehen, Geruch und Konsistenz. Verwende es bei Auffälligkeiten nicht.`,
         ]
         : []),
       ...(hasFoodRules(rules)
         ? [
-          'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
+          language === 'en'
+            ? "The ingredients could not be fully checked against everyone's saved food rules. Review the draft before saving."
+            : 'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
         ]
         : []),
     ];
@@ -2703,7 +3018,7 @@ function runAssistantTool(
       kind: 'recipe_proposal.v1',
       title: recipeText.title,
       servings: args.servings as number | null,
-      ingredients: linkedIngredients.map((ingredient, index) => {
+      ingredients: displayIngredients.map((ingredient, index) => {
         const { inventoryLotIds, ...publicIngredient } = ingredient;
         return {
           ...publicIngredient,
@@ -3364,8 +3679,15 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           messages: [
             {
               role: 'system',
-              content:
-                'Du bist fams Kochassistent. Antworte auf Deutsch, freundlich und knapp. Für diesen Modelltest hast du keinen Zugriff auf Vorräte, Rezepte oder Haushaltsregeln. Erfinde keinen solchen Zugriff.',
+              content: [
+                parsedRequest.language === 'en'
+                  ? 'You are fam’s cooking assistant. Be friendly and concise.'
+                  : 'Du bist fams Kochassistent. Sei freundlich und knapp.',
+                outputLanguageInstruction(requestLanguage(parsedRequest)),
+                parsedRequest.language === 'en'
+                  ? 'This model test has no access to pantry items, recipes, or household rules. Do not claim that access.'
+                  : 'Für diesen Modelltest hast du keinen Zugriff auf Vorräte, Rezepte oder Haushaltsregeln. Erfinde keinen solchen Zugriff.',
+              ].join(' '),
             },
             { role: 'user', content: parsedRequest.prompt },
           ],
@@ -3655,13 +3977,30 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       return json({ error: contextResult.error }, contextResult.status);
     }
 
+    const preparedContext = boundGatewayCookingContext(contextResult.context);
+
     if (parsedRequest.skill === 'fam-assistant') {
       const pageContextValidation = validateAssistantPageContext(
         parsedRequest.pageContext,
-        contextResult.context,
+        preparedContext,
       );
       if (!pageContextValidation.valid) {
         return json({ error: pageContextValidation.error }, 422);
+      }
+
+      const selectedRecipeId = parsedRequest.pageContext?.kind === 'recipe'
+        ? parsedRequest.pageContext.recipeId
+        : null;
+      const selectedRecipeAvailable = selectedRecipeId !== null &&
+        (preparedContext.householdRecipes ?? []).some((recipe) =>
+          recipe.recipeId === selectedRecipeId
+        );
+      if (
+        selectedRecipeId !== null &&
+        !selectedRecipeAvailable &&
+        preparedContext.unavailableRecipeIds?.includes(selectedRecipeId)
+      ) {
+        return json({ error: 'recipe_ingredients_unavailable' }, 422);
       }
     }
 
@@ -3702,7 +4041,6 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       if (recipeSuggestionContext === null) return json({ error: 'no_safe_recipe' }, 422);
     }
 
-    const preparedContext = boundGatewayCookingContext(contextResult.context);
     const catalogMeals = recipeSuggestionContext === null ? null : buildCatalogSuggestions(
       recipeSuggestionContext,
       contextResult.context.recipes,
@@ -3826,7 +4164,12 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           model,
           messages: providerMessages,
           ...(canUseTools && round < 6
-            ? { tools: assistantToolsForShoppingMode(parsedRequest.recipeShoppingMode) }
+            ? {
+              tools: assistantToolsForShoppingMode(
+                parsedRequest.recipeShoppingMode,
+                requestLanguage(parsedRequest),
+              ),
+            }
             : {}),
           ...(responseFormat === undefined ? {} : { responseFormat }),
         };
@@ -3913,6 +4256,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           preparedContext,
           parsedRequest.skill === 'fam-assistant' ? parsedRequest.recipeShoppingMode : undefined,
           parsedRequest.skill === 'fam-assistant' ? parsedRequest.message : undefined,
+          parsedRequest.skill === 'fam-assistant' ? requestLanguage(parsedRequest) : 'de',
         );
         if (call.name === 'propose_recipe') {
           // A revision replaces the earlier draft, even when the revision fails validation.
@@ -3956,7 +4300,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
     }
 
     if (parsedRequest.skill === 'fam-assistant') {
-      normalizeAssistantProviderResult(parsedResult);
+      normalizeAssistantProviderResult(parsedResult, parsedRequest.language);
     }
 
     const recipeImportWarnings = parsedRequest.skill === 'fam-recipe-import'
@@ -4031,7 +4375,16 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         recipeReferences.set(`${recipe.source}:${recipe.recipeId}`, recipe);
       }
     }
-    const savedRecipeMatches = [...recipeReferences.values()].filter((recipe) => {
+    const pageRecipe = parsedRequest.skill === 'fam-assistant'
+      ? requestedPageRecipe(parsedRequest, preparedContext)
+      : null;
+    if (pageRecipe) {
+      // Only the stored quantities can answer a stock check on the selected recipe.
+      proposals = [];
+      toolTrace.delete('propose_recipe');
+    }
+    const candidates = pageRecipe ? [pageRecipe] : [...recipeReferences.values()];
+    const savedRecipeMatches = candidates.filter((recipe) => {
       if (recipeShoppingMode && recipe.inventoryComplete !== true) return false;
       if (
         recipeShoppingMode === 'inventory_only' &&
@@ -4055,9 +4408,26 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       savedRecipeMatches.length === 0
     ) {
       if (!recipeProposalRejected) {
+        const selectedRecipeId = parsedRequest.skill === 'fam-assistant' &&
+            parsedRequest.pageContext?.kind === 'recipe'
+          ? parsedRequest.pageContext.recipeId
+          : null;
+        const selectedRecipe = preparedContext.householdRecipes?.find((recipe) =>
+          recipe.recipeId === selectedRecipeId
+        );
         console.warn(JSON.stringify({
           event: 'recipe_proposal_rejected',
           reason: 'recipe_tool_not_called',
+          ...(selectedRecipeId !== null
+            ? {
+              pageRecipeSelected: true,
+              pageRecipeAvailable: selectedRecipe !== undefined,
+              pageRecipeIngredientCount: selectedRecipe?.ingredients.length ?? 0,
+              pageRecipeIncomplete:
+                preparedContext.unavailableRecipeIds?.includes(selectedRecipeId) === true,
+              pageRecipeReference: pageRecipe !== null,
+            }
+            : {}),
         }));
       }
       const error = !recipeShoppingMode
@@ -4081,13 +4451,14 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         parsedResult.text = sanitizeUnverifiedRecipeClaims(
           typeof parsedResult.text === 'string' ? parsedResult.text : '',
           assistantRecipeReferences.size > 0,
+          parsedRequest.language,
         );
       }
       if (hasFoodRules(preparedContext.foodRules ?? EMPTY_FOOD_RULES)) {
         if (assistantRecipeReferences.size > 0 && proposals.length === 0) {
           recipeReferenceStatus = 'food_rules_checked';
         } else {
-          parsedResult.text = assistantTextForActiveFoodRules(proposals);
+          parsedResult.text = assistantTextForActiveFoodRules(proposals, parsedRequest.language);
         }
         parsedResult.suggestions = [];
       }
@@ -4095,7 +4466,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         recipeShoppingMode && proposals.some((proposal) => proposal.kind === 'recipe_proposal.v1')
       ) {
         if (!hasFoodRules(preparedContext.foodRules ?? EMPTY_FOOD_RULES)) {
-          parsedResult.text = 'Rezeptentwurf erstellt. Noch nicht gespeichert.';
+          parsedResult.text = parsedRequest.language === 'en'
+            ? 'Recipe draft created. Not saved yet.'
+            : 'Rezeptentwurf erstellt. Noch nicht gespeichert.';
         }
         parsedResult.suggestions = [];
         assistantRecipeReferences.clear();

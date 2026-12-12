@@ -1,4 +1,4 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -32,6 +32,7 @@ import { useAssistantProposalActions } from '../hooks/use-assistant-proposal-act
 import { useAssistantThreads } from '../hooks/use-assistant-threads';
 import type {
   AssistantAttachmentInput,
+  AssistantMessage,
   AssistantPageContext,
   AssistantRecipeReference,
   AssistantThread,
@@ -69,6 +70,11 @@ const ASSISTANT_TOOL_TRACE = {
   propose_shopping_list_items: { icon: 'plus-circle' },
   propose_recipe: { icon: 'plus-circle' },
 } satisfies Record<AssistantToolName, { icon: AssistantToolIcon }>;
+
+const MESSAGE_LIST_SCROLL_POSITION = {
+  autoscrollToBottomThreshold: 0.2,
+  startRenderingFromBottom: true,
+} as const;
 
 const styles = StyleSheet.create((theme) => ({
   keyboardAvoider: {
@@ -358,25 +364,27 @@ function recipeInventoryLine(
   item: NonNullable<AssistantRecipeReference['inventory']>[number],
 ): string {
   const amount = (quantity: number, unit: string) => formatAmount(quantity, unit, t, language);
-  if (item.status === 'sufficient' && item.availableQuantity !== null && item.unit) {
-    return t('aiAssistant.recipeInventory.inStock', {
-      amount: amount(item.availableQuantity, item.unit),
-      name: item.name,
-    });
+  if (item.recipeQuantity === null || !item.recipeUnit) {
+    return t('aiAssistant.recipeInventory.missingAmount', { name: item.name });
   }
-  if (item.status === 'insufficient' && item.missingQuantity !== null && item.unit) {
-    return t('aiAssistant.recipeInventory.toBuy', {
-      amount: amount(item.missingQuantity, item.unit),
-      name: item.name,
-    });
+  const ingredient = { name: item.name, amount: amount(item.recipeQuantity, item.recipeUnit) };
+  if (item.status === 'unlinked') {
+    return t('aiAssistant.recipeInventory.toBuy', ingredient);
   }
-  if (item.status === 'unlinked' && item.recipeQuantity !== null && item.recipeUnit) {
-    return t('aiAssistant.recipeInventory.toBuy', {
-      amount: amount(item.recipeQuantity, item.recipeUnit),
-      name: item.name,
-    });
+  if (item.availableQuantity !== null && item.unit) {
+    const available = amount(item.availableQuantity, item.unit);
+    if (item.status === 'sufficient') {
+      return t('aiAssistant.recipeInventory.inStock', { ...ingredient, available });
+    }
+    if (item.status === 'insufficient' && item.missingQuantity !== null) {
+      return t('aiAssistant.recipeInventory.shortfall', {
+        ...ingredient,
+        available,
+        missing: amount(item.missingQuantity, item.unit),
+      });
+    }
   }
-  return t('aiAssistant.recipeInventory.check', { name: item.name });
+  return t('aiAssistant.recipeInventory.check', ingredient);
 }
 
 /** Returns a short label for the context attached to the next message. */
@@ -419,6 +427,7 @@ export function AssistantScreen() {
   const userId = session?.user.id;
   const { activeHouseholdId } = useActiveHousehold();
   const assistantThreads = useAssistantThreads(userId, activeHouseholdId);
+  const messageListRef = useRef<FlashListRef<AssistantMessage>>(null);
   const {
     activeThread,
     activeThreadId,
@@ -429,6 +438,23 @@ export function AssistantScreen() {
     selectThread,
     threads,
   } = assistantThreads;
+  const latestMessage = activeThread?.messages.at(-1) ?? null;
+  const previousLatestMessageRef = useRef<{
+    threadId: string | null;
+    messageId: string | null;
+  }>({ threadId: null, messageId: null });
+  useEffect(() => {
+    const previous = previousLatestMessageRef.current;
+    const newMessageInActiveThread =
+      previous.threadId === activeThreadId && previous.messageId !== (latestMessage?.id ?? null);
+    previousLatestMessageRef.current = {
+      threadId: activeThreadId,
+      messageId: latestMessage?.id ?? null,
+    };
+    if (newMessageInActiveThread && latestMessage?.role === 'user') {
+      messageListRef.current?.scrollToEnd({ animated: false });
+    }
+  }, [activeThreadId, latestMessage?.id, latestMessage?.role]);
   const assistantAccess = useAssistantAccess(userId, activeHouseholdId);
   const { hasAI, creditStatus, isRestoringPurchases } = assistantAccess;
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -778,8 +804,11 @@ export function AssistantScreen() {
               ) : null}
               <FlashList
                 testID="assistant-message-list"
+                ref={messageListRef}
+                key={activeThreadId ?? 'empty'}
                 data={activeThread?.messages ?? []}
                 keyExtractor={(item) => item.id}
+                maintainVisibleContentPosition={MESSAGE_LIST_SCROLL_POSITION}
                 ListHeaderComponent={
                   activeThread ? (
                     <View style={styles.conversationDate}>

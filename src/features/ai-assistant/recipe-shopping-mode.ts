@@ -14,7 +14,7 @@ const RECIPE_REQUEST_PATTERNS = [
 ] as const;
 
 const RECIPE_FOLLOWUP_PATTERN =
-  /^\s*(?:und\s+)?(?:(?:noch\s+(?:(?:eine?|ein)\s+)?(?:idee|vorschlag|variante|alternative|gericht)|(?:eine|weitere|andere)\s+(?:idee|vorschlag|variante|alternative)|alternativ(?:e)?(?:\s+dazu)?|(?:mit|ohne)\s+[\p{L}-]+))\b/iu;
+  /^\s*(?:und\s+)?(?:(?:noch\s+(?:(?:eine?|ein)\s+)?(?:idee|vorschlag|variante|alternative|gericht)|(?:eine|weitere|andere)\s+(?:idee|vorschlag|variante|alternative)|alternativ(?:e)?(?:\s+dazu)?|(?:mit|ohne)\s+[\p{L}-]+|(?:with|without|no|not\s+with)\s+(?:(?:the|a|an|any)\s+)?[\p{L}-]+))\b/iu;
 
 const SHOPPING_LIST_REQUEST_PATTERN =
   /\b(?:einkaufsliste|einkaufszettel|shopping list|grocery list|auf die liste setzen|zur liste hinzufügen|zur liste hinzufuegen)\b/iu;

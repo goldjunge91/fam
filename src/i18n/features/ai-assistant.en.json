@@ -42,9 +42,11 @@
   "recipeInventory": {
     "linked": "Each saved recipe shows what you have and what you need to buy.",
     "food_rules_checked": "We checked these recipes against the food rules for everyone sharing the meal.",
-    "inStock": "In stock: {{amount}} {{name}}",
+    "inStock": "{{amount}} {{name}} · In stock: {{available}}",
+    "shortfall": "{{amount}} {{name}} · In stock: {{available}} · Missing: {{missing}}",
+    "missingAmount": "{{name}} · Recipe quantity or unit missing",
     "toBuy": "Buy: {{amount}} {{name}}",
-    "check": "Check stock: {{name}}",
+    "check": "{{amount}} {{name}} · Check stock",
     "incomplete": "Some recipe ingredients could not be checked."
   },
   "mealPlan": {
@@ -202,6 +204,7 @@
   },
   "errors": {
     "invalidRecipeProposal": "The recipe quantities could not be verified reliably. Please try again.",
+    "recipeIngredientsUnavailable": "The ingredients for this recipe could not be fully loaded. Open the recipe and check ingredient amounts and product links. Try again only after correcting the recipe.",
     "inventoryRecipeUnavailable": "No recipe with sufficient quantities could be created from this stock. Please choose other ingredients.",
     "recipeShoppingChoiceRequired": "Before receiving a recipe, choose whether missing ingredients may be purchased. Tap Try again.",
     "aiSubscriptionRequired": "You need this household's AI subscription to use the Assistant.",
@@ -218,6 +221,10 @@
     "providerRequestFailed": "The request could not be processed right now. Please try again later.",
     "assistantUnavailable": "The Assistant is currently unreachable. Check your connection and try again.",
     "chatSyncFailed": "The chat could not sync with your household. Check your connection and try again.",
-    "invalidAssistantResponse": "The Assistant response had an invalid format."
+    "invalidAssistantResponse": "The Assistant response had an invalid format.",
+    "modelTestProviderNotConfigured": "The {{provider}} API key is missing from the local Supabase Functions environment.",
+    "modelTestingUnavailable": "Model testing is only available with the local Supabase instance.",
+    "modelTestFailed": "The model test could not be completed.",
+    "invalidModelTestResponse": "The model test returned an invalid response."
   }
 }

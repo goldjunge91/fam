@@ -119,6 +119,17 @@ function relationProductName(value: unknown): string | null {
   return isRecord(value) && typeof value.name === 'string' ? value.name.trim() : null;
 }
 
+/** Import rows preserve their source label before a product is linked. */
+function householdIngredientName(row: {
+  product_id: string | null;
+  ingredient_source_type: string | null;
+  source_text?: string | null;
+  products: unknown;
+}): string | null {
+  if (row.product_id) return relationProductName(row.products);
+  return row.ingredient_source_type === 'import_source' ? row.source_text?.trim() || null : null;
+}
+
 function hasCurrentIngredientReview(
   mapping: ReturnType<typeof toReviewedRecipeIngredientMapping>,
 ): boolean {
@@ -809,6 +820,7 @@ export async function loadCookingContext(
     unit: string | null;
     ingredient_mapping: unknown;
     ingredient_source_type: string | null;
+    source_text: string | null;
     ingredient_source_id: string | null;
     ingredient_source_url: string | null;
     ingredient_source_version: string | null;
@@ -828,7 +840,7 @@ export async function loadCookingContext(
         .limit(CONTEXT_LIMITS.householdComponentsPerRecipe + 1),
       client.from('recipe_component_items')
         .select(
-          'id, recipe_id, product_id, sub_component_id, quantity, unit, ingredient_mapping, ingredient_source_type, ingredient_source_id, ingredient_source_url, ingredient_source_version, ingredient_source_license, products(name)',
+          'id, recipe_id, product_id, sub_component_id, quantity, unit, source_text, ingredient_mapping, ingredient_source_type, ingredient_source_id, ingredient_source_url, ingredient_source_version, ingredient_source_license, products(name)',
         )
         .eq('household_id', householdId)
         .eq('recipe_id', recipeId)
@@ -883,7 +895,7 @@ export async function loadCookingContext(
         }
         continue;
       }
-      if (!row.product_id || !relationProductName(row.products)) {
+      if (!householdIngredientName(row)) {
         incompleteHouseholdRecipeIds.add(recipeId);
       }
     }
@@ -891,6 +903,26 @@ export async function loadCookingContext(
   const completeHouseholdRecipeIds = loadedHouseholdRecipeIds.filter(
     (recipeId) => !incompleteHouseholdRecipeIds.has(recipeId),
   );
+  if (pageContext?.kind === 'recipe' && incompleteHouseholdRecipeIds.has(pageContext.recipeId)) {
+    const components = componentRowsByRecipe.get(pageContext.recipeId) ?? [];
+    const items = householdItemRowsByRecipe.get(pageContext.recipeId) ?? [];
+    const foodItems = items.filter((item) => !item.sub_component_id);
+    console.warn(JSON.stringify({
+      event: 'recipe_page_ingredients_unavailable',
+      componentCount: components.length,
+      unnamedComponentCount: components.filter((item) => !item.name.trim()).length,
+      itemCount: items.length,
+      unlinkedItemCount: foodItems.filter((item) => !item.product_id).length,
+      unavailableProductCount: foodItems.filter((item) =>
+        !relationProductName(item.products)
+      ).length,
+      danglingComponentCount: items.filter((item) =>
+        item.sub_component_id && !components.some((component) =>
+          component.id === item.sub_component_id
+        )
+      ).length,
+    }));
+  }
   const householdItemRows = completeHouseholdRecipeIds.flatMap(
     (recipeId) => householdItemRowsByRecipe.get(recipeId) ?? [],
   );
@@ -1022,7 +1054,7 @@ export async function loadCookingContext(
     // Subcomponent links are structural. Their child component positions are
     // counted for completeness but are not repeated as food ingredients.
     if (row.sub_component_id) continue;
-    const name = relationProductName(row.products);
+    const name = householdIngredientName(row);
     if (!name) continue;
     const ingredients = householdIngredientsByRecipe.get(row.recipe_id) ?? [];
     ingredients.push({

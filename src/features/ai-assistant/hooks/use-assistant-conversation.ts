@@ -66,37 +66,65 @@ export function useAssistantConversation({
   const localizeError = useCallback(
     (errorValue: unknown, fallback: 'load' | 'send' | 'retry') => {
       if (errorValue instanceof Error) {
-        switch (errorValue.message) {
+        const errorKey =
+          'code' in errorValue && typeof errorValue.code === 'string'
+            ? errorValue.code
+            : errorValue.message;
+        switch (errorKey) {
           case 'assistant_threads_sync_failed':
             return t('aiAssistant.errors.chatSyncFailed');
+          case 'ai_subscription_required':
           case 'Für den Assistant brauchst du das AI-Abo dieses Haushalts.':
             return t('aiAssistant.errors.aiSubscriptionRequired');
+          case 'ai_credit_limit_exceeded':
           case 'Das monatliche AI-Credit-Limit ist erreicht.':
             return t('aiAssistant.errors.creditLimitExceeded');
+          case 'food_rule_snapshot_incomplete':
+          case 'food_rule_snapshot_unavailable':
           case 'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.':
             return t('aiAssistant.errors.foodRuleSnapshotUnavailable');
+          case 'food_rule_snapshot_changed':
           case 'Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.':
             return t('aiAssistant.errors.foodRuleSnapshotChanged');
+          case 'model_not_allowed':
           case 'Dieses AI-Modell ist derzeit nicht verfügbar.':
             return t('aiAssistant.errors.modelNotAllowed');
+          case 'model_override_unavailable':
           case 'Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.':
             return t('aiAssistant.errors.modelOverrideUnavailable');
+          case 'provider_invalid_json':
+          case 'provider_invalid_response':
+          case 'provider_empty_response':
           case 'Die KI konnte gerade keine passende Antwort erstellen.':
             return t('aiAssistant.errors.providerInvalidJson');
+          case 'invalid_assistant_reply':
           case 'Die KI hat gerade eine ungültige Antwort geliefert. Bitte versuche es erneut.':
             return t('aiAssistant.errors.invalidReply');
+          case 'invalid_recipe_proposal':
+            return t('aiAssistant.errors.invalidRecipeProposal');
+          case 'provider_not_configured':
           case 'Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.':
             return t('aiAssistant.errors.providerNotConfigured');
+          case 'provider_unavailable':
           case 'Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.':
             return t('aiAssistant.errors.providerUnavailable');
+          case 'provider_rate_limited':
           case 'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.':
             return t('aiAssistant.errors.providerRateLimited');
+          case 'provider_request_failed':
           case 'Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.':
             return t('aiAssistant.errors.providerRequestFailed');
+          case 'assistant_unavailable':
           case 'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.':
             return t('aiAssistant.errors.assistantUnavailable');
           case 'Die Antwort des Assistant hatte ein ungültiges Format.':
             return t('aiAssistant.errors.invalidAssistantResponse');
+          case 'recipe_shopping_choice_required':
+            return t('aiAssistant.errors.recipeShoppingChoiceRequired');
+          case 'inventory_recipe_unavailable':
+            return t('aiAssistant.errors.inventoryRecipeUnavailable');
+          case 'recipe_ingredients_unavailable':
+            return t('aiAssistant.errors.recipeIngredientsUnavailable');
           case 'Füge höchstens fünf Anhänge hinzu.':
             return t('aiAssistant.attachments.limit');
           case 'Der ausgewählte Anhang ist nicht mehr verfügbar.':
