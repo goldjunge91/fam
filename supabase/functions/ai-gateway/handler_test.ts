@@ -1856,6 +1856,28 @@ Deno.test('handles failed and empty recipe pages and validates video source URLs
   assertStringIncludes(video.calls[0]?.transcript ?? '', 'video_url');
 });
 
+Deno.test('excludes expired inventory before booking a cooking suggestion', async () => {
+  const lot = { ...CONTEXT.inventory.lots[0]!, bestBefore: null, expiryDate: '2026-08-31' };
+  const { handler, calls, bookings } = setup({
+    context: {
+      ...CONTEXT,
+      inventory: { ...CONTEXT.inventory, lots: [lot] },
+    },
+  });
+  const response = await handler(request({
+    skill: 'fam-cook-from-inventory',
+    householdId: 'household-1',
+    userText: 'Was kann ich heute kochen?',
+    servings: 2,
+    maxMinutes: null,
+    dietaryPattern: null,
+    allergies: [],
+  }));
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'no_safe_recipe' });
+  assertEquals([calls, bookings], [[], []]);
+});
+
 Deno.test('builds a cooking prompt from gateway context and returns validated JSON', async () => {
   const { handler, calls, bookings, getContextReads } = setup();
   const response = await handler(
@@ -8162,6 +8184,53 @@ Deno.test('allows a raw fleischtomate without treating its name as ground meat',
   );
 });
 
+for (
+  const [message, stock, names, expected] of [
+    ['Create a recipe using only Eggs and Cheese.', 'Eggs', ['Eggs', 'Cheese'], 200],
+    ['Create a recipe using only Eggs and Cheese.', 'Eggs', ['Eggs', 'Cheese', 'Butter'], 502],
+    ['Create a new recipe without eggs and milk.', 'Milk', ['Spinach'], 200],
+    ['Create a new recipe without eggs and milk.', 'Milk', ['Spinach', 'Milk'], 502],
+    ['Create a recipe without eggs, milk and butter.', 'Spinach', ['Spinach', 'Milk'], 502],
+    ['Create a recipe without eggs, milk and butter.', 'Spinach', ['Spinach', 'Butter'], 502],
+    ['Create a recipe using only my pantry.', 'Eggs', ['Eggs'], 200],
+  ] as const
+) {
+  Deno.test(`explicit ingredient lists: ${message} Proposal: ${names.join(', ')}`, async () => {
+    const lot = { ...CONTEXT.inventory.lots[0]!, normalizedName: stock, productId: null };
+    const { handler } = setup({
+      context: { ...CONTEXT, recipes: [], inventory: { ...CONTEXT.inventory, lots: [lot] } },
+      providerToolCalls: [{
+        id: 'list',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          title: 'Quick skillet',
+          servings: 1,
+          ingredients: names.map((name) => ({
+            name,
+            quantity: 1,
+            unit: 'piece',
+            confidence: 'high',
+          })),
+          steps: ['Cook the ingredients in a pan.'],
+        }),
+      }],
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+    const body = await response.json();
+    assertEquals(response.status, expected);
+    if (expected === 200) assertEquals(body.result.proposals.length, 1);
+    else assertEquals(body.error, 'invalid_recipe_proposal');
+  });
+}
+
 Deno.test('English recipe follow-ups exclude explicitly omitted ingredients', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,
@@ -10413,6 +10482,12 @@ Deno.test('matches direct milk questions to the requested food', async () => {
   for (
     const { language, message, name, expected } of [
       {
+        language: 'en' as const,
+        message: 'Do we still have milk in stock?',
+        name: 'Milk',
+        expected: true,
+      },
+      {
         language: 'de' as const,
         message: 'Haben wir Vollmilch im Vorrat?',
         name: 'Skimmed milk (UHT)',
@@ -10528,6 +10603,20 @@ Deno.test('matches direct milk questions to the requested food', async () => {
     assertEquals(body.result.text.includes(name), expected, message);
     assertEquals(configured.calls, [], message);
   }
+});
+
+Deno.test('asks for an item instead of denying stock for an unparsed question', async () => {
+  const { handler, calls } = setup();
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'How much is left of the milk in our inventory?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  assertEquals((await response.json()).result.text, 'Which item should I check in your inventory?');
+  assertEquals(calls, []);
 });
 
 Deno.test('matches direct inventory queries to complete item names', async () => {

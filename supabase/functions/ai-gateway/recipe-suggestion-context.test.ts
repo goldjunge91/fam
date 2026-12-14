@@ -68,6 +68,20 @@ Deno.test('orders urgent food first while retaining undated inventory', () => {
   ]);
 });
 
+Deno.test('applies the date window to lots with only expiryDate', () => {
+  const { inventory: { lots: [spinach, rice] } } = createInput();
+  for (const expiryDate of ['2026-09-03', '2026-09-12', '2026-09-31', '2026-09-04']) {
+    const datedSpinach = { ...spinach!, bestBefore: null, expiryDate };
+    const result = buildRecipeSuggestionContext(createInput({
+      inventory: { lots: [rice!, datedSpinach] },
+    }));
+    assert(result !== null);
+    const available = expiryDate === '2026-09-04';
+    assertEquals(result.context.priority_foods[0]?.name, available ? 'Spinat' : 'Reis');
+    assertEquals(result.context.candidate_recipes.length, available ? 1 : 0);
+  }
+});
+
 Deno.test('excludes expired, empty, and invalid lots without mutating input', () => {
   const input = createInput({
     inventory: {

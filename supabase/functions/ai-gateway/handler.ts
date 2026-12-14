@@ -797,7 +797,7 @@ function isAssistantInventoryStatusQuestion(value: string): boolean {
   if (isGenericQuestion) return true;
   if (explicitStockTerm) return true;
   const isBareItemQuestion =
-    /\b(?:do we|do i|have we|have i)\s+(?:currently\s+)?have\s+[\p{L}][\p{L}\s-]{1,60}\?\s*$/iu
+    /\b(?:do we|do i|have we|have i)\s+(?:(?:currently|still)\s+)?have\s+[\p{L}][\p{L}\s-]{1,60}\?\s*$/iu
       .test(value) ||
     /\b(?:haben wir|habe ich)\s+(?:noch\s+)?[\p{L}][\p{L}\s-]{1,60}\?\s*$/iu.test(value);
   return isBareItemQuestion &&
@@ -842,22 +842,22 @@ const GENERAL_INVENTORY_QUESTION_PATTERN =
 
 const DIRECT_INVENTORY_ITEM_PATTERNS = [
   /\bwie\s+(?:viel|viele)\s+(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+(?:haben wir|ist|sind)\s+(?:noch\s+)?im\s+(?:vorrat|bestand)\s*$/iu,
-  /\b(?:do we|do i|have we|have i)\s+(?:currently\s+)?have\s+(?:(?:a|an|the)\s+)?(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+in\s+(?:the\s+)?(?:stock|inventory|pantry)\s*$/iu,
+  /\b(?:do we|do i|have we|have i)\s+(?:(?:currently|still)\s+)?have\s+(?:(?:a|an|the)\s+)?(?<item>[\p{L}\p{N}][\p{L}\p{N}\s,;-]*?)(?:\s+in\s+(?:the\s+)?(?:stock|inventory|pantry))?\s*$/iu,
   /\b(?:is there|are there)\s+(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+in\s+(?:the\s+)?(?:stock|inventory|pantry)\s*$/iu,
-  /\b(?:do we|do i|have we|have i)\s+(?:currently\s+)?have\s+(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s*$/iu,
   /\bhow\s+(?:much|many)\s+(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+(?:(?:is|are)\s+)?in\s+(?:the\s+)?(?:stock|inventory|pantry)\s*$/iu,
   /\b(?:haben wir|habe ich)\s+(?:(?:noch|genug)\s+)*(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+im\s+(?:vorrat|bestand)\s*$/iu,
   /\bgibt es\s+(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s+im\s+(?:vorrat|bestand)\s*$/iu,
   /\b(?:haben wir|habe ich)\s+(?:noch\s+)?(?<item>[\p{L}\p{N}][\p{L}\p{N}\s-]*?)\s*$/iu,
 ] as const;
 
-function requestedInventoryItemGroups(message: string): string[][] {
+function requestedInventoryItemGroups(message: string): string[][] | null {
   if (GENERAL_INVENTORY_QUESTION_PATTERN.test(message)) return [];
   const firstQuestion = message.split(/[?.!]/u, 1)[0]?.trim() ?? message.trim();
   const extractedItem = DIRECT_INVENTORY_ITEM_PATTERNS.map((pattern) =>
     pattern.exec(firstQuestion)?.groups?.item
   ).find((item): item is string => item !== undefined);
-  return (extractedItem ?? firstQuestion)
+  if (!extractedItem) return null;
+  return extractedItem
     .split(/[,;]|\s+\b(?:and|und)\b\s+/iu)
     .map((item) =>
       normalizedDirectInventoryTokens(item).filter((token) =>
@@ -988,6 +988,11 @@ function assistantDirectInventoryStatusText(
 ): string {
   const lots = context.inventory.lots;
   const requestedGroups = requestedInventoryItemGroups(message);
+  if (requestedGroups === null) {
+    return language === 'en'
+      ? 'Which item should I check in your inventory?'
+      : 'Welchen Artikel soll ich im Vorrat prüfen?';
+  }
   const groupMatches = requestedGroups.map((requestedTokens) =>
     lots.filter((lot) => inventoryLotMatchesRequestedTokens(requestedTokens, lot.normalizedName))
   );
@@ -1620,11 +1625,15 @@ function requestedRecipeAmounts(
 
 function explicitlyExcludedRecipeTokens(message: string): Set<string> {
   const tokens = new Set<string>();
-  const pattern =
-    /(?:\bohne\b|\bkein(?:e|en|er|em)?\b|\bnicht\s+mit\b|\bwithout\b|\bno\b|\bnot\s+with\b)\s+(?:(?:die|den|der|das|ein|eine|einen|a|an|the|any)\s+)?(?<item>[\p{L}]+(?:-[\p{L}]+)*)/giu;
-  for (const match of message.matchAll(pattern)) {
-    for (const token of normalizedRecipeIngredientTokens(match.groups?.item ?? '')) {
-      tokens.add(token);
+  const exclusions = message.split(
+    /\b(?:ohne|kein(?:e|en|er|em)?|nicht\s+mit|without|no|not\s+with)\s+/iu,
+  );
+  for (const clause of exclusions.slice(1)) {
+    const list = clause.split(/[.!?;]|\b(?:mit|with|aber|but|using)\b/iu, 1)[0]!;
+    for (const part of list.split(/,|\b(?:und|and)\b/iu)) {
+      const item = part.trim().replace(/^(?:die|den|der|das|ein|eine|einen|a|an|the|any)\s+/iu, '')
+        .split(/\s+/u, 1)[0]!;
+      for (const token of normalizedRecipeIngredientTokens(item)) tokens.add(token);
     }
   }
   return tokens;
@@ -1703,15 +1712,13 @@ function requestedInventoryIngredientsMatchProposal(
 ): boolean {
   const excludedTokens = explicitlyExcludedRecipeTokens(message);
   const only = /\b(?:nur (?:aus|mit)|using only|only with)\s+([^.!?]+)/iu.exec(message)?.[1];
-  if (only) {
+  if (only && !/\b(?:vorrat|bestand|pantry|inventory|in stock)\b|^stock$/iu.test(only)) {
     const key = (name: string) => normalizedRecipeIngredientTokens(name).join(' ');
-    const names = only.replace(/\s+(?:bitte|please)\s*$/iu, '')
-      .split(/,|\b(?:und|and)\b/iu).map(key).filter(Boolean);
-    const stock = new Set(lots.map((lot) => key(lot.normalizedName)));
-    if (
-      names.length && names.every((name) => stock.has(name)) &&
-      ingredients.some(({ name }) => !names.includes(key(name)))
-    ) return false;
+    const names = only.split(/\s+(?:bitte|please|for|für|ohne|without)\b/iu, 1)[0]!
+      .split(/,|\b(?:und|and)\b/iu)
+      .map((item) => key(item.replace(/^\s*\d+\s*(?:g|kg|ml|l|stück|pieces?)\b/iu, '')))
+      .filter(Boolean);
+    if (names.length && ingredients.some(({ name }) => !names.includes(key(name)))) return false;
   }
   const proposalTokens = new Set(
     ingredients.flatMap((ingredient) => normalizedRecipeIngredientTokens(ingredient.name)),
@@ -5131,7 +5138,7 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       const context = contextResult.context;
       const foodRules = context.foodRules ?? EMPTY_FOOD_RULES;
       const recipeInput: RecipeSuggestionGatewayInput = {
-        inventory: { lots: context.inventory.lots },
+        inventory: { lots: preparedContext.inventory.lots },
         recipes: context.recipes.map((recipe) => ({
           ...recipe,
           source: recipe.source === 'household' ? 'template' : 'catalog',
