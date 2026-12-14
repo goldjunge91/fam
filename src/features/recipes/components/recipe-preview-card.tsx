@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { recipeArtworkColors, rs } from '@/components/theme/index';
 import { Press, Txt } from '@/constants/ui';
+import type { AppLanguage } from '@/i18n';
 import { debugError, debugLog } from '@/lib/observability/debug-log';
 import { useCatalogImageUrl } from '../catalog/use-recipe-catalog';
 import { useRecipeCoverUrl } from '../data/household-recipe-images';
@@ -23,6 +24,7 @@ type RecipePreview = {
 };
 
 type RecipePreviewCardProps = RecipePreview & {
+  language?: AppLanguage;
   onPress: () => void;
 };
 
@@ -121,13 +123,16 @@ export function RecipeArtwork({
   coverPath,
   title,
   testID,
+  language,
 }: {
   coverUrl?: string | null;
   coverPath?: string | null;
   title: string;
   testID?: string;
+  language?: AppLanguage;
 }) {
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
+  const t = i18n.getFixedT(language ?? i18n.language);
   const rawId = useId();
   const gradientId = `recipe-art-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const source = coverUrl ? { uri: coverUrl } : null;
@@ -231,13 +236,16 @@ export function RecipePreviewCard({
   cookTimeMinutes,
   difficultyLabel,
   servings,
+  language,
   onPress,
 }: RecipePreviewCardProps) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
+  const locale = language ?? i18n.language;
+  const t = i18n.getFixedT(locale);
   const householdCover = useRecipeCoverUrl(coverSource === 'household' ? coverImagePath : null);
   const catalogCover = useCatalogImageUrl(coverSource === 'catalog' ? coverImagePath : null);
   const coverUrl = coverSource === 'catalog' ? catalogCover.data : householdCover.data;
-  const meta = formatMeta({ cookTimeMinutes, difficultyLabel, servings }, t, i18n.language);
+  const meta = formatMeta({ cookTimeMinutes, difficultyLabel, servings }, t, locale);
 
   return (
     <Press
@@ -246,7 +254,12 @@ export function RecipePreviewCard({
       accessibilityLabel={title}
       containerStyle={styles.previewContainer}
       style={styles.previewCard}>
-      <RecipeArtwork title={title} coverUrl={coverUrl} coverPath={coverImagePath} />
+      <RecipeArtwork
+        title={title}
+        coverUrl={coverUrl}
+        coverPath={coverImagePath}
+        language={language}
+      />
       <FadeShade height="62%" />
       <View style={styles.copy}>
         <Txt variant="subheading" tone="onAccent" weight="700" numberOfLines={2}>
@@ -260,7 +273,8 @@ export function RecipePreviewCard({
   );
 }
 
-type RecipeHeroCardProps = RecipePreviewCardProps & {
+type RecipeHeroCardProps = RecipePreview & {
+  onPress: () => void;
   eyebrow?: string;
 };
 

@@ -241,6 +241,57 @@ function legacyIntoleranceCodes(rules: FoodRuleSet): readonly string[] {
   return rules.intolerances ?? [];
 }
 
+/** Direct drafts lack reviewed allergen evidence. Only intolerances permit a reminder. */
+export function draftIngredientNames(names: string[], rules: FoodRuleSet): string[] | null {
+  if (
+    rules.allergies?.length || rules.allergyCodes?.length || rules.customAllergies?.length ||
+    rules.dislikedFoods?.length || rules.avoidFoods?.length
+  ) return null;
+
+  const normalize = (label: string) => label.normalize('NFKC').trim().toLowerCase();
+  const labels = new Set([
+    ...rules.intoleranceCodes ?? [],
+    ...rules.intolerances ?? [],
+    ...rules.customIntolerances ?? [],
+  ].map(normalize));
+  if (!labels.size) return names;
+  const lactose = labels.has('lactose') || labels.has('laktose') || labels.has('laktoseintoleranz');
+  const result: string[] = [];
+  for (const original of names) {
+    const name = normalize(original);
+    const check = name
+      .replace(/\bohne (?:laktose|lactose|milchzucker|fruktose|sorbit|gluten)\b/gu, '')
+      .replace(
+        /\b(?:laktose|lactose|fructose|fruktose|sorbitol|sorbit|gluten)[- ]?(?:free|frei\w*)\b/gu,
+        '',
+      );
+    if (
+      labels.has(name) ||
+      (lactose && /\b(?:lactose|laktose|milchzucker|milk sugar|laktosehaltig\w*)\b/u.test(check)) ||
+      (labels.has('fructose-malabsorption') &&
+        /\b(?:fructose|fruktose|fruchtzucker)(?:sirup)?\b/u.test(check)) ||
+      (labels.has('sorbitol-malabsorption') &&
+        /\b(?:sorbitol|sorbit|e ?420)(?:sirup)?\b/u.test(check)) ||
+      (labels.has('celiac-gluten') &&
+        /\b(?:gluten|weizengluten|(?:weizen|dinkel|roggen|gerste|gersten)(?:vollkorn)?(?:mehl)?|wheat|rye|barley|spelt)\b/u
+          .test(check))
+    ) return null;
+    let variant = original;
+    if (lactose) {
+      const base = name.replace(/\s+(?:\d+(?:[.,]\d+)?\s*%(?:\s*fett)?|\(normal\))$/u, '');
+      const dairy = base.replace(/^(?:frische|normale|fresh|regular) /u, '');
+      if (/^(?:kochsahne|schlagsahne|sahne|vollmilch|milch)$/u.test(dairy)) {
+        variant = 'Laktosefreie ' + dairy[0]!.toUpperCase() + dairy.slice(1);
+      } else if (/^(?:cooking cream|cream|whole milk|milk)$/u.test(dairy)) {
+        variant = 'Lactose-free ' + dairy;
+      }
+    }
+    if (labels.has(normalize(variant))) return null;
+    result.push(variant);
+  }
+  return result;
+}
+
 /** Resolves the minimized rules of all current diners against reviewed recipe evidence. */
 export function resolveFoodRuleCoverage(input: {
   rules: FoodRuleSet;

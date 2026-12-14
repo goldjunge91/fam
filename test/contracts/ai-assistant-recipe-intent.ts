@@ -1,5 +1,24 @@
+export const AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES = {
+  de: 'Erstelle mir eine neue Variante des geöffneten Auflaufs als Frittata mit Spinat und Gouda.',
+  en: 'Create a new variation of this casserole as a frittata with spinach and Gouda.',
+} as const;
+
 export const AI_ASSISTANT_RECIPE_INTENT_CASES = [
   { message: 'Make me a frittata', requiresRecipeChoice: true },
+  { message: 'Ich möchte eine Frittata.', requiresRecipeChoice: true },
+  { message: 'Frittata für zwei', requiresRecipeChoice: true },
+  { message: 'Omelette for 2', requiresRecipeChoice: true },
+  { message: 'I would like a frittata.', requiresRecipeChoice: true },
+  { message: 'I want an omelette.', requiresRecipeChoice: true },
+  { message: 'Ich möchte Rührei.', requiresRecipeChoice: true },
+  { message: 'I would like scrambled eggs.', requiresRecipeChoice: true },
+  { message: 'Ich möchte eine neue Variante dieses Rezepts.', requiresRecipeChoice: true },
+  { message: 'I want a new version of this recipe.', requiresRecipeChoice: true },
+  { message: AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES.de, requiresRecipeChoice: true },
+  { message: AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES.en, requiresRecipeChoice: true },
+  { message: 'Welche Variante des Auflaufs hatten wir gestern?', requiresRecipeChoice: false },
+  { message: 'Create a new version of this casserole menu icon.', requiresRecipeChoice: false },
+  { message: 'Rührei für zwei.', requiresRecipeChoice: true },
   { message: 'Frittata for breakfast, please.', requiresRecipeChoice: true },
   { message: 'Ich hätte gern eine Eierpfanne.', requiresRecipeChoice: true },
   { message: 'Scrambled eggs for two, please.', requiresRecipeChoice: true },

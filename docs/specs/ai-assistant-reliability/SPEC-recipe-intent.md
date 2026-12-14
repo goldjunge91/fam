@@ -5,18 +5,41 @@ Das Gateway prüft dieselbe Entscheidung unabhängig vom Client.
 
 [Modulkarte](CAPABILITY_MAP.md) · `recipe-intent` · `fam-usfv.1` · Bezug `fam-7j1j` · P1
 
-## Ausgangslage und Vertrag
+## Erkennung
 
-[App](../../../src/features/ai-assistant/recipe-shopping-mode.ts) und [Gateway](../../../supabase/functions/ai-gateway/handler.ts) pflegen dieselben Suchmuster getrennt.
-Beide übersehen gängige Kochwünsche. Das Modell kann dadurch bereits vor der Auswahl antworten.
-
-- Verwende eine gemeinsame, laufzeitunabhängige Entscheidung für neue Kochwünsche und ausdrückliche Einkaufslistenaktionen.
-- Prüfe zuerst, welche gemeinsame Quelle Metro und das ausgelieferte Gateway tatsächlich laden können.
-- Wenn beide Laufzeiten getrennte Adapter benötigen, verankere das gleiche Verhalten in einer gemeinsamen Sammlung von Ein- und Ausgaben.
+- [App](../../../src/features/ai-assistant/recipe-shopping-mode.ts) und [Gateway](../../../supabase/functions/ai-gateway/recipe-intent.ts) prüfen dieselben [Beispiele](../../../test/contracts/ai-assistant-recipe-intent.ts).
+- Unterscheide neue Kochwünsche, Rezeptsuche, Bestandsfragen und ausdrückliche Einkaufslistenaktionen.
 - Die App besitzt Dialog, Abbruch, Übergabe vom Chef-Koch und Wiederholung. Das Gateway besitzt die Freigabe der Rezeptwerkzeuge.
 - Eine ausdrückliche Bestandsfrage mit Rezeptbezug liefert dem [Rezeptabgleich](SPEC-saved-recipe-check.md) die Absicht und die ausgewählte Rezept-ID.
 - Der bloße Seitenkontext darf eine andere Anfrage nicht umdeuten. Eine neue Variante bleibt ein Rezeptwunsch.
 - Übernimm für kurze Rezeptfolgefragen nur die erlaubte Vorratsauswahl. Frage die Einkaufswahl erneut ab.
+
+## Erforderliches Ergebnis
+
+Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Dieselbe Entscheidung steuert Werkzeugfreigabe und Erfolg.
+
+- `recipe-intent.ts` klassifiziert die Anfrage und erhält den ausdrücklichen Seitenbezug.
+- `recipe-result.ts` entscheidet über geprüfte Ergebnisse und eine gegebenenfalls nötige Erstattung.
+- `handler.ts` ruft beide Fachmodule auf und führt die Buchungsoperationen aus.
+
+| Anfrage | Gültiges Ergebnis |
+|---|---|
+| Neues Gericht oder neue Variante | Ein [freigegebener Entwurf](SPEC-recipe-quality.md) für diese Anfrage. Seitenkontext, Titel und Suchtreffer genügen nicht. |
+| „Zeig mir ein Rezept mit Brokkoli“ | Ein passendes gespeichertes Rezept mit nachgewiesener Identität, zulässigen Zutaten und Mengenprüfung für den Einkaufsmodus. |
+| Ausdrückliche Bestandsauskunft | Die geprüfte Originalkarte mit Bedarf und Vorrat. Eine zulässige Alternative darf folgen. |
+
+## Aufrufgrenzen
+
+- Fordere die Einkaufswahl auch bei älteren Clients vor Buchung und Anbieteraufruf. Die Wahl bleibt kostenlos.
+- Lade den aktuellen Regelstand. Erzeuge direkte Entwürfe auch bei aktiven Regeln ausschließlich über `propose_recipe`.
+- Prüfe jede Fassung nach der Erzeugung gemäß [Freigabe](SPEC-recipe-quality.md#freigabe-direkter-entwürfe).
+- Buche einen eigenständigen Neuentwurf höchstens einmal. Erlaube insgesamt höchstens zwei Modellaufrufe unter derselben Anfrage-ID.
+- Nutze den zweiten Aufruf nur für eine Korrektur. Werkzeugfehler, Vorratsprobleme, klare Konflikte und ungeklärte Allergien teilen dieses Limit.
+- Bei ungeklärter Unverträglichkeit allein gib den zulässigen Entwurf mit neutralem Hinweis aus. Die reguläre Buchung bleibt bestehen.
+- Formuliere den Korrekturauftrag bei Regelproblemen neutral. Prüfe danach Zutaten, Mengen, Textformat und Sprache vollständig neu.
+- Beende den Ablauf beim ersten gültigen Entwurf. Erstatte bei endgültigem Fehlschlag nach Buchung genau einmal.
+- Bei reinem Titeltreffer folgt im Vorratsmodus `inventory_recipe_unavailable` (422), bei erlaubtem Einkauf `invalid_recipe_proposal` (502).
+- Eine erfolgreiche Originalauskunft kostet einmal. Eine abgelehnte Alternative löst weder Erstattung noch zusätzlichen Anbieteraufruf aus.
 
 ## Abnahme
 
@@ -31,6 +54,12 @@ Beide übersehen gängige Kochwünsche. Das Modell kann dadurch bereits vor der 
 | „Habe ich genug Kartoffelsalat im Vorrat?“ bei geöffnetem Auflauf | Direkte Bestandsfrage. Die geöffnete Rezeptkarte löst keine Einkaufswahl aus. |
 | „What ingredients are still missing for this casserole?“ bei geöffnetem Auflauf | Die App fragt vor dem Senden kostenlos nach der Einkaufswahl. Das Gateway prüft anschließend das gewählte Rezept. |
 | Direkte erkannte Kochanfrage ohne Wahl | HTTP 422 mit `recipe_shopping_choice_required`, null Buchungen und null Anbieteraufrufe. |
+| Neue Frittata oder Variante bei geöffneter Tomatenpfanne | Alter Titel im Modelltext und unpassender Werkzeugtreffer scheitern in beiden Modi. Ein gültiger Neuentwurf besteht. |
+| „Show me this recipe“ bei derselben Tomatenpfanne | Die geprüfte Originalkarte erscheint. |
+| Erst unzureichender Vorrat, dann ausreichende Mengen | Zwei Aufrufe, eine Buchung, keine Erstattung |
+| Erst nur Modellprosa, dann weiterhin unzureichender Vorrat | Zwei Aufrufe, eine Buchung, eine Erstattung |
+| Erst Zutatenkonflikt, dann zulässige Zutaten mit ungeklärter Unverträglichkeit | Zwei Aufrufe, Entwurf mit Hinweis, eine Buchung, keine Erstattung |
+| Erst zu wenig Vorrat, dann ungeklärte Allergie | Kein dritter Versuch. Neutraler Hinweis und eine Erstattung unter derselben Anfrage-ID. |
 
 Freitext lässt sich nicht lückenlos vorhersagen.
 Auch bei unerkannten Formulierungen darf kein ungeprüfter Entwurf aus Werkzeug oder Freitext erscheinen.

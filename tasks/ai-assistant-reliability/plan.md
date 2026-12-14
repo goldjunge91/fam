@@ -1,13 +1,12 @@
 # Umsetzungsplan für verlässliche Rezeptauskünfte
 
-Zuerst sichern wir die kostenlose Einkaufswahl und die Aussagekraft des Vorrats.
+Die App klärt die Einkaufswahl vor dem Versand an Groq.
 Danach kann der Assistant eine vollständige Bestandsauskunft mit einer geprüften Alternative verbinden.
 
 Stand 14. Dezember 2026 · [Modulkarte und Produktentscheidung](../../docs/specs/ai-assistant-reliability/CAPABILITY_MAP.md) · Epic `fam-usfv`
 
 Die Modulgrenzen und die Abrechnung der Auskunft sind bestätigt.
-Die sieben Module sind lokal umgesetzt. Die gemeinsame iPhone-Abnahme läuft im Ziel `remote`.
-Der [Arbeitsstand](status-2026-12-13.md) trennt lokale Prüfungen, Gerätebelege und offene Fälle.
+Die Geräteabnahme endet mit Gateway v128. Die [Ergebnisse](status-2026-12-13.md) nennen die geprüfte Version pro Fall.
 Beads führt die Aufgaben und Abhängigkeiten. Dieser Plan beschreibt die Reihenfolge.
 
 ## Aufgabenindex
@@ -18,13 +17,13 @@ Beads führt die Aufgaben und Abhängigkeiten. Dieser Plan beschreibt die Reihen
 | 1b | `fam-usfv.2` [Vorratsabdeckung](../../docs/specs/ai-assistant-reliability/SPEC-inventory-coverage.md) | Keine | `recipe-inventory-check.ts`, Kontextlader |
 | 2 | `fam-usfv.3` [Gespeichertes Rezept](../../docs/specs/ai-assistant-reliability/SPEC-saved-recipe-check.md) | .1 und .2 | `handler.ts`, `assistant-api.ts`, Rezeptanzeige |
 | Unabhängig | `fam-usfv.4` [Rezeptpositionen](../../docs/specs/ai-assistant-reliability/SPEC-recipe-component-contract.md) | Keine | `CONTEXT.md` |
-| 3a | `fam-usfv.5` [Zubereitung](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) | Keine | `renderIngredientIndexedRecipe` |
+| 3a | `fam-usfv.5` [Zubereitung](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) | Keine | `propose_recipe` |
 | 3b | `fam-usfv.6` [Antwortsprache](../../docs/specs/ai-assistant-reliability/SPEC-assistant-language.md) | Keine | Modellantwort, Formatierung, Verlauf |
 | Separat | `fam-usfv.7` [Verbindungsmanager](../../docs/specs/ai-assistant-reliability/SPEC-database-lifecycle.md) | Keine | `src/lib/db/local-client.ts` |
 | Review | `fam-usfv.9` Anfrageart und ungeprüfte Rezepttexte | Modul 1 | App und Gateway |
 | Review | `fam-usfv.10` Mengen bei unvollständigem Bestand | Modul 2 | Mengenprüfung und Anzeige |
 | Review | `fam-usfv.11` Original, optionale Alternative und ältere Chats | Modul 3 | Gateway, Antwortformat und Verlauf |
-| Review | `fam-usfv.12` Garhinweise bei warmen Gerichten | Modul 5 | Prüfung der Zubereitung |
+| Review | `fam-usfv.12` Lebensmittelregeln für Entwürfe | Modul 5 | Zutatenliste, Varianten und Hinweise |
 | Review | `fam-usfv.13` Sprache gespeicherter Antworten | Modul 6 | Formatierung und Verlauf |
 | 4 | `fam-usfv.8` [iPhone-Abnahme](#iphone-abnahme) | .3, .5, .6, .9, .10, .11, .12 und .13 | Device Hub und Gateway im Ziel `remote` |
 
@@ -50,7 +49,7 @@ Die Tests aus .1 und .2 belegen auch die Gegenfälle.
 4. Erhalte den [Vorratsfilter für Empfehlungen](../../supabase/functions/ai-gateway/handler_test.ts#L2587). Belege weiterhin Ablehnung und einmalige Erstattung bei endgültigem Fehlschlag.
 5. Halte das Original im bisherigen Rezeptverweis. Verwerfe beim Zusammenstellen der Antwort keine Originaldaten zugunsten eines Entwurfs.
 6. Übertrage eine zulässige Alternative getrennt und optional. Bevorzuge bestehende validierte Datenformen für Rezeptverweis oder Entwurf.
-7. Prüfe eine neue Alternative mit denselben Mengen-, Regel- und Zubereitungsprüfungen wie einen eigenständigen Vorratsentwurf.
+7. Prüfe erzeugte Alternativen nur ohne aktive Regeln. Bei aktiven Regeln kommen ausschließlich geprüfte gespeicherte Alternativen infrage.
 8. Zeige das Original vor der Alternative an. Prüfe ältere Antworten ohne Zusatz und ältere Clients ohne Kenntnis des Zusatzes.
 
 **Prüfpunkt B.** Der Auflauf bleibt bei Fehlmengen und Unsicherheit sichtbar.
@@ -60,7 +59,7 @@ Eine echte Zugriffsverletzung oder ein technischer Fehler bleibt ein eigener Feh
 
 ## 3. Ausgabe und unabhängige Arbeiten
 
-- Ergänze in .5 die fachliche Schrittprüfung vor der Freigabe. Prüfe warme und kalte Gerichte sowie ungültige Überarbeitungen.
+- Prüfe in .5 das Textformat. Beurteile Kochqualität anhand der ausgegebenen warmen und kalten Gerichte.
 - Binde in .6 die Formatierung an die Anfragesprache. Teste verzögerte Antworten mit Sprachwechsel und erneuter Öffnung.
 - Prüfe fremdsprachige Modelltexte unabhängig von gespeicherten Namen. Nutze keine Werkzeugdaten aus Freitext.
 - Gleiche in .4 die Domänenbeschreibung mit dem vorhandenen Schema und dem Ladertest ab.
@@ -69,6 +68,45 @@ Eine echte Zugriffsverletzung oder ein technischer Fehler bleibt ein eigener Feh
 **Prüfpunkt C.** Wiederhole die gemeinsamen Gateway-Fälle nach den Änderungen an Sprache und Zubereitung.
 Prüfe insbesondere eine unbrauchbare Alternative neben einer gültigen Auskunft.
 Der Anbieterfehler `fam-jbqx` bleibt eigenständig und blockiert die Geräteabnahme `fam-usfv.8` nicht.
+
+## Rückbau und Freigabe
+
+Der Assistent formuliert Titel und Anleitung selbst. Der Server prüft die Zutatenliste, den Vorrat und die Lebensmittelregeln.
+
+1. Abgleich mit den [Vorgaben für Entwürfe](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) und Beads. Der alte Kochplan aus .15 und .16 entfällt.
+2. **.12** Prüfe die strukturierten Zutaten nach jeder Erzeugung gemäß den [Lebensmittelregeln](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md#lebensmittelregeln). Titel und Schritte brauchen keinen eigenen Nachweis.
+3. **.5 und .9** Nur für direkte Neuentwürfe das Werkzeug `propose_recipe` allein anbieten. Ein Korrekturversuch zählt zum Limit von zwei Aufrufen.
+4. **.5** Gerichtstypen, Kochaktionen, Indexfelder, Satzvorlagen und deren interne Tests entfernen. Mengen-, Kontext- und Abrechnungstests behalten.
+5. **.18 und .8** Beide Modi, Rührei, Frittata, kaltes Gericht und neue Variante bei geöffneter Rezeptseite prüfen. Unabhängiger Review und Gerätebelege schließen ab.
+
+```mermaid
+flowchart TD
+    A[Einkaufswahl und aktueller Regelstand] --> B[Einmal buchen]
+    B --> C[Modell erhält freigegebenen Kontext ohne private Regeln]
+    C --> D[Freier Titel, Portionen, Zutaten und Schritte]
+    D --> P[Server prüft Zutaten und ordnet passende Varianten zu]
+    P --> E{Konflikt, ungeklärte Allergie oder ungültiger Entwurf?}
+    E -->|Ja| F{Erster Versuch?}
+    E -->|Nein| U{Unverträglichkeit ungeklärt?}
+    U -->|Ja| V[Neutralen Hinweis zur Eigenprüfung ergänzen]
+    U -->|Nein| G{Mengen und Vorrat ausreichend?}
+    V --> G
+    G -->|Nur Vorrat und Menge fehlt oder bleibt unklar| F
+    F -->|Ja| H[Einmal vollständige Korrektur anfordern]
+    H --> C
+    F -->|Nein| I[Neutraler Hinweis und einmalige Erstattung]
+    G -->|Ausreichend oder Einkauf erlaubt| J{Regelstand weiterhin aktuell?}
+    J -->|Nein| I
+    J -->|Ja| K[Entwurf mit belegten Fehlmengen und Unsicherheiten anzeigen]
+```
+
+Eine ungeklärte Unverträglichkeit allein führt zum Entwurf mit Hinweis und einer regulären Buchung.
+Bei einem eindeutigen Konflikt oder einer ungeklärten Allergie fordere einmal neutral eine Korrektur an. Prüfe jede Fassung vollständig neu.
+Sende bei Mengenproblemen nur betroffene Namen aus dem Modellvorschlag. Halte private Regelangaben und serverseitige Varianten aus der Korrekturanfrage heraus.
+Prüfe für „Laktosefreie Kochsahne“ nur den Bestand dieser Variante. Gewöhnliche Kochsahne belegt diesen Bestand nicht.
+Eine Zutat ausschließlich im Kochtext kann dem Mengenabgleich und der Regelprüfung entgehen.
+Die App behält `recipe_proposal.v1`. Suche und Originalauskunft behalten ihren eigenen Ablauf.
+Eine ungültige Alternative entfällt ohne Zusatzaufruf. Die geprüfte Originalauskunft bleibt sichtbar.
 
 ## iPhone-Abnahme
 
@@ -88,6 +126,9 @@ Die deutschen und englischen Auflaufbelege stammen von v96. Sie belegen keinen B
 |---|---|
 | Freier Kochwunsch und Abbruch | Wahl vor dem Senden, unveränderter Creditstand |
 | Gleicher Bestand mit beiden Einkaufsoptionen | Nur belegte Vorratszutaten oder nachvollziehbarer Einkauf |
+| Direkter Entwurf mit ungeklärter Unverträglichkeit | Hinweis zur Eigenprüfung, eine Buchung, keine Erstattung. Keine privaten Angaben an das Modell. |
+| Laktosefreie Variante, nur gewöhnliche Kochsahne vorhanden | Kein belegter Vorrat der Variante. Ohne Einkauf einmal korrigieren. |
+| Eindeutiger Konflikt oder ungeklärte Allergie in beiden Fassungen | Zwei Aufrufe, neutraler Hinweis, eine Buchung und eine Erstattung |
 | Autorisierter Testbestand mit mindestens 51 Lebensmittelartikeln | Keine falsche Kaufmenge beim Treffer hinter der Grenze |
 | Gespeicherter Auflauf mit Fehlmengen und Unsicherheit | Originalmengen, verständliche Hinweise, reguläre Buchung |
 | „What ingredients are still missing for this casserole?“ beim geöffneten Auflauf | Kostenlose Einkaufswahl, danach Auskunft zum gewählten Rezept |

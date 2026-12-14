@@ -1,37 +1,95 @@
-# Brauchbare Zubereitung für Rezeptentwürfe
+# Freie Titel und Kochschritte für Rezeptentwürfe
 
-Der Assistant gibt nur Entwürfe mit einer nachvollziehbaren Zubereitung aus.
-Eine gültige Zutatenreferenz allein genügt dafür nicht.
+Das Modell schreibt Titel und Schritte in der Anfragesprache.
+Das Gateway prüft die Zutatenliste und entscheidet über die Freigabe.
 
 [Modulkarte](CAPABILITY_MAP.md) · `recipe-quality` · `fam-usfv.5` · Bezug `fam-ylrr` · P2
 
-## Vertrag
+## Freigabe direkter Entwürfe
 
-Der [Renderer](../../../supabase/functions/ai-gateway/handler.ts#L2197) erzeugt Schritte aus erlaubten Aktionen und Zutatenindizes.
-Prüfe die Abfolge vor der Freigabe eines Entwurfs.
+Der Server prüft jeden vollständigen Entwurf nach der Erzeugung.
+Aktive Lebensmittelregeln allein verhindern den ersten Modellaufruf nicht.
 
-- Verlange mindestens eine konkrete, zum Gericht passende Verarbeitung der Zutaten.
-- Allgemeine Vorbereitung, bloßes Erhitzen eines Hilfsmittels und Servieren genügen allein nicht.
-- Ein Servierschritt darf keine anschließende Verarbeitung voraussetzen.
-- Warme Gerichte benötigen einen passenden Garschritt mit sinnvoller Zeit oder erkennbarem Garmerkmal.
-- Kalte Gerichte dürfen ohne Erhitzen auskommen. Ihre Schritte müssen das Gericht nachvollziehbar herstellen.
-- Erhalte die Prüfungen für Mengen, Einheiten, Ausschlüsse, Zutatenbezüge und Lebensmittelregeln.
-- Erzeuge Titel und Schritte in der Anfragesprache. Bewahre gespeicherte Produktnamen.
-- Die [Textmessung](../../../supabase/functions/ai-gateway/testing/recipe-quality.ts) ergänzt die Prüfung. Sie entscheidet nicht über die Freigabe.
+1. Lade die aktuellen Haushaltsregeln serverseitig. Fehlt der Regelstand, stoppe vor Buchung und Modellaufruf.
+2. Sende dem Modell nur den freigegebenen Kontext. Halte private Regeln, Codes und Personenzuordnungen aus Modellanfragen, Chat und Protokollen heraus.
+3. Prüfe jede strukturierte Zutat gegen die Haushaltsregeln. Titel und Kochschritte bleiben frei und benötigen keinen eigenen Nachweis.
+4. Wähle gegebenenfalls eine passende Produktvariante. Prüfe die endgültige Liste einschließlich Mengen und Vorratsbezügen im gewählten Einkaufsmodus.
+5. Entscheide nach der folgenden Tabelle. Ein klarer Konflikt oder eine ungeklärte Allergie hat Vorrang vor jedem Hinweis.
+6. Fordere bei Ablehnung einmal einen vollständigen neuen Entwurf an. Halte den Auftrag bei Regelproblemen neutral.
+7. Prüfe die zweite Fassung vollständig neu. Alle Fehler teilen dasselbe [Aufruflimit](SPEC-recipe-intent.md).
+8. Prüfe den Regelstand vor der Ausgabe erneut. Bei Änderungen oder fehlendem Stand verwerfe den Entwurf.
+9. Gib bei endgültigem Fehlschlag einen neutralen Hinweis aus. Erstatte die Buchung einmal. Zeige keine ungeprüfte Ausweichantwort.
+
+## Lebensmittelregeln
+
+| Ergebnis für die Zutatenliste | Entscheidung nach erfolgreicher Mengenprüfung |
+|---|---|
+| Kein Konflikt und keine offene Prüfung | Entwurf ausgeben |
+| Unverträglichkeit ungeklärt, sonst zulässig | Entwurf mit neutralem Hinweis zur Eigenprüfung ausgeben. Keine Korrektur allein wegen dieser Unsicherheit. |
+| Eindeutiger Konflikt | Entwurf ablehnen. Nach erfolgloser Korrektur einmal erstatten. |
+| Allergie ungeklärt | Entwurf ablehnen. Ein Hinweis oder eine Produktbezeichnung genügt nicht. |
+
+- Berücksichtige auch selbst eingetragene Allergien und Unverträglichkeiten. Eine ungeklärte Unverträglichkeit erlaubt keine Ausnahme für weitere Regeln.
+- Nutze für Allergien die vorhandenen [geprüften Zuordnungen](../../../supabase/functions/ai-gateway/ingredient-knowledge.ts). Fehlende Nachweise bleiben ungeklärt.
+- Die [Regelprüfung](../../../supabase/functions/ai-gateway/food-rule-coverage.ts) liefert keinen allgemeinen Nachweis für Unverträglichkeiten. Versprich keine Verträglichkeit.
+- Ergänze den Hinweis in `warnings` in der Anfragesprache. Bitte um Prüfung der Zutaten, Zubereitung und Verpackungen.
+- Gib keinen Anlass, keine Person und keinen privaten Regeltext an. Beachte auch die spätere Übernahme der Antwort in den Chatverlauf.
+- Diese Freigabe mit Hinweis gilt nur für direkte Neuentwürfe. [Original und Alternative](SPEC-saved-recipe-check.md) behalten ihre bisherigen Anforderungen.
+
+## Laktosefreie Variante
+
+Bei Laktoseunverträglichkeit kann der Server beispielsweise „Laktosefreie Kochsahne“ vorschlagen.
+Die Bezeichnung allein belegt keine Verträglichkeit.
+
+- Erhalte die angeforderte Menge. Löse bisherige Vorratsbezüge und prüfe den exakten Variantennamen erneut.
+- Zähle gewöhnliche Kochsahne niemals als laktosefreien Vorrat. Ändere weder Vorrat noch Einkaufsliste.
+- Ohne Einkauf braucht auch die Variante ausreichend belegten Bestand. Mit Einkauf gelten die üblichen Regeln für Fehlmengen und Unsicherheit.
+- Zeige den neutralen Hinweis zur Eigenprüfung. Bei zusätzlicher Milchallergie bleibt der strenge Allergieabgleich verbindlich.
+
+## Entwurf
+
+- Fordere genau einen Titel, Portionen, eine strukturierte Zutatenliste und geordnete Schritte als nicht leere Texte.
+- Das Schema enthält keine Gerichtstypen, Aktionscodes, Zutatenindizes oder Garmerkmale. Bewahre gespeicherte Produktnamen.
+- Die KI liefert keine Vorrats-IDs. Der Server verknüpft die gelisteten Zutaten über ihre exakten Namen.
+- Im Vorratsmodus begrenzt das Werkzeug die Namen auf den freigegebenen Bestand. Der Server prüft jede Zuordnung erneut.
+- Für direkte Groq-Entwürfe gilt [ein verpflichtender Werkzeugaufruf](https://console.groq.com/docs/api-reference#chat-create). Die App erhält weiter das bisherige Antwortformat.
+- Verlange pro Zutat eine positive Menge und eine Einheit. Prüfe explizite Mengenwünsche und Ausschlüsse gegen die Liste.
+- Prüfe Vorratsbezüge, erlaubte Auswahl und [vergleichbare Mengen](SPEC-inventory-coverage.md). Zähle dieselbe Vorratsmenge höchstens einmal.
+- **Nur Vorrat.** Jede gelistete Zutat braucht einen exakten Vorratsbezug und eine ausreichende Menge. Korrigiere nur eigenständige Neuentwürfe einmal.
+- Nenne bei Mengenfehlern ausschließlich betroffene Namen aus dem Modellvorschlag. Sende keine serverseitigen Varianten, privaten Gründe oder Hinweise zur Korrektur.
+- **Einkauf erlaubt.** Zeige nur belegte Fehlmengen. Kennzeichne unklare Mengen als ungeprüft. Ändere keine Einkaufsliste.
+- Liefere das gültige Ergebnis direkt als `recipe_proposal.v1`. Beachte das gemeinsame [Aufruflimit](SPEC-recipe-intent.md).
+
+## Textqualität
+
+Das Modell soll das gewünschte Gericht mit konkreten Schritten erklären und ausschließlich gelistete Zutaten verwenden.
+Eine gewöhnliche Zutat kann trotzdem im Titel oder Schritt stehen und in der Liste fehlen.
+
+- Leite aus Freitext weder Bedarfsmengen noch Fehlmengen oder Verträglichkeit ab.
+- Prüfe das Textformat und die bestehenden Längengrenzen. Erzeuge keine Sätze aus Kochregeln.
+- Ein klarer Sprachfehler nutzt den gemeinsamen Korrekturversuch. Verwirf eine fehlerhafte optionale Alternative und erhalte die Originalauskunft.
+- Bewerte Sprache und Brauchbarkeit anhand von Beispielen. Die [Textmessung](../../../supabase/functions/ai-gateway/testing/recipe-quality.ts) entscheidet nicht über die Freigabe.
 
 ## Abnahme
 
-| Folge | Erwartung |
-|---|---|
-| Nur `serve`, nur `prepare` oder Vorbereitung mit anschließendem Servieren | Kein Entwurf |
-| Servieren vor dem Garen | Kein Entwurf |
-| Zutaten schneiden und für einen kalten Salat vermischen | Konkrete Zubereitung ohne künstlichen Garschritt |
-| Kartoffeln vorbereiten, braten und Eier stocken lassen | Passende Reihenfolge und erkennbare Garmerkmale |
-| Ungültige letzte Überarbeitung eines zuvor gültigen Entwurfs | Keine Wiederverwendung des verworfenen Entwurfs |
+Prüfe beide Einkaufsmodi auf Deutsch und Englisch.
 
-Prüfe die Beispiele auf Deutsch und Englisch in beiden Einkaufsmodi.
-Bei einer unbrauchbaren Alternative bleibt die erfolgreiche Bestandsauskunft erhalten.
-Ein endgültig abgelehnter eigenständiger Entwurf behält den Erstattungspfad.
+| Fall | Erwartung |
+|---|---|
+| Ungeklärte Unverträglichkeit bei sonst gültigem Entwurf | Ein Aufruf, Entwurf mit neutralem Hinweis, keine Erstattung |
+| Eindeutiger Konflikt in beiden Fassungen | Eine neutrale Korrektur, kein Entwurf, eine Erstattung |
+| Ungeklärte Allergie mit zusätzlicher Unverträglichkeit | Keine Freigabe allein mit Hinweis |
+| Laktosefreie Kochsahne vorgeschlagen, nur gewöhnliche vorhanden | Kein belegter Bestand der Variante. Ohne Einkauf einmal korrigieren. |
+| Passende laktosefreie Kochsahne in ausreichender Menge | Variante und neutralen Hinweis anzeigen, sofern alle weiteren Regeln dies erlauben. |
+| Private Regel im Haushalt | Weder erste noch zweite Modellanfrage enthält private Regelangaben. |
+| Regelstand fehlt oder ändert sich während der Anfrage | Keine Freigabe des Entwurfs |
+| Leerer Titel oder fehlende Schritte | Kein gültiger Entwurf |
+| 300 g Bedarf, 125 g belegter Gesamtvorrat | Nur Vorrat verlangt Korrektur. Mit Einkauf fehlen 175 g. |
+| Unbekannte Packungsgröße bei Bedarf in Gramm | Keine erfundene Fehlmenge |
+| Öl nur im Schritt | Mangel der Textqualität. Keine nachträgliche Einkaufsposition. |
+| Rührei, Frittata, kaltes Joghurtdessert, Butterbohnen | Prüfe passende Titel und nachvollziehbare Zubereitung ohne vorgegebene Satzmuster. |
+| Ungültige letzte Überarbeitung | Kein Rückgriff auf eine verworfene Fassung |
+| Gültiger Entwurf | Keine weitere Modellantwort |
 
 ## Nachweis
 

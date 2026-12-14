@@ -26,7 +26,11 @@ Sie darf aus einem erlaubten gespeicherten Rezept oder einem geprüften neuen En
 
 - Prüfe jeden Kandidaten gegen den freigegebenen Vorrat, seine Mengen, Einheiten, Ausschlüsse und die geltenden Lebensmittelregeln.
 - Alle Zutaten benötigen ausreichende Mengen. Bei aktiven Regeln genügt ein allgemeiner Warnhinweis nicht als Freigabe.
-- Ein erzeugter Entwurf benötigt zusätzlich gültige Zutatenbezüge und eine [brauchbare Zubereitung](SPEC-recipe-quality.md).
+- Die Ausgabe mit Hinweis bei ungeklärter Unverträglichkeit gilt nur für direkte Neuentwürfe. Sie gilt weder für Original noch Alternative.
+- Bei aktiven Regeln kommen nur vollständig geprüfte gespeicherte Alternativen infrage.
+- Ohne aktive Regeln prüfe erzeugte Alternativen wie [Vorratsentwürfe](SPEC-recipe-quality.md). Die einmalige Korrektur gilt ausschließlich für direkte Neuentwürfe.
+- „Alternative nur aus Eiern und Butter“ beschränkt die Alternative. Die Bestandsauskunft zum Original bleibt erhalten.
+- Prüfe einfache „nur aus“-Listen gegen die Zutatenliste, wenn alle genannten Produkte eindeutig im Vorrat stehen.
 - Verwirf unbelegte Kandidaten und Modellprosa. Eine unbrauchbare Alternative entwertet die zulässige Originalauskunft nicht.
 - Verwende keinen zusätzlichen Anbieteraufruf allein für die Alternative. Speichere oder übernimm keine fachliche Änderung.
 - Behalte den Originaltreffer an erster Stelle. Kennzeichne den Zusatz eindeutig als Alternative.

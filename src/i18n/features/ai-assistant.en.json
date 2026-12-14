@@ -29,8 +29,11 @@
     "warnings": "Please note",
     "quantityUnknown": "Check quantity",
     "stockSufficient": "Enough in stock: {{amount}}",
+    "stockSufficientAtLeast": "At least {{amount}} available; enough for this recipe.",
     "stockInsufficient": "Shopping needed: {{missing}}; in stock: {{available}}",
+    "stockPartial": "At least {{available}} available; shortage unclear",
     "stockUnknown": "Check stock: quantity or unit unclear",
+    "stockUnitMismatch": "In stock: {{inventoryUnits}}; recipe needs: {{recipeUnit}}.",
     "purchaseNeeded": "Shopping needed: {{amount}}"
   },
   "recipeChoice": {
@@ -40,14 +43,18 @@
     "shoppingAllowed": "Yes, shopping is okay"
   },
   "recipeInventory": {
-    "linked": "Each saved recipe shows what you have and what you need to buy.",
+    "alternative": "Alternative",
+    "linked": "Saved recipes show stock, missing amounts, and uncertainty.",
     "food_rules_checked": "We checked these recipes against the food rules for everyone sharing the meal.",
     "inStock": "{{amount}} {{name}} · In stock: {{available}}",
+    "inStockAtLeast": "{{amount}} {{name}} · In stock: at least {{available}}",
     "shortfall": "{{amount}} {{name}} · In stock: {{available}} · Missing: {{missing}}",
+    "partial": "{{amount}} {{name}} · In stock: at least {{available}} · Shortage unclear",
     "missingAmount": "{{name}} · Recipe quantity or unit missing",
     "toBuy": "Buy: {{amount}} {{name}}",
     "check": "{{amount}} {{name}} · Check stock",
-    "incomplete": "Some recipe ingredients could not be checked."
+    "incomplete": "Some recipe ingredients could not be checked.",
+    "pastBestBefore": "Best-before date passed: {{date}}"
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} servings",
@@ -204,6 +211,9 @@
   },
   "errors": {
     "invalidRecipeProposal": "The recipe quantities could not be verified reliably. Please try again.",
+    "recipeNotFound": "This recipe is not saved in this household. Check the name or save it first.",
+    "recipeNameAmbiguous": "More than one saved recipe matches this name. Open the recipe you mean and check it there.",
+    "recipeLookupIncomplete": "I could not check every saved recipe. Please provide the full recipe name.",
     "recipeIngredientsUnavailable": "The ingredients for this recipe could not be fully loaded. Open the recipe and check ingredient amounts and product links. Try again only after correcting the recipe.",
     "inventoryRecipeUnavailable": "No recipe with sufficient quantities could be created from this stock. Please choose other ingredients.",
     "recipeShoppingChoiceRequired": "Before receiving a recipe, choose whether missing ingredients may be purchased. Tap Try again.",

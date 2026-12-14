@@ -75,10 +75,15 @@ export function useAssistantAccess(userId: string | undefined, householdId: stri
             userId,
             activeHouseholdId: householdId,
           })
-        : false;
+        : null;
       await refreshPremium();
 
-      if (!synced || !householdActive) {
+      if (!synced || householdActive === null) {
+        Alert.alert(t('aiAssistant.restore.failedTitle'), t('aiAssistant.restore.genericFailure'));
+        return;
+      }
+
+      if (!householdActive) {
         Alert.alert(
           t('aiAssistant.restore.householdInactiveTitle'),
           t('aiAssistant.restore.householdInactiveMessage'),

@@ -1,3 +1,7 @@
+import type { RecipeShoppingMode } from './recipe-shopping-mode';
+
+export type { RecipeShoppingMode } from './recipe-shopping-mode';
+
 export type AssistantPageContext =
   | { kind: 'recipe'; recipeId: string }
   | { kind: 'meal_plan'; weekStartDate: string };
@@ -28,6 +32,7 @@ export type AssistantRecipeReference = {
   recipeId: string;
   title: string;
   source: 'household' | 'catalog';
+  alternative?: true;
   slug?: string;
   coverImagePath?: string | null;
   inventoryComplete?: boolean;
@@ -40,6 +45,9 @@ export type AssistantRecipeReference = {
     availableQuantity: number | null;
     missingQuantity: number | null;
     unit: string | null;
+    isLowerBound?: true;
+    incompatibleUnits?: string[];
+    pastBestBeforeDate?: string;
   }>;
 };
 
@@ -50,15 +58,17 @@ export type AssistantMessage = {
   createdAt: string;
   attachmentName?: string;
   attachments?: AssistantAttachmentMetadata[];
-  pageContext?: AssistantPageContext;
+  pageContext?: AssistantPageContext | null;
   /** Language chosen by the Gateway for the reply, when returned. */
   replyLanguage?: 'de' | 'en';
+  recipeShoppingMode?: RecipeShoppingMode;
   recipeContext?: {
     focusedInventoryLotIds?: string[];
     inventoryFocus?: 'soon_to_use';
-  };
+  } | null;
   suggestions?: string[];
   recipeReferences?: AssistantRecipeReference[];
+  recipeAlternative?: AssistantRecipeProposal;
   proposals?: AssistantProposal[];
   /** Indizes erfolgreich übernommener Vorschläge, lokal im verschlüsselten Verlauf gespeichert. */
   appliedProposalIndexes?: number[];
@@ -85,7 +95,51 @@ export type AssistantProposalFoodRuleCoverage = {
   }>;
 };
 
+export type AssistantRecipeInventoryCheck =
+  | {
+      status: 'sufficient' | 'insufficient';
+      availableQuantity: number;
+      missingQuantity: number;
+      unit: string;
+      isLowerBound?: true;
+    }
+  | {
+      status: 'unknown';
+      availableQuantity: number | null;
+      missingQuantity: null;
+      unit: string | null;
+      availableLowerBound?: { quantity: number; unit: string };
+      isLowerBound?: true;
+      incompatibleUnits?: string[];
+    }
+  | {
+      status: 'unlinked';
+      availableQuantity: null;
+      missingQuantity: null;
+      unit: null;
+    };
+
+export type AssistantRecipeProposal = {
+  kind: 'recipe_proposal.v1';
+  /** Set only when a fully verified draft supplements a selected recipe check. */
+  alternative?: true;
+  title: string;
+  servings: number | null;
+  ingredients: Array<{
+    name: string;
+    quantity: number | null;
+    unit: string | null;
+    confidence: 'high' | 'medium' | 'low';
+    inventoryLotId?: string | null;
+    inventoryCheck?: AssistantRecipeInventoryCheck;
+  }>;
+  steps: string[];
+  notes: string | null;
+  warnings: string[];
+};
+
 export type AssistantProposal =
+  | AssistantRecipeProposal
   | {
       kind: 'meal_plan_proposal.v1';
       foodRulesUpdatedAt: string | null;
@@ -152,8 +206,10 @@ export type AssistantReply = {
     kind: 'assistant_reply.v1';
     text: string;
     language?: 'de' | 'en';
+    recipeShoppingMode?: RecipeShoppingMode;
     suggestions: string[];
     recipeReferences: AssistantRecipeReference[];
+    recipeAlternative?: AssistantRecipeProposal;
     proposals: AssistantProposal[];
     toolTrace: AssistantToolName[];
   };

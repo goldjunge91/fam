@@ -1,10 +1,14 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getCurrentAppLanguage } from '@/i18n';
 import { sendAssistantMessage } from '../data/assistant-api';
 import { encodeAssistantAttachments } from '../data/assistant-attachments';
 import {
+  isGenericRecipeInventoryQuestion,
   isRecipeFollowupText,
+  isRecipeInventoryCheckText,
   isRecipeRequestText,
+  isShoppingListActionText,
   type RecipeShoppingMode,
   requestRecipeShoppingMode,
 } from '../recipe-shopping-mode';
@@ -17,7 +21,7 @@ import type {
 } from '../types';
 import { createLocalId, DEFAULT_AI_MODEL } from '../types';
 import type { useAssistantAccess } from './use-assistant-access';
-import { upsertAssistantThread } from './use-assistant-threads';
+import { type PersistAssistantThreadsInput, upsertAssistantThread } from './use-assistant-threads';
 
 export type FailedAssistantMessage = {
   threadId: string;
@@ -29,6 +33,40 @@ export type FailedAssistantMessage = {
   retryable: boolean;
 };
 
+function conversationRecipeContext(thread: AssistantThread | null) {
+  let pageContext: AssistantPageContext | undefined;
+  let recipeContext: NonNullable<AssistantMessage['recipeContext']> | undefined;
+  let lastUserRemovedContext = false;
+
+  for (const item of thread?.messages ?? []) {
+    if (item.role === 'user') {
+      lastUserRemovedContext = item.pageContext === null && item.recipeContext === null;
+      if (lastUserRemovedContext) {
+        pageContext = undefined;
+        recipeContext = undefined;
+      } else if (item.pageContext !== undefined || item.recipeContext !== undefined) {
+        pageContext = item.pageContext ?? undefined;
+        recipeContext = item.recipeContext ?? undefined;
+      }
+      continue;
+    }
+
+    if (lastUserRemovedContext) continue;
+    const recipe =
+      item.recipeReferences?.find(
+        (reference) => reference.source === 'household' && !reference.alternative,
+      ) ?? item.recipeReferences?.find((reference) => reference.source === 'household');
+    if (recipe) {
+      if (pageContext?.kind === 'recipe' && pageContext.recipeId !== recipe.recipeId) {
+        recipeContext = undefined;
+      }
+      pageContext = { kind: 'recipe', recipeId: recipe.recipeId };
+    }
+  }
+
+  return { pageContext, recipeContext };
+}
+
 type UseAssistantConversationOptions = {
   userId: string | undefined;
   householdId: string | null;
@@ -36,7 +74,7 @@ type UseAssistantConversationOptions = {
   activeThread: AssistantThread | null;
   activeThreadId: string | null;
   threads: AssistantThread[];
-  persistThreads: (threads: AssistantThread[]) => Promise<void>;
+  persistThreads: (input: PersistAssistantThreadsInput) => Promise<void>;
   selectThread: (threadId: string) => void;
   pageContext: AssistantPageContext | null;
   refreshCreditStatus: ReturnType<typeof useAssistantAccess>['refreshCreditStatus'];
@@ -61,6 +99,8 @@ export function useAssistantConversation({
   const [isSending, setIsSending] = useState(false);
   const [failedMessage, setFailedMessage] = useState<FailedAssistantMessage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const latestConversationState = useRef({ activeThread, threads, pageContext });
+  latestConversationState.current = { activeThread, threads, pageContext };
 
   /** Converts known server errors into localized messages. */
   const localizeError = useCallback(
@@ -125,6 +165,8 @@ export function useAssistantConversation({
             return t('aiAssistant.errors.inventoryRecipeUnavailable');
           case 'recipe_ingredients_unavailable':
             return t('aiAssistant.errors.recipeIngredientsUnavailable');
+          case 'recipe_lookup_incomplete':
+            return t('aiAssistant.errors.recipeLookupIncomplete');
           case 'Füge höchstens fünf Anhänge hinzu.':
             return t('aiAssistant.attachments.limit');
           case 'Der ausgewählte Anhang ist nicht mehr verfügbar.':
@@ -162,26 +204,34 @@ export function useAssistantConversation({
       setMessage(failed.text);
       return;
     }
-    if (failed.recipeRequest && !recipeShoppingMode) {
+    const retryShoppingMode = recipeShoppingMode ?? lastMessage.recipeShoppingMode;
+    if (failed.recipeRequest && !retryShoppingMode) {
       requestRecipeShoppingMode(t, (mode) => void retryFailedMessage(mode));
       return;
     }
 
+    const retryLanguage = getCurrentAppLanguage();
     setIsSending(true);
     setError(null);
     let receivedReply = false;
+    const retryPageContext =
+      lastMessage.pageContext === null ? undefined : (lastMessage.pageContext ?? pageContext);
+    const retryRecipeContext = lastMessage.recipeContext;
     try {
       await persistThreads(upsertAssistantThread(threads, failedThread));
       const reply = await sendAssistantMessage({
         householdId,
         message: failed.text,
+        language: retryLanguage,
         includeHouseholdContext: true,
-        ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
-        ...(failed.focusedInventoryLotIds !== undefined
-          ? { focusedInventoryLotIds: failed.focusedInventoryLotIds }
+        ...(retryShoppingMode ? { recipeShoppingMode: retryShoppingMode } : {}),
+        ...(retryRecipeContext?.focusedInventoryLotIds !== undefined
+          ? { focusedInventoryLotIds: retryRecipeContext.focusedInventoryLotIds }
           : {}),
-        ...(failed.inventoryFocus ? { inventoryFocus: failed.inventoryFocus } : {}),
-        ...(pageContext ? { pageContext } : {}),
+        ...(retryRecipeContext?.inventoryFocus
+          ? { inventoryFocus: retryRecipeContext.inventoryFocus }
+          : {}),
+        ...(retryPageContext ? { pageContext: retryPageContext } : {}),
         ...(failed.attachments?.length ? { attachments: failed.attachments } : {}),
         history: failedThread.messages
           .slice(0, -1)
@@ -194,34 +244,46 @@ export function useAssistantConversation({
         text: reply.result.text,
         createdAt: new Date().toISOString(),
         ...(reply.result.language ? { replyLanguage: reply.result.language } : {}),
+        ...(reply.result.recipeShoppingMode
+          ? { recipeShoppingMode: reply.result.recipeShoppingMode }
+          : {}),
         suggestions: reply.result.suggestions,
         recipeReferences: reply.result.recipeReferences,
+        ...(reply.result.recipeAlternative
+          ? { recipeAlternative: reply.result.recipeAlternative }
+          : {}),
         proposals: reply.result.proposals,
         toolTrace: reply.result.toolTrace,
       };
-      const completedThread: AssistantThread = {
-        ...failedThread,
-        model: reply.model,
-        messages: [
-          ...failedThread.messages.slice(0, -1),
-          {
-            ...lastMessage,
-            ...(recipeShoppingMode
-              ? {
-                  recipeContext: {
-                    ...(failed.focusedInventoryLotIds !== undefined
-                      ? { focusedInventoryLotIds: failed.focusedInventoryLotIds }
-                      : {}),
-                    ...(failed.inventoryFocus ? { inventoryFocus: failed.inventoryFocus } : {}),
-                  },
-                }
-              : {}),
-          },
-          assistantMessage,
-        ].slice(-60),
-        updatedAt: assistantMessage.createdAt,
-      };
-      await persistThreads(upsertAssistantThread(threads, completedThread));
+      await persistThreads((currentThreads) => {
+        const currentThread = currentThreads.find((thread) => thread.id === failedThread.id);
+        if (!currentThread) return [...currentThreads];
+        const currentLastMessage = currentThread.messages.at(-1);
+        const currentUserMessage =
+          currentLastMessage?.role === 'user' && currentLastMessage.id === lastMessage.id
+            ? currentLastMessage
+            : lastMessage;
+        const completedUserMessage: AssistantMessage = {
+          ...currentUserMessage,
+          ...(retryShoppingMode
+            ? {
+                recipeShoppingMode: retryShoppingMode,
+                recipeContext: currentUserMessage.recipeContext,
+              }
+            : {}),
+        };
+        const completedThread: AssistantThread = {
+          ...currentThread,
+          model: reply.model,
+          messages: [
+            ...currentThread.messages.slice(0, -1),
+            completedUserMessage,
+            assistantMessage,
+          ].slice(-60),
+          updatedAt: assistantMessage.createdAt,
+        };
+        return upsertAssistantThread(currentThreads, completedThread);
+      });
       setFailedMessage(null);
       setMessage('');
       try {
@@ -258,9 +320,35 @@ export function useAssistantConversation({
     const text = (textOverride ?? message).trim();
     const previousRecipeContext = startNewThread
       ? undefined
-      : activeThread?.messages.findLast((item) => item.recipeContext !== undefined)?.recipeContext;
-    const inheritsRecipeContext = previousRecipeContext !== undefined && isRecipeFollowupText(text);
-    const inheritedRecipeContext = inheritsRecipeContext ? previousRecipeContext : undefined;
+      : conversationRecipeContext(activeThread);
+    const historyPageContext = previousRecipeContext?.pageContext;
+    const recipeFollowupContext = previousRecipeContext?.recipeContext;
+    const hasSavedRecipeContext =
+      pageContext?.kind === 'recipe' || historyPageContext?.kind === 'recipe';
+    const isRecipeInventoryCheck =
+      isRecipeInventoryCheckText(text) &&
+      (!isGenericRecipeInventoryQuestion(text) || hasSavedRecipeContext);
+    const pageContextForRequest =
+      pageContext ??
+      ((isRecipeInventoryCheck || isShoppingListActionText(text)) &&
+      historyPageContext?.kind === 'recipe'
+        ? historyPageContext
+        : undefined);
+    const previousRecipeContextMatchesPage =
+      !pageContext ||
+      (pageContext.kind === 'recipe' &&
+        (historyPageContext?.kind !== 'recipe' ||
+          pageContext.recipeId === historyPageContext.recipeId));
+    const checksSelectedRecipe =
+      pageContextForRequest?.kind === 'recipe' &&
+      isRecipeInventoryCheck &&
+      previousRecipeContextMatchesPage;
+    const inheritsRecipeContext =
+      (recipeFollowupContext !== undefined &&
+        previousRecipeContextMatchesPage &&
+        isRecipeFollowupText(text)) ||
+      checksSelectedRecipe;
+    const inheritedRecipeContext = inheritsRecipeContext ? recipeFollowupContext : undefined;
     const focusedInventoryLotIds =
       options.focusedInventoryLotIds ?? inheritedRecipeContext?.focusedInventoryLotIds;
     const inventoryFocus = focusedInventoryLotIds
@@ -269,6 +357,7 @@ export function useAssistantConversation({
     const recipeRequest =
       recipeShoppingMode !== undefined ||
       isRecipeRequestText(text) ||
+      isRecipeInventoryCheck ||
       inheritsRecipeContext ||
       focusedInventoryLotIds !== undefined ||
       inventoryFocus !== undefined;
@@ -291,6 +380,7 @@ export function useAssistantConversation({
       return;
     }
 
+    const requestLanguage = getCurrentAppLanguage();
     setIsSending(true);
     setError(null);
     setFailedMessage(null);
@@ -299,8 +389,63 @@ export function useAssistantConversation({
     let receivedReply = false;
     try {
       encodedAttachments = await encodeAssistantAttachments(attachments);
+      const latestState = latestConversationState.current;
+      const currentThread = startNewThread
+        ? null
+        : (latestState.threads.find((thread) => thread.id === activeThread?.id) ?? null);
+      if (!startNewThread && activeThread && !currentThread) return;
+      const currentRecipeContext = startNewThread
+        ? undefined
+        : conversationRecipeContext(currentThread);
+      const currentHistoryPageContext = currentRecipeContext?.pageContext;
+      const currentHasSavedRecipeContext =
+        latestState.pageContext?.kind === 'recipe' || currentHistoryPageContext?.kind === 'recipe';
+      const currentIsRecipeInventoryCheck =
+        isRecipeInventoryCheckText(text) &&
+        (!isGenericRecipeInventoryQuestion(text) || currentHasSavedRecipeContext);
+      const currentPageContextForRequest =
+        latestState.pageContext ??
+        ((currentIsRecipeInventoryCheck || isShoppingListActionText(text)) &&
+        currentHistoryPageContext?.kind === 'recipe'
+          ? currentHistoryPageContext
+          : undefined);
+      const currentRecipeContextMatchesPage =
+        !latestState.pageContext ||
+        (latestState.pageContext.kind === 'recipe' &&
+          (currentHistoryPageContext?.kind !== 'recipe' ||
+            latestState.pageContext.recipeId === currentHistoryPageContext.recipeId));
+      const currentChecksSelectedRecipe =
+        currentPageContextForRequest?.kind === 'recipe' &&
+        currentIsRecipeInventoryCheck &&
+        currentRecipeContextMatchesPage;
+      const currentInheritsRecipeContext =
+        (currentRecipeContext?.recipeContext !== undefined &&
+          currentRecipeContextMatchesPage &&
+          isRecipeFollowupText(text)) ||
+        currentChecksSelectedRecipe;
+      const currentInheritedRecipeContext = currentInheritsRecipeContext
+        ? currentRecipeContext?.recipeContext
+        : undefined;
+      const currentFocusedInventoryLotIds =
+        options.focusedInventoryLotIds ?? currentInheritedRecipeContext?.focusedInventoryLotIds;
+      const currentInventoryFocus = currentFocusedInventoryLotIds
+        ? undefined
+        : (options.inventoryFocus ?? currentInheritedRecipeContext?.inventoryFocus);
+      const currentRecipeRequest =
+        recipeShoppingMode !== undefined ||
+        isRecipeRequestText(text) ||
+        currentIsRecipeInventoryCheck ||
+        currentInheritsRecipeContext ||
+        currentFocusedInventoryLotIds !== undefined ||
+        currentInventoryFocus !== undefined;
+      if (currentRecipeRequest && !recipeShoppingMode) {
+        requestRecipeShoppingMode(
+          t,
+          (mode) => void sendMessage(text, { ...options, recipeShoppingMode: mode }),
+        );
+        return;
+      }
       const timestamp = new Date().toISOString();
-      const currentThread: AssistantThread | null = startNewThread ? null : activeThread;
       const nextThread: AssistantThread = currentThread ?? {
         id: createLocalId('chat'),
         title: text ? text.slice(0, 54) : t('aiAssistant.history.attachment'),
@@ -314,11 +459,13 @@ export function useAssistantConversation({
         role: 'user',
         text,
         createdAt: timestamp,
-        ...(recipeRequest
+        ...(currentRecipeRequest
           ? {
               recipeContext: {
-                ...(focusedInventoryLotIds !== undefined ? { focusedInventoryLotIds } : {}),
-                ...(inventoryFocus ? { inventoryFocus } : {}),
+                ...(currentFocusedInventoryLotIds !== undefined
+                  ? { focusedInventoryLotIds: currentFocusedInventoryLotIds }
+                  : {}),
+                ...(currentInventoryFocus ? { inventoryFocus: currentInventoryFocus } : {}),
               },
             }
           : {}),
@@ -330,7 +477,8 @@ export function useAssistantConversation({
               })),
             }
           : {}),
-        ...(pageContext ? { pageContext } : {}),
+        ...(currentPageContextForRequest ? { pageContext: currentPageContextForRequest } : {}),
+        ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
       };
       const pendingThread: AssistantThread = {
         ...nextThread,
@@ -344,7 +492,7 @@ export function useAssistantConversation({
         messages: [...nextThread.messages, userMessage].slice(-60),
         updatedAt: timestamp,
       };
-      const pendingThreads = upsertAssistantThread(threads, pendingThread);
+      const pendingThreads = upsertAssistantThread(latestState.threads, pendingThread);
       requestThreadId = pendingThread.id;
       selectThread(pendingThread.id);
       await persistThreads(pendingThreads);
@@ -353,11 +501,14 @@ export function useAssistantConversation({
       const reply = await sendAssistantMessage({
         householdId,
         message: text,
+        language: requestLanguage,
         includeHouseholdContext: true,
         ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
-        ...(focusedInventoryLotIds !== undefined ? { focusedInventoryLotIds } : {}),
-        ...(inventoryFocus ? { inventoryFocus } : {}),
-        ...(pageContext ? { pageContext } : {}),
+        ...(currentFocusedInventoryLotIds !== undefined
+          ? { focusedInventoryLotIds: currentFocusedInventoryLotIds }
+          : {}),
+        ...(currentInventoryFocus ? { inventoryFocus: currentInventoryFocus } : {}),
+        ...(currentPageContextForRequest ? { pageContext: currentPageContextForRequest } : {}),
         ...(encodedAttachments.length > 0 ? { attachments: encodedAttachments } : {}),
         history: (currentThread?.messages ?? []).map(({ role, text: content }) => ({
           role,
@@ -371,18 +522,28 @@ export function useAssistantConversation({
         text: reply.result.text,
         createdAt: new Date().toISOString(),
         ...(reply.result.language ? { replyLanguage: reply.result.language } : {}),
+        ...(reply.result.recipeShoppingMode
+          ? { recipeShoppingMode: reply.result.recipeShoppingMode }
+          : {}),
         suggestions: reply.result.suggestions,
         recipeReferences: reply.result.recipeReferences,
+        ...(reply.result.recipeAlternative
+          ? { recipeAlternative: reply.result.recipeAlternative }
+          : {}),
         proposals: reply.result.proposals,
         toolTrace: reply.result.toolTrace,
       };
-      const completedThread: AssistantThread = {
-        ...pendingThread,
-        model: reply.model,
-        messages: [...pendingThread.messages, assistantMessage].slice(-60),
-        updatedAt: assistantMessage.createdAt,
-      };
-      await persistThreads(upsertAssistantThread(pendingThreads, completedThread));
+      await persistThreads((currentThreads) => {
+        const currentThread = currentThreads.find((thread) => thread.id === pendingThread.id);
+        if (!currentThread) return [...currentThreads];
+        const completedThread: AssistantThread = {
+          ...currentThread,
+          model: reply.model,
+          messages: [...currentThread.messages, assistantMessage].slice(-60),
+          updatedAt: assistantMessage.createdAt,
+        };
+        return upsertAssistantThread(currentThreads, completedThread);
+      });
       try {
         await refreshCreditStatus();
       } catch {

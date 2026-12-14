@@ -3,13 +3,16 @@ import { Alert } from 'react-native';
 export type RecipeShoppingMode = 'inventory_only' | 'shopping_allowed';
 
 const RECIPE_REQUEST_PATTERNS = [
-  /(?:^|[^\p{L}])\p{L}*rezept(?:e|en|ideen?|vorschlag(?:e)?|vorschläge?)?(?=$|[^\p{L}])/iu,
+  /(?:^|[^\p{L}])\p{L}*rezept(?:e|en|s|es|ideen?|vorschlag(?:e)?|vorschläge?)?(?=$|[^\p{L}])/iu,
+  /\b(?:new|another|different|variation|variant|version|neue|weitere|andere|variante|version)\b[\s\S]{0,80}\b(?:recipe|rezept(?:s|es)?|dish|gericht)\b/iu,
+  /^\s*(?:bitte\s+)?erstelle\s+(?:mir\s+)?eine\s+(?:(?:neue|andere)\s+)?variante\s+(?:des|vom)\s+(?:(?:geöffneten|ausgewählten|gespeicherten)\s+)?auflaufs?(?:\s+(?:als|mit|ohne)\b|[.!?]?\s*$)/iu,
+  /^\s*(?:please\s+)?(?:create|make|suggest)\s+(?:me\s+)?a\s+(?:(?:new|different)\s+)?(?:variation|variant|version)\s+of\s+(?:this|the|that)\s+(?:(?:open|selected|saved)\s+)?casserole(?:\s+(?:as|with|without)\b|[.!?]?\s*$)/iu,
   /\b(?:recipe(?:s)?|koch(?:e|en|idee|vorschlag)?|cook(?:ing)?|meal idea|dish with|what can i (?:cook|make)|what should we eat|was kann ich (?:heute )?(?:kochen|essen)|was (?:koche ich aus|mache ich mit)|was essen wir|gericht mit)\b/iu,
   /\bwhat\b[\s\S]{0,40}\b(?:dinner|lunch|breakfast|meal|dish|recipe)\b[\s\S]{0,40}\b(?:can|could|should)\s+i\s+(?:quickly\s+)?(?:make|cook|prepare)\b/iu,
   /\b(?:make|cook)\s+(?:me\s+)?(?:a|an|the)\s+(?:frittata|omelet(?:te)?|pasta|curry|risotto|soup|salad|stew|casserole|dish)\b/iu,
-  /\b(?:frittata|omelet(?:te)?|omelette)\s+(?:for|zum|für|fuer)\s+(?:breakfast|lunch|dinner|frühstück|fruehstueck|mittagessen|abendessen)\b/iu,
+  /\b(?:frittata|omelet(?:te?)?)\s+(?:for|zum|für|fuer)\s+(?:breakfast|lunch|dinner|frühstück|fruehstueck|mittagessen|abendessen|\d+|one|two|three|four|fünf|fuenf|ein(?:e|en)?|zwei|drei|vier)\b/iu,
   /\b(?:scrambled\s+eggs?|rührei|ruehrei)\b/iu,
-  /\bich\s+(?:hätte|haette)\s+gerne?\s+(?:eine?\s+)?(?:(?:eier|brokkoli|spinat|gemüse|gemues|kartoffel|reis|nudel)[\p{L}-]*pfanne|[\p{L}-]*(?:suppe|auflauf|salat)|omelett|frittata|curry|pasta|risotto|eintopf|gericht)\b/iu,
+  /\b(?:(?:ich\s+)?(?:hätte|haette|möchte|moechte)\s+(?:gerne?\s+)?|i(?:['’]d| would)\s+like\s+|i want\s+)(?:(?:eine?|an?)\s+)?(?:(?:eier|brokkoli|spinat|gemüse|gemues|kartoffel|reis|nudel)[\p{L}-]*pfanne|[\p{L}-]*(?:suppe|auflauf|salat)|omelett|omelet(?:te)?|frittata|curry|pasta|risotto|eintopf|gericht|r(?:ü|ue)hrei|scrambled\s+eggs?)\b/iu,
   /\b(?:abendessen|mittagessen)[\s-]+idee\b/iu,
   /\b(?:eine?\s+)?(?:(?:einfache?|schnelle?|leckere?|gute?|neue?)\s+)?(?:idee|vorschlag)\s+(?:fürs|für\s+(?:das|den)|zum)\s+(?:(?:heute|morgige|heutige)\s+)?(?:abendessen|mittagessen|essen)\b/iu,
   /\bwas\s+gibt\s+es(?:\s+heute)?\s+zu\s+essen\b/iu,

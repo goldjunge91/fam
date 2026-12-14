@@ -19,7 +19,13 @@ import {
   resolveAiGatewayFlowConfig,
   SHARED_COMPLETION_MAX_TOKENS,
 } from './config.ts';
-import { measureRecipeDraftQuality } from './testing/recipe-quality.ts';
+import { decideRecipeResult } from './recipe-result.ts';
+import {
+  AI_ASSISTANT_GENERAL_INVENTORY_QUESTIONS,
+  AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES,
+  AI_ASSISTANT_RECIPE_INTENT_CASES,
+  AI_ASSISTANT_RECIPE_STOCK_CHECK_CASES,
+} from '../../../test/contracts/ai-assistant-recipe-intent.ts';
 
 const CONTEXT: GatewayCookingContext = {
   inventory: {
@@ -98,17 +104,15 @@ function request(body: unknown, method = 'POST') {
   });
 }
 
-function cookStep(...ingredientIndexes: number[]) {
-  return [{ action: 'cook', ingredientIndexes }];
-}
-
 function setup(
   options: {
     providerContent?: string;
+    providerContents?: string[];
     providerEmptyBelowCookingBudget?: boolean;
     providerToolCalls?: Array<{ id: string; name: string; arguments: string }>;
     providerToolRounds?: Array<Array<{ id: string; name: string; arguments: string }>>;
     context?: GatewayCookingContext;
+    updatedFoodRules?: GatewayFoodRules;
     contextError?: { status: number; error: string; message?: string };
     model?: string;
     providerModel?: string;
@@ -118,6 +122,8 @@ function setup(
     entitlementUnavailable?: boolean;
     bookingAllowed?: boolean;
     providerFailed?: boolean;
+    providerInvalidToolCallResponses?: number;
+    providerInvalidToolCallAt?: number[];
     providerEmptyResponses?: number;
     providerThrows?: boolean;
     refundThrows?: boolean;
@@ -154,6 +160,7 @@ function setup(
     toolCallIds: string[];
     assistantToolCallIds: string[];
     tools: ProviderTool[];
+    parallelToolCalls?: false;
     toolResults: string[];
   }> = [];
   const bookings: Array<{
@@ -164,6 +171,7 @@ function setup(
   }> = [];
   const refunds: Array<{ requestId: string; subscriberUserId: string }> = [];
   const transcriptionUrls: string[] = [];
+  let foodRuleReads = 0;
   const usageRecords: Array<{
     userId: string;
     subscriberUserId: string | null;
@@ -188,6 +196,7 @@ function setup(
     focusedInventoryLotIds: readonly string[] | undefined;
     householdRecipeSelection: HouseholdRecipeSelection | undefined;
     inventoryFocus: 'soon_to_use' | undefined;
+    selectedRecipeForStockCheck: boolean | undefined;
   }> = [];
   const handler = createAiGatewayHandler({
     authenticate: (request) =>
@@ -234,8 +243,13 @@ function setup(
       usageRecords.push(input);
       return Promise.resolve();
     },
-    loadHouseholdFoodRules: () =>
-      Promise.resolve({ ok: true as const, foodRules: defaultFoodRules }),
+    loadHouseholdFoodRules: () => {
+      foodRuleReads += 1;
+      const foodRules = foodRuleReads > 1 && options.updatedFoodRules
+        ? options.updatedFoodRules
+        : defaultFoodRules;
+      return Promise.resolve({ ok: true as const, foodRules });
+    },
     loadCookingContext: (
       _householdId,
       _authorization,
@@ -246,6 +260,7 @@ function setup(
       focusedInventoryLotIds,
       householdRecipeSelection,
       inventoryFocus,
+      selectedRecipeForStockCheck,
     ) => {
       contextReads += 1;
       contextCalls.push({
@@ -253,6 +268,7 @@ function setup(
         focusedInventoryLotIds,
         householdRecipeSelection,
         inventoryFocus,
+        selectedRecipeForStockCheck,
       });
       return Promise.resolve(
         options.contextError ? { ok: false as const, ...options.contextError } : {
@@ -275,7 +291,7 @@ function setup(
     ...(options.publicUrlAllowed === undefined
       ? {}
       : { validatePublicUrl: () => Promise.resolve(options.publicUrlAllowed!) }),
-    complete: ({ flow, provider, model, messages, responseFormat, tools }) => {
+    complete: ({ flow, provider, model, messages, responseFormat, tools, parallelToolCalls }) => {
       const contentAsText = (content: unknown) =>
         typeof content === 'string' ? content : JSON.stringify(content ?? '');
       const resolved = resolveAiGatewayFlowConfig(flow, {
@@ -292,7 +308,14 @@ function setup(
         hideReasoning: resolved.reasoning.groq !== undefined,
         system: contentAsText(messages[0]?.content),
         user: contentAsText(messages[1]?.content),
-        transcript: messages.map((message) => contentAsText(message.content)).join('\n'),
+        transcript: messages.map((message) =>
+          [
+            contentAsText(message.content),
+            ...(message.role === 'assistant'
+              ? (message.tool_calls ?? []).map((call) => call.function.arguments)
+              : []),
+          ].join('\n')
+        ).join('\n'),
         roles: messages.map((message) => message.role),
         toolMessageNames: messages.flatMap((message) =>
           message.role === 'tool'
@@ -308,6 +331,7 @@ function setup(
           message.role === 'assistant' ? (message.tool_calls ?? []).map((call) => call.id) : []
         ),
         tools: tools ?? [],
+        parallelToolCalls,
         toolResults: messages.flatMap((message) =>
           message.role === 'tool' ? [contentAsText(message.content)] : []
         ),
@@ -318,6 +342,17 @@ function setup(
           ok: false as const,
           status: 502,
           error: 'provider_unavailable',
+        });
+      }
+      if (
+        callIndex < (options.providerInvalidToolCallResponses ?? 0) ||
+        options.providerInvalidToolCallAt?.includes(callIndex)
+      ) {
+        return Promise.resolve({
+          ok: false as const,
+          status: 502,
+          error: 'provider_request_failed',
+          recoverableToolCallGeneration: true as const,
         });
       }
       if (callIndex < (options.providerEmptyResponses ?? 0)) {
@@ -342,7 +377,8 @@ function setup(
           model === 'z-ai/glm-5.3-flash' &&
           (resolved.maxTokens < 4_096)
         ? ''
-        : options.providerContent ?? JSON.stringify(COOKING_RESULT);
+        : options.providerContents?.[callIndex] ?? options.providerContent ??
+          JSON.stringify(COOKING_RESULT);
       return Promise.resolve({
         ok: true as const,
         content,
@@ -376,8 +412,109 @@ function setup(
     usageRecords,
     getContextReads: () => contextReads,
     getContextCalls: () => contextCalls,
+    getFoodRuleReads: () => foodRuleReads,
   };
 }
+
+Deno.test('recipe result policy accepts valid drafts and allows one correction', () => {
+  assertEquals(
+    decideRecipeResult({
+      outcome: { kind: 'valid' },
+      correctionsUsed: 0,
+      hasOriginalRecipe: false,
+      shoppingMode: 'shopping_allowed',
+    }),
+    { action: 'accept' },
+  );
+  assertEquals(
+    decideRecipeResult({
+      outcome: { kind: 'invalid', retryable: true },
+      correctionsUsed: 0,
+      hasOriginalRecipe: false,
+      shoppingMode: 'shopping_allowed',
+    }),
+    { action: 'retry' },
+  );
+  assertEquals(
+    decideRecipeResult({
+      outcome: { kind: 'invalid', retryable: true },
+      correctionsUsed: 1,
+      hasOriginalRecipe: false,
+      shoppingMode: 'shopping_allowed',
+    }),
+    {
+      action: 'refund',
+      failure: { error: 'invalid_recipe_proposal', status: 502 },
+    },
+  );
+});
+
+Deno.test('recipe result policy preserves terminal errors and provider failures', () => {
+  assertEquals(
+    decideRecipeResult({
+      outcome: {
+        kind: 'invalid',
+        retryable: false,
+        terminalFailure: { error: 'recipe_shopping_choice_required', status: 422 },
+      },
+      correctionsUsed: 0,
+      hasOriginalRecipe: false,
+    }),
+    {
+      action: 'refund',
+      failure: { error: 'recipe_shopping_choice_required', status: 422 },
+    },
+  );
+  assertEquals(
+    decideRecipeResult({
+      outcome: { kind: 'invalid', retryable: true },
+      correctionsUsed: 1,
+      hasOriginalRecipe: false,
+      shoppingMode: 'inventory_only',
+    }),
+    {
+      action: 'refund',
+      failure: { error: 'inventory_recipe_unavailable', status: 422 },
+    },
+  );
+  assertEquals(
+    decideRecipeResult({
+      outcome: {
+        kind: 'provider_failure',
+        failure: { error: 'provider_unavailable', status: 502 },
+      },
+      correctionsUsed: 1,
+      hasOriginalRecipe: false,
+      shoppingMode: 'shopping_allowed',
+    }),
+    {
+      action: 'refund',
+      failure: { error: 'provider_unavailable', status: 502 },
+    },
+  );
+});
+
+Deno.test('recipe result policy keeps the original when an optional alternative fails', () => {
+  for (
+    const outcome of [
+      { kind: 'invalid', retryable: true } as const,
+      {
+        kind: 'provider_failure',
+        failure: { error: 'provider_unavailable', status: 502 },
+      } as const,
+    ]
+  ) {
+    assertEquals(
+      decideRecipeResult({
+        outcome,
+        correctionsUsed: 0,
+        hasOriginalRecipe: true,
+        shoppingMode: 'inventory_only',
+      }),
+      { action: 'preserve_original' },
+    );
+  }
+});
 
 Deno.test('rejects unauthenticated requests before parsing the body', async () => {
   const { handler } = setup();
@@ -476,7 +613,10 @@ Deno.test('assistant and model tests follow the requested language with a German
     language: 'en',
   }));
   assertEquals(assistantResponse.status, 200);
-  assertEquals((await assistantResponse.json()).result.language, 'en');
+  const assistantBody = await assistantResponse.json();
+  assertEquals(assistantBody.result.language, 'en');
+  assertEquals(assistantBody.result.text, 'Here is a short answer.');
+  assertEquals(englishAssistant.refunds.length, 0);
   assertStringIncludes(
     englishAssistant.calls[0]?.system ?? '',
     'Reply only in English, regardless of the language in the user message or history.',
@@ -518,6 +658,116 @@ Deno.test('assistant and model tests follow the requested language with a German
   }));
   assertEquals(invalidLanguage.status, 400);
   assertEquals(await invalidLanguage.json(), { error: 'invalid_request' });
+});
+
+Deno.test('rejects clear assistant language mismatches and filters mismatched suggestions', async () => {
+  for (
+    const [language, text] of [
+      [
+        'de',
+        'Here is a simple recipe for your family. First heat the pan and add the vegetables.',
+      ],
+      [
+        'en',
+        'Hier ist ein einfaches Rezept für euch. Erhitze die Pfanne und gib das Gemüse dazu.',
+      ],
+    ] as const
+  ) {
+    const mismatch = setup({
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text,
+        suggestions: [],
+        language: language === 'de' ? 'en' : 'de',
+      }),
+    });
+    const response = await mismatch.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Wie funktioniert die App?',
+      history: [],
+      includeHouseholdContext: false,
+      language,
+    }));
+
+    assertEquals(response.status, 502);
+    assertEquals(await response.json(), { error: 'provider_invalid_response' });
+    assertEquals(mismatch.bookings.length, 1);
+    assertEquals(mismatch.refunds.length, 1);
+  }
+
+  const validEnglish = setup({
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The stock includes Kartoffeln: 300 g and is ready to use.',
+      suggestions: ['Was kann ich damit kochen?', 'What can I cook with this?'],
+      language: 'de',
+    }),
+  });
+  const englishResponse = await validEnglish.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'What is in stock?',
+    history: [],
+    includeHouseholdContext: false,
+    language: 'en',
+  }));
+  const englishBody = await englishResponse.json();
+  assertEquals(englishResponse.status, 200);
+  assertEquals(englishBody.result.language, 'en');
+  assertEquals(
+    englishBody.result.text,
+    'The stock includes Kartoffeln: 300 g and is ready to use.',
+  );
+  assertEquals(englishBody.result.suggestions, ['What can I cook with this?']);
+  assertEquals(validEnglish.refunds.length, 0);
+
+  const neutralText = setup({
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Kartoffeln, 300 g.',
+      suggestions: [],
+      language: 'de',
+    }),
+  });
+  const neutralResponse = await neutralText.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'How much is available?',
+    history: [],
+    includeHouseholdContext: false,
+    language: 'en',
+  }));
+  assertEquals(neutralResponse.status, 200);
+  assertEquals((await neutralResponse.json()).result.text, 'Kartoffeln, 300 g.');
+
+  const mismatchedProposal = setup({
+    providerToolCalls: [{
+      id: 'english-shopping-summary',
+      name: 'propose_shopping_list_items',
+      arguments: JSON.stringify({
+        summary: 'Add oats and milk to the shopping list.',
+        items: [{ name: 'Hafermilch', quantity: 1, unit: 'package' }],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Hier ist der Vorschlag für die Einkaufsliste.',
+      suggestions: [],
+      language: 'en',
+    }),
+  });
+  const proposalResponse = await mismatchedProposal.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Füge Hafermilch zur Einkaufsliste hinzu.',
+    history: [],
+    includeHouseholdContext: true,
+    language: 'de',
+  }));
+  assertEquals(proposalResponse.status, 502);
+  assertEquals(await proposalResponse.json(), { error: 'provider_invalid_response' });
+  assertEquals(mismatchedProposal.refunds.length, 1);
 });
 
 Deno.test('Groq free chat models are available to the local model tester', async () => {
@@ -1903,6 +2153,57 @@ Deno.test('retries one empty provider response before refunding the assistant re
   assertEquals(usageRecords.length, 1);
 });
 
+Deno.test('recovers once from a rejected tool generation and bills one successful request', async () => {
+  const configured = setup({
+    providerInvalidToolCallResponses: 1,
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'I checked your stock.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).result.text, 'I checked your stock.');
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.calls[0]?.tools.length, 8);
+  assertEquals(configured.calls[1]?.tools.length, 8);
+  assertStringIncludes(
+    configured.calls[1]?.transcript ?? '',
+    'The last request was rejected because tool-call arguments were not valid JSON.',
+  );
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+  assertEquals(configured.usageRecords.length, 1);
+});
+
+Deno.test('refunds once when a rejected tool generation stays invalid after one retry', async () => {
+  const configured = setup({ providerInvalidToolCallResponses: 2 });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: 'provider_request_failed' });
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
+});
+
 Deno.test('refunds once when the provider stays empty after the single retry', async () => {
   const { handler, calls, bookings, refunds } = setup({ providerEmptyResponses: 2 });
   const response = await handler(request({
@@ -1919,6 +2220,167 @@ Deno.test('refunds once when the provider stays empty after the single retry', a
   assertEquals(calls.length, 2);
   assertEquals(bookings.length, 1);
   assertEquals(refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
+});
+
+Deno.test('retries tool-shaped provider text once without executing the text as a tool', async () => {
+  const pseudoCall = JSON.stringify({
+    arguments: { query: 'Kartoffel' },
+    kind: 'function_call',
+    language: 'en',
+    tool: 'search_recipes',
+  });
+  const configured = setup({
+    providerContents: [
+      pseudoCall,
+      JSON.stringify({ kind: 'assistant_reply.v1', text: 'I checked the stock.', suggestions: [] }),
+    ],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.result.text, 'I checked the stock.');
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.calls[1]?.toolMessageNames, []);
+  assertEquals(configured.calls[1]?.transcript.includes(pseudoCall), true);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+  assertEquals(configured.usageRecords.length, 2);
+});
+
+Deno.test('retries code-fenced tool-shaped provider text without executing it', async () => {
+  const pseudoCall = JSON.stringify({
+    arguments: { query: 'Kartoffel' },
+    kind: 'function_call',
+    language: 'en',
+    tool: 'search_recipes',
+  });
+  const configured = setup({
+    providerContents: [
+      `\`\`\`json\n${pseudoCall}\n\`\`\``,
+      JSON.stringify({ kind: 'assistant_reply.v1', text: 'I checked the stock.', suggestions: [] }),
+    ],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.result.text, 'I checked the stock.');
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.calls[1]?.toolMessageNames, []);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('retries tool JSON nested inside an assistant reply without executing it', async () => {
+  const pseudoCall = JSON.stringify({
+    arguments: { query: 'Milk' },
+    kind: 'function_call',
+    language: 'en',
+    tool: 'get_inventory',
+  });
+  const configured = setup({
+    providerContents: [
+      JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: `I'll check the stock.\n\`\`\`json\n${pseudoCall}\n\`\`\``,
+        suggestions: [],
+      }),
+      JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'I checked the stock.',
+        suggestions: [],
+      }),
+    ],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.result.text, 'I checked the stock.');
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.calls[1]?.toolMessageNames, []);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('refunds when nested tool JSON remains in the assistant reply after recovery', async () => {
+  const pseudoCall = JSON.stringify({
+    arguments: {},
+    kind: 'function_call',
+    language: 'en',
+    tool: 'get_inventory',
+  });
+  const repeatedReply = JSON.stringify({
+    kind: 'assistant_reply.v1',
+    text: `I checked the stock.\n\`\`\`json\n${pseudoCall}\n\`\`\``,
+    suggestions: [],
+  });
+  const configured = setup({ providerContents: [repeatedReply, repeatedReply] });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Tell me a joke.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: 'invalid_assistant_reply' });
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.calls[1]?.toolMessageNames, []);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
+  assertEquals(configured.usageRecords.length, 2);
+});
+
+Deno.test('refunds when the provider repeats tool-shaped text after one recovery', async () => {
+  const pseudoCall = JSON.stringify({
+    arguments: {},
+    kind: 'function_call',
+    language: 'de',
+    tool: 'get_inventory',
+  });
+  const configured = setup({ providerContents: [pseudoCall, pseudoCall] });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was ist im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: 'invalid_assistant_reply' });
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
+  assertEquals(configured.usageRecords.length, 2);
 });
 
 Deno.test('refunds credits when the provider throws or a refund itself fails', async () => {
@@ -2280,7 +2742,7 @@ Deno.test('assistant includes pantry stock and reports matching catalog recipe a
   assertStringIncludes(calls[0].system, '"bestBefore":"2026-09-03"');
   assertStringIncludes(
     calls[0].system,
-    'Bei überschrittenem MHD nenne das Datum und warne: Das Lebensmittel ist dadurch nicht automatisch verdorben.',
+    'Bei einer Kochanfrage enthält der Vorrat nur Lose mit nicht überschrittenem bestBefore oder useBy',
   );
   assertStringIncludes(calls[0].system, 'Reis');
   assertStringIncludes(calls[0].system, 'Tomatenpfanne');
@@ -2421,7 +2883,7 @@ Deno.test('checks the selected household recipe even when the reply omits its ex
       pageContext: { kind: 'recipe', recipeId: recipe.recipeId },
       recipeShoppingMode: 'shopping_allowed',
     }));
-    assertEquals(response.status, 200);
+    assertEquals(response.status, 200, message);
     const { result } = await response.json();
     assertEquals(result.proposals, []);
     assertEquals(result.recipeReferenceStatus, 'linked');
@@ -2437,54 +2899,2034 @@ Deno.test('checks the selected household recipe even when the reply omits its ex
   }
 });
 
-Deno.test('a stock check on the current recipe cannot be replaced by a model draft', async () => {
-  const { handler } = setup({
-    context: { ...CONTEXT, recipes: [], householdRecipes: CONTEXT.recipes },
+Deno.test('offers a fully stocked generated alternative during a saved recipe stock check', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 3, unit: 'piece' }],
+  };
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    const { handler, bookings, calls, refunds } = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+      providerToolCalls: [{
+        id: 'alternative',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          servings: 2,
+          title: 'Gericht mit Tomate',
+          ingredients: [{
+            name: 'Tomate',
+            quantity: 2,
+            unit: 'piece',
+            confidence: 'high',
+            inventoryLotId: 'lot-tomato',
+          }],
+          steps: ['Gare Tomate vollständig durch.'],
+        }),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Der Vorrat reicht nicht vollständig.',
+        suggestions: [],
+      }),
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Reicht der Vorrat für dieses Rezept?',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+      recipeShoppingMode,
+    }));
+    assertEquals(response.status, 200);
+    const { result } = await response.json();
+    assertEquals(result.proposals, []);
+    assertEquals(result.recipeAlternative, {
+      kind: 'recipe_proposal.v1',
+      title: 'Gericht mit Tomate',
+      servings: 2,
+      ingredients: [{
+        name: 'Tomate',
+        quantity: 2,
+        unit: 'piece',
+        confidence: 'high',
+        inventoryLotId: 'lot-tomato',
+        inventoryCheck: {
+          status: 'sufficient',
+          availableQuantity: 2,
+          missingQuantity: 0,
+          unit: 'piece',
+        },
+      }],
+      steps: ['Gare Tomate vollständig durch.'],
+      notes: null,
+      warnings: [],
+      alternative: true,
+    });
+    assertEquals(result.recipeReferences.length, 1);
+    assertEquals(result.recipeReferences[0].inventory[0].recipeQuantity, 3);
+    assertEquals(result.recipeReferences[0].inventory[0].status, 'insufficient');
+    assertEquals(calls.length, 1);
+    assertEquals(calls[0]?.parallelToolCalls, false);
+    assertEquals(calls[0]?.system.includes('lot-tomato'), false);
+    assertStringIncludes(calls[0]?.system ?? '', 'Nur Vorrat');
+    assertEquals(calls[0]?.tools.map((tool) => tool.function.name), ['propose_recipe']);
+    assertEquals(result.toolTrace.includes('propose_recipe'), true);
+    assertEquals(bookings.length, 1);
+    assertEquals(refunds, []);
+  }
+});
+
+Deno.test('an alternative must respect an explicit ingredient list even when more stock exists', async () => {
+  const saved = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Auflauf',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 3, unit: 'piece' }],
+  };
+  const ingredients = [
+    { name: 'Eier', quantity: 2, unit: 'piece', confidence: 'high' },
+    { name: 'Butter', quantity: 5, unit: 'g', confidence: 'high' },
+    { name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' },
+  ];
+  const lots = ingredients.map(({ name, quantity, unit }) => ({
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: name,
+    productId: null,
+    normalizedName: name,
+    quantity,
+    unit,
+  }));
+  for (
+    const [count, message] of [
+      [2, 'Reicht der Vorrat für den Auflauf? Alternative nur aus Eiern und Butter.'],
+      [3, 'Reicht der Vorrat für den Auflauf? Alternative nur aus Eiern und Butter.'],
+      [2, 'Reicht der Vorrat für den Auflauf? Bitte eine Alternative nur aus Eiern und Butter.'],
+      [3, 'Reicht der Vorrat für den Auflauf? Alternative nur aus Eiern und Butter bitte.'],
+    ] as const
+  ) {
+    const { handler, bookings } = setup({
+      context: {
+        ...CONTEXT,
+        inventory: { ...CONTEXT.inventory, lots },
+        recipes: [],
+        householdRecipes: [saved],
+      },
+      providerToolCalls: [{
+        id: 'alternative',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          title: 'Rührei',
+          servings: 1,
+          ingredients: ingredients.slice(0, count),
+          steps: ['Die Eier in Butter unter Rühren stocken lassen.'],
+        }),
+      }],
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+      recipeShoppingMode: 'inventory_only',
+    }));
+    const { result, error } = await response.json();
+    assertEquals(response.status, 200, error);
+    assertEquals(result.recipeReferences.length, 1);
+    assertEquals(Boolean(result.recipeAlternative), count === 2);
+    assertEquals(bookings.length, 1);
+  }
+});
+
+Deno.test('keeps the original and drops a German alternative from an English stock check', async () => {
+  const saved = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 3, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [saved] },
     providerToolCalls: [{
       id: 'alternative',
       name: 'propose_recipe',
       arguments: JSON.stringify({
-        servings: 2,
-        language: 'de',
+        title: 'Tomatensuppe',
+        servings: 1,
         ingredients: [{
           name: 'Tomate',
-          quantity: 2,
+          quantity: 1,
           unit: 'piece',
           confidence: 'high',
-          inventoryLotId: 'lot-tomato',
+          inventoryLotId: null,
         }],
-        steps: cookStep(0),
-        notes: null,
-        warnings: [],
+        steps: ['Gib die Tomate in den Topf und erhitze sie.'],
       }),
     }],
-    providerContent: 'Hier ist ein anderer Entwurf.',
   });
-  const response = await handler(request({
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Reicht der Vorrat für dieses Rezept?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+    pageContext: { kind: 'recipe', recipeId: saved.recipeId },
+  }));
+  const { result } = await response.json();
+  assertEquals(response.status, 200);
+  assertEquals(result.recipeReferences[0].recipeId, saved.recipeId);
+  assertEquals(result.recipeAlternative, undefined);
+  assertEquals(result.toolTrace.includes('propose_recipe'), false);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('does not offer a saved alternative that needs an expired lot', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const alternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-expired-potato-alternative',
+    source: 'household' as const,
+    title: 'Kartoffelpfanne',
+    ingredients: [{ productId: null, normalizedName: 'Kartoffel', quantity: 1, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe, alternative],
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-expired-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: '2026-12-01',
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Bestandsauskunft ist fertig.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+  ]);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeAlternative, undefined);
+});
+
+Deno.test('does not generate an alternative from expired-only stock', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    title: 'Hackfleisch-Auflauf',
+    ingredients: [{ productId: null, normalizedName: 'Hackfleisch', quantity: 3, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-ground-meat',
+          normalizedName: 'Hackfleisch',
+          quantity: 2,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          expiryDate: '2026-12-01',
+        }],
+      },
+    },
+    providerToolCalls: [{
+      id: 'expired-stock-alternative',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 2,
+        title: 'Gericht mit Tomate',
+        ingredients: [{
+          name: 'Hackfleisch',
+          quantity: 2,
+          unit: 'g',
+          confidence: 'high',
+          inventoryLotId: 'lot-expired-ground-meat',
+        }],
+        steps: ['Gare Tomate vollständig durch.'],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Der Vorrat reicht nicht vollständig.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für Hackfleisch-Auflauf? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].recipeId, savedRecipe.recipeId);
+  assertEquals(body.result.recipeReferences[0].inventory[0].availableQuantity, 0);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, null);
+  assertEquals(body.result.recipeReferences[0].inventory[0].status, 'unknown');
+  assertEquals(body.result.recipeAlternative, undefined);
+});
+
+Deno.test('finishes saved recipe alternative attempts after one provider call', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 3, unit: 'piece' }],
+  };
+  const alternativeCall = (id: string, quantity: number) => ({
+    id,
+    name: 'propose_recipe',
+    arguments: JSON.stringify({
+      servings: 2,
+      title: 'Gericht mit Tomate',
+      ingredients: [{
+        name: 'Tomate',
+        quantity,
+        unit: 'piece',
+        confidence: 'high',
+        inventoryLotId: 'lot-tomato',
+      }],
+      steps: ['Gare Tomate vollständig durch.'],
+    }),
+  });
+
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    for (
+      const testCase of [
+        {
+          name: 'rejected proposal',
+          calls: [alternativeCall('invalid', 3)],
+          alternativeExpected: false,
+        },
+        {
+          name: 'multiple proposals',
+          calls: [alternativeCall('first', 2), alternativeCall('second', 2)],
+          alternativeExpected: true,
+        },
+      ]
+    ) {
+      const { handler, bookings, calls, refunds } = setup({
+        context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+        providerToolCalls: testCase.calls,
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          text: 'Der Vorrat reicht nicht vollständig.',
+          suggestions: [],
+        }),
+      });
+      const response = await handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Reicht der Vorrat für dieses Rezept?',
+        history: [],
+        includeHouseholdContext: true,
+        pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+        recipeShoppingMode,
+      }));
+      const body = await response.json();
+
+      const context = `${testCase.name}: ${recipeShoppingMode}`;
+      assertEquals(response.status, 200, context);
+      assertEquals(calls.length, 1, context);
+      assertEquals(body.result.recipeReferences.length, 1, context);
+      assertEquals(body.result.recipeReferences[0].inventory[0].status, 'insufficient');
+      assertEquals(Boolean(body.result.recipeAlternative), testCase.alternativeExpected);
+      assertEquals(bookings.length, 1);
+      assertEquals(refunds, []);
+    }
+  }
+});
+
+Deno.test('keeps the original stock check when a serialized alternative fails twice', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const serializedAlternative = `\`\`\`json\n${
+    JSON.stringify({
+      tool: 'propose_recipe',
+      arguments: { ingredients: [], steps: [] },
+    })
+  }\n\`\`\``;
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        }],
+      },
+    },
+    providerContents: [serializedAlternative, serializedAlternative],
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+    language: 'en',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('keeps the original stock check when a free-text alternative is unverified', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Whisk two eggs, melt butter in a pan and cook the eggs until set.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('keeps the original stock check when an optional tool call is not a recipe proposal', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        }],
+      },
+    },
+    providerToolCalls: [{
+      id: 'unusable-alternative',
+      name: 'search_recipes',
+      arguments: JSON.stringify({ query: 'Spinat' }),
+    }],
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('answers selected saved recipe stock checks with gaps in either shopping mode', async () => {
+  for (
+    const message of [
+      'Reicht der Vorrat für dieses Rezept?',
+      'Welche Mengen fehlen?',
+      'What is still missing?',
+      'And what is still missing?',
+      'What ingredients are still missing?',
+      'What is still missing for this casserole?',
+      'What ingredients are still missing for this casserole?',
+      'How much is still missing for this casserole?',
+      'Which ingredients are missing for this casserole?',
+    ]
+  ) {
+    for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+      const savedRecipe = {
+        ...CONTEXT.recipes[0]!,
+        title: 'Kartoffelauflauf',
+        source: 'household' as const,
+        ingredients: [
+          { productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' },
+          { productId: null, normalizedName: 'Pfeffer', quantity: 1, unit: 'g' },
+        ],
+      };
+      const { handler, bookings, calls, refunds } = setup({
+        context: {
+          ...CONTEXT,
+          recipes: [],
+          householdRecipes: [savedRecipe],
+          inventory: {
+            ...CONTEXT.inventory,
+            lots: [
+              {
+                lotId: 'lot-spinach',
+                productId: null,
+                normalizedName: 'Spinat',
+                quantity: 125,
+                unit: 'g',
+                bestBefore: null,
+                useBy: null,
+                storage: 'fridge',
+              },
+              {
+                lotId: 'lot-pepper',
+                productId: null,
+                normalizedName: 'Pfeffer',
+                quantity: 1,
+                unit: 'package',
+                bestBefore: null,
+                useBy: null,
+                storage: 'pantry',
+              },
+            ],
+          },
+        },
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          text: 'Das Rezept reicht für alle Zutaten.',
+          suggestions: [],
+        }),
+      });
+
+      const response = await handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message,
+        history: [],
+        includeHouseholdContext: true,
+        pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+        recipeShoppingMode,
+      }));
+      const body = await response.json();
+
+      assertEquals(response.status, 200);
+      const inventory = body.result.recipeReferences[0]?.inventory;
+      assertEquals(body.result.recipeReferenceStatus, 'linked');
+      assertEquals(body.result.text, '');
+      assertEquals(inventory?.[0], {
+        id: `${savedRecipe.recipeId}-0`,
+        name: 'Spinat',
+        recipeQuantity: 300,
+        recipeUnit: 'g',
+        status: 'insufficient',
+        availableQuantity: 125,
+        missingQuantity: 175,
+        unit: 'g',
+      });
+      assertEquals(inventory?.[1], {
+        id: `${savedRecipe.recipeId}-1`,
+        name: 'Pfeffer',
+        recipeQuantity: 1,
+        recipeUnit: 'g',
+        status: 'unknown',
+        availableQuantity: null,
+        missingQuantity: null,
+        unit: null,
+      });
+      assertEquals(bookings.length, 1);
+      assertEquals(bookings[0]?.action, 'suggestion');
+      assertEquals(refunds, []);
+      assertEquals(calls.length, 1);
+    }
+  }
+});
+
+Deno.test('keeps the original saved recipe stock answer when an optional alternative fails', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+        }],
+      },
+    },
+    providerFailed: true,
+  });
+  const response = await configured.handler(request({
     skill: 'fam-assistant',
     householdId: 'household-1',
     message: 'Reicht der Vorrat für dieses Rezept?',
     history: [],
     includeHouseholdContext: true,
-    pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
     recipeShoppingMode: 'inventory_only',
   }));
+  const body = await response.json();
+
   assertEquals(response.status, 200);
-  const { result } = await response.json();
-  assertEquals(result.proposals, []);
-  assertEquals(result.recipeReferences[0].inventory[0].recipeQuantity, 1);
-  assertEquals(result.toolTrace.includes('propose_recipe'), false);
+  assertEquals(body.result.recipeReferences[0]?.recipeId, savedRecipe.recipeId);
+  assertEquals(body.result.recipeReferences[0]?.inventory[0]?.missingQuantity, 175);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+  assertEquals(configured.calls.length, 1);
 });
 
-Deno.test('a recipe page cannot bypass stock-only checks or replace an unrelated request', async () => {
+Deno.test('keeps the original saved recipe stock answer when provider JSON is truncated', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche-truncated-json',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+        }],
+      },
+    },
+    providerContent: '{"kind":"assistant_reply.v1"',
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+  const reference = body.result.recipeReferences[0];
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.length, 1);
+  assertEquals(reference.recipeId, savedRecipe.recipeId);
+  assertEquals(reference.inventory[0].status, 'insufficient');
+  assertEquals(reference.inventory[0].recipeQuantity, 300);
+  assertEquals(reference.inventory[0].availableQuantity, 125);
+  assertEquals(reference.inventory[0].missingQuantity, 175);
+  assertEquals(body.result.suggestions, []);
+  assertEquals(body.result.proposals, []);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+  assertEquals(configured.calls.length, 1);
+});
+
+Deno.test('keeps the original saved recipe stock answer for an invalid provider envelope', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche-invalid-envelope',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 125,
+          unit: 'g',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: false,
+      suggestions: 'invalid',
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+  const reference = body.result.recipeReferences[0];
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.length, 1);
+  assertEquals(reference.recipeId, savedRecipe.recipeId);
+  assertEquals(reference.inventory[0].status, 'insufficient');
+  assertEquals(reference.inventory[0].recipeQuantity, 300);
+  assertEquals(reference.inventory[0].availableQuantity, 125);
+  assertEquals(reference.inventory[0].missingQuantity, 175);
+  assertEquals(body.result.suggestions, []);
+  assertEquals(body.result.proposals, []);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+  assertEquals(configured.calls.length, 1);
+});
+
+Deno.test('does not attach a stocked saved alternative after a provider stock-check fallback', async () => {
+  const quiche = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche-fallback-alternative',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Ei', quantity: 2, unit: 'piece' }],
+  };
+  const alternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-stocked-alternative',
+    source: 'household' as const,
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [quiche, alternative],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          ...CONTEXT.inventory.lots,
+          {
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-eggs',
+            productId: null,
+            normalizedName: 'Ei',
+            quantity: 1,
+            unit: 'piece',
+          },
+        ],
+      },
+    },
+    providerContent: '{"kind":"assistant_reply.v1"',
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(
+    body.result.recipeReferences.map((recipe: { recipeId: string }) => recipe.recipeId),
+    [
+      quiche.recipeId,
+    ],
+  );
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(body.result.proposals, []);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('keeps provider fallback behind explicit saved recipe ingredient exclusions', async () => {
+  const quiche = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche-egg-exclusion',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Ei', quantity: 2, unit: 'piece' }],
+  };
+  const context = {
+    ...CONTEXT,
+    recipes: [],
+    householdRecipes: [quiche],
+    inventory: {
+      ...CONTEXT.inventory,
+      lots: [{
+        ...CONTEXT.inventory.lots[0]!,
+        lotId: 'lot-eggs',
+        productId: null,
+        normalizedName: 'Ei',
+        quantity: 1,
+        unit: 'piece',
+      }],
+    },
+  };
+  const replies: Response[] = [];
+
+  for (
+    const providerContent of [
+      JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Die Quiche Lorraine enthält Ei.',
+        suggestions: [],
+      }),
+      '{"kind":"assistant_reply.v1"',
+    ]
+  ) {
+    const configured = setup({ context, providerContent });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Habe ich alles für die Quiche Lorraine? Bitte ohne Eier.',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+    replies.push(response);
+
+    assertEquals(response.status, 422);
+    assertEquals(await response.json(), { error: 'inventory_recipe_unavailable' });
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds.length, 1);
+    assertEquals(configured.calls.length, 1);
+  }
+});
+
+Deno.test('answers quantity-only saved-recipe follow-ups without generating an alternative', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [
+      { productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' },
+      { productId: null, normalizedName: 'Gouda', quantity: null, unit: null },
+    ],
+  };
+
+  for (
+    const { language, message } of [
+      { language: 'de', message: 'Welche Mengen fehlen?' },
+      { language: 'de', message: 'Welche Mengen fehlen noch?' },
+      { language: 'de', message: 'Und welche Mengen fehlen?' },
+      { language: 'de', message: 'Wie viel fehlt noch?' },
+      { language: 'en', message: 'And what amounts are missing?' },
+      { language: 'en', message: 'And which quantities are still missing?' },
+      { language: 'en', message: 'How much is still missing?' },
+      { language: 'en', message: 'What amounts are missing?' },
+      { language: 'en', message: 'Which quantities are missing?' },
+      { language: 'en', message: 'Welche Mengen fehlen?' },
+    ] as const
+  ) {
+    const { handler, bookings, calls, refunds } = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [savedRecipe],
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [
+            {
+              lotId: 'lot-spinach',
+              productId: null,
+              normalizedName: 'Spinat',
+              quantity: 125,
+              unit: 'g',
+              bestBefore: null,
+              useBy: null,
+              storage: 'fridge',
+            },
+            {
+              lotId: 'lot-gouda',
+              productId: null,
+              normalizedName: 'Gouda',
+              quantity: 1,
+              unit: 'package',
+              bestBefore: null,
+              useBy: null,
+              storage: 'fridge',
+            },
+          ],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Die Bestandsmengen stehen beim gespeicherten Rezept.',
+        suggestions: [],
+      }),
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message,
+      history: [
+        { role: 'user', text: 'Check this recipe against our stock. What is missing?' },
+        { role: 'assistant', text: 'The stock quantities are shown with the recipe.' },
+      ],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'inventory_only',
+    }));
+    const body = await response.json();
+
+    assertEquals(response.status, 200);
+    assertEquals(body.result.recipeReferenceStatus, 'linked');
+    assertEquals(body.result.text, '');
+    assertEquals(body.result.recipeAlternative, undefined);
+    assertEquals(body.result.proposals, []);
+    assertEquals(
+      body.result.recipeReferences[0].inventory.map((item: {
+        status: string;
+        recipeQuantity: number | null;
+        availableQuantity: number | null;
+        missingQuantity: number | null;
+      }) => ({
+        status: item.status,
+        recipeQuantity: item.recipeQuantity,
+        availableQuantity: item.availableQuantity,
+        missingQuantity: item.missingQuantity,
+      })),
+      [
+        {
+          status: 'insufficient',
+          recipeQuantity: 300,
+          availableQuantity: 125,
+          missingQuantity: 175,
+        },
+        {
+          status: 'unknown',
+          recipeQuantity: null,
+          availableQuantity: null,
+          missingQuantity: null,
+        },
+      ],
+    );
+    assertEquals(calls[0]?.tools, []);
+    assertEquals(bookings.length, 1);
+    assertEquals(bookings[0]?.action, 'suggestion');
+    assertEquals(refunds, []);
+  }
+});
+
+Deno.test('keeps a safe saved alternative out of a quantity-only saved-recipe follow-up', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const stockedAlternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-potato',
+    title: 'Kartoffelpfanne',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Kartoffel', quantity: 1, unit: 'piece' }],
+  };
+  const { handler, bookings, calls, refunds } = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe, stockedAlternative],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Bestandsmengen stehen beim gespeicherten Rezept.',
+      suggestions: [],
+    }),
+  });
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'What amounts are missing?',
+    history: [
+      { role: 'user', text: 'Check this recipe against our stock. What is missing?' },
+      { role: 'assistant', text: 'The stock quantities are shown with the recipe.' },
+    ],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+  ]);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(calls[0]?.tools, []);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('keeps the original before one verified saved alternative without another provider cycle', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const alternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-potato',
+    source: 'household' as const,
+    title: 'Kartoffelpfanne',
+    ingredients: [{ productId: null, normalizedName: 'Kartoffel', quantity: 1, unit: 'piece' }],
+  };
+  const { handler, bookings, calls, refunds } = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe, alternative],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Bestandsauskunft ist fertig.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+    'Kartoffelpfanne',
+  ]);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.recipeReferences[1].inventory[0].status, 'sufficient');
+  assertEquals(body.result.recipeReferences[1].alternative, true);
+  assertEquals(calls.length, 1);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('does not suggest a saved alternative when the selected recipe has enough stock', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 1, unit: 'piece' }],
+  };
+  const alternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-potato',
+    source: 'household' as const,
+    title: 'Kartoffelpfanne',
+    ingredients: [{ productId: null, normalizedName: 'Kartoffel', quantity: 1, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe, alternative] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der Vorrat reicht.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+  ]);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('distinguishes a saved recipe stock question from a new pantry-based version', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const genericRecipeTitle = {
+    ...savedRecipe,
+    recipeId: 'recipe-generic-title',
+    title: 'Recipe',
+  };
+  const stockCheck = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe, genericRecipeTitle] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'I checked the saved recipe.',
+      suggestions: [],
+    }),
+  });
+  const stockResponse = await stockCheck.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for this recipe?',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  assertEquals(stockResponse.status, 200);
+  assertEquals(stockCheck.calls[0]?.tools.map((tool) => tool.function.name), ['propose_recipe']);
+  assertEquals((await stockResponse.json()).result.recipeReferenceStatus, 'linked');
+
+  const newRecipe = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Please use the recipe tool.',
+      suggestions: [],
+    }),
+  });
+  const newRecipeResponse = await newRecipe.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Create a new version of this recipe using my pantry.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  assertEquals(newRecipeResponse.status, 502);
+  assertEquals(
+    newRecipe.calls[0]?.tools.some((tool) => tool.function.name === 'propose_recipe'),
+    true,
+  );
+});
+
+Deno.test('does not answer a new recipe request with the open recipe title alone', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{
+      productId: 'product-tomato',
+      normalizedName: 'Tomate',
+      quantity: 3,
+      unit: 'piece',
+    }],
+  };
+  const newRecipeResults = [];
+  for (
+    const message of [
+      'Create a new version of this recipe using my pantry.',
+      'Make me a frittata',
+    ]
+  ) {
+    const configured = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Tomatenpfanne.',
+        suggestions: [],
+        language: 'en',
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+
+    newRecipeResults.push({
+      message,
+      status: response.status,
+      body: await response.json(),
+      bookingCount: configured.bookings.length,
+      refundCount: configured.refunds.length,
+      newRecipeContextPrompt: configured.calls[0]?.system.includes(savedRecipe.title) &&
+        configured.calls[0].tools.length === 1 &&
+        configured.calls[0].tools[0].function.name === 'propose_recipe',
+    });
+  }
+
+  const validPageReference = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The Tomatenpfanne matches.',
+      suggestions: [],
+      language: 'en',
+    }),
+  });
+  const matchingResponse = await validPageReference.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Show me this recipe.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  const matchingBody = await matchingResponse.json();
+
+  assertEquals(newRecipeResults, [
+    {
+      message: 'Create a new version of this recipe using my pantry.',
+      status: 502,
+      body: { error: 'invalid_recipe_proposal' },
+      bookingCount: 1,
+      refundCount: 1,
+      newRecipeContextPrompt: true,
+    },
+    {
+      message: 'Make me a frittata',
+      status: 502,
+      body: { error: 'invalid_recipe_proposal' },
+      bookingCount: 1,
+      refundCount: 1,
+      newRecipeContextPrompt: true,
+    },
+  ]);
+  assertEquals(matchingResponse.status, 200);
+  assertEquals(matchingBody.result.recipeReferences[0].recipeId, savedRecipe.recipeId);
+
+  const searchedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-2',
+    title: 'Frittata with Tomato',
+    source: 'household' as const,
+  };
+  const validSearch = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe, searchedRecipe],
+    },
+    providerToolCalls: [{
+      id: 'search-call',
+      name: 'search_recipes',
+      arguments: JSON.stringify({ query: 'Tomato' }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'I found a Frittata with Tomato recipe.',
+      suggestions: [],
+      language: 'en',
+    }),
+  });
+  const searchResponse = await validSearch.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Show me a recipe with tomatoes.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  const searchBody = await searchResponse.json();
+  assertEquals(searchResponse.status, 200);
+  assertEquals(searchBody.result.recipeReferences[0].recipeId, searchedRecipe.recipeId);
+
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    const searchOnlyNewRecipe = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [savedRecipe, searchedRecipe],
+      },
+      providerToolCalls: [{
+        id: 'search-call',
+        name: 'search_recipes',
+        arguments: JSON.stringify({ query: 'Frittata' }),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'I found a Frittata recipe.',
+        suggestions: [],
+        language: 'en',
+      }),
+    });
+    const newSearchResponse = await searchOnlyNewRecipe.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message: 'Make me a frittata',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode,
+    }));
+    assertEquals(
+      newSearchResponse.status,
+      recipeShoppingMode === 'inventory_only' ? 422 : 502,
+      recipeShoppingMode,
+    );
+    assertEquals(
+      await newSearchResponse.json(),
+      {
+        error: recipeShoppingMode === 'inventory_only'
+          ? 'inventory_recipe_unavailable'
+          : 'invalid_recipe_proposal',
+      },
+      recipeShoppingMode,
+    );
+    assertEquals(searchOnlyNewRecipe.bookings.length, 1, recipeShoppingMode);
+    assertEquals(searchOnlyNewRecipe.refunds.length, 1, recipeShoppingMode);
+  }
+});
+
+Deno.test('returns late recipe prose through the free shopping-choice recovery path', async () => {
+  const unverifiedReplies = [
+    'Scrambled eggs for two\nIngredients:\n2 eggs\n1 tbsp butter\nSteps:\n1. Mix the eggs.\n2. Cook them in butter.',
+    'Whisk two eggs, melt butter in a pan and cook the eggs until set.',
+    'Blend 200 g tomatoes with 1 tbsp oil. Chill for 30 minutes.',
+  ];
+  for (const text of unverifiedReplies) {
+    const configured = setup({
+      providerContent: JSON.stringify({ kind: 'assistant_reply.v1', text, suggestions: [] }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Can you help me plan tonight?',
+      history: [],
+      includeHouseholdContext: true,
+    }));
+
+    assertEquals(response.status, 422);
+    assertEquals(await response.json(), { error: 'recipe_shopping_choice_required' });
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds, [{
+      requestId: 'request-1',
+      subscriberUserId: 'subscriber-1',
+    }]);
+  }
+});
+
+Deno.test('a shopping-list mention does not hide unverified recipe prose', async () => {
+  const recipeProse = 'Heat the pan, add the eggs and cook until set.';
+  for (const text of [recipeProse, `${recipeProse} The shopping list is empty.`]) {
+    const configured = setup({
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text,
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Can you help me plan tonight?',
+      language: 'en',
+      history: [],
+      includeHouseholdContext: true,
+    }));
+
+    assertEquals(response.status, 422, text);
+    assertEquals(await response.json(), { error: 'recipe_shopping_choice_required' });
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds, [{
+      requestId: 'request-1',
+      subscriberUserId: 'subscriber-1',
+    }]);
+  }
+});
+
+Deno.test('returns recipe prose from a selected recipe page through shopping-choice recovery', async () => {
+  const savedRecipe = { ...CONTEXT.recipes[0]!, source: 'household' as const };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Whisk two eggs, melt butter in a pan and cook the eggs until set.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Can you help me plan tonight?',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+  }));
+
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_shopping_choice_required' });
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{
+    requestId: 'request-1',
+    subscriberUserId: 'subscriber-1',
+  }]);
+});
+
+Deno.test('returns recipe prose after a recipe search through shopping-choice recovery', async () => {
+  const savedRecipe = { ...CONTEXT.recipes[0]!, source: 'household' as const };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Whisk two eggs, melt butter in a pan and cook the eggs until set.',
+      suggestions: [],
+    }),
+    providerToolRounds: [[{
+      id: 'search-1',
+      name: 'search_recipes',
+      arguments: JSON.stringify({ query: savedRecipe.title }),
+    }]],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Can you help me plan tonight?',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_shopping_choice_required' });
+  assertEquals(configured.calls.length, 2);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{
+    requestId: 'request-1',
+    subscriberUserId: 'subscriber-1',
+  }]);
+});
+
+Deno.test('keeps the original response when no loaded alternative is available', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const { handler, bookings, calls, refunds } = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Bestandsauskunft ist fertig.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(body.result.proposals, []);
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(calls[0]?.tools.map((tool) => tool.function.name), ['propose_recipe']);
+  assertEquals(calls.length, 1);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('returns the original stock check when a saved alternative is not fully stocked', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const understockedAlternative = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'recipe-potato',
+    source: 'household' as const,
+    title: 'Kartoffelpfanne',
+    ingredients: [{ productId: null, normalizedName: 'Kartoffel', quantity: 3, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe, understockedAlternative],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Bestandsauskunft ist fertig.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+  ]);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('rejects a stock-only draft with an empty instruction', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    title: 'Spinatauflauf',
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerToolCalls: [{
+      id: 'weak-alternative',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 1,
+        title: 'Kartoffelpfanne',
+        ingredients: [{
+          name: 'Kartoffel',
+          quantity: 1,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-potato',
+        }],
+        steps: ['   '],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der Bestandsbefund ist bereit.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Was kann ich nur aus meinem Vorrat kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 422);
+  assertEquals(body.error, 'inventory_recipe_unavailable');
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds.length, 1);
+});
+
+Deno.test('blocks a page stock check before booking when food rules cannot verify the selected recipe', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+    allergenProjection: {
+      status: 'unknown' as const,
+      allergenIds: [],
+      conflictingAllergenIds: [],
+      unknownAllergenIds: ['EU_08_NUTS' as const],
+      rulesUpdatedAt: '2026-09-01T10:00:00.000Z',
+      knowledgeVersion: 'allergen-knowledge-v3',
+    },
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      foodRules: {
+        allergies: ['Nüsse'],
+        allergyCodes: ['tree-nuts'],
+        intolerances: [],
+        avoidFoods: [],
+        updatedAt: '2026-09-01T10:00:00.000Z',
+      },
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          lotId: 'lot-spinach',
+          productId: null,
+          normalizedName: 'Spinat',
+          quantity: 400,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        }],
+      },
+    },
+    providerToolRounds: [[{
+      id: 'unverified-alternative',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 2,
+        title: 'Gericht mit Tomate',
+        ingredients: [{
+          name: 'Spinat',
+          quantity: 100,
+          unit: 'g',
+          confidence: 'high',
+          inventoryLotId: 'lot-spinach',
+        }],
+        steps: ['Gare Tomate vollständig durch.'],
+      }),
+    }]],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Ich habe ein Rezept gefunden.',
+      suggestions: [],
+    }),
+  });
+
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept?',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_food_rules_unavailable' });
+  assertEquals(configured.calls, []);
+  assertEquals(configured.bookings, []);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('keeps the original stock check and filters a saved alternative blocked by food rules', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
+    allergenProjection: {
+      status: 'clear' as const,
+      allergenIds: ['EU_08_NUTS' as const],
+      conflictingAllergenIds: [],
+      unknownAllergenIds: [],
+      rulesUpdatedAt: '2026-09-01T10:00:00.000Z',
+      knowledgeVersion: 'allergen-knowledge-v3',
+    },
+  };
+  const safeSavedRecipe = {
+    ...savedRecipe,
+    allergenProjection: {
+      status: 'clear' as const,
+      allergenIds: ['EU_08_NUTS' as const],
+      conflictingAllergenIds: [],
+      unknownAllergenIds: [],
+      rulesUpdatedAt: '2026-09-01T10:00:00.000Z',
+      knowledgeVersion: 'allergen-knowledge-v3',
+    },
+    canonicalIngredientMappingComplete: true,
+    canonicalIngredientIds: ['ingredient-spinach'],
+    ingredientDataComplete: true,
+  };
+  const unsafeAlternative = {
+    ...savedRecipe,
+    recipeId: 'recipe-unsafe-alternative',
+    title: 'Nusspfanne',
+    ingredients: [{ productId: null, normalizedName: 'Nüsse', quantity: 100, unit: 'g' }],
+    allergenProjection: {
+      status: 'clear' as const,
+      allergenIds: ['EU_08_NUTS' as const],
+      conflictingAllergenIds: ['EU_08_NUTS' as const],
+      unknownAllergenIds: [],
+      rulesUpdatedAt: '2026-09-01T10:00:00.000Z',
+      knowledgeVersion: 'allergen-knowledge-v3',
+    },
+    canonicalIngredientMappingComplete: true,
+    canonicalIngredientIds: ['ingredient-nuts'],
+    ingredientDataComplete: true,
+  };
+  const { handler, bookings, calls, refunds } = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [safeSavedRecipe, unsafeAlternative],
+      foodRules: {
+        allergies: ['Nüsse'],
+        allergyCodes: ['tree-nuts'],
+        intolerances: [],
+        avoidFoods: [],
+        updatedAt: '2026-09-01T10:00:00.000Z',
+      },
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          {
+            lotId: 'lot-spinach',
+            productId: null,
+            normalizedName: 'Spinat',
+            quantity: 125,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+          {
+            lotId: 'lot-potato',
+            productId: null,
+            normalizedName: 'Kartoffel',
+            quantity: 2,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+          {
+            lotId: 'lot-nuts',
+            productId: null,
+            normalizedName: 'Nüsse',
+            quantity: 100,
+            unit: 'g',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          },
+        ],
+      },
+    },
+    providerToolCalls: [{
+      id: 'unexpected-free-alternative',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        title: 'Kartoffelpfanne',
+        servings: 1,
+        ingredients: [{
+          name: 'Kartoffel',
+          quantity: 1,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-potato',
+        }],
+        steps: ['Kartoffeln mit Nüssen braten.'],
+      }),
+    }],
+  });
+
+  const response = await handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences.map((recipe: { title: string }) => recipe.title), [
+    savedRecipe.title,
+  ]);
+  assertEquals(body.result.proposals, []);
+  assertEquals(body.result.recipeReferenceStatus, 'food_rules_checked');
+  assertEquals(body.result.recipeAlternative, undefined);
+  assertEquals(JSON.stringify(body).includes('Kartoffelpfanne'), false);
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].tools, []);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('checks a selected recipe but cannot replace an unrelated or contradictory request', async () => {
   for (
     const [message, recipeShoppingMode, status] of [
-      ['Check this recipe against our stock.', 'inventory_only', 422],
+      ['Check this recipe against our stock.', 'inventory_only', 200],
       ['Suggest a new recipe for dinner.', 'shopping_allowed', 502],
       ['Prüfe dieses Rezept ohne Tomate.', 'shopping_allowed', 502],
     ] as const
   ) {
-    const { handler, refunds } = setup({
+    const { handler, bookings, refunds } = setup({
       context: {
         ...CONTEXT,
         recipes: [],
@@ -2505,7 +4947,8 @@ Deno.test('a recipe page cannot bypass stock-only checks or replace an unrelated
       recipeShoppingMode,
     }));
     assertEquals(response.status, status);
-    assertEquals(refunds.length, 1);
+    assertEquals(bookings.length, 1);
+    assertEquals(refunds.length, status === 200 ? 0 : 1);
   }
 });
 
@@ -2584,6 +5027,38 @@ Deno.test('shopping choice accepts a matching saved recipe and reports its missi
   assertEquals(mentionedBody.result.recipeReferences[0].title, 'Brokkoli-Auflauf');
   assertEquals(mentionedBody.result.recipeReferences[0].inventory[0].missingQuantity, 300);
 
+  for (
+    const message of [
+      'Zeig mir ein Rezept mit 300 g Brokkoli.',
+      'Zeig mir ein Rezept mit Brokkoli bitte.',
+      'Show me a recipe with broccoli for tonight.',
+    ]
+  ) {
+    const matchingSearch = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: message.startsWith('Show') ? 'en' : 'de',
+        text: message.startsWith('Show')
+          ? 'The saved recipe Brokkoli-Auflauf matches.'
+          : 'Das gespeicherte Rezept Brokkoli-Auflauf passt.',
+        suggestions: [],
+      }),
+    });
+    const matchingResponse = await matchingSearch.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: message.startsWith('Show') ? 'en' : 'de',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+    const matchingBody = await matchingResponse.json();
+    assertEquals(matchingResponse.status, 200, message);
+    assertEquals(matchingBody.result.recipeReferences[0].recipeId, savedRecipe.recipeId);
+  }
+
   const stockOnly = setup({
     context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
     providerToolCalls: [{
@@ -2608,6 +5083,74 @@ Deno.test('shopping choice accepts a matching saved recipe and reports its missi
   assertEquals(stockOnlyResponse.status, 422);
   assertEquals((await stockOnlyResponse.json()).error, 'inventory_recipe_unavailable');
   assertEquals(stockOnly.refunds.length, 1);
+});
+
+Deno.test('keeps partial stock amounts additive for older recipe draft parsers', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [
+          ...CONTEXT.inventory.lots,
+          {
+            lotId: 'lot-eggs',
+            productId: null,
+            normalizedName: 'Eier',
+            quantity: 10,
+            unit: 'Stück',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          },
+        ],
+        truncated: true,
+        omittedCount: 1,
+      },
+    },
+    providerToolCalls: [{
+      id: 'partial-stock-draft',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 1,
+        title: 'Rührei',
+        ingredients: [{
+          name: 'Eier',
+          quantity: 20,
+          unit: 'Stück',
+          confidence: 'high',
+          inventoryLotId: 'lot-eggs',
+        }],
+        steps: ['Die Eier verquirlen und unter Rühren stocken lassen.'],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der Entwurf ist bereit.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Gericht mit Eiern.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.result.proposals[0].ingredients[0].inventoryCheck, {
+    status: 'unknown',
+    availableQuantity: null,
+    missingQuantity: null,
+    unit: null,
+    isLowerBound: true,
+    availableLowerBound: { quantity: 10, unit: 'Stück' },
+  });
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
 });
 
 Deno.test('localizes a saved recipe mentioned in the final answer using its response language', async () => {
@@ -2650,6 +5193,89 @@ Deno.test('localizes a saved recipe mentioned in the final answer using its resp
   assertEquals(body.result.text, '');
   assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 300);
   assertEquals(calls[0]?.toolMessageNames, []);
+});
+
+Deno.test('ignores stored recipe titles when checking reply language', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'household-soup',
+    source: 'household' as const,
+    title: 'Die Suppe ist toll',
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The recipe Die Suppe ist toll is available.',
+      suggestions: [],
+      language: 'en',
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'What did I save?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.text, 'The recipe Die Suppe ist toll is available.');
+  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
+});
+
+Deno.test('saved recipe checks do not claim exact shortages from a truncated inventory', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'household-tomato',
+    source: 'household' as const,
+    title: 'Tomatenpfanne',
+    ingredients: [{
+      productId: 'product-tomato',
+      normalizedName: 'Tomate',
+      quantity: 3,
+      unit: 'piece',
+    }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: { ...CONTEXT.inventory, truncated: true, omittedCount: 1 },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Das gespeicherte Rezept Tomatenpfanne passt.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Zeig mir die Tomatenpfanne.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].inventory[0], {
+    id: 'household-tomato-0',
+    name: 'Tomate',
+    recipeQuantity: 3,
+    recipeUnit: 'piece',
+    status: 'unknown',
+    availableQuantity: 2,
+    missingQuantity: null,
+    unit: 'piece',
+    isLowerBound: true,
+  });
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds.length, 0);
 });
 
 Deno.test('stock-only saved recipes reserve repeated amounts and accept proven known stock', async () => {
@@ -2835,6 +5461,52 @@ Deno.test('assistant returns a bounded shopping item proposal without mutating h
   assertEquals(calls[1].transcript.includes('Hafermilch'), true);
 });
 
+Deno.test('keeps shopping-list suggestions with repeated add wording', async () => {
+  const configured = setup({
+    providerToolCalls: [
+      {
+        id: 'milk',
+        name: 'propose_shopping_list_item',
+        arguments: JSON.stringify({ name: 'Milk', quantity: 1, unit: 'package' }),
+      },
+      {
+        id: 'eggs',
+        name: 'propose_shopping_list_item',
+        arguments: JSON.stringify({ name: 'Eggs', quantity: 1, unit: 'piece' }),
+      },
+      {
+        id: 'bread',
+        name: 'propose_shopping_list_item',
+        arguments: JSON.stringify({ name: 'Bread', quantity: 1, unit: 'piece' }),
+      },
+    ],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Add milk, add eggs, and add bread to your shopping list.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Add milk, add eggs, and add bread to your shopping list.',
+    language: 'en',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.proposals.length, 3);
+  assertEquals(body.result.proposals.map((proposal: { name: string }) => proposal.name), [
+    'Milk',
+    'Eggs',
+    'Bread',
+  ]);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
 Deno.test('assistant rejects invalid shopping item proposals', async () => {
   const invalidArguments = [
     { name: '   ', quantity: 1, unit: 'piece' },
@@ -2878,7 +5550,7 @@ Deno.test('assistant returns a recipe proposal draft without mutating household 
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 2,
-        language: 'de',
+        title: 'Gericht mit Tomate und Ei',
         ingredients: [
           {
             name: 'Tomate',
@@ -2890,11 +5562,9 @@ Deno.test('assistant returns a recipe proposal draft without mutating household 
           { name: 'Ei', quantity: 2, unit: 'piece', confidence: 'medium' },
         ],
         steps: [
-          { action: 'prepare', ingredientIndexes: [0] },
-          { action: 'cook', ingredientIndexes: [0, 1] },
+          'Bereite Tomate vor.',
+          'Rühre Ei in der Pfanne ein und gare, bis es gerade gestockt ist.',
         ],
-        notes: null,
-        warnings: [],
       }),
     }],
     providerContent: JSON.stringify({
@@ -2948,14 +5618,14 @@ Deno.test('assistant returns a recipe proposal draft without mutating household 
     ],
     steps: [
       'Bereite Tomate vor.',
-      'Gare Tomate, bis die Zutaten vollständig durchgegart sind. Rühre dann Ei in die Mischung ein und gare es, bis es gerade gestockt ist.',
+      'Rühre Ei in der Pfanne ein und gare, bis es gerade gestockt ist.',
     ],
     notes: null,
     warnings: [],
   }]);
   assertEquals(body.result.toolTrace, ['propose_recipe']);
   assertStringIncludes(calls[0].system, 'propose_recipe');
-  assertStringIncludes(calls[0].system, 'inventoryLotId');
+  assertStringIncludes(calls[0].system, 'exakten Namen');
 });
 
 Deno.test('links Qwen null lot references by unique exact name before checking shopping amounts', async () => {
@@ -3005,7 +5675,7 @@ Deno.test('links Qwen null lot references by unique exact name before checking s
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 2,
-        language: 'de',
+        title: 'Gemüsepfanne',
         ingredients: [
           { name: 'Eier', quantity: 2, unit: 'Stück', confidence: 'high', inventoryLotId: null },
           {
@@ -3024,9 +5694,7 @@ Deno.test('links Qwen null lot references by unique exact name before checking s
           },
           { name: 'Brokkoli', quantity: 300, unit: 'g', confidence: 'high', inventoryLotId: null },
         ],
-        steps: cookStep(0, 1, 2, 3),
-        notes: null,
-        warnings: [],
+        steps: ['Das Gemüse schneiden und in der Pfanne braten.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -3127,7 +5795,7 @@ Deno.test('recipe drafts retain the server-backed expired best-before warning', 
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'de',
+        title: 'Gericht mit Tomate',
         ingredients: [{
           name: 'Tomate',
           quantity: 1,
@@ -3135,9 +5803,7 @@ Deno.test('recipe drafts retain the server-backed expired best-before warning', 
           confidence: 'high',
           inventoryLotId: 'lot-tomato',
         }],
-        steps: cookStep(0),
-        notes: null,
-        warnings: [],
+        steps: ['Gare Tomate vollständig durch.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -3160,103 +5826,1432 @@ Deno.test('recipe drafts retain the server-backed expired best-before warning', 
   assertStringIncludes(body.result.proposals[0].warnings[0], 'nicht automatisch verdorben');
 });
 
-Deno.test('assistant recipe proposal warns when food rules cannot be fully checked', async () => {
-  const { handler } = setup({
+Deno.test('general recipe requests do not use past-best-before lots in both languages and modes', async () => {
+  const expiredLots = [
+    {
+      ...CONTEXT.inventory.lots[0]!,
+      lotId: 'lot-expired-meat',
+      productId: 'product-expired-meat',
+      normalizedName: 'Hackfleisch gemischt',
+      quantity: 500,
+      unit: 'g',
+      bestBefore: '2026-12-01',
+    },
+    {
+      ...CONTEXT.inventory.lots[0]!,
+      lotId: 'lot-expired-spinach',
+      productId: 'product-expired-spinach',
+      normalizedName: 'Blattspinat frisch',
+      quantity: 200,
+      unit: 'g',
+      bestBefore: '2026-12-01',
+    },
+    {
+      ...CONTEXT.inventory.lots[0]!,
+      lotId: 'lot-expired-milk',
+      productId: 'product-expired-milk',
+      normalizedName: 'Frische Vollmilch',
+      quantity: 1,
+      unit: 'l',
+      bestBefore: '2026-12-01',
+    },
+  ];
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    inventory: {
+      ...CONTEXT.inventory,
+      fetchedAt: '2026-12-14T10:00:00.000Z',
+      lots: expiredLots,
+    },
+  };
+
+  for (const language of ['de', 'en'] as const) {
+    for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+      const configured = setup({
+        context,
+        providerToolCalls: [{
+          id: 'expired-general-recipe',
+          name: 'propose_recipe',
+          arguments: JSON.stringify({
+            servings: 2,
+            title: 'Spinatpfanne',
+            ingredients: [
+              {
+                name: 'Hackfleisch gemischt',
+                quantity: 300,
+                unit: 'g',
+                confidence: 'high',
+                inventoryLotId: 'lot-expired-meat',
+              },
+              {
+                name: 'Blattspinat frisch',
+                quantity: 100,
+                unit: 'g',
+                confidence: 'high',
+                inventoryLotId: 'lot-expired-spinach',
+              },
+              {
+                name: 'Frische Vollmilch',
+                quantity: 200,
+                unit: 'ml',
+                confidence: 'high',
+                inventoryLotId: 'lot-expired-milk',
+              },
+            ],
+            steps: ['Das Fleisch durchbraten. Spinat und Milch zugeben.'],
+          }),
+        }],
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          language,
+          text: language === 'de'
+            ? 'Ich prüfe passende Zutaten.'
+            : 'I am checking suitable ingredients.',
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        language,
+        message: language === 'de' ? 'Was kann ich heute kochen?' : 'What can I cook today?',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode,
+      }));
+      const body = await response.json();
+      assertEquals(configured.calls[0]?.system.includes('Hackfleisch gemischt'), false);
+      assertEquals(configured.calls[0]?.system.includes('Blattspinat frisch'), false);
+      assertEquals(configured.calls[0]?.system.includes('Frische Vollmilch'), false);
+      assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":3');
+      assertEquals(JSON.stringify(body).includes('lot-expired-'), false);
+      assertEquals([200, 422, 502].includes(response.status), true);
+      const proposals = (body.result?.proposals ?? []) as Array<{
+        ingredients: Array<{ inventoryLotId: string | null }>;
+      }>;
+      if (recipeShoppingMode === 'inventory_only') {
+        assertEquals(proposals.length, 0);
+      } else {
+        assertEquals(
+          proposals.every((proposal) =>
+            proposal.ingredients.every((ingredient) => ingredient.inventoryLotId === null)
+          ),
+          true,
+        );
+      }
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds.length, response.status === 200 ? 0 : 1);
+    }
+  }
+});
+
+Deno.test('keeps only the named past-date ingredient when a shared freshness word appears', async () => {
+  for (const language of ['de', 'en'] as const) {
+    const spinachName = language === 'de' ? 'Spinat frisch' : 'Fresh spinach';
+    const milkName = language === 'de' ? 'Frische Vollmilch' : 'Fresh whole milk';
+    const context: GatewayCookingContext = {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [
+          {
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-expired-spinach',
+            normalizedName: spinachName,
+            bestBefore: '2026-12-01',
+          },
+          {
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-expired-milk',
+            normalizedName: milkName,
+            bestBefore: '2026-12-01',
+          },
+        ],
+      },
+    };
+    for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+      const configured = setup({
+        context,
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          language,
+          text: language === 'de' ? 'Ich prüfe den Spinat.' : 'I am checking the spinach.',
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        language,
+        message: language === 'de'
+          ? 'Was kann ich mit frischem Spinat kochen?'
+          : 'What can I cook with fresh spinach?',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode,
+      }));
+
+      assertEquals([200, 422, 502].includes(response.status), true);
+      assertEquals(
+        configured.calls[0]?.system.includes(spinachName),
+        true,
+        configured.calls[0]?.system,
+      );
+      assertEquals(configured.calls[0]?.system.includes(milkName), false);
+      assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+    }
+  }
+});
+
+Deno.test('does not treat different milk types as the explicitly requested ingredient', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-whole-milk',
+          normalizedName: 'Frische Vollmilch',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich mit Hafermilch kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Frische Vollmilch'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('does not preserve an expired food because it shares a connector word', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-pasta-egg',
+          normalizedName: 'Nudeln mit Ei',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich mit Spinat kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Nudeln mit Ei'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('does not preserve expired food on a contained name fragment', async () => {
+  for (
+    const { message, name } of [
+      { message: 'Was kann ich mit Reis kochen?', name: 'Preiselbeeren' },
+      { message: 'Was kann ich mit Butter kochen?', name: 'Erdnussbutter' },
+      { message: 'Was kann ich mit Reis kochen?', name: 'Reis Cracker' },
+      { message: 'Was kann ich mit Mehl Type 405 kochen?', name: 'Mehl Type 1050' },
+      {
+        message: 'Was kann ich mit Babymilch Stufe 1 kochen?',
+        name: 'Babymilch Stufe 2',
+      },
+      {
+        message: 'Was kann ich mit Babymilch Stufe 1 für 2 Personen kochen?',
+        name: 'Babymilch Stufe 2',
+      },
+      {
+        message: 'Was kann ich mit Mehl Type 405 für 1050 Personen kochen?',
+        name: 'Mehl Type 1050',
+      },
+    ]
+  ) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: `expired-${name}`,
+            normalizedName: name,
+            bestBefore: '2026-12-01',
+          }],
+        },
+      },
+      providerToolCalls: [{
+        id: 'expired-specific-item',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          servings: 2,
+          title: 'Milchcreme',
+          ingredients: [{
+            name,
+            quantity: 1,
+            unit: 'piece',
+            confidence: 'high',
+            inventoryLotId: `expired-${name}`,
+          }],
+          steps: ['Die Milch erhitzen.'],
+        }),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'de',
+        text: 'Ich prüfe passende Zutaten.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    const body = await response.json();
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(configured.calls[0]?.system.includes(name), false);
+    assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+    assertEquals(JSON.stringify(body).includes(`expired-${name}`), false);
+  }
+});
+
+Deno.test('does not confirm another expired item from a shared ingredient word', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'expired-rice-crackers',
+          normalizedName: 'Rice crackers',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'en',
+      text: 'I can help with that.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Use it anyway.',
+    history: [{
+      role: 'assistant',
+      text: 'The best-before date passed for rice.',
+    }],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Rice crackers'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('does not reuse a warned quantity as an expired product stage', async () => {
+  const stageTwo = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'expired-baby-milk-stage-two',
+    normalizedName: 'Babymilch Stufe 2',
+    quantity: 1,
+    unit: 'piece',
+    bestBefore: '2026-12-01',
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [stageTwo],
+      },
+    },
+    providerToolCalls: [{
+      id: 'expired-specific-stage',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 2,
+        title: 'Milchcreme',
+        ingredients: [{
+          name: stageTwo.normalizedName,
+          quantity: 1,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: stageTwo.lotId,
+        }],
+        steps: ['Die Milch erhitzen.'],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich kochen? Verwende es trotzdem.',
+    history: [{
+      role: 'assistant',
+      text: 'Eingetragenes Mindesthaltbarkeitsdatum überschritten: Babymilch Stufe 1: 2 Stück.',
+    }],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes(stageTwo.normalizedName), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+  assertEquals(JSON.stringify(body).includes(stageTwo.lotId), false);
+});
+
+Deno.test('does not combine product names and stages from separate expired items', async () => {
+  const stageTwo = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'expired-baby-milk-stage-two',
+    normalizedName: 'Babymilch Stufe 2',
+    quantity: 1,
+    unit: 'piece',
+    bestBefore: '2026-12-01',
+  };
+  const cases = [
+    {
+      message: 'Was kann ich mit Babymilch Stufe 1 und Babybrei Stufe 2 kochen?',
+      history: [],
+    },
+    {
+      message: 'Was kann ich kochen? Verwende es trotzdem.',
+      history: [{
+        role: 'assistant' as const,
+        text:
+          'Mindesthaltbarkeitsdatum überschritten: Babymilch Stufe 1: 2 Stück; Babybrei Stufe 2: 1 Packung.',
+      }],
+    },
+  ];
+
+  for (const { message, history } of cases) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [stageTwo],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'de',
+        text: 'Ich prüfe passende Zutaten.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message,
+      history,
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(configured.calls[0]?.system.includes(stageTwo.normalizedName), false);
+    assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+  }
+});
+
+Deno.test('keeps listed ingredients separate from an expired compound item name', async () => {
+  const riceCrackers = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'expired-rice-crackers',
+    normalizedName: 'Rice crackers',
+    quantity: 1,
+    unit: 'package',
+    bestBefore: '2026-12-01',
+  };
+  const cases = [
+    {
+      message: 'What can I cook with rice and crackers?',
+      history: [],
+      expectedIncluded: false,
+    },
+    {
+      message: 'What can I cook with rice + crackers?',
+      history: [],
+      expectedIncluded: false,
+    },
+    {
+      message: 'What can I cook? Use it anyway.',
+      history: [{
+        role: 'assistant' as const,
+        text: 'Best-before date passed: rice, 1 kg; crackers, 1 package.',
+      }],
+      expectedIncluded: false,
+    },
+    {
+      message: 'What can I cook with rice crackers?',
+      history: [],
+      expectedIncluded: true,
+    },
+  ];
+
+  for (const { message, history, expectedIncluded } of cases) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [riceCrackers],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'en',
+        text: 'I am checking the ingredients.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message,
+      history,
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(
+      configured.calls[0]?.system.includes(riceCrackers.normalizedName),
+      expectedIncluded,
+    );
+    if (!expectedIncluded) {
+      assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+    }
+  }
+});
+
+Deno.test('does not treat an alternative as an exact compound product name', async () => {
+  const macaroniAndCheese = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'expired-macaroni-and-cheese',
+    normalizedName: 'Macaroni & Cheese',
+    quantity: 1,
+    unit: 'package',
+    bestBefore: '2026-12-01',
+  };
+  for (
+    const { message, expectedIncluded } of [
+      { message: 'What can I cook with macaroni or cheese?', expectedIncluded: false },
+      { message: 'What can I cook with macaroni & cheese?', expectedIncluded: true },
+    ]
+  ) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [macaroniAndCheese],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'en',
+        text: 'I am checking the ingredients.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(
+      configured.calls[0]?.system.includes(macaroniAndCheese.normalizedName),
+      expectedIncluded,
+    );
+    if (!expectedIncluded) {
+      assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+    }
+  }
+});
+
+Deno.test('generic milk cooking requests do not authorize expired milk types', async () => {
+  for (const name of ['Hafermilch', 'Buttermilch']) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: `expired-${name}`,
+            normalizedName: name,
+            bestBefore: '2026-12-01',
+          }],
+        },
+      },
+      providerToolCalls: [{
+        id: 'expired-specific-milk',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          servings: 2,
+          title: 'Milchcreme',
+          ingredients: [{
+            name,
+            quantity: 1,
+            unit: 'piece',
+            confidence: 'high',
+            inventoryLotId: `expired-${name}`,
+          }],
+          steps: ['Die Milch erhitzen.'],
+        }),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'de',
+        text: 'Ich prüfe passende Zutaten.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message: 'Was kann ich mit Milch kochen?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    const body = await response.json();
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(configured.calls[0]?.system.includes(name), false);
+    assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+    assertEquals(JSON.stringify(body).includes(`expired-${name}`), false);
+  }
+});
+
+Deno.test('does not preserve canned food because the request says to cook from stock', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-canned-tomatoes',
+          normalizedName: 'Tomaten aus der Dose',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich aus meinem Vorrat kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Tomaten aus der Dose'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('excludes expired use-by and unclassified dates from explicit cooking requests', async () => {
+  for (const dateKind of ['use_by', 'unknown'] as const) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: `expired-chicken-${dateKind}`,
+            normalizedName: 'Hähnchenbrust',
+            bestBefore: null,
+            useBy: dateKind === 'use_by' ? '2026-12-01' : null,
+            expiryDate: dateKind === 'unknown' ? '2026-12-01' : null,
+          }],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'de',
+        text: 'Ich prüfe passende Zutaten.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message: 'Was kann ich mit Hähnchenbrust kochen?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(configured.calls[0]?.system.includes('Hähnchenbrust'), false, dateKind);
+    assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+  }
+});
+
+Deno.test('keeps current stock available after filtering more than fifty past-date lots', async () => {
+  const pastLots = Array.from({ length: 50 }, (_, index) => ({
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: `expired-lot-${index}`,
+    normalizedName: `Abgelaufenes Lebensmittel ${index}`,
+    bestBefore: null,
+    useBy: null,
+    expiryDate: '2026-12-01',
+  }));
+  const currentLot = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'current-lot',
+    normalizedName: 'Paprika',
+    bestBefore: null,
+    useBy: null,
+    expiryDate: '2026-12-20',
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [...pastLots, currentLot],
+        truncated: true,
+        omittedCount: 1,
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich heute kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Paprika'), true);
+  assertEquals(configured.calls[0]?.system.includes('Abgelaufenes Lebensmittel'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":50');
+});
+
+Deno.test('preserves multiple explicitly named milk types in one request', async () => {
+  const wholeMilk = 'Frische Vollmilch';
+  const oatMilk = 'Hafermilch';
+  const almondMilk = 'Mandelmilch';
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    inventory: {
+      ...CONTEXT.inventory,
+      fetchedAt: '2026-12-14T10:00:00.000Z',
+      lots: [wholeMilk, oatMilk, almondMilk].map((normalizedName, index) => ({
+        ...CONTEXT.inventory.lots[0]!,
+        lotId: `lot-expired-milk-${index}`,
+        normalizedName,
+        bestBefore: '2026-12-01',
+      })),
+    },
+  };
+
+  for (
+    const { language, message, included, excluded } of [
+      {
+        language: 'de',
+        message: 'Was kann ich mit Vollmilch und Hafermilch kochen?',
+        included: [wholeMilk, oatMilk],
+        excluded: [almondMilk],
+      },
+      {
+        language: 'en',
+        message: 'What can I cook with whole milk and oat milk?',
+        included: [wholeMilk, oatMilk],
+        excluded: [almondMilk],
+      },
+      {
+        language: 'en',
+        message: 'What can I cook with oat milk?',
+        included: [oatMilk],
+        excluded: [wholeMilk, almondMilk],
+      },
+    ] as const
+  ) {
+    const configured = setup({
+      context,
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language,
+        text: language === 'de' ? 'Ich prüfe die Milchsorten.' : 'I will check the milk types.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    for (const item of included) {
+      assertEquals(configured.calls[0]?.system.includes(item), true, message);
+    }
+    for (const item of excluded) {
+      assertEquals(configured.calls[0]?.system.includes(item), false, message);
+    }
+    assertStringIncludes(
+      configured.calls[0]?.system ?? '',
+      `"pastDateLotsExcluded":${excluded.length}`,
+    );
+  }
+});
+
+Deno.test('matches an unknown compound milk name only with the same compound', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: ['Ziegenmilch', 'Frische Vollmilch'].map((normalizedName, index) => ({
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: `lot-expired-unknown-milk-${index}`,
+          normalizedName,
+          bestBefore: '2026-12-01',
+        })),
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich mit Ziegenmilch kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Ziegenmilch'), true);
+  assertEquals(configured.calls[0]?.system.includes('Frische Vollmilch'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('does not match almond milk with an almond butter expiry lot', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-almond-butter',
+          normalizedName: 'Almond Butter',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'en',
+      text: 'I will look for a suitable idea.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'What can I cook with almond milk?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Almond Butter'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('does not preserve whole milk when only buttermilk was requested', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-whole-milk',
+          normalizedName: 'Frische Vollmilch',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Ich prüfe passende Zutaten.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Was kann ich mit Buttermilch kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals([200, 422, 502].includes(response.status), true);
+  assertEquals(configured.calls[0]?.system.includes('Frische Vollmilch'), false);
+  assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+});
+
+Deno.test('recognizes short egg mentions when preserving a requested past-date lot', async () => {
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    inventory: {
+      ...CONTEXT.inventory,
+      fetchedAt: '2026-12-14T10:00:00.000Z',
+      lots: [
+        {
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-eggs',
+          normalizedName: 'Eier',
+          bestBefore: '2026-12-01',
+        },
+        {
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-expired-milk',
+          normalizedName: 'Frische Vollmilch',
+          bestBefore: '2026-12-01',
+        },
+      ],
+    },
+  };
+
+  for (const language of ['de', 'en'] as const) {
+    const configured = setup({
+      context,
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language,
+        text: language === 'de' ? 'Ich prüfe die Eier.' : 'I am checking the eggs.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message: language === 'de' ? 'Was kann ich mit Eiern kochen?' : 'What can I cook with eggs?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals([200, 422, 502].includes(response.status), true);
+    assertEquals(configured.calls[0]?.system.includes('Eier'), true);
+    assertEquals(configured.calls[0]?.system.includes('Frische Vollmilch'), false);
+    assertStringIncludes(configured.calls[0]?.system ?? '', '"pastDateLotsExcluded":1');
+  }
+});
+
+async function runIntoleranceDraft(
+  rules: Partial<GatewayFoodRules>,
+  names: string[],
+  mode: 'inventory_only' | 'shopping_allowed' = 'shopping_allowed',
+  stock = 'Kochsahne',
+  updatedFoodRules?: GatewayFoodRules,
+  language: 'de' | 'en' = 'de',
+) {
+  const cream = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'cream',
+    productId: null,
+    normalizedName: stock,
+    quantity: 200,
+    unit: 'ml',
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: { ...CONTEXT.inventory, lots: [...CONTEXT.inventory.lots, cream] },
+      foodRules: { allergies: [], intolerances: [], avoidFoods: [], updatedAt: 'v1', ...rules },
+    },
+    updatedFoodRules,
+    providerToolRounds: names.map((name) => [{
+      id: 'draft',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        title: language === 'de' ? 'Suppe' : 'Soup',
+        servings: 1,
+        ingredients: [{
+          name,
+          quantity: name === 'Tomate' ? 1 : 100,
+          unit: name === 'Tomate' ? 'piece' : 'ml',
+          confidence: 'high',
+          inventoryLotId: name === stock ? 'cream' : null,
+        }],
+        steps: [
+          language === 'de' ? 'Die Zutaten im Topf erhitzen.' : 'Heat the ingredients in a pan.',
+        ],
+      }),
+    }]),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language,
+    message: 'Erstelle ein neues Rezept.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: mode,
+  }));
+  const body = await response.json();
+  assertEquals(configured.bookings.length, 1);
+  return { ...configured, status: response.status, body, draft: body.result?.proposals?.[0] };
+}
+
+Deno.test('unknown intolerances allow a draft with a private reminder in either language', async () => {
+  for (const language of ['de', 'en'] as const) {
+    const reply = await runIntoleranceDraft(
+      { customIntolerances: ['Private detail'] },
+      ['Tomate'],
+      'inventory_only',
+      'Kochsahne',
+      undefined,
+      language,
+    );
+    assertEquals(reply.status, 200);
+    assertEquals(reply.calls.length, 1);
+    assertEquals(reply.refunds.length, 0);
+    assertStringIncludes(reply.draft.warnings[0], language === 'de' ? 'Verpackungen' : 'labels');
+    assertStringIncludes(
+      reply.body.result.text,
+      language === 'de' ? 'Rezeptentwurf' : 'Recipe draft',
+    );
+    assertEquals(JSON.stringify(reply.body).includes('Private detail'), false);
+    assertEquals(reply.calls[0]!.transcript.includes('Private detail'), false);
+  }
+});
+
+Deno.test('lactose-free cream gets its own stock check and never borrows a plain cream lot', async () => {
+  const rules = { intoleranceCodes: ['lactose'] };
+  const buy = await runIntoleranceDraft(rules, ['Kochsahne']);
+  assertEquals(buy.status, 200);
+  assertObjectMatch(buy.draft.ingredients[0], {
+    name: 'Laktosefreie Kochsahne',
+    quantity: 100,
+    unit: 'ml',
+    inventoryLotId: null,
+  });
+  assertEquals(buy.draft.ingredients[0].inventoryCheck.status === 'sufficient', false);
+  assertEquals(buy.draft.warnings.length, 1);
+  const stocked = await runIntoleranceDraft(
+    rules,
+    ['Kochsahne'],
+    'inventory_only',
+    'Laktosefreie Kochsahne',
+  );
+  assertEquals(stocked.status, 200);
+  assertEquals(stocked.draft.ingredients[0].inventoryLotId, 'cream');
+  const retry = await runIntoleranceDraft(rules, ['Kochsahne', 'Tomate'], 'inventory_only');
+  assertEquals(retry.status, 200);
+  assertEquals(retry.calls.length, 2);
+  assertEquals(retry.draft.ingredients[0].name, 'Tomate');
+  assertEquals(/lactose|laktose|verträglichkeit/iu.test(retry.calls[1]!.transcript), false);
+  const rejected = await runIntoleranceDraft(rules, ['Kochsahne', 'Kochsahne'], 'inventory_only');
+  assertEquals(rejected.status, 422);
+  assertEquals(rejected.refunds.length, 1);
+});
+
+Deno.test('conflicting ingredients allow only one neutral correction and require a full recheck', async () => {
+  for (
+    const [code, name] of [
+      ['lactose', 'Milchzucker'],
+      ['celiac-gluten', 'Weizenmehl'],
+      ['celiac-gluten', 'Weizenvollkornmehl'],
+      ['celiac-gluten', 'Weizengluten'],
+      ['fructose-malabsorption', 'Fruktose'],
+      ['fructose-malabsorption', 'Fruktosesirup'],
+      ['sorbitol-malabsorption', 'Sorbit'],
+      ['sorbitol-malabsorption', 'Sorbitolsirup'],
+    ] as const
+  ) {
+    const rules = { intoleranceCodes: [code] };
+    const accepted = await runIntoleranceDraft(rules, [name, 'Tomate']);
+    assertEquals(accepted.status, 200);
+    assertEquals(accepted.calls.length, 2);
+    assertEquals(accepted.calls[1]!.toolResults, [
+      JSON.stringify({ error: 'recipe_validation_failed' }),
+    ]);
+    assertEquals(accepted.draft.ingredients[0].name, 'Tomate');
+    assertEquals(accepted.refunds.length, 0);
+    const failed = await runIntoleranceDraft(rules, [name, name]);
+    assertEquals(failed.status, 422);
+    assertEquals(failed.calls.length, 2);
+    assertEquals(failed.refunds.length, 1);
+  }
+  const custom = await runIntoleranceDraft({
+    customIntolerances: ['Kochsahne'],
+    intoleranceCodes: ['lactose'],
+  }, ['Kochsahne', 'Tomate']);
+  assertEquals(custom.draft.ingredients[0].name, 'Tomate');
+});
+
+Deno.test('qualified plain dairy and explicitly free products have distinct stock checks', async () => {
+  const rules = { intoleranceCodes: ['lactose'] };
+  for (const name of ['Kochsahne 15 % Fett', 'Frische Vollmilch', 'Kochsahne (normal)']) {
+    const reply = await runIntoleranceDraft(rules, [name, 'Tomate'], 'inventory_only', name);
+    assertEquals(reply.draft.ingredients[0].name, 'Tomate');
+  }
+  for (
+    const name of [
+      'Kochsahne ohne Laktose',
+      'Lactose-free milk',
+      'Hafermilch',
+      'Cream cheese',
+      'Laktosefreie Kochsahne',
+    ]
+  ) {
+    const reply = await runIntoleranceDraft(rules, [name], 'inventory_only', name);
+    assertEquals(reply.draft.ingredients[0].name, name);
+  }
+});
+
+Deno.test('a correction never sends a server-adjusted earlier draft to the model', async () => {
+  const call = (name: string) => ({
+    id: name,
+    name: 'propose_recipe',
+    arguments: JSON.stringify({
+      title: 'Suppe',
+      servings: 1,
+      ingredients: [{ name, quantity: 1, unit: 'piece', confidence: 'high' }],
+      steps: ['Die Zutaten kurz erhitzen.'],
+    }),
+  });
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      foodRules: { allergies: [], intolerances: ['Laktose'], avoidFoods: [], updatedAt: 'v1' },
+    },
+    providerToolRounds: [[call('Kochsahne'), call('Milchzucker')], [call('Tomate')]],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Erstelle ein neues Rezept.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  assertEquals(response.status, 200);
+  assertEquals(configured.calls.length, 2);
+  assertEquals(/laktose|verträglichkeit/iu.test(configured.calls[1]!.transcript), false);
+});
+
+Deno.test('a newly added allergy blocks an intolerance draft even under the same timestamp', async () => {
+  const rules = { intoleranceCodes: ['lactose'] };
+  const reply = await runIntoleranceDraft(rules, ['Tomate'], 'shopping_allowed', 'Kochsahne', {
+    ...rules,
+    allergyCodes: ['milk'],
+    allergies: [],
+    intolerances: [],
+    avoidFoods: [],
+    updatedAt: 'v1',
+  });
+  assertEquals(reply.status, 409);
+  assertEquals(reply.refunds.length, 1);
+  assertEquals(reply.draft, undefined);
+});
+
+Deno.test('allergies and other strict rules block unchecked drafts in either mode', async () => {
+  const draft = (step: string) => [{
+    id: 'draft',
+    name: 'propose_recipe',
+    arguments: JSON.stringify({
+      title: 'Tomatensuppe',
+      servings: 1,
+      ingredients: [{
+        name: 'Tomate',
+        quantity: 1,
+        unit: 'piece',
+        confidence: 'high',
+        inventoryLotId: null,
+      }],
+      steps: [step],
+    }),
+  }];
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed']) {
+    for (
+      const rule of [
+        { allergyCodes: ['milk'] },
+        { customAllergies: ['Private detail'] },
+        { allergyCodes: ['milk'], intoleranceCodes: ['lactose'] },
+        { avoidFoods: ['Knoblauch'] },
+      ]
+    ) {
+      const configured = setup({
+        context: {
+          ...CONTEXT,
+          foodRules: {
+            allergies: [],
+            intolerances: [],
+            avoidFoods: [],
+            updatedAt: 'rules-v1',
+            ...rule,
+          },
+        },
+        providerToolRounds: [
+          draft('Die Tomate mit Kochsahne pürieren.'),
+          draft('Die Tomate mit laktosefreier Kochsahne pürieren.'),
+        ],
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: 'Erstelle ein neues Rezept mit Tomaten.',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode,
+      }));
+      assertEquals(response.status, 422);
+      assertEquals(await response.json(), { error: 'recipe_food_rules_unavailable' });
+      assertEquals(configured.calls.length, 2);
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds, [{
+        subscriberUserId: 'subscriber-1',
+        requestId: configured.bookings[0].requestId,
+      }]);
+      const retry = configured.calls[1]!;
+      assertEquals(retry.toolResults, [JSON.stringify({ error: 'recipe_validation_failed' })]);
+      for (const call of configured.calls) {
+        assertEquals(
+          /milk|lactose|Private detail|Knoblauch|rules-v1|foodRule|food_rule|lot-tomato/iu.test(
+            call.transcript,
+          ),
+          false,
+        );
+      }
+    }
+  }
+});
+Deno.test('withholds the free draft when a food rule appears during generation', async () => {
+  const configured = setup({
+    updatedFoodRules: {
+      allergies: [],
+      intolerances: ['Laktose'],
+      avoidFoods: [],
+      updatedAt: null,
+    },
+    providerToolCalls: [{
+      id: 'initial-draft',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        title: 'Tomatensuppe',
+        servings: 1,
+        ingredients: [{
+          name: 'Tomate',
+          quantity: 1,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-tomato',
+        }],
+        steps: ['Die Tomate mit Sahne pürieren.'],
+      }),
+    }],
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Erstelle ein neues Rezept mit Tomaten.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  assertEquals(response.status, 409);
+  assertEquals(await response.json(), { error: 'food_rule_snapshot_changed' });
+  assertEquals(configured.getFoodRuleReads(), 2);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, [{
+    requestId: configured.bookings[0].requestId,
+    subscriberUserId: 'subscriber-1',
+  }]);
+});
+
+Deno.test('personal requests and recipe follow-ups only offer one recipe tool', async () => {
+  for (
+    const message of [
+      'I would like a frittata.',
+      "I'd like a frittata.",
+      'I want an omelette.',
+      'Noch eine Variante',
+      'Without eggs',
+    ]
+  ) {
+    const configured = setup();
+    await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [{ role: 'user', text: 'Make me a recipe.' }],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+    assertEquals(configured.calls.length, 2, message);
+    assertEquals(configured.calls[0]?.tools.map((tool) => tool.function.name), ['propose_recipe']);
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds.length, 1);
+  }
+});
+Deno.test('ordinary chat cannot bypass food rules with a recipe tool call', async () => {
+  const configured = setup({
     context: {
       ...CONTEXT,
       foodRules: {
-        allergies: ['Nüsse'],
-        allergyCodes: ['tree_nuts'],
-        intolerances: [],
+        allergies: [],
+        intolerances: ['Private detail'],
         avoidFoods: [],
         updatedAt: 'rules-v1',
       },
     },
     providerToolCalls: [{
-      id: 'recipe-call-rules',
+      id: 'unexpected-free-draft',
       name: 'propose_recipe',
       arguments: JSON.stringify({
-        servings: null,
-        language: 'de',
+        title: 'Ofentomaten',
+        servings: 1,
         ingredients: [{
           name: 'Tomate',
           quantity: 1,
           unit: 'piece',
-          confidence: 'low',
+          confidence: 'high',
           inventoryLotId: 'lot-tomato',
         }],
-        steps: cookStep(0),
-        notes: 'Reste verwerten.',
-        warnings: ['Mengen sind geschätzt.'],
+        steps: ['Tomate halbieren und rösten.'],
       }),
     }],
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'Ich habe einen Rezeptentwurf für dich vorbereitet.',
-      suggestions: [],
-    }),
   });
-  const response = await handler(request({
+  const response = await configured.handler(request({
     skill: 'fam-assistant',
     householdId: 'household-1',
-    message: 'Was kann ich aus Tomaten kochen?',
+    message: 'Wie funktioniert die App?',
     history: [],
     includeHouseholdContext: true,
-    recipeShoppingMode: 'shopping_allowed',
   }));
-
-  assertEquals(response.status, 200);
-  const body = await response.json();
-  const proposal = body.result.proposals[0];
-  assertEquals(proposal.kind, 'recipe_proposal.v1');
-  assertEquals(proposal.servings, null);
-  assertEquals(proposal.notes, null);
-  assertEquals(proposal.warnings, [
-    'Die Zutaten konnten nicht vollständig mit den hinterlegten Lebensmittelregeln aller Mitessenden abgeglichen werden. Prüfe den Entwurf vor dem Speichern.',
-  ]);
-  assertStringIncludes(body.result.text, 'Rezeptentwurf');
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_food_rules_unavailable' });
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.calls[0].tools.some((t) => t.function.name === 'propose_recipe'), false);
+  assertEquals(configured.calls[0].transcript.includes('Private detail'), false);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds.length, 1);
 });
 
-Deno.test('recipe rendering improves the potato example in both languages and shopping modes', async () => {
-  const baselineIngredients = [
-    'Kartoffeln',
-    'Karotten',
-    'Zwiebeln',
-    'Olivenöl',
-    'Eier',
-    'Salz',
-    'Schwarzgeriebener Pfeffer',
-  ];
-  const oldDraft = {
-    language: 'de' as const,
-    title: 'Kartoffeln, Karotten',
-    ingredientNames: baselineIngredients,
-    steps: [
-      'Bereite Kartoffeln, Karotten, Zwiebeln vor.',
-      'Schneide Zwiebeln, Karotten, Kartoffeln klein.',
-      'Erhitze Olivenöl.',
-      'Gare Zwiebeln, Karotten, Olivenöl, bis alles gar ist.',
-      'Vermische Kartoffeln, Salz, Schwarzgeriebener Pfeffer.',
-      'Gare Kartoffeln, Karotten, Zwiebeln, Olivenöl, Eier, Salz, Schwarzgeriebener Pfeffer, bis alles gar ist.',
-      'Serviere Kartoffeln, Karotten, Zwiebeln, Olivenöl, Eier, Salz, Schwarzgeriebener Pfeffer.',
-    ],
-  };
-  assertEquals(measureRecipeDraftQuality(oldDraft), {
-    hasDishTitle: false,
-    concreteStepCount: 0,
-    observableDonenessCueCount: 0,
-    completeIngredientListStepCount: 2,
-  });
-
-  const stepActions = [
-    { action: 'prepare', ingredientIndexes: [0, 1, 2] },
-    { action: 'chop', ingredientIndexes: [2, 1, 0] },
-    { action: 'heat', ingredientIndexes: [3] },
-    { action: 'cook', ingredientIndexes: [2, 1, 3] },
-    { action: 'mix', ingredientIndexes: [0, 5, 6] },
-    { action: 'cook', ingredientIndexes: [0, 1, 2, 3, 4, 5, 6] },
-    { action: 'serve', ingredientIndexes: [0, 1, 2, 3, 4, 5, 6] },
-  ];
+Deno.test('preserves free instructions and localizes shopping ingredients in both modes', async () => {
   const ingredientsByLanguage = {
     de: [
       { name: 'Kartoffeln', quantity: 420, unit: 'g' },
@@ -3302,15 +7297,15 @@ Deno.test('recipe rendering improves the potato example in both languages and sh
       };
       const args = {
         servings: 2,
-        language,
+        title: language === 'de' ? 'Kartoffelpfanne' : 'Potato skillet',
         ingredients: sourceIngredients.map((ingredient, index) => ({
           ...ingredient,
           confidence: 'high',
           inventoryLotId: index < stockedCount ? `${language}-lot-${index}` : null,
         })),
-        steps: stepActions,
-        notes: null,
-        warnings: [],
+        steps: language === 'de'
+          ? ['Gemüse würfeln und in Olivenöl braten.', 'Eier zugeben, stocken lassen und würzen.']
+          : ['Dice the vegetables and fry in olive oil.', 'Add eggs, let them set and season.'],
       };
       const configured = setup({
         context,
@@ -3338,29 +7333,9 @@ Deno.test('recipe rendering improves the potato example in both languages and sh
       const body = await response.json();
       assertEquals(response.status, 200);
       const proposal = body.result.proposals[0];
-      const ingredientNames = proposal.ingredients.map((ingredient: { name: string }) =>
-        ingredient.name
-      );
-      const quality = measureRecipeDraftQuality({
-        language,
-        title: proposal.title,
-        steps: proposal.steps,
-        ingredientNames,
-      });
-
       assertEquals(proposal.kind, 'recipe_proposal.v1');
-      assertEquals(quality, {
-        hasDishTitle: true,
-        concreteStepCount: 5,
-        observableDonenessCueCount: 3,
-        completeIngredientListStepCount: 0,
-      });
-      assertEquals(
-        proposal.steps.at(-2),
-        language === 'de'
-          ? 'Gare Kartoffeln, Karotten und Zwiebeln in der Pfanne, bis die Zutaten vollständig durchgegart sind. Rühre dann Eier in die Mischung ein und gare sie, bis sie gerade gestockt sind.'
-          : 'Cook Potatoes, Carrots and Onions in the pan until the ingredients are cooked through. Then stir Eggs into the mixture and cook until just set.',
-      );
+      assertEquals(proposal.title, args.title);
+      assertEquals(proposal.steps, args.steps);
       assertEquals(
         proposal.ingredients[6].name,
         recipeShoppingMode === 'inventory_only'
@@ -3380,57 +7355,91 @@ Deno.test('recipe rendering improves the potato example in both languages and sh
   }
 });
 
-Deno.test('stock-only recipe steps are rendered from indexed ingredients', async () => {
-  const { handler } = setup({
-    providerToolCalls: [{
-      id: 'stock-recipe',
-      name: 'propose_recipe',
-      arguments: JSON.stringify({
-        servings: 1,
-        language: 'de',
-        ingredients: [{
-          name: 'Tomate',
-          quantity: 1,
-          unit: 'piece',
-          confidence: 'high',
-          inventoryLotId: 'lot-tomato',
+Deno.test('accepts a cold salad with concrete steps in both languages and shopping modes', async () => {
+  for (const language of ['de', 'en'] as const) {
+    for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+      const ingredients = language === 'de'
+        ? [{ name: 'Tomate', quantity: 1 }, { name: 'Gurke', quantity: 1 }]
+        : [{ name: 'Tomato', quantity: 1 }, { name: 'Cucumber', quantity: 1 }];
+      const context: GatewayCookingContext = {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [
+            ...CONTEXT.inventory.lots.map((lot) =>
+              lot.lotId === 'lot-tomato'
+                ? { ...lot, normalizedName: language === 'de' ? 'Tomate' : 'Tomato' }
+                : lot
+            ),
+            {
+              lotId: `${language}-lot-cucumber`,
+              productId: `${language}-product-cucumber`,
+              normalizedName: language === 'de' ? 'Gurke' : 'Cucumber',
+              quantity: 2,
+              unit: 'piece',
+              bestBefore: null,
+              useBy: null,
+              storage: 'fridge',
+            },
+          ],
+        },
+      };
+      const configured = setup({
+        context,
+        providerToolCalls: [{
+          id: 'cold-salad',
+          name: 'propose_recipe',
+          arguments: JSON.stringify({
+            servings: 1,
+            title: language === 'de'
+              ? 'Salat mit Tomate und Gurke'
+              : 'Salad with Tomato and Cucumber',
+            ingredients: ingredients.map((ingredient, index) => ({
+              ...ingredient,
+              unit: 'piece',
+              confidence: 'high',
+              inventoryLotId: index === 0 ? 'lot-tomato' : `${language}-lot-cucumber`,
+            })),
+            steps: language === 'de'
+              ? ['Tomate und Gurke fein schneiden und mischen.', 'Serviere den Salat.']
+              : ['Slice and mix the tomato and cucumber.', 'Serve the salad.'],
+          }),
         }],
-        steps: [
-          { action: 'prepare', ingredientIndexes: [0] },
-          { action: 'cook', ingredientIndexes: [0] },
-        ],
-        notes: 'Füge Pfeffer hinzu.',
-        warnings: ['Pfeffer hinzufügen.'],
-      }),
-    }],
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'Der Entwurf ist bereit.',
-      suggestions: [],
-    }),
-  });
-  const response = await handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    message: 'Koche nur mit meinem Vorrat.',
-    history: [],
-    includeHouseholdContext: true,
-    recipeShoppingMode: 'inventory_only',
-  }));
-  const body = await response.json();
-  const proposal = body.result.proposals[0];
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          language,
+          text: language === 'de' ? 'Der Entwurf ist bereit.' : 'The draft is ready.',
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        language,
+        message: language === 'de' ? 'Was kann ich kochen?' : 'What can I cook?',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode,
+      }));
+      const body = await response.json();
+      const proposal = body.result.proposals[0];
 
-  assertEquals(response.status, 200);
-  assertEquals(proposal.steps, [
-    'Bereite Tomate vor.',
-    'Gare Tomate vollständig durch und prüfe die dickste Stelle.',
-  ]);
-  assertEquals(proposal.notes, null);
-  assertEquals(proposal.warnings, []);
-  assertEquals(JSON.stringify(proposal).includes('Pfeffer'), false);
+      assertEquals(response.status, 200);
+      assertEquals(
+        proposal.title,
+        language === 'de' ? 'Salat mit Tomate und Gurke' : 'Salad with Tomato and Cucumber',
+      );
+      assertEquals(
+        proposal.steps.at(-1),
+        language === 'de' ? 'Serviere den Salat.' : 'Serve the salad.',
+      );
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds.length, 0);
+    }
+  }
 });
 
-Deno.test('shopping recipes keep exact stock deficits and discard unlisted food prose', async () => {
+Deno.test('shopping recipes keep exact stock deficits with free instructions', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,
     inventory: {
@@ -3477,7 +7486,7 @@ Deno.test('shopping recipes keep exact stock deficits and discard unlisted food 
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 2,
-        language: 'de',
+        title: 'Frittata mit Spinat und Brokkoli',
         ingredients: [
           { name: 'Eier', quantity: 2, unit: 'Stück', confidence: 'high', inventoryLotId: null },
           {
@@ -3495,9 +7504,11 @@ Deno.test('shopping recipes keep exact stock deficits and discard unlisted food 
             inventoryLotId: null,
           },
         ],
-        steps: cookStep(0, 1, 2),
-        notes: 'Als Beilage passt Salat mit Gurke oder Schinken.',
-        warnings: ['Salz nach Geschmack hinzufügen.'],
+        steps: [
+          'Gare Blattspinat in einer heißen Pfanne, bis die Blätter zusammenfallen.',
+          'Gare Brokkoli vollständig durch.',
+          'Lass Eier in der Pfanne ungestört stocken.',
+        ],
       }),
     }],
     providerContent: JSON.stringify({
@@ -3530,7 +7541,9 @@ Deno.test('shopping recipes keep exact stock deficits and discard unlisted food 
     ],
   );
   assertEquals(proposal.steps, [
-    'Gare Blattspinat und Brokkoli, bis die Zutaten vollständig durchgegart sind. Rühre dann Eier in Blattspinat und Brokkoli ein und gare sie, bis sie gerade gestockt sind.',
+    'Gare Blattspinat in einer heißen Pfanne, bis die Blätter zusammenfallen.',
+    'Gare Brokkoli vollständig durch.',
+    'Lass Eier in der Pfanne ungestört stocken.',
   ]);
   assertEquals(proposal.notes, null);
   assertEquals(proposal.warnings, []);
@@ -3627,7 +7640,7 @@ Deno.test('stock-only recipes cannot omit explicitly requested stocked ingredien
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'de',
+        title: 'Gemüsepfanne',
         ingredients: [
           {
             name: 'Haferflocken',
@@ -3672,9 +7685,7 @@ Deno.test('stock-only recipes cannot omit explicitly requested stocked ingredien
             inventoryLotId: 'lot-milk',
           },
         ],
-        steps: cookStep(0, 1, 2, 3, 4, 5),
-        notes: null,
-        warnings: [],
+        steps: ['Das Gemüse in der Pfanne garen.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -3758,11 +7769,9 @@ Deno.test('shopping recipes preserve named stocked ingredients and requested amo
     ];
     return {
       servings: 1,
-      language: 'de',
+      title: 'Brokkoli-Frittata',
       ingredients,
-      steps: cookStep(...ingredients.map((_, index) => index)),
-      notes: null,
-      warnings: [],
+      steps: ['Gemüse anbraten.', 'Eier zugeben und stocken lassen.'],
     };
   };
   const run = async (draft: ReturnType<typeof makeDraft>) => {
@@ -3817,16 +7826,7 @@ Deno.test('shopping recipes preserve named stocked ingredients and requested amo
   );
   assertEquals(accepted.configured.refunds.length, 0);
 
-  const unusedSpinach = makeDraft(2, 150);
-  unusedSpinach.steps = cookStep(0);
-  for (
-    const draft of [
-      makeDraft(1, 150),
-      makeDraft(2),
-      makeDraft(2, 150, false),
-      unusedSpinach,
-    ]
-  ) {
+  for (const draft of [makeDraft(1, 150), makeDraft(2), makeDraft(2, 150, false)]) {
     const rejected = await run(draft);
     assertEquals(rejected.response.status, 502);
     assertEquals(await rejected.response.json(), { error: 'invalid_recipe_proposal' });
@@ -3860,7 +7860,7 @@ Deno.test('recipe modes check unitless requested eggs even without an eggs lot',
         name: 'propose_recipe',
         arguments: JSON.stringify({
           servings: 1,
-          language: 'de',
+          title: 'Eierpfanne',
           ingredients: [{
             name: 'Blattspinat',
             quantity: 150,
@@ -3868,9 +7868,7 @@ Deno.test('recipe modes check unitless requested eggs even without an eggs lot',
             confidence: 'high',
             inventoryLotId: 'lot-spinach',
           }],
-          steps: cookStep(0),
-          notes: null,
-          warnings: [],
+          steps: ['Die Eier stocken lassen.'],
         }),
       }],
       providerContent: JSON.stringify({
@@ -3905,7 +7903,7 @@ Deno.test('recipe modes check unitless requested eggs even without an eggs lot',
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'de',
+        title: 'Spinatpfanne',
         ingredients: [
           {
             name: 'Eier',
@@ -3922,9 +7920,7 @@ Deno.test('recipe modes check unitless requested eggs even without an eggs lot',
             inventoryLotId: 'lot-spinach',
           },
         ],
-        steps: cookStep(0, 1),
-        notes: null,
-        warnings: [],
+        steps: ['Die Eier mit dem Spinat stocken lassen.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -3957,7 +7953,7 @@ Deno.test('recipe modes check unitless requested eggs even without an eggs lot',
   assertEquals(configured.refunds.length, 0);
 });
 
-Deno.test('recipe modes reject excluded eggs and requested ingredients unused in steps', async () => {
+Deno.test('recipe modes reject excluded eggs and enforce requested spinach quantities', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,
     inventory: {
@@ -4008,11 +8004,11 @@ Deno.test('recipe modes reject excluded eggs and requested ingredients unused in
       const scenario of [
         {
           message: 'Schlage ein Gericht ohne Eier und mit 150 g Blattspinat vor.',
-          steps: cookStep(0, 1),
+          ingredients,
         },
         {
           message: 'Schlage ein Gericht mit 2 Eiern und 150 g Blattspinat vor.',
-          steps: cookStep(0),
+          ingredients: [ingredients[0]],
         },
       ]
     ) {
@@ -4023,11 +8019,9 @@ Deno.test('recipe modes reject excluded eggs and requested ingredients unused in
           name: 'propose_recipe',
           arguments: JSON.stringify({
             servings: 1,
-            language: 'de',
-            ingredients,
-            steps: scenario.steps,
-            notes: null,
-            warnings: [],
+            title: 'Spinatpfanne',
+            ingredients: scenario.ingredients,
+            steps: ['Eier mit dem Spinat stocken lassen.'],
           }),
         }],
         providerContent: JSON.stringify({
@@ -4062,11 +8056,9 @@ Deno.test('recipe modes reject excluded eggs and requested ingredients unused in
         name: 'propose_recipe',
         arguments: JSON.stringify({
           servings: 1,
-          language: 'de',
+          title: 'Blattspinat',
           ingredients: [ingredients[1]],
-          steps: cookStep(0),
-          notes: null,
-          warnings: [],
+          steps: ['Den Spinat kurz dünsten.'],
         }),
       }],
       providerContent: JSON.stringify({
@@ -4093,6 +8085,81 @@ Deno.test('recipe modes reject excluded eggs and requested ingredients unused in
     );
     assertEquals(excludedEggs.refunds.length, 0);
   }
+});
+
+Deno.test('allows a raw fleischtomate without treating its name as ground meat', async () => {
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    inventory: {
+      ...CONTEXT.inventory,
+      lots: [
+        {
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-fleischtomate',
+          productId: null,
+          normalizedName: 'Fleischtomate',
+          quantity: 1,
+          unit: 'piece',
+        },
+        {
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-mozzarella',
+          productId: null,
+          normalizedName: 'Mozzarella',
+          quantity: 100,
+          unit: 'g',
+        },
+      ],
+    },
+  };
+  const configured = setup({
+    context,
+    providerToolCalls: [{
+      id: 'raw-fleischtomate',
+      name: 'propose_recipe',
+      arguments: JSON.stringify({
+        servings: 1,
+        title: 'Caprese',
+        ingredients: [
+          {
+            name: 'Fleischtomate',
+            quantity: 1,
+            unit: 'piece',
+            confidence: 'high',
+            inventoryLotId: 'lot-fleischtomate',
+          },
+          {
+            name: 'Mozzarella',
+            quantity: 100,
+            unit: 'g',
+            confidence: 'high',
+            inventoryLotId: 'lot-mozzarella',
+          },
+        ],
+        steps: ['Tomate und Mozzarella in Scheiben schneiden und anrichten.'],
+      }),
+    }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der Entwurf ist bereit.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Schlage ein Rezept mit Fleischtomate und Mozzarella vor.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(
+    body.result.proposals[0].ingredients.map((ingredient: { name: string }) => ingredient.name),
+    ['Fleischtomate', 'Mozzarella'],
+  );
 });
 
 Deno.test('English recipe follow-ups exclude explicitly omitted ingredients', async () => {
@@ -4158,11 +8225,9 @@ Deno.test('English recipe follow-ups exclude explicitly omitted ingredients', as
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'en',
+        title: 'Spinach skillet',
         ingredients,
-        steps: cookStep(...ingredients.map((_, index) => index)),
-        notes: null,
-        warnings: [],
+        steps: ['Cook the spinach until wilted.'],
       }),
     });
 
@@ -4286,6 +8351,81 @@ Deno.test('saved recipe references must match named ingredients and requested am
   }
 });
 
+Deno.test('saved recipe inventory checks prefer product identity over names', async () => {
+  for (
+    const testCase of [
+      {
+        label: 'a renamed lot with the same product remains available',
+        lotProductId: 'product-eggs',
+        lotName: 'Frische Eier',
+        expectedStatus: 'sufficient',
+        expectedAvailable: 10,
+      },
+      {
+        label: 'a same-name lot with another product does not count',
+        lotProductId: 'product-quail-eggs',
+        lotName: 'Eier',
+        expectedStatus: 'insufficient',
+        expectedAvailable: 0,
+      },
+    ] as const
+  ) {
+    const savedRecipe = {
+      ...CONTEXT.recipes[0]!,
+      recipeId: 'saved-egg-product-identity',
+      source: 'household' as const,
+      title: 'Eiergericht',
+      ingredients: [{
+        productId: 'product-eggs',
+        normalizedName: 'Eier',
+        quantity: 2,
+        unit: 'piece',
+      }],
+    };
+    const context: GatewayCookingContext = {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [savedRecipe],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-egg-product-identity',
+          productId: testCase.lotProductId,
+          normalizedName: testCase.lotName,
+          quantity: 10,
+          unit: 'piece',
+          bestBefore: null,
+          useBy: null,
+        }],
+      },
+    };
+    const configured = setup({
+      context,
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Der Vorrat reicht.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Reicht der Vorrat für dieses Rezept?',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+    const body = await response.json();
+    const ingredient = body.result.recipeReferences[0].inventory[0];
+
+    assertEquals(response.status, 200, testCase.label);
+    assertEquals(ingredient.status, testCase.expectedStatus, testCase.label);
+    assertEquals(ingredient.availableQuantity, testCase.expectedAvailable, testCase.label);
+  }
+});
+
 Deno.test('saved recipes with truncated ingredients cannot pass either shopping mode', async () => {
   const firstSixty = Array.from({ length: 60 }, (_, index) => ({
     productId: null,
@@ -4336,7 +8476,7 @@ Deno.test('saved recipes with truncated ingredients cannot pass either shopping 
   }
 });
 
-Deno.test('recipe modes count and reference every occurrence of a requested ingredient', async () => {
+Deno.test('recipe modes sum every occurrence of a requested ingredient', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,
     inventory: {
@@ -4354,105 +8494,56 @@ Deno.test('recipe modes count and reference every occurrence of a requested ingr
     },
   };
   for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
-    for (const steps of [cookStep(0), cookStep(0, 1)]) {
-      const configured = setup({
-        context,
-        providerToolCalls: [{
-          id: 'duplicate-requested-eggs',
-          name: 'propose_recipe',
-          arguments: JSON.stringify({
-            servings: 1,
-            language: 'de',
-            ingredients: [
-              {
-                name: 'Eier',
-                quantity: 2,
-                unit: 'piece',
-                confidence: 'high',
-                inventoryLotId: 'lot-eggs',
-              },
-              {
-                name: 'Eier',
-                quantity: 3,
-                unit: 'piece',
-                confidence: 'high',
-                inventoryLotId: 'lot-eggs',
-              },
-            ],
-            steps,
-            notes: null,
-            warnings: [],
-          }),
-        }],
-        providerContent: JSON.stringify({
-          kind: 'assistant_reply.v1',
-          text: 'Der Entwurf ist bereit.',
-          suggestions: [],
+    const configured = setup({
+      context,
+      providerToolCalls: [{
+        id: 'duplicate-requested-eggs',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          servings: 1,
+          title: 'Rührei',
+          ingredients: [
+            {
+              name: 'Eier',
+              quantity: 2,
+              unit: 'piece',
+              confidence: 'high',
+              inventoryLotId: 'lot-eggs',
+            },
+            {
+              name: 'Eier',
+              quantity: 3,
+              unit: 'piece',
+              confidence: 'high',
+              inventoryLotId: 'lot-eggs',
+            },
+          ],
+          steps: ['Die Eier verquirlen und unter Rühren stocken lassen.'],
         }),
-      });
-      const response = await configured.handler(request({
-        skill: 'fam-assistant',
-        householdId: 'household-1',
-        message: 'Schlage ein Gericht mit 2 Eiern vor.',
-        history: [],
-        includeHouseholdContext: true,
-        recipeShoppingMode,
-      }));
-
-      assertEquals(response.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
-      assertEquals(await response.json(), {
-        error: recipeShoppingMode === 'inventory_only'
-          ? 'inventory_recipe_unavailable'
-          : 'invalid_recipe_proposal',
-      });
-      assertEquals(configured.bookings.length, 1);
-      assertEquals(configured.refunds.length, 1);
-    }
-  }
-});
-
-Deno.test('shopping mode rejects free-text steps that can add unlisted foods', async () => {
-  const configured = setup({
-    providerToolCalls: [{
-      id: 'free-text-shopping-recipe',
-      name: 'propose_recipe',
-      arguments: JSON.stringify({
-        servings: 1,
-        language: 'de',
-        ingredients: [{
-          name: 'Tomate',
-          quantity: 1,
-          unit: 'piece',
-          confidence: 'high',
-          inventoryLotId: 'lot-tomato',
-        }],
-        steps: ['Salze die Tomaten und serviere sie mit Salat.'],
-        notes: 'Mit Schinken servieren.',
-        warnings: [],
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Der Entwurf ist bereit.',
+        suggestions: [],
       }),
-    }],
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'Der Entwurf ist bereit.',
-      suggestions: [],
-    }),
-  });
-  const response = await configured.handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    message: 'Schlage ein Tomatengericht vor.',
-    history: [],
-    includeHouseholdContext: true,
-    recipeShoppingMode: 'shopping_allowed',
-  }));
-  const body = await response.json();
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Schlage ein Gericht mit 2 Eiern vor.',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode,
+    }));
 
-  assertEquals(response.status, 502);
-  assertEquals(body.error, 'invalid_recipe_proposal');
-  assertEquals(body.result, undefined);
-  assertEquals(configured.refunds.length, 1);
-  for (const extra of ['Salz', 'Salat', 'Schinken']) {
-    assertEquals(JSON.stringify(body).includes(extra), false);
+    assertEquals(response.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
+    assertEquals(await response.json(), {
+      error: recipeShoppingMode === 'inventory_only'
+        ? 'inventory_recipe_unavailable'
+        : 'invalid_recipe_proposal',
+    });
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds.length, 1);
   }
 });
 
@@ -4480,7 +8571,7 @@ Deno.test('future best-before dates are not returned as expired recipe warnings'
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'de',
+        title: 'Rührei',
         ingredients: [{
           name: 'Eier',
           quantity: 2,
@@ -4488,9 +8579,7 @@ Deno.test('future best-before dates are not returned as expired recipe warnings'
           confidence: 'high',
           inventoryLotId: 'lot-eggs',
         }],
-        steps: cookStep(0),
-        notes: 'Die Eier sind abgelaufen.',
-        warnings: ['Mindesthaltbarkeitsdatum überschritten: Eier (2026-12-13).'],
+        steps: ['Die Eier verquirlen und stocken lassen.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -4517,77 +8606,18 @@ Deno.test('future best-before dates are not returned as expired recipe warnings'
   assertEquals(JSON.stringify(proposal).includes('überschritten'), false);
 });
 
-Deno.test('shopping recipe warnings contain only server-verified food and expiry warnings', async () => {
-  const warnings = Array.from({ length: 20 }, (_, index) => `Modellhinweis ${index + 1}.`);
-  const { handler } = setup({
-    context: {
-      ...CONTEXT,
-      foodRules: {
-        allergies: ['Nüsse'],
-        allergyCodes: ['tree_nuts'],
-        intolerances: [],
-        avoidFoods: [],
-        updatedAt: 'rules-v1',
-      },
-      inventory: {
-        ...CONTEXT.inventory,
-        lots: [{ ...CONTEXT.inventory.lots[0]!, bestBefore: '2026-08-31' }],
-      },
-    },
-    providerToolCalls: [{
-      id: 'warning-recipe',
-      name: 'propose_recipe',
-      arguments: JSON.stringify({
-        servings: 1,
-        language: 'de',
-        ingredients: [{
-          name: 'Tomate',
-          quantity: 1,
-          unit: 'piece',
-          confidence: 'high',
-          inventoryLotId: 'lot-tomato',
-        }],
-        steps: cookStep(0),
-        notes: null,
-        warnings,
-      }),
-    }],
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'Entwurf bereit.',
-      suggestions: [],
-    }),
-  });
-  const response = await handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    message: 'Erstelle ein Tomatenrezept.',
-    history: [],
-    includeHouseholdContext: true,
-    recipeShoppingMode: 'shopping_allowed',
-  }));
-  const body = await response.json();
-  const proposal = body.result.proposals[0];
-
-  assertEquals(response.status, 200);
-  assertEquals(proposal.warnings.length, 2);
-  assertStringIncludes(proposal.warnings[0], 'Tomate (2026-08-31)');
-  assertStringIncludes(proposal.warnings[1], 'Lebensmittelregeln');
-  assertStringIncludes(body.result.text, 'nicht vollständig gegen alle Lebensmittelregeln');
-  assertEquals(
-    body.result.text,
-    'Ich habe einen Rezeptentwurf vorbereitet. Er konnte nicht vollständig gegen alle Lebensmittelregeln geprüft werden. Prüfe ihn vor dem Speichern.',
-  );
-});
-
 Deno.test('assistant rejects invalid recipe proposals', async () => {
   const validRecipe = {
     servings: 2,
-    language: 'de',
-    ingredients: [{ name: 'Tomate', quantity: 2, unit: 'Stück', confidence: 'high' }],
-    steps: cookStep(0),
-    notes: null,
-    warnings: [],
+    title: 'Gericht mit Tomate',
+    ingredients: [{
+      name: 'Tomate',
+      quantity: 2,
+      unit: 'Stück',
+      confidence: 'high',
+      inventoryLotId: 'lot-tomato',
+    }],
+    steps: ['Gare Tomate vollständig durch.'],
   };
   const invalidArguments = [
     { ...validRecipe, title: '   ' },
@@ -4634,8 +8664,12 @@ Deno.test('assistant rejects invalid recipe proposals', async () => {
     },
     { ...validRecipe, steps: [] },
     { ...validRecipe, steps: [''] },
-    { ...validRecipe, notes: 'x'.repeat(2001) },
-    { ...validRecipe, warnings: [''] },
+    { ...validRecipe, steps: ['x'.repeat(2001)] },
+    { ...validRecipe, steps: Array.from({ length: 41 }, (_, i) => 'Schritt ' + i) },
+    { ...validRecipe, steps: [{ text: 'Tomaten schneiden.' }] },
+    { ...validRecipe, language: 'de' },
+    { ...validRecipe, notes: null },
+    { ...validRecipe, warnings: [] },
     { ...validRecipe, extra: true },
   ];
   for (const [index, args] of invalidArguments.entries()) {
@@ -4667,10 +8701,10 @@ Deno.test('assistant rejects invalid recipe proposals', async () => {
   }
 });
 
-Deno.test('recipe revisions return only the final valid draft and reject corrupt final text', async () => {
+Deno.test('recipe drafts accept the final same-round revision and allow one correction only', async () => {
   const draft = {
     servings: 2,
-    language: 'de',
+    title: 'Gericht mit Tomate',
     ingredients: [{
       name: 'Tomate',
       quantity: 2,
@@ -4678,17 +8712,16 @@ Deno.test('recipe revisions return only the final valid draft and reject corrupt
       confidence: 'high',
       inventoryLotId: 'lot-tomato',
     }],
-    steps: cookStep(0),
-    notes: null as string | null,
-    warnings: [],
+    steps: ['Gare Tomate vollständig durch.'],
   };
   const brokenDrafts = [
-    { ...draft, title: '/>[{&[{' },
-    { ...draft, title: '> [{' },
-    { ...draft, title: '> {&[{&[{&;([{&) & {Einfache Tomatensauce, 2 Portionen' },
-    { ...draft, steps: ['}>[{Tomaten erhitzen.'] },
-    { ...draft, steps: ['> {Tomaten erhitzen.'] },
-    { ...draft, notes: '> {Mit Kräutern servieren.' },
+    { ...draft, title: ' ' },
+    { ...draft, title: 'x'.repeat(161) },
+    { ...draft, steps: [] },
+    { ...draft, steps: ['  '] },
+    { ...draft, steps: [null] },
+    { ...draft, steps: ['x'.repeat(2001)] },
+    { ...draft, notes: 'Mit Kräutern servieren.' },
   ];
   const toolCall = (value: unknown, index: number) => ({
     id: `draft-${index}`,
@@ -4703,44 +8736,234 @@ Deno.test('recipe revisions return only the final valid draft and reject corrupt
     includeHouseholdContext: true,
     recipeShoppingMode: 'shopping_allowed',
   };
-  for (const sameRound of [true, false]) {
-    const revisions = [
-      { ...draft, title: 'Erster Entwurf' },
-      ...brokenDrafts.slice(0, 3),
-      draft,
-    ].map(toolCall);
-    const configured = setup({
-      providerToolRounds: sameRound ? [revisions] : revisions.map((call) => [call]),
-      providerContent: JSON.stringify({
-        kind: 'assistant_reply.v1',
-        text: 'Rohe Prosa darf nicht erscheinen.',
-        suggestions: [],
-      }),
-    });
-    const response = await configured.handler(request(payload));
-    const body = await response.json();
-    assertEquals(response.status, 200);
-    assertEquals(body.result.proposals.length, 1);
-    assertEquals(body.result.proposals[0].title, 'Gericht mit Tomate');
-    assertEquals(body.result.proposals[0].steps, [
-      'Gare Tomate vollständig durch und prüfe die dickste Stelle.',
-    ]);
-    assertEquals(body.result.text.includes('Rohe Prosa'), false);
-    assertEquals(configured.refunds.length, 0);
-  }
+  const revisions = [
+    { ...draft, title: 'Erster Entwurf' },
+    ...brokenDrafts.slice(0, 3),
+    draft,
+  ].map(toolCall);
+  const sameRound = setup({
+    providerToolRounds: [revisions],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Rohe Prosa darf nicht erscheinen.',
+      suggestions: [],
+    }),
+  });
+  const sameRoundResponse = await sameRound.handler(request(payload));
+  const sameRoundBody = await sameRoundResponse.json();
+  assertEquals(sameRoundResponse.status, 200);
+  assertEquals(sameRoundBody.result.proposals.length, 1);
+  assertEquals(sameRoundBody.result.proposals[0].title, 'Gericht mit Tomate');
+  assertEquals(sameRoundBody.result.proposals[0].steps, [
+    'Gare Tomate vollständig durch.',
+  ]);
+  assertEquals(sameRoundBody.result.text.includes('Rohe Prosa'), false);
+  assertEquals(sameRound.calls.length, 1);
+  assertEquals(sameRound.refunds.length, 0);
+
+  const immediate = setup({
+    providerToolRounds: [[toolCall(draft, 0)], [toolCall(brokenDrafts[0], 1)]],
+  });
+  const immediateResponse = await immediate.handler(request(payload));
+  assertEquals(immediateResponse.status, 200);
+  assertEquals(immediate.calls.length, 1);
+  assertEquals(immediate.refunds.length, 0);
+
   for (const broken of brokenDrafts) {
     const configured = setup({
-      providerToolRounds: [[toolCall(draft, 0)], [toolCall(broken, 1)]],
+      providerToolRounds: [[toolCall(broken, 0)], [toolCall(draft, 1)]],
       providerContent: JSON.stringify({
         kind: 'assistant_reply.v1',
-        text: 'Nimm stattdessen 3 Stück Eier.',
+        text: 'Der korrigierte Entwurf ist bereit.',
         suggestions: [],
       }),
     });
     const response = await configured.handler(request(payload));
-    assertEquals(response.status, 502);
-    assertEquals(await response.json(), { error: 'invalid_recipe_proposal' });
+    assertEquals(response.status, 200);
+    assertEquals((await response.json()).result.proposals.length, 1);
+    assertEquals(configured.calls.length, 2);
+    assertEquals(configured.refunds.length, 0);
+  }
+  const oneRetryOnly = setup({
+    providerToolRounds: [
+      [toolCall(draft, 3), toolCall(brokenDrafts[5], 0)],
+      [toolCall(brokenDrafts[6], 1)],
+      [toolCall(draft, 2)],
+    ],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der zweite Entwurf ist ungültig.',
+      suggestions: [],
+    }),
+  });
+  const oneRetryResponse = await oneRetryOnly.handler(request(payload));
+  assertEquals(oneRetryResponse.status, 502);
+  assertEquals(await oneRetryResponse.json(), { error: 'invalid_recipe_proposal' });
+  assertEquals(oneRetryOnly.calls.length, 2);
+  assertEquals(oneRetryOnly.refunds.length, 1);
+});
+
+Deno.test('reports invalid text steps without cooking subcodes in both modes', async () => {
+  const duplicateStepDraft = {
+    servings: 1,
+    title: 'Tomatenpfanne',
+    ingredients: [{
+      name: 'Tomate',
+      quantity: 1,
+      unit: 'piece',
+      confidence: 'high',
+      inventoryLotId: 'lot-tomato',
+    }],
+    steps: ['  '],
+  };
+
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    const configured = setup({
+      providerToolCalls: [{
+        id: `duplicate-recipe-${recipeShoppingMode}`,
+        name: 'propose_recipe',
+        arguments: JSON.stringify(duplicateStepDraft),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Der Entwurf ist bereit.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Koche Tomaten.',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode,
+    }));
+
+    assertEquals(response.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
+    assertEquals(await response.json(), {
+      error: recipeShoppingMode === 'inventory_only'
+        ? 'inventory_recipe_unavailable'
+        : 'invalid_recipe_proposal',
+    });
+    assertEquals(configured.calls[1]?.toolResults, [
+      '{"error":"recipe_steps_invalid"}',
+    ]);
     assertEquals(configured.refunds.length, 1);
+  }
+});
+
+Deno.test('new recipes share one correction across missing drafts and insufficient stock', async () => {
+  const draft = (quantity: number) => ({
+    id: 'tomato-' + quantity,
+    name: 'propose_recipe',
+    arguments: JSON.stringify({
+      title: 'Ofentomaten',
+      servings: 1,
+      ingredients: [{
+        name: 'Tomate',
+        quantity,
+        unit: 'piece',
+        confidence: 'high',
+        inventoryLotId: 'lot-tomato',
+      }],
+      steps: ['Tomaten halbieren und im Ofen rösten.'],
+    }),
+  });
+  const payload = {
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Erstelle ein neues Rezept mit Tomaten.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  };
+  const recovered = setup({ providerToolRounds: [[draft(3)], [draft(2)]] });
+  const result = await recovered.handler(request(payload));
+  assertEquals(result.status, 200);
+  assertEquals((await result.json()).result.proposals[0].ingredients[0].quantity, 2);
+  assertEquals(recovered.calls.length, 2);
+  assertEquals(recovered.calls[1]!.toolResults, [
+    JSON.stringify({ error: 'inventory_recipe_unavailable', insufficientStock: ['Tomate'] }),
+  ]);
+  assertEquals(recovered.bookings.length, 1);
+  assertEquals(recovered.refunds, []);
+
+  const toolFailure = setup({
+    providerInvalidToolCallAt: [1],
+    providerToolRounds: [[draft(3)], [], [draft(2)]],
+  });
+  const toolFailureResponse = await toolFailure.handler(request(payload));
+  assertEquals(toolFailureResponse.status, 502);
+  assertEquals(await toolFailureResponse.json(), { error: 'provider_request_failed' });
+  assertEquals(toolFailure.calls.length, 2);
+  assertEquals(toolFailure.bookings.length, 1);
+  assertEquals(toolFailure.refunds, [{
+    requestId: toolFailure.bookings[0]?.requestId,
+    subscriberUserId: 'subscriber-1',
+  }]);
+
+  for (
+    const options of [
+      { providerContent: 'Heute gibt es Tomaten.' },
+      { providerEmptyResponses: 1 },
+      { providerInvalidToolCallResponses: 1 },
+    ]
+  ) {
+    const failed = setup({
+      ...options,
+      providerToolRounds: [[], [draft(3)], [draft(2)]],
+    });
+    const failure = await failed.handler(request(payload));
+    assertEquals(failure.status, 422);
+    assertEquals(await failure.json(), { error: 'inventory_recipe_unavailable' });
+    assertEquals(failed.calls.length, 2);
+    assertEquals(failed.bookings.length, 1);
+    assertEquals(failed.refunds, [{
+      requestId: failed.bookings[0]?.requestId,
+      subscriberUserId: 'subscriber-1',
+    }]);
+  }
+});
+
+Deno.test('one correction can fix a wrong-language recipe without translating inventory names', async () => {
+  const draft = (step: string, title = 'Tomato salad') => [{
+    id: 'recipe',
+    name: 'propose_recipe',
+    arguments: JSON.stringify({
+      title,
+      servings: 1,
+      ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+      steps: [step],
+    }),
+  }];
+  for (
+    const first of [
+      draft('Schneide die Tomate und gib sie in eine Schüssel.'),
+      draft('Slice the tomato.', 'Salat für zwei'),
+    ]
+  ) {
+    const configured = setup({
+      providerToolRounds: [
+        first,
+        draft('Slice the tomato and place it in a bowl.'),
+      ],
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message: 'Erstelle ein neues Rezept.',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    }));
+    assertEquals(response.status, 200);
+    const { result } = await response.json();
+    assertEquals(result.proposals[0].steps, ['Slice the tomato and place it in a bowl.']);
+    assertEquals(result.proposals[0].ingredients[0].inventoryLotId, 'lot-tomato');
+    assertEquals(configured.calls.length, 2);
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds, []);
   }
 });
 
@@ -4756,7 +8979,7 @@ Deno.test('recipe tool contract requires concrete amounts and separates shopping
     await configured.handler(request({
       skill: 'fam-assistant',
       householdId: 'household-1',
-      message: 'Koche etwas.',
+      message: 'Erstelle ein neues Rezept.',
       history: [],
       includeHouseholdContext: true,
       recipeShoppingMode,
@@ -4772,89 +8995,47 @@ Deno.test('recipe tool contract requires concrete amounts and separates shopping
             properties: {
               quantity: { type: 'number', exclusiveMinimum: 0 },
               unit: { type: 'string', minLength: 1, maxLength: 20 },
-              inventoryLotId: { type: ['string', 'null'] },
+              name: recipeShoppingMode === 'inventory_only'
+                ? { enum: ['Tomate'] }
+                : { type: 'string' },
             },
-            required: ['name', 'quantity', 'unit', 'confidence', 'inventoryLotId'],
+            required: ['name', 'quantity', 'unit', 'confidence'],
           },
         },
       },
     });
-    const prompt = configured.calls[0].system;
-    assertStringIncludes(prompt, 'Rezeptmenge und Einheit sind immer konkret und niemals null.');
-    assertEquals(prompt.includes('Unbekannte Rezeptmengen bleiben null'), false);
-    assertEquals(prompt.includes('erfinde nur aus Vorratszutaten'), false);
-    assertStringIncludes(tool.function.description, 'Verwende request.language');
-    assertStringIncludes(
-      prompt,
-      'Erzeuge einen kurzen Gerichtstitel aus einer erlaubten Kochmethode und den referenzierten Hauptzutaten.',
-    );
-    assertStringIncludes(
-      prompt,
-      'Jeder Schritt nutzt eine erlaubte Aktion und exakte Zutatenindizes.',
-    );
-    assertStringIncludes(prompt, 'Der Server gibt nur sichere Gatewaywarnungen aus.');
-    const properties = tool.function.parameters.properties as Record<string, unknown>;
-    const required = tool.function.parameters.required as string[];
-    assertEquals('title' in properties, false);
-    assertEquals(required.includes('title'), false);
-    assertObjectMatch(tool.function.parameters, {
-      properties: {
-        language: { type: 'string', enum: ['de'] },
-        steps: {
-          items: {
-            type: 'object',
-            properties: {
-              action: {
-                type: 'string',
-                enum: [
-                  'prepare',
-                  'chop',
-                  'peel',
-                  'grate',
-                  'mix',
-                  'heat',
-                  'cook',
-                  'dice',
-                  'slice',
-                  'pan_fry',
-                  'scramble_eggs',
-                  'bake',
-                  'simmer',
-                  'serve',
-                ],
-              },
-              ingredientIndexes: {
-                type: 'array',
-                minItems: 1,
-                uniqueItems: true,
-                items: { type: 'integer', minimum: 0, maximum: 59 },
-              },
-            },
-            required: ['action', 'ingredientIndexes'],
-          },
-        },
-        notes: { type: 'null' },
-        warnings: { type: 'array', maxItems: 0 },
-      },
-    });
+    const fields = ['ingredients', 'servings', 'steps', 'title'];
+    const parameters = tool.function.parameters;
+    assertEquals(JSON.stringify(parameters).includes('inventoryLotId'), false);
     if (recipeShoppingMode === 'shopping_allowed') {
-      assertStringIncludes(prompt, 'Nur inventoryLotId ist bei zusätzlichen Zutaten null.');
-      assertStringIncludes(
-        prompt,
-        'Ohne Lebensmittelregeln dürfen im erlaubten Einkaufsmodus zusätzliche Zutaten vorkommen.',
-      );
-    } else {
-      assertStringIncludes(prompt, 'Jede Zutat braucht eine exakte inventoryLotId');
-      assertStringIncludes(prompt, 'Keine zusätzlichen Zutaten');
+      assertEquals(JSON.stringify(parameters).includes('Tomate'), false);
+    }
+    assertEquals(Object.keys(parameters.properties as object).sort(), fields);
+    assertEquals([...(parameters.required as string[])].sort(), fields);
+    assertObjectMatch(parameters, {
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: 160 },
+        steps: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 40,
+          items: { type: 'string', minLength: 1, maxLength: 2000 },
+        },
+      },
+    });
+    for (const call of configured.calls) {
+      assertEquals(call.tools.map((entry) => entry.function.name), ['propose_recipe']);
+      assertEquals(call.parallelToolCalls, false);
     }
   }
 });
 
-Deno.test('recipe titles use referenced ingredients and reject provider titles in both modes', async () => {
+Deno.test('free recipe text cannot create a stock claim or shopping position', async () => {
   for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
     const args = {
       servings: 1,
-      language: 'de',
+      title: 'Langsam geschmorte Tomaten',
       ingredients: [{
         name: 'Tomate',
         quantity: 1,
@@ -4862,9 +9043,7 @@ Deno.test('recipe titles use referenced ingredients and reject provider titles i
         confidence: 'high',
         inventoryLotId: 'lot-tomato',
       }],
-      steps: cookStep(0),
-      notes: null,
-      warnings: [],
+      steps: ['Tomaten in etwas Öl schmoren.'],
     };
     const valid = setup({
       providerToolCalls: [{
@@ -4889,45 +9068,184 @@ Deno.test('recipe titles use referenced ingredients and reject provider titles i
     const validBody = await validResponse.json();
 
     assertEquals(validResponse.status, 200);
-    assertEquals(validBody.result.proposals[0].title, 'Gericht mit Tomate');
+    const proposal = validBody.result.proposals[0];
+    assertEquals(proposal.title, args.title);
+    assertEquals(proposal.steps, args.steps);
+    assertEquals(proposal.ingredients.length, 1);
+    assertEquals(proposal.ingredients[0].name, 'Tomate');
+    assertEquals(validBody.result.proposals.length, 1);
+    assertEquals(valid.bookings.length, 1);
+    assertEquals(valid.refunds, []);
+  }
+});
 
-    const malicious = setup({
+Deno.test('keeps German and English egg recipe wording and structured ingredients', async () => {
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    recipes: [],
+    householdRecipes: [],
+    inventory: {
+      ...CONTEXT.inventory,
+      lots: [
+        {
+          lotId: 'lot-eggs',
+          productId: 'product-eggs',
+          normalizedName: 'Eier',
+          quantity: 6,
+          unit: 'piece',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        },
+        {
+          lotId: 'lot-butter',
+          productId: 'product-butter',
+          normalizedName: 'Butter',
+          quantity: 250,
+          unit: 'g',
+          bestBefore: null,
+          useBy: null,
+          storage: 'fridge',
+        },
+      ],
+    },
+  };
+  const testCases = [
+    {
+      language: 'de',
+      ingredients: [
+        {
+          name: 'Eier',
+          quantity: 2,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-eggs',
+        },
+        {
+          name: 'Butter',
+          quantity: 30,
+          unit: 'g',
+          confidence: 'high',
+          inventoryLotId: 'lot-butter',
+        },
+      ],
+      title: 'Rührei mit Butter',
+      step:
+        'Rühre Eier in die geschmolzene Butter ein und gare, bis die Eier gerade gestockt sind.',
+      message: 'Ich möchte Rührei mit Eiern und Butter.',
+      recipeShoppingMode: 'inventory_only',
+    },
+    {
+      language: 'de',
+      ingredients: [
+        {
+          name: 'Eier',
+          quantity: 2,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-eggs',
+        },
+      ],
+      title: 'Rührei',
+      step: 'Rühre Eier in der Pfanne ein und gare, bis die Eier gerade gestockt sind.',
+      message: 'Ich möchte Rührei mit Eiern.',
+      recipeShoppingMode: 'shopping_allowed',
+    },
+    {
+      language: 'en',
+      ingredients: [
+        {
+          name: 'Eggs',
+          quantity: 2,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-eggs',
+        },
+        {
+          name: 'Butter',
+          quantity: 30,
+          unit: 'g',
+          confidence: 'high',
+          inventoryLotId: 'lot-butter',
+        },
+      ],
+      title: 'Scrambled eggs with Butter',
+      step: 'Stir Eggs into melted Butter and cook until the eggs are just set.',
+      message: 'Make scrambled eggs with Eggs and Butter.',
+      recipeShoppingMode: 'shopping_allowed',
+    },
+    {
+      language: 'en',
+      ingredients: [
+        {
+          name: 'Eggs',
+          quantity: 2,
+          unit: 'piece',
+          confidence: 'high',
+          inventoryLotId: 'lot-eggs',
+        },
+      ],
+      title: 'Scrambled eggs',
+      step: 'Stir Eggs in the pan and cook until the eggs are just set.',
+      message: 'Make scrambled eggs with Eggs.',
+      recipeShoppingMode: 'inventory_only',
+    },
+  ] as const;
+
+  for (const [index, testCase] of testCases.entries()) {
+    const steps = testCase.ingredients.some(({ name }) => name === 'Butter')
+      ? [
+        testCase.language === 'de' ? 'Schmilz Butter in der Pfanne.' : 'Melt Butter in a pan.',
+        testCase.step,
+      ]
+      : [testCase.step];
+    const configured = setup({
+      context: {
+        ...context,
+        inventory: {
+          ...context.inventory,
+          lots: context.inventory.lots.map((lot) => ({
+            ...lot,
+            normalizedName: testCase.language === 'en'
+              ? lot.lotId === 'lot-eggs' ? 'Eggs' : 'Butter'
+              : lot.lotId === 'lot-eggs'
+              ? 'Eier'
+              : 'Butter',
+          })),
+        },
+      },
       providerToolCalls: [{
-        id: 'provider-title',
+        id: `egg-recipe-${index}`,
         name: 'propose_recipe',
-        arguments: JSON.stringify({ ...args, title: 'Schinkenpfanne' }),
+        arguments: JSON.stringify({
+          servings: 1,
+          title: testCase.title,
+          ingredients: testCase.ingredients,
+          steps,
+        }),
       }],
       providerContent: JSON.stringify({
         kind: 'assistant_reply.v1',
-        text: 'Der Entwurf ist bereit.',
+        text: testCase.language === 'de' ? 'Der Entwurf ist bereit.' : 'The draft is ready.',
         suggestions: [],
+        language: testCase.language,
       }),
     });
-    const maliciousResponse = await malicious.handler(request({
+    const response = await configured.handler(request({
       skill: 'fam-assistant',
       householdId: 'household-1',
-      message: 'Schlage ein Tomatengericht vor.',
+      language: testCase.language,
+      message: testCase.message,
       history: [],
       includeHouseholdContext: true,
-      recipeShoppingMode,
+      recipeShoppingMode: testCase.recipeShoppingMode,
     }));
-
-    const maliciousBody = await maliciousResponse.json();
-    // Stock-only failures use the unavailable response. Shopping failures expose
-    // an invalid provider draft. Both paths refund the single pre-provider booking.
-    assertEquals(maliciousResponse.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
-    assertEquals(
-      maliciousBody.error,
-      recipeShoppingMode === 'inventory_only'
-        ? 'inventory_recipe_unavailable'
-        : 'invalid_recipe_proposal',
-    );
-    assertEquals(malicious.bookings.length, 1);
-    assertEquals(malicious.bookings[0]?.action, 'suggestion');
-    assertEquals(malicious.refunds, [{
-      requestId: malicious.bookings[0]?.requestId,
-      subscriberUserId: 'subscriber-1',
-    }]);
+    assertEquals(response.status, 200, testCase.language);
+    const body = await response.json();
+    const proposal = body.result.proposals[0];
+    assertEquals(proposal.steps, steps);
+    assertEquals(proposal.title, testCase.title, testCase.language);
+    assertEquals(proposal.ingredients.length, testCase.ingredients.length, testCase.language);
   }
 });
 
@@ -4935,7 +9253,7 @@ Deno.test('recipe rejection diagnostics expose bounded codes without recipe data
   const marker = 'PRIVATE_RECIPE_DETAIL';
   const draft = {
     servings: 1,
-    language: 'de',
+    title: 'Gericht mit Tomate',
     ingredients: [{
       name: 'Tomate',
       quantity: 1,
@@ -4943,18 +9261,15 @@ Deno.test('recipe rejection diagnostics expose bounded codes without recipe data
       confidence: 'high',
       inventoryLotId: 'lot-tomato',
     }],
-    steps: cookStep(0),
-    notes: marker,
-    warnings: [],
+    steps: ['Gare Tomate vollständig durch.'],
   };
   const ingredient = draft.ingredients[0];
   const cases: Array<{
     args: unknown;
     reason: string;
   }> = [
-    { args: { ...draft, title: `> {${marker}` }, reason: 'recipe_arguments_invalid' },
-    { args: { ...draft, steps: [`}>[{${marker}`] }, reason: 'recipe_steps_invalid' },
-    { args: { ...draft, notes: `> {${marker}` }, reason: 'recipe_notes_invalid' },
+    { args: { ...draft, notes: marker }, reason: 'recipe_arguments_invalid' },
+    { args: { ...draft, steps: [{ text: marker }] }, reason: 'recipe_steps_invalid' },
     {
       args: { ...draft, ingredients: [{ ...ingredient, quantity: null }] },
       reason: 'recipe_quantity_required',
@@ -4995,7 +9310,7 @@ Deno.test('recipe rejection diagnostics expose bounded codes without recipe data
       const response = await configured.handler(request({
         skill: 'fam-assistant',
         householdId: 'household-1',
-        message: 'Koche etwas.',
+        message: 'Was kann ich kochen?',
         history: [],
         includeHouseholdContext: true,
         recipeShoppingMode: 'shopping_allowed',
@@ -5004,11 +9319,18 @@ Deno.test('recipe rejection diagnostics expose bounded codes without recipe data
       assertEquals(await response.json(), { error: 'invalid_recipe_proposal' });
       assertEquals(configured.refunds.length, 1);
       assertEquals(logs.filter((line) => line.includes('recipe_proposal_rejected')), [
-        JSON.stringify({ event: 'recipe_proposal_rejected', reason: entry.reason }),
+        JSON.stringify({
+          event: 'recipe_proposal_rejected',
+          requestId: 'request-1',
+          attempt: 1,
+          code: entry.reason,
+        }),
       ]);
       assertEquals(logs.join('\n').includes(marker), false);
       if (entry.args !== undefined) {
-        assertEquals(configured.calls[1].toolResults, [JSON.stringify({ error: entry.reason })]);
+        assertEquals(configured.calls[1].toolResults, [JSON.stringify({
+          error: entry.reason,
+        })]);
       }
     }
   } finally {
@@ -5056,8 +9378,13 @@ Deno.test('oversized recipe tool calls are rejected with a bounded diagnostic', 
     console.warn = originalWarn;
   }
   assertEquals(
-    logs.at(-1),
-    JSON.stringify({ event: 'recipe_proposal_rejected', reason: 'arguments_too_large' }),
+    logs.filter((line) => line.includes('recipe_proposal_rejected')),
+    [JSON.stringify({
+      event: 'recipe_proposal_rejected',
+      requestId: 'request-1',
+      attempt: 1,
+      code: 'arguments_too_large',
+    })],
   );
 });
 
@@ -5081,6 +9408,8 @@ Deno.test('cooking choice is required before any credit or provider request', as
   }
   for (
     const message of [
+      ...AI_ASSISTANT_RECIPE_INTENT_CASES.filter(({ requiresRecipeChoice }) => requiresRecipeChoice)
+        .map(({ message }) => message),
       'Bitte schlage ein Rezept mit Brokkoli vor.',
       'Was koche ich aus Brokkoli?',
       'Was mache ich mit Brokkoli?',
@@ -5116,6 +9445,1785 @@ Deno.test('cooking choice is required before any credit or provider request', as
   }
 });
 
+Deno.test('gateway matches shared app recipe-intent examples', async () => {
+  for (const { message, requiresRecipeChoice } of AI_ASSISTANT_RECIPE_INTENT_CASES) {
+    const configured = setup({
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Ich helfe gern.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+
+    assertEquals(response.status, requiresRecipeChoice ? 422 : 200, message);
+    assertEquals(
+      (await response.json()).error,
+      requiresRecipeChoice ? 'recipe_shopping_choice_required' : undefined,
+    );
+    assertEquals(configured.calls.length, requiresRecipeChoice ? 0 : 1);
+    assertEquals(configured.bookings.length, requiresRecipeChoice ? 0 : 1);
+  }
+});
+
+Deno.test('an open recipe cannot satisfy a new recipe request with title prose', async () => {
+  const openRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'open-casserole',
+    title: 'Kartoffelauflauf',
+    source: 'household' as const,
+  };
+  const cases = [
+    { language: 'de', message: 'Ich möchte Rührei.' },
+    { language: 'en', message: 'I would like scrambled eggs.' },
+    { language: 'de', message: AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES.de },
+    { language: 'en', message: AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES.en },
+  ] as const;
+  for (const { language, message } of cases) {
+    const payload = {
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: openRecipe.recipeId },
+    };
+    const withoutChoice = setup();
+    const choiceRequired = await withoutChoice.handler(request(payload));
+    assertEquals(choiceRequired.status, 422, message);
+    assertEquals(await choiceRequired.json(), { error: 'recipe_shopping_choice_required' });
+    assertEquals(withoutChoice.calls.length, 0, message);
+    assertEquals(withoutChoice.bookings.length, 0, message);
+
+    for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+      const configured = setup({
+        context: { ...CONTEXT, recipes: [], householdRecipes: [openRecipe] },
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          language,
+          text: language === 'de'
+            ? 'Der Kartoffelauflauf ist bereit.'
+            : 'The Kartoffelauflauf is ready.',
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({ ...payload, recipeShoppingMode }));
+
+      assertEquals(response.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
+      assertEquals(
+        await response.json(),
+        {
+          error: recipeShoppingMode === 'inventory_only'
+            ? 'inventory_recipe_unavailable'
+            : 'invalid_recipe_proposal',
+        },
+      );
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds.length, 1);
+    }
+  }
+});
+
+Deno.test('an ingredient search cannot return an unrelated open recipe', async () => {
+  const openRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'open-tomato-pan',
+    title: 'Tomatenpfanne',
+    source: 'household' as const,
+  };
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    const configured = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [openRecipe] },
+      providerToolCalls: [{
+        id: 'broccoli-search',
+        name: 'search_recipes',
+        arguments: JSON.stringify({ query: 'Brokkoli' }),
+      }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'de',
+        text: 'Die Tomatenpfanne ist bereit.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message: 'Zeig mir ein Rezept mit Brokkoli.',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: openRecipe.recipeId },
+      recipeShoppingMode,
+    }));
+
+    assertEquals(response.status, recipeShoppingMode === 'inventory_only' ? 422 : 502);
+    assertEquals(
+      await response.json(),
+      {
+        error: recipeShoppingMode === 'inventory_only'
+          ? 'inventory_recipe_unavailable'
+          : 'invalid_recipe_proposal',
+      },
+    );
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds.length, 1);
+  }
+});
+
+Deno.test('an explicit saved recipe request keeps its page recipe after an unexpected draft call', async () => {
+  const openRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'open-tomato-pan',
+    title: 'Tomatenpfanne',
+    source: 'household' as const,
+  };
+  const unexpectedDrafts = [
+    JSON.stringify({
+      servings: 1,
+      title: 'Roasted tomato',
+      ingredients: [{
+        name: 'Tomate',
+        quantity: 1,
+        unit: 'piece',
+        confidence: 'high',
+        inventoryLotId: 'lot-tomato',
+      }],
+      steps: ['Roast the tomato until tender.'],
+    }),
+    'null',
+  ];
+  for (const recipeShoppingMode of ['inventory_only', 'shopping_allowed'] as const) {
+    for (const draftArguments of unexpectedDrafts) {
+      const configured = setup({
+        context: { ...CONTEXT, recipes: [], householdRecipes: [openRecipe] },
+        providerToolRounds: [
+          [{ id: 'unexpected-draft', name: 'propose_recipe', arguments: draftArguments }],
+          [{ id: 'another-invalid-draft', name: 'propose_recipe', arguments: 'null' }],
+        ],
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          language: 'en',
+          text: 'The draft is ready.',
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        language: 'en',
+        message: 'Show me this recipe.',
+        history: [],
+        includeHouseholdContext: true,
+        pageContext: { kind: 'recipe', recipeId: openRecipe.recipeId },
+        recipeShoppingMode,
+      }));
+      const body = await response.json();
+
+      assertEquals(response.status, 200);
+      assertEquals(body.result.kind, 'assistant_reply.v1');
+      assertEquals(body.result.recipeReferences[0].recipeId, openRecipe.recipeId);
+      assertEquals(body.result.proposals, []);
+      assertEquals(configured.calls.length, draftArguments === 'null' ? 1 : 2);
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds, []);
+    }
+  }
+});
+
+Deno.test('a rejected draft cannot make an incomplete saved page recipe available', async () => {
+  const recipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+  };
+  const incompleteRecipes = [
+    { ...recipe, ingredients: [] },
+    { ...recipe, ingredientDataComplete: false },
+    { ...recipe, ingredients: Array(61).fill(recipe.ingredients[0]!) },
+  ];
+
+  for (const incompleteRecipe of incompleteRecipes) {
+    const configured = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [incompleteRecipe] },
+      providerToolCalls: [{ id: 'invalid-draft', name: 'propose_recipe', arguments: 'null' }],
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message: 'Show me this recipe.',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: recipe.recipeId },
+      recipeShoppingMode: 'shopping_allowed',
+    }));
+
+    const body = await response.json();
+    assertEquals(response.status, 422);
+    assert(
+      body.error === 'inventory_recipe_unavailable' ||
+        body.error === 'recipe_ingredients_unavailable',
+    );
+    assertEquals(configured.calls.length, 0);
+    assertEquals(configured.bookings.length, 0);
+    assertEquals(configured.refunds.length, 0);
+  }
+});
+
+Deno.test('an incomplete open recipe does not block unrelated assistant requests', async () => {
+  const recipe = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+  };
+  const incompleteRecipes = [
+    { ...recipe, ingredients: [] },
+    { ...recipe, ingredients: Array(61).fill(recipe.ingredients[0]!) },
+  ];
+  const validDraft = {
+    servings: 1,
+    title: 'Roasted tomato',
+    ingredients: [{
+      name: 'Tomate',
+      quantity: 1,
+      unit: 'piece',
+      confidence: 'high',
+      inventoryLotId: 'lot-tomato',
+    }],
+    steps: ['Roast the tomato until tender.'],
+  };
+
+  for (const incompleteRecipe of incompleteRecipes) {
+    for (const message of ['Create a recipe.', 'How many tomatoes are in the pantry?']) {
+      const configured = setup({
+        context: { ...CONTEXT, recipes: [], householdRecipes: [incompleteRecipe] },
+        providerToolCalls: [{
+          id: 'draft-call',
+          name: 'propose_recipe',
+          arguments: JSON.stringify(validDraft),
+        }],
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        language: 'en',
+        message,
+        history: [],
+        includeHouseholdContext: true,
+        pageContext: { kind: 'recipe', recipeId: recipe.recipeId },
+        ...(message === 'Create a recipe.' ? { recipeShoppingMode: 'inventory_only' } : {}),
+      }));
+
+      assertEquals(response.status, 200);
+    }
+  }
+});
+
+Deno.test('rejects short unverified recipe prose after an explicit recipe request', async () => {
+  const configured = setup({
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Whisk two eggs, then fry them in a pan.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Frittata for breakfast, please.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: 'invalid_recipe_proposal' });
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds.length, 1);
+});
+
+Deno.test('checks the named saved recipe instead of a different open recipe', async () => {
+  const casserole = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Tomaten-Auflauf',
+    source: 'household' as const,
+  };
+  const frittata = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-frittata',
+    title: 'Spinat-Frittata',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Ei', quantity: 2, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [casserole, frittata],
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          normalizedName: 'Ei',
+          quantity: 4,
+          unit: 'piece',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The recipe is ready.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Do I have everything for the frittata?',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: casserole.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(
+    body.result.recipeReferences.map((recipe: { recipeId: string }) => recipe.recipeId),
+    [
+      frittata.recipeId,
+    ],
+  );
+  assertEquals(body.result.recipeReferences[0].inventory[0].status, 'sufficient');
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('keeps past-date stock visible when checking a saved recipe', async () => {
+  const frittata = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-expired-egg-frittata',
+    title: 'Gemüse-Frittata',
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Eier', quantity: 2, unit: 'piece' }],
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [frittata],
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-past-date-eggs',
+          normalizedName: 'Eier',
+          quantity: 4,
+          unit: 'piece',
+          bestBefore: '2026-12-01',
+        }],
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      language: 'de',
+      text: 'Der Vorrat für die Frittata ist geprüft.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Habe ich alles für die Frittata im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].recipeId, frittata.recipeId);
+  assertEquals(body.result.recipeReferences[0].inventory[0].availableQuantity, 4);
+  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 0);
+  assertEquals(body.result.recipeReferences[0].inventory[0].status, 'sufficient');
+  assertEquals(
+    body.result.recipeReferences[0].inventory[0].pastBestBeforeDate,
+    '2026-12-01',
+  );
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('does not count expired use-by or unclassified dates for a saved recipe', async () => {
+  for (
+    const dateFields of [
+      { bestBefore: null, useBy: '2026-12-01', expiryDate: '2026-12-01' },
+      { bestBefore: null, useBy: null, expiryDate: '2026-12-01' },
+    ]
+  ) {
+    const frittata = {
+      ...CONTEXT.recipes[0]!,
+      recipeId: 'saved-expired-date-frittata',
+      title: 'Gemüse-Frittata',
+      source: 'household' as const,
+      ingredients: [{ productId: null, normalizedName: 'Ei', quantity: 2, unit: 'piece' }],
+    };
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [frittata],
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-14T10:00:00.000Z',
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-past-date-egg',
+            normalizedName: 'Ei',
+            quantity: 4,
+            unit: 'piece',
+            ...dateFields,
+          }],
+        },
+      },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        language: 'en',
+        text: 'The recipe stock is unclear.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'en',
+      message: 'Do I have everything for this recipe?',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: frittata.recipeId },
+      recipeShoppingMode: 'inventory_only',
+    }));
+    const body = await response.json();
+
+    assertEquals(response.status, 200);
+    assertEquals(body.result.recipeReferences[0].inventory[0].status, 'unknown');
+    assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, null);
+    assertEquals(body.result.recipeReferences[0].inventory[0].pastBestBeforeDate, undefined);
+  }
+});
+
+Deno.test('checks a named Quiche Lorraine after the user selects a recipe shopping mode', async () => {
+  const quiche = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche-lorraine',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [quiche] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Die Quiche Lorraine ist im Vorrat geprüft.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].recipeId, quiche.recipeId);
+  assertEquals(configured.getContextCalls()[0]?.householdRecipeSelection, {
+    mode: 'title',
+    title: 'Quiche Lorraine',
+  });
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.calls.length, 1);
+});
+
+Deno.test('rejects unsafe and missing named recipe titles before provider calls or booking', async () => {
+  const unsafe = setup();
+  const unsafeResponse = await unsafe.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for the frittata_%?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  assertEquals(unsafeResponse.status, 422);
+  assertEquals(await unsafeResponse.json(), { error: 'recipe_name_invalid' });
+  assertEquals(unsafe.getContextCalls(), []);
+  assertEquals(unsafe.calls, []);
+  assertEquals(unsafe.bookings, []);
+
+  const missing = setup({ context: { ...CONTEXT, recipes: [], householdRecipes: [] } });
+  const missingResponse = await missing.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'shopping_allowed',
+  }));
+  assertEquals(missingResponse.status, 422);
+  assertEquals(await missingResponse.json(), { error: 'recipe_not_found' });
+  assertEquals(missing.calls, []);
+  assertEquals(missing.bookings, []);
+
+  const missingType = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [{
+        ...CONTEXT.recipes[0]!,
+        title: 'Kartoffelauflauf',
+        source: 'household' as const,
+      }],
+    },
+  });
+  const missingTypeResponse = await missingType.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for the frittata?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  assertEquals(missingTypeResponse.status, 422);
+  assertEquals(await missingTypeResponse.json(), { error: 'recipe_not_found' });
+  assertEquals(missingType.calls, []);
+  assertEquals(missingType.bookings, []);
+});
+
+Deno.test('limits named titles and types to the open recipe without household context', async () => {
+  const casserole = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Kartoffelauflauf',
+    source: 'household' as const,
+  };
+  const frittata = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-frittata',
+    title: 'Spinat-Frittata',
+    source: 'household' as const,
+  };
+  const quiche = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+  };
+  const cases = [
+    {
+      message: 'Do I have everything for the Quiche Lorraine?',
+      pageContext: { kind: 'recipe', recipeId: casserole.recipeId } as const,
+    },
+    {
+      message: 'Do I have everything for the frittata?',
+      pageContext: { kind: 'recipe', recipeId: casserole.recipeId } as const,
+    },
+    {
+      message: 'Do I have everything for the frittata?',
+      pageContext: { kind: 'meal_plan', weekStartDate: '2026-09-01' } as const,
+    },
+    {
+      message: 'Do I have everything for the frittata?',
+      pageContext: undefined,
+    },
+  ];
+  for (const testCase of cases) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [casserole, frittata, quiche],
+      },
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: testCase.message,
+      history: [],
+      includeHouseholdContext: false,
+      ...(testCase.pageContext ? { pageContext: testCase.pageContext } : {}),
+      recipeShoppingMode: 'inventory_only',
+    }));
+
+    assertEquals(response.status, 422);
+    assertEquals(await response.json(), { error: 'recipe_not_found' });
+    assertEquals(configured.calls, []);
+    assertEquals(configured.bookings, []);
+    if (configured.getContextCalls().length > 0) {
+      assertEquals(configured.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+    }
+  }
+
+  const openFrittata = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [frittata, casserole, quiche],
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'I checked the open frittata.',
+      suggestions: [],
+    }),
+  });
+  const openResponse = await openFrittata.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for the frittata?',
+    history: [],
+    includeHouseholdContext: false,
+    pageContext: { kind: 'recipe', recipeId: frittata.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(openResponse.status, 200);
+  assertEquals(
+    (await openResponse.json()).result.recipeReferences[0].recipeId,
+    frittata.recipeId,
+  );
+  assertEquals(openFrittata.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+  assertEquals(openFrittata.calls.length, 1);
+  assertEquals(openFrittata.bookings.length, 1);
+});
+
+Deno.test('does not load alternatives for a German named title without household context', async () => {
+  const casserole = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Kartoffelauflauf',
+    source: 'household' as const,
+  };
+  const quiche = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-quiche',
+    title: 'Quiche Lorraine',
+    source: 'household' as const,
+  };
+  const namedTitle = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [casserole, quiche] },
+  });
+  const namedTitleResponse = await namedTitle.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine im Vorrat?',
+    history: [],
+    includeHouseholdContext: false,
+    pageContext: { kind: 'recipe', recipeId: casserole.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(namedTitleResponse.status, 422);
+  assertEquals(await namedTitleResponse.json(), { error: 'recipe_not_found' });
+  assertEquals(namedTitle.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+  assertEquals(namedTitle.calls, []);
+  assertEquals(namedTitle.bookings, []);
+
+  const namedTitleWithWeekend = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [casserole, quiche] },
+  });
+  const namedTitleWithWeekendResponse = await namedTitleWithWeekend.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für die Quiche Lorraine im Vorrat? Was machen wir dieses Wochenende?',
+    history: [],
+    includeHouseholdContext: false,
+    pageContext: { kind: 'recipe', recipeId: casserole.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(namedTitleWithWeekendResponse.status, 422);
+  assertEquals(await namedTitleWithWeekendResponse.json(), { error: 'recipe_not_found' });
+  assertEquals(
+    namedTitleWithWeekend.getContextCalls()[0]?.selectedRecipeForStockCheck,
+    false,
+  );
+  assertEquals(namedTitleWithWeekend.calls, []);
+  assertEquals(namedTitleWithWeekend.bookings, []);
+
+  const explicitPage = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [casserole, quiche] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Der geöffnete Auflauf wurde geprüft.',
+      suggestions: [],
+    }),
+  });
+  const explicitPageResponse = await explicitPage.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Habe ich alles für diesen Auflauf im Vorrat?',
+    history: [],
+    includeHouseholdContext: false,
+    pageContext: { kind: 'recipe', recipeId: casserole.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(explicitPageResponse.status, 200);
+  assertEquals(
+    (await explicitPageResponse.json()).result.recipeReferences[0].recipeId,
+    casserole.recipeId,
+  );
+  assertEquals(explicitPage.getContextCalls()[0]?.selectedRecipeForStockCheck, true);
+  assertEquals(explicitPage.bookings.length, 1);
+});
+
+Deno.test('does not confirm the open recipe when a requested recipe is unavailable', async () => {
+  const casserole = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Kartoffelauflauf',
+    source: 'household' as const,
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [casserole] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The recipe is ready.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Do I have everything for the frittata?',
+    history: [],
+    includeHouseholdContext: true,
+    pageContext: { kind: 'recipe', recipeId: casserole.recipeId },
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_not_found' });
+  assertEquals(configured.calls, []);
+  assertEquals(configured.bookings, []);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('requires a shopping choice for named recipe stock checks without page context', async () => {
+  for (
+    const message of [
+      'Do I have everything for the frittata?',
+      'Habe ich alles für die Quiche Lorraine?',
+    ]
+  ) {
+    const configured = setup();
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+
+    assertEquals(response.status, 422, message);
+    assertEquals(await response.json(), { error: 'recipe_shopping_choice_required' }, message);
+    assertEquals(configured.calls, [], message);
+    assertEquals(configured.bookings, [], message);
+    assertEquals(configured.getContextCalls(), [], message);
+  }
+});
+
+Deno.test('does not resolve a recipe type from a truncated household recipe list', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      recipes: [],
+      householdRecipes: [{
+        ...CONTEXT.recipes[0]!,
+        title: 'Spinat-Frittata',
+        source: 'household' as const,
+      }],
+      householdRecipesTruncated: true,
+    },
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for the frittata?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+
+  assertEquals(response.status, 422);
+  assertEquals(await response.json(), { error: 'recipe_lookup_incomplete' });
+  assertEquals(configured.calls, []);
+  assertEquals(configured.bookings, []);
+});
+
+Deno.test('resolves a saved recipe title that contains an ampersand', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    recipeId: 'saved-mac-cheese',
+    title: 'Mac & Cheese',
+    source: 'household' as const,
+  };
+  const configured = setup({
+    context: { ...CONTEXT, recipes: [], householdRecipes: [savedRecipe] },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'The saved recipe is checked below.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Do I have everything for Mac & Cheese?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.recipeReferences[0].recipeId, savedRecipe.recipeId);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('answers direct inventory from server context when food rules are active', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          normalizedName: 'Milk',
+          quantity: 2,
+          unit: 'package',
+        }],
+      },
+      foodRules: {
+        allergies: [],
+        intolerances: [],
+        avoidFoods: [],
+        customAllergies: ['private test allergy'],
+        updatedAt: '2026-09-01T10:00:00.000Z',
+      },
+    },
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'There is no milk listed.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Is there milk in stock?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertStringIncludes(body.result.text, 'Milk: 2 package');
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('answers explicit whole-milk stock questions from context without a provider call', async () => {
+  for (const message of ['Is there milk in stock?', 'Haben wir Milch im Vorrat?']) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-12-13T10:00:00.000Z',
+          scope: 'household',
+          truncated: false,
+          omittedCount: 0,
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-whole-milk',
+            productId: 'product-whole-milk',
+            normalizedName: 'Frische Vollmilch',
+            quantity: 1,
+            unit: 'l',
+            bestBefore: '2026-12-01',
+            useBy: null,
+          }, {
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: 'lot-oat-milk',
+            productId: 'product-oat-milk',
+            normalizedName: 'Hafermilch',
+            quantity: 2,
+            unit: 'l',
+            bestBefore: null,
+            useBy: null,
+          }],
+        },
+        foodRules: {
+          allergies: [],
+          intolerances: [],
+          avoidFoods: [],
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+      },
+      providerThrows: true,
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: 'de',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+    const body = await response.json();
+
+    assertEquals(response.status, 200, message);
+    assertEquals(body.result.kind, 'assistant_reply.v1', message);
+    assertEquals(body.result.language, 'de', message);
+    assertStringIncludes(body.result.text, 'Frische Vollmilch: 1 l');
+    assertStringIncludes(body.result.text, '2026-12-01');
+    assertStringIncludes(body.result.text, 'nicht automatisch verdorben');
+    assertEquals(body.result.text.includes('Hafermilch'), false, message);
+    assertEquals(body.result.toolTrace, [], message);
+    assertEquals(body.result.proposals, [], message);
+    assertEquals(body.result.recipeReferences, [], message);
+    assertEquals(configured.calls, [], message);
+    assertEquals(configured.bookings.length, 1, message);
+    assertEquals(configured.refunds, [], message);
+    assertEquals(configured.getFoodRuleReads(), 2, message);
+  }
+});
+
+Deno.test('matches direct milk questions to the requested food', async () => {
+  for (
+    const { language, message, name, expected } of [
+      {
+        language: 'de' as const,
+        message: 'Haben wir Vollmilch im Vorrat?',
+        name: 'Skimmed milk (UHT)',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Is there milk in stock?',
+        name: 'Fresh milk',
+        expected: true,
+      },
+      {
+        language: 'de' as const,
+        message: 'Haben wir Milch im Vorrat?',
+        name: 'Whole milk chocolate',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have skimmed milk in stock?',
+        name: 'Fresh milk',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have oat milk in stock?',
+        name: 'Hafermilch',
+        expected: true,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have almond milk in stock?',
+        name: 'Almond milk chocolate',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have milk in stock?',
+        name: 'Milk pudding',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have milk in stock?',
+        name: 'Milk ice cream',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have milk in stock?',
+        name: 'Milk biscuits',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have milk in stock?',
+        name: 'Bio Vollmilch',
+        expected: true,
+      },
+      {
+        language: 'de' as const,
+        message: 'Haben wir Hafermilch im Vorrat?',
+        name: 'Oat milk',
+        expected: true,
+      },
+      {
+        language: 'de' as const,
+        message: 'Haben wir Babymilch Stufe 1 im Vorrat?',
+        name: 'Babymilch Stufe 1',
+        expected: true,
+      },
+      {
+        language: 'de' as const,
+        message: 'Haben wir Babymilch Stufe 1 im Vorrat?',
+        name: 'Babymilch Stufe 2',
+        expected: false,
+      },
+      {
+        language: 'en' as const,
+        message: 'Do we have skimmed milk in stock?',
+        name: 'Skimmed milk (UHT)',
+        expected: true,
+      },
+    ]
+  ) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: `direct-${name}`,
+            normalizedName: name,
+            quantity: 1,
+            unit: 'package',
+          }],
+        },
+      },
+      providerThrows: true,
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+    const body = await response.json();
+
+    assertEquals(response.status, 200, message);
+    assertEquals(body.result.text.includes(name), expected, message);
+    assertEquals(configured.calls, [], message);
+  }
+});
+
+Deno.test('matches direct inventory queries to complete item names', async () => {
+  for (
+    const { message, name } of [
+      { message: 'Haben wir Reis im Vorrat?', name: 'Joghurt' },
+      { message: 'Do we have butter in stock?', name: 'Bananas' },
+      { message: 'Haben wir Babymilch Stufe 1 im Vorrat?', name: 'Babymilch Stufe 2' },
+    ]
+  ) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [{
+            ...CONTEXT.inventory.lots[0]!,
+            lotId: `direct-${name}`,
+            normalizedName: name,
+            quantity: 1,
+            unit: 'package',
+          }],
+        },
+      },
+      providerThrows: true,
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language: message.startsWith('Haben') ? 'de' : 'en',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+    const body = await response.json();
+
+    assertEquals(response.status, 200, message);
+    assertEquals(body.result.text.includes(name), false, message);
+    assertEquals(configured.calls, [], message);
+  }
+});
+
+Deno.test('does not match a nut milk to an explicit whole-milk question', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        scope: 'household',
+        truncated: false,
+        omittedCount: 0,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-hazelnut-milk',
+          normalizedName: 'Haselnussmilch ungesüßt',
+          quantity: 1,
+          unit: 'l',
+          bestBefore: null,
+          useBy: null,
+        }],
+      },
+    },
+    providerThrows: true,
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    message: 'Haben wir Vollmilch im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(
+    body.result.text,
+    'Ich finde den oder die angefragten Artikel nicht im Haushaltsbestand.',
+  );
+  assertEquals(configured.calls, []);
+});
+
+Deno.test('reports an unknown past stock date without calling it a best-before date', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        fetchedAt: '2026-12-14T10:00:00.000Z',
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-whole-milk-unknown-date',
+          normalizedName: 'Frische Vollmilch',
+          quantity: 1,
+          unit: 'l',
+          bestBefore: null,
+          useBy: null,
+          expiryDate: '2026-12-01',
+        }],
+      },
+    },
+    providerThrows: true,
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Haben wir Milch im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertStringIncludes(body.result.text, 'Frische Vollmilch: 1 l');
+  assertStringIncludes(body.result.text, 'Die Datumsart ist nicht gespeichert');
+  assertStringIncludes(body.result.text, '2026-12-01');
+  assertEquals(body.result.text.includes('Mindesthaltbarkeitsdatum'), false);
+  assertEquals(configured.calls, []);
+});
+
+Deno.test('marks an inventory list incomplete when omitted items are reported', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        scope: 'household',
+        truncated: false,
+        omittedCount: 2,
+        lots: [{ ...CONTEXT.inventory.lots[0]!, normalizedName: 'Milk' }],
+      },
+      foodRules: {
+        allergies: [],
+        intolerances: [],
+        avoidFoods: [],
+        customAllergies: ['private test allergy'],
+        updatedAt: '2026-09-01T10:00:00.000Z',
+      },
+    },
+    providerToolCalls: [{ id: 'inventory-call', name: 'get_inventory', arguments: '{}' }],
+    providerContent: JSON.stringify({
+      kind: 'assistant_reply.v1',
+      text: 'Milk is the only listed item.',
+      suggestions: [],
+    }),
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'What is in stock?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertStringIncludes(body.result.text, 'The list is incomplete. More items may be in stock.');
+});
+
+Deno.test('general inventory questions do not require a recipe shopping choice', async () => {
+  for (const message of AI_ASSISTANT_GENERAL_INVENTORY_QUESTIONS) {
+    const configured = setup({
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'I checked the household inventory.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+    }));
+
+    assertEquals(response.status, 200, message);
+    assertEquals((await response.json()).error, undefined, message);
+    assertEquals(configured.calls, [], message);
+    assertEquals(configured.bookings.length, 1, message);
+  }
+});
+
+Deno.test('requires the shopping choice for stock checks on a selected recipe page', async () => {
+  for (const { message } of AI_ASSISTANT_RECIPE_STOCK_CHECK_CASES) {
+    const configured = setup();
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+    }));
+
+    assertEquals(response.status, 422, message);
+    assertEquals(
+      (await response.json()).error,
+      'recipe_shopping_choice_required',
+      `Unexpected response for: ${message}`,
+    );
+    assertEquals(configured.calls, []);
+    assertEquals(configured.bookings, []);
+  }
+});
+
+Deno.test('preserves thousandth precision in direct inventory answers', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-milk-thousandth',
+          productId: 'product-milk',
+          normalizedName: 'Milk',
+          quantity: 0.001,
+          unit: 'l',
+        }],
+      },
+    },
+    providerThrows: true,
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Is there milk in stock?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertStringIncludes(body.result.text, 'Milk: 0.001 l');
+});
+
+Deno.test('answers a combined direct stock question for each item separately', async () => {
+  const milk = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'lot-milk',
+    normalizedName: 'Milk',
+    quantity: 1,
+    unit: 'l',
+    bestBefore: null,
+  };
+  const eggs = {
+    ...CONTEXT.inventory.lots[0]!,
+    lotId: 'lot-eggs',
+    normalizedName: 'Eggs',
+    quantity: 6,
+    unit: 'piece',
+    bestBefore: null,
+  };
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: { ...CONTEXT.inventory, lots: [milk, eggs] },
+    },
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Do we have milk and eggs in stock?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertStringIncludes(body.result.text, 'Milk: 1 l');
+  assertStringIncludes(body.result.text, 'Eggs: 6 piece');
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(configured.calls, []);
+  assertEquals(configured.bookings.length, 1);
+});
+
+Deno.test('keeps numeric flour types distinct in direct inventory answers', async () => {
+  const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        truncated: false,
+        omittedCount: 0,
+        lots: [{
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-flour-type-1050',
+          normalizedName: 'Mehl Type 1050',
+          quantity: 1,
+          unit: 'package',
+        }],
+      },
+    },
+    providerThrows: true,
+  });
+  const response = await configured.handler(request({
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'de',
+    message: 'Haben wir Mehl Type 405 im Vorrat?',
+    history: [],
+    includeHouseholdContext: true,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.result.text.includes('1050'), false);
+  assertEquals(body.result.text.includes('Mehl Type 405'), false);
+  assertEquals(configured.calls, []);
+});
+
+Deno.test('answers a direct inventory question instead of rechecking a stale recipe page', async () => {
+  const privateLabel = 'private test allergy';
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Hackfleisch-Auflauf',
+    source: 'household' as const,
+  };
+  const questions = [
+    {
+      message: AI_ASSISTANT_GENERAL_INVENTORY_QUESTIONS[0],
+      language: 'en' as const,
+      name: 'Chickpeas',
+      inventoryNames: ['Chickpeas', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'The inventory lists: Chickpeas: 1 piece. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'What is in stock?',
+      language: 'en' as const,
+      name: 'All pantry items',
+      inventoryNames: ['Milk', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'L',
+      expectedText:
+        'The inventory lists: Milk: 1 L; Tomaten in Stücken: 2 piece; Pfirsiche in Saft: 3 piece. The list is incomplete. More items may be in stock. This confirms stock only. It does not confirm whether the items meet your household food rules.',
+    },
+    {
+      message: 'Was haben wir im Vorrat?',
+      language: 'de' as const,
+      name: 'All pantry items',
+      inventoryNames: ['Kartoffelsalat', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'package',
+      expectedText:
+        'Im Bestand steht: Kartoffelsalat: 1 Packung; Tomaten in Stücken: 2 Stück; Pfirsiche in Saft: 3 Stück. Die Liste ist unvollständig. Weitere Artikel können vorrätig sein. Das bestätigt nur den Bestand. Die Verträglichkeit nach den Lebensmittelregeln bleibt ungeprüft.',
+    },
+    {
+      message: 'Do we have chickpeas?',
+      language: 'en' as const,
+      name: 'Chickpeas',
+      inventoryNames: ['Chickpeas', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'The inventory lists: Chickpeas: 1 piece. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'Haben wir Kichererbsen?',
+      language: 'de' as const,
+      name: 'Kichererbsen',
+      inventoryNames: ['Kichererbsen', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'Im Bestand steht: Kichererbsen: 1 Stück. Der Gesamtbestand kann höher sein, weil die Bestandsdaten unvollständig sind. Das bestätigt nur den Bestand. Die Verträglichkeit nach den Lebensmittelregeln bleibt ungeprüft.',
+    },
+    {
+      message: 'Do I have enough meal replacement shakes in stock?',
+      language: 'en' as const,
+      name: 'Meal replacement shakes',
+      inventoryNames: ['Meal replacement shakes', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'package',
+      expectedText:
+        'The inventory lists: Meal replacement shakes: 1 package. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'Do we currently have light coconut milk in stock?',
+      language: 'en' as const,
+      name: 'light coconut milk',
+      inventoryNames: [
+        'Coconut milk with coconut extract',
+        'Tomaten in Stücken',
+        'Pfirsiche in Saft',
+      ],
+      expectedText:
+        'The inventory data is incomplete. I cannot confirm that this item is out of stock.',
+    },
+    {
+      message: 'Habe ich genug Kartoffelsalat im Vorrat?',
+      language: 'de' as const,
+      name: 'Kartoffelsalat',
+      inventoryNames: ['Kartoffelsalat', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'package',
+      expectedText:
+        'Im Bestand steht: Kartoffelsalat: 1 Packung. Der Gesamtbestand kann höher sein, weil die Bestandsdaten unvollständig sind. Das bestätigt nur den Bestand. Die Verträglichkeit nach den Lebensmittelregeln bleibt ungeprüft.',
+    },
+    {
+      message: 'Is there milk in stock?',
+      language: 'en' as const,
+      name: 'milk',
+      inventoryNames: ['Milk', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'package',
+      expectedText:
+        'The inventory lists: Milk: 1 package. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'Gibt es Milch im Vorrat?',
+      language: 'de' as const,
+      name: 'Milch',
+      inventoryNames: ['Milch', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'Im Bestand steht: Milch: 1 Stück. Der Gesamtbestand kann höher sein, weil die Bestandsdaten unvollständig sind. Das bestätigt nur den Bestand. Die Verträglichkeit nach den Lebensmittelregeln bleibt ungeprüft.',
+    },
+    {
+      message: 'How many eggs are in the pantry?',
+      language: 'en' as const,
+      name: 'Eggs',
+      inventoryNames: ['Eggs', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'package',
+      expectedText:
+        'The inventory lists: Eggs: 1 package. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'Wie viele Eier haben wir im Vorrat?',
+      language: 'en' as const,
+      name: 'Eier',
+      inventoryNames: ['Eier', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'The inventory lists: Eier: 1 piece. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+    {
+      message: 'Wie viele Eier sind im Vorrat?',
+      language: 'en' as const,
+      name: 'Eier',
+      inventoryNames: ['Eier', 'Tomaten in Stücken', 'Pfirsiche in Saft'],
+      unit: 'piece',
+      expectedText:
+        'The inventory lists: Eier: 1 piece. The total may be higher because the inventory data is incomplete. This confirms stock only. It does not confirm whether the item meets your household food rules.',
+    },
+  ];
+  const providerTexts = [
+    '99 pieces of chickpeas are available.',
+    'Chickpeas are safe under your household allergy rules.',
+  ];
+
+  for (const question of questions) {
+    for (const providerText of providerTexts) {
+      const context: GatewayCookingContext = {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [savedRecipe],
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: question.inventoryNames?.map((normalizedName, index) => ({
+            lotId: `lot-${question.name.toLowerCase()}-${index}`,
+            productId: null,
+            normalizedName,
+            quantity: index === 0 ? 1 : index + 1,
+            unit: index === 0 ? question.unit ?? 'piece' : 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          })) ?? [{
+            lotId: `lot-${question.name.toLowerCase()}`,
+            productId: null,
+            normalizedName: question.name,
+            quantity: 1,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          }, {
+            lotId: 'lot-tomato-pieces',
+            productId: null,
+            normalizedName: 'Tomaten in Stücken',
+            quantity: 3,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          }, {
+            lotId: 'lot-peaches-juice',
+            productId: null,
+            normalizedName: 'Pfirsiche in Saft',
+            quantity: 2,
+            unit: 'package',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          }],
+          truncated: true,
+          omittedCount: 1,
+        },
+        foodRules: {
+          allergies: [],
+          intolerances: [],
+          avoidFoods: [],
+          customAllergies: [privateLabel],
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+      };
+      const configured = setup({
+        context,
+        providerToolCalls: [{ id: 'inventory-call', name: 'get_inventory', arguments: '{}' }],
+        providerContent: JSON.stringify({
+          kind: 'assistant_reply.v1',
+          text: providerText,
+          suggestions: [],
+        }),
+      });
+      const response = await configured.handler(request({
+        skill: 'fam-assistant',
+        householdId: 'household-1',
+        message: question.message,
+        history: [],
+        includeHouseholdContext: true,
+        pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+        recipeShoppingMode: 'inventory_only',
+        language: question.language,
+      }));
+
+      assertEquals(response.status, 200, question.message);
+      const body = await response.json();
+      assertEquals(body.result.text, question.expectedText, `${question.message}: ${providerText}`);
+      assertEquals(body.result.recipeReferences, []);
+      assertEquals(body.result.toolTrace, []);
+      assertEquals(configured.calls, []);
+      assertEquals(configured.bookings.length, 1);
+      assertEquals(configured.refunds, []);
+      assertEquals(configured.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+    }
+  }
+});
+
+Deno.test('keeps a missing inventory match uncertain when the context is truncated', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Hackfleisch-Auflauf',
+    source: 'household' as const,
+  };
+  for (
+    const question of [
+      { message: 'Do we have lentils?', stockItem: 'Chickpeas' },
+      { message: 'Do we have red kidney beans?', stockItem: 'White kidney beans' },
+    ]
+  ) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [savedRecipe],
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [{
+            lotId: 'lot-unrelated-stock',
+            productId: null,
+            normalizedName: question.stockItem,
+            quantity: 1,
+            unit: 'piece',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          }],
+          truncated: true,
+          omittedCount: 1,
+        },
+        foodRules: {
+          allergies: [],
+          intolerances: [],
+          avoidFoods: [],
+          customAllergies: ['private test allergy'],
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+      },
+      providerToolCalls: [{ id: 'inventory-call', name: 'get_inventory', arguments: '{}' }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'The requested item is not listed.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: question.message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'inventory_only',
+      language: 'en',
+    }));
+
+    assertEquals(response.status, 200, question.message);
+    const body = await response.json();
+    assertEquals(
+      body.result.text,
+      'The inventory data is incomplete. I cannot confirm that this item is out of stock.',
+      question.message,
+    );
+    assertEquals(body.result.recipeReferences, []);
+    assertEquals(body.result.toolTrace, []);
+    assertEquals(configured.calls, []);
+    assertEquals(configured.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+  }
+});
+
+Deno.test('does not attach a different open recipe to a named pantry item question', async () => {
+  const savedRecipe = {
+    ...CONTEXT.recipes[0]!,
+    title: 'Hackfleisch-Auflauf',
+    source: 'household' as const,
+  };
+  const questions = [
+    { message: 'Haben wir noch Kartoffelsalat im Vorrat?', language: 'de' as const },
+    { message: 'Habe ich genug Kartoffelsalat im Vorrat?', language: 'de' as const },
+    { message: 'Do I have any casserole in stock?', language: 'en' as const },
+    { message: 'Do I have meal replacement shakes in stock?', language: 'en' as const },
+    { message: 'Do I have enough meal replacement shakes in stock?', language: 'en' as const },
+    { message: 'Is there milk in stock?', language: 'en' as const },
+    { message: 'How many eggs are in the pantry?', language: 'en' as const },
+  ];
+  for (const question of questions) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [savedRecipe],
+        inventory: {
+          ...CONTEXT.inventory,
+          lots: [{
+            lotId: 'lot-potato-salad',
+            productId: null,
+            normalizedName: 'Kartoffelsalat',
+            quantity: 1,
+            unit: 'package',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          }, {
+            lotId: 'lot-casserole',
+            productId: null,
+            normalizedName: 'Casserole',
+            quantity: 1,
+            unit: 'package',
+            bestBefore: null,
+            useBy: null,
+            storage: 'fridge',
+          }, {
+            lotId: 'lot-meal-shakes',
+            productId: null,
+            normalizedName: 'Meal replacement shakes',
+            quantity: 1,
+            unit: 'package',
+            bestBefore: null,
+            useBy: null,
+            storage: 'pantry',
+          }],
+        },
+      },
+      providerToolCalls: [{ id: 'inventory-call', name: 'get_inventory', arguments: '{}' }],
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: question.language === 'de'
+          ? 'Der Bestand wurde geprüft.'
+          : 'The inventory was checked.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: question.message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'inventory_only',
+      language: question.language,
+    }));
+
+    assertEquals(response.status, 200, question.message);
+    const body = await response.json();
+    if (question.message === 'Habe ich genug Kartoffelsalat im Vorrat?') {
+      assertStringIncludes(body.result.text, 'Kartoffelsalat: 1 Packung');
+    }
+    assertEquals(body.result.recipeReferences, [], question.message);
+    assertEquals(body.result.toolTrace, [], question.message);
+    assertEquals(configured.calls, [], question.message);
+    assertEquals(configured.getContextCalls()[0]?.selectedRecipeForStockCheck, false);
+    assertEquals(configured.bookings.length, 1);
+  }
+});
+
 Deno.test('cookware questions do not require a recipe choice', async () => {
   for (
     const message of [
@@ -5145,24 +11253,40 @@ Deno.test('cookware questions do not require a recipe choice', async () => {
 });
 
 Deno.test('shopping-list actions about a recipe do not require a recipe choice', async () => {
-  const configured = setup({
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'Ich habe die Zutaten für die Einkaufsliste vorgemerkt.',
-      suggestions: [],
-    }),
-  });
-  const response = await configured.handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    message: 'Setze die Zutaten fürs Tomatenrezept auf die Einkaufsliste',
-    history: [],
-    includeHouseholdContext: true,
-  }));
+  const householdRecipe = { ...CONTEXT.recipes[0]!, updatedAt: '2026-11-08T10:00:00.000Z' };
+  for (
+    const { message, pageContext } of [
+      {
+        message: 'Setze die Zutaten fürs Tomatenrezept auf die Einkaufsliste',
+        pageContext: undefined,
+      },
+      {
+        message: 'Setze alle Zutaten auf die Einkaufsliste',
+        pageContext: { kind: 'recipe' as const, recipeId: 'recipe-1' },
+      },
+    ]
+  ) {
+    const configured = setup({
+      context: { ...CONTEXT, householdRecipes: [householdRecipe] },
+      providerContent: JSON.stringify({
+        kind: 'assistant_reply.v1',
+        text: 'Ich habe die Zutaten für die Einkaufsliste vorgemerkt.',
+        suggestions: [],
+      }),
+    });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      ...(pageContext ? { pageContext } : {}),
+    }));
 
-  assertEquals(response.status, 200);
-  assertEquals(configured.calls.length, 1);
-  assertEquals(configured.bookings.length, 1);
+    assertEquals(response.status, 200, message);
+    assertEquals(configured.calls.length, 1, message);
+    assertEquals(configured.bookings.length, 1, message);
+  }
 });
 
 Deno.test('recipe modes enforce stock and discard fallback prose after rejected tools', async () => {
@@ -5209,11 +11333,9 @@ Deno.test('recipe modes enforce stock and discard fallback prose after rejected 
         name: 'propose_recipe',
         arguments: JSON.stringify({
           servings: 1,
-          language: 'de',
+          title: 'Gericht mit Tomate',
           ingredients: entry.ingredients,
-          steps: cookStep(0),
-          notes: null,
-          warnings: [],
+          steps: ['Gare Tomate vollständig durch.'],
         }),
       }],
       providerContent: JSON.stringify({
@@ -5725,16 +11847,12 @@ Deno.test('assistant prompt uses available stock directly when no saved or catal
   const { handler, calls } = setup({
     context,
     providerToolRounds: [
-      [
-        { id: 'inventory-call', name: 'get_inventory', arguments: '{}' },
-        { id: 'recipe-call', name: 'search_recipes', arguments: '{"query":"Abendessen"}' },
-      ],
       [{
         id: 'draft-call',
         name: 'propose_recipe',
         arguments: JSON.stringify({
           servings: 1,
-          language: 'de',
+          title: 'Gericht mit Tomate',
           ingredients: [{
             name: 'Tomate',
             quantity: 1,
@@ -5742,9 +11860,7 @@ Deno.test('assistant prompt uses available stock directly when no saved or catal
             confidence: 'high',
             inventoryLotId: 'lot-tomato',
           }],
-          steps: [{ action: 'cook', ingredientIndexes: [0] }],
-          notes: null,
-          warnings: [],
+          steps: ['Gare Tomate vollständig durch.'],
         }),
       }],
     ],
@@ -5766,19 +11882,14 @@ Deno.test('assistant prompt uses available stock directly when no saved or catal
   );
 
   assertEquals(response.status, 200);
-  assertStringIncludes(
-    calls[0].system,
-    'Nutze bei leerer Rezeptsuche propose_recipe gemäß der Einkaufswahl.',
-  );
-  assertStringIncludes(calls[0].system, '"foodRules":{"active":false,"coverageStatus":"clear"}');
-  assertStringIncludes(calls[1].transcript, 'Tomate');
-  assertStringIncludes(calls[2].transcript, 'Tomate');
+  assertStringIncludes(calls[0].system, 'Tomate');
+  assertEquals(calls.length, 1);
   const body = await response.json();
   assertEquals(body.result.text, 'Rezeptentwurf erstellt. Noch nicht gespeichert.');
   assertEquals(body.result.proposals[0].steps, [
-    'Gare Tomate vollständig durch und prüfe die dickste Stelle.',
+    'Gare Tomate vollständig durch.',
   ]);
-  assertEquals(body.result.toolTrace, ['get_inventory', 'search_recipes', 'propose_recipe']);
+  assertEquals(body.result.toolTrace, ['propose_recipe']);
 });
 
 Deno.test('rejects malformed HTTP bodies and request shapes before billing', async () => {
@@ -6210,7 +12321,7 @@ Deno.test('assistant rejects mismatched English egg counts when eggs are unavail
         name: 'propose_recipe',
         arguments: JSON.stringify({
           servings: 1,
-          language: 'en',
+          title: 'Egg dish',
           ingredients: [
             {
               name: 'Eggs',
@@ -6227,9 +12338,7 @@ Deno.test('assistant rejects mismatched English egg counts when eggs are unavail
               inventoryLotId: null,
             },
           ],
-          steps: cookStep(0, 1),
-          notes: null,
-          warnings: [],
+          steps: ['Cook the eggs.'],
         }),
       }],
       providerContent: JSON.stringify({
@@ -6352,7 +12461,7 @@ Deno.test('server-generated assistant proposal notices follow the requested lang
       name: 'propose_recipe',
       arguments: JSON.stringify({
         servings: 1,
-        language: 'en',
+        title: 'Roasted tomato',
         ingredients: [{
           name: 'Tomato',
           quantity: 1,
@@ -6360,9 +12469,7 @@ Deno.test('server-generated assistant proposal notices follow the requested lang
           confidence: 'high',
           inventoryLotId: 'lot-tomato',
         }],
-        steps: cookStep(0),
-        notes: null,
-        warnings: [],
+        steps: ['Roast the tomato until tender.'],
       }),
     }],
     providerContent: JSON.stringify({
@@ -6385,58 +12492,5 @@ Deno.test('server-generated assistant proposal notices follow the requested lang
   assertEquals(
     (await expiredRecipeResponse.json()).result.proposals[0].warnings[0],
     'Best-before date passed: Tomato (2026-08-31). The food is not automatically spoiled. Check appearance, smell, and texture. Do not use it if anything seems unusual.',
-  );
-
-  const ruleContext: GatewayCookingContext = {
-    ...CONTEXT,
-    inventory: { ...CONTEXT.inventory, lots: [] },
-    foodRules: {
-      allergies: ['Peanuts'],
-      allergyCodes: ['peanuts'],
-      intolerances: [],
-      avoidFoods: [],
-      updatedAt: 'rules-v1',
-    },
-  };
-  const ruleCheckedRecipe = setup({
-    context: ruleContext,
-    providerToolCalls: [{
-      id: 'english-rule-check-recipe',
-      name: 'propose_recipe',
-      arguments: JSON.stringify({
-        servings: 1,
-        language: 'en',
-        ingredients: [{
-          name: 'Broccoli',
-          quantity: 150,
-          unit: 'g',
-          confidence: 'high',
-          inventoryLotId: null,
-        }],
-        steps: cookStep(0),
-        notes: null,
-        warnings: [],
-      }),
-    }],
-    providerContent: JSON.stringify({
-      kind: 'assistant_reply.v1',
-      text: 'The draft is ready.',
-      suggestions: [],
-      language: 'en',
-    }),
-  });
-  const ruleCheckedResponse = await ruleCheckedRecipe.handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    language: 'en',
-    message: 'Suggest a broccoli dish.',
-    history: [],
-    includeHouseholdContext: true,
-    recipeShoppingMode: 'shopping_allowed',
-  }));
-  assertEquals(ruleCheckedResponse.status, 200);
-  assertEquals(
-    (await ruleCheckedResponse.json()).result.proposals[0].warnings[0],
-    "The ingredients could not be fully checked against everyone's saved food rules. Review the draft before saving.",
   );
 });

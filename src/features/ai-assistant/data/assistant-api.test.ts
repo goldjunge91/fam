@@ -84,6 +84,10 @@ function reply(overrides: Record<string, unknown> = {}) {
 }
 
 describe('assistant API', () => {
+  afterEach(async () => {
+    await setLanguageOverride(null);
+  });
+
   beforeEach(async () => {
     jest.clearAllMocks();
     await i18n.changeLanguage('de');
@@ -92,6 +96,60 @@ describe('assistant API', () => {
     jest.mocked(getSupabase).mockReturnValue({
       functions: { invoke: mockInvoke },
     } as never);
+  });
+
+  it('formats a delayed reply with the language captured when the request started', async () => {
+    const warning =
+      'Prüfe Zutaten und Verpackungen vor dem Kochen. Die App kann die Verträglichkeit nicht garantieren.';
+    await i18n.changeLanguage('de');
+    mockInvoke.mockImplementationOnce(async () => {
+      await i18n.changeLanguage('en');
+      return {
+        data: reply({
+          result: {
+            ...reply().result,
+            language: 'en',
+            proposals: [{ ...recipeDraftProposal, warnings: [warning] }],
+          },
+        }),
+        error: null,
+      };
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich kochen?',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'ai-gateway',
+      expect.objectContaining({ body: expect.objectContaining({ language: 'de' }) }),
+    );
+    expect(result.result.language).toBe('de');
+    expect(result.result.text).toContain('Rezeptentwurf: Gemüsepfanne');
+    expect(result.result.text).toContain('Zutaten');
+    expect(result.result.text).toContain('Zubereitung');
+    expect(result.result.text).toContain(`Bitte beachten: ${warning}`);
+  });
+
+  it('uses the language captured by the conversation before asynchronous persistence', async () => {
+    await setLanguageOverride('en');
+    mockInvoke.mockResolvedValue({ data: reply(), error: null });
+
+    await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Was kann ich kochen?',
+      language: 'de',
+      history: [],
+      includeHouseholdContext: true,
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'ai-gateway',
+      expect.objectContaining({ body: expect.objectContaining({ language: 'de' }) }),
+    );
   });
 
   it('sends the active app language with assistant and model-test requests', async () => {
@@ -213,6 +271,22 @@ describe('assistant API', () => {
     },
   );
 
+  it.each([
+    ['recipe_not_found', 'Dieses Rezept ist in diesem Haushalt nicht gespeichert.'],
+    ['recipe_name_ambiguous', 'Mehrere gespeicherte Rezepte passen zu diesem Namen.'],
+    ['recipe_lookup_incomplete', 'Ich konnte nicht alle gespeicherten Rezepte prüfen.'],
+  ])('shows a recipe lookup message for %s instead of a network error', async (code, message) => {
+    mockInvoke.mockResolvedValue({ data: { error: code }, error: new Error('gateway failed') });
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Habe ich alles für die Quiche Lorraine?',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow(message);
+  });
+
   it.each(['inventory_only', 'shopping_allowed'] as const)(
     'sends the explicit recipe mode %s',
     async (recipeShoppingMode) => {
@@ -242,6 +316,7 @@ describe('assistant API', () => {
               recipeId: 'recipe-1',
               title: 'Brokkoli-Auflauf',
               source: 'household',
+              alternative: true,
               inventoryComplete: true,
               inventory: [
                 {
@@ -274,6 +349,26 @@ describe('assistant API', () => {
                   missingQuantity: null,
                   unit: null,
                 },
+                {
+                  id: 'recipe-1-3',
+                  name: 'Paprika',
+                  recipeQuantity: 300,
+                  recipeUnit: 'g',
+                  status: 'unknown',
+                  availableQuantity: 125,
+                  missingQuantity: null,
+                  unit: 'g',
+                },
+                {
+                  id: 'recipe-1-4',
+                  name: 'Sahne',
+                  recipeQuantity: 2,
+                  recipeUnit: 'x'.repeat(137),
+                  status: 'unknown',
+                  availableQuantity: null,
+                  missingQuantity: null,
+                  unit: null,
+                },
               ],
             },
           ],
@@ -296,29 +391,110 @@ describe('assistant API', () => {
       missingQuantity: 175,
     });
     expect(result.result.recipeReferences[0]?.inventory?.[2]?.missingQuantity).toBeNull();
+    expect(result.result.recipeReferences[0]?.inventory?.[3]).toMatchObject({
+      status: 'unknown',
+      recipeQuantity: 300,
+      availableQuantity: 125,
+      missingQuantity: null,
+      unit: 'g',
+    });
+    expect(result.result.recipeReferences[0]?.inventory?.[4]?.recipeUnit).toBe('x'.repeat(137));
+    expect(result.result.recipeReferences[0]?.alternative).toBe(true);
+  });
+
+  it('keeps the original stock result and accepts conversion rounding in an alternative', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          text: '',
+          language: 'de',
+          recipeReferenceStatus: 'linked',
+          recipeReferences: [
+            {
+              recipeId: 'recipe-1',
+              title: 'Spinatauflauf',
+              source: 'household',
+              inventory: [
+                {
+                  id: 'recipe-1-0',
+                  name: 'Spinat',
+                  recipeQuantity: 300,
+                  recipeUnit: 'g',
+                  status: 'insufficient',
+                  availableQuantity: 125,
+                  missingQuantity: 175,
+                  unit: 'g',
+                },
+              ],
+            },
+          ],
+          proposals: [],
+          recipeAlternative: {
+            ...recipeDraftProposal,
+            alternative: true,
+            title: 'Kartoffelpfanne',
+            ingredients: [
+              {
+                name: 'Kartoffel',
+                quantity: 0.2,
+                unit: 'l',
+                confidence: 'high',
+                inventoryCheck: {
+                  status: 'sufficient',
+                  availableQuantity: 0.19999999999999998,
+                  missingQuantity: 0,
+                  unit: 'l',
+                },
+              },
+            ],
+          },
+        },
+      }),
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Reicht der Vorrat für dieses Rezept?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    });
+
+    expect(result.result.text).toBe(
+      'Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.',
+    );
+    expect(result.result.recipeReferences[0]?.title).toBe('Spinatauflauf');
+    expect(result.result.recipeAlternative).toMatchObject({
+      kind: 'recipe_proposal.v1',
+      alternative: true,
+      title: 'Kartoffelpfanne',
+    });
+    expect(result.result.proposals).toEqual([]);
   });
 
   it.each([
-    ['de', 'en', 'linked', 'Each saved recipe shows what you have and what you need to buy.'],
     [
-      'en',
       'de',
+      'en',
       'linked',
-      'Passende gespeicherte Rezepte sind verlinkt. Vorrat und Fehlmengen stehen bei jedem Rezept.',
+      'Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.',
     ],
+    ['en', 'de', 'linked', 'Saved recipes show stock, missing amounts, and uncertainty.'],
     [
       'de',
       'en',
-      'food_rules_checked',
-      'We checked these recipes against the food rules for everyone sharing the meal.',
-    ],
-    [
-      'en',
-      'de',
       'food_rules_checked',
       'Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.',
     ],
-    ['en', undefined, 'linked', 'Each saved recipe shows what you have and what you need to buy.'],
+    [
+      'en',
+      'de',
+      'food_rules_checked',
+      'We checked these recipes against the food rules for everyone sharing the meal.',
+    ],
+    ['en', undefined, 'linked', 'Saved recipes show stock, missing amounts, and uncertainty.'],
   ] as const)(
     'renders verified recipe status for app %s, answer %s and status %s',
     async (appLanguage, language, recipeReferenceStatus, expectedText) => {
@@ -346,13 +522,14 @@ describe('assistant API', () => {
         includeHouseholdContext: true,
       });
 
-      expect(result.result.language).toBe(language ?? appLanguage);
+      expect(result.result.language).toBe(appLanguage);
       expect(result.result.text).toBe(expectedText);
       expect(result.result.recipeReferences[0]?.recipeId).toBe('recipe-1');
     },
   );
 
   it.each([
+    ['recipe_food_rules_unavailable', 'Die Lebensmittelregeln aller Mitessenden'],
     ['inventory_recipe_unavailable', 'Bitte wähle andere Vorräte.'],
     ['recipe_shopping_choice_required', 'Bitte wähle vor dem Rezeptvorschlag'],
   ])('explains the recipe gate %s without provider fallback', async (error, message) => {
@@ -604,6 +781,92 @@ describe('assistant API', () => {
     ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
   });
 
+  it('ignores an invalid optional alternative and keeps the original response', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          text: '',
+          recipeReferenceStatus: 'linked',
+          recipeReferences: [{ recipeId: 'recipe-1', title: 'Spinatauflauf', source: 'household' }],
+          proposals: [
+            {
+              ...recipeDraftProposal,
+              alternative: true,
+              ingredients: [
+                {
+                  name: 'Kartoffel',
+                  quantity: 2,
+                  unit: 'piece',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'sufficient',
+                    availableQuantity: 0,
+                    missingQuantity: 0,
+                    unit: 'piece',
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      error: null,
+    });
+
+    const result = await sendAssistantMessage({
+      householdId: 'household-1',
+      message: 'Reicht der Vorrat für dieses Rezept?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
+    });
+    expect(result.result.text).toBe(
+      'Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.',
+    );
+    expect(result.result.recipeReferences[0]?.title).toBe('Spinatauflauf');
+    expect(result.result.recipeAlternative).toBeUndefined();
+  });
+
+  it('rejects a recipe draft that claims sufficiency below the requested amount', async () => {
+    mockInvoke.mockResolvedValue({
+      data: reply({
+        result: {
+          ...reply().result,
+          proposals: [
+            {
+              ...recipeDraftProposal,
+              ingredients: [
+                {
+                  name: 'Kartoffel',
+                  quantity: 2,
+                  unit: 'piece',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'sufficient',
+                    availableQuantity: 0,
+                    missingQuantity: 0,
+                    unit: 'piece',
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      error: null,
+    });
+
+    await expect(
+      sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+      }),
+    ).rejects.toThrow('Die Antwort des Assistant hatte ein ungültiges Format.');
+  });
+
   it('keeps gateway recipe drafts readable in the assistant reply', async () => {
     mockInvoke.mockResolvedValue({
       data: reply({
@@ -641,6 +904,55 @@ describe('assistant API', () => {
     expect(result.result.proposals).toEqual([]);
     expect(result.result.toolTrace).toEqual(['get_inventory', 'propose_recipe']);
   });
+
+  it.each([
+    ['de', 'Spinat', 'Mindestens 125 g vorhanden; Fehlmenge unklar'],
+    ['en', 'Spinach', 'At least 125 g available; shortage unclear'],
+  ])(
+    'keeps partial stock amounts in %s without inventing a shopping quantity',
+    async (language, name, stockText) => {
+      await i18n.changeLanguage(language);
+      mockInvoke.mockResolvedValue({
+        data: reply({
+          result: {
+            ...reply().result,
+            proposals: [
+              {
+                ...recipeDraftProposal,
+                ingredients: [
+                  {
+                    name,
+                    quantity: 300,
+                    unit: 'g',
+                    confidence: 'high',
+                    inventoryCheck: {
+                      status: 'unknown',
+                      availableQuantity: null,
+                      missingQuantity: null,
+                      unit: null,
+                      isLowerBound: true,
+                      availableLowerBound: { quantity: 125, unit: 'g' },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        error: null,
+      });
+
+      const result = await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+      });
+
+      expect(result.result.text).toContain(`• 300 g ${name} (${stockText})`);
+      expect(result.result.text).not.toMatch(/Einkauf nötig: 175 g|Shopping needed: 175 g/);
+    },
+  );
 
   it('zeigt geprüfte Vorratsmengen und Fehlmengen je Zutat ohne widersprüchlichen Modelltext', async () => {
     mockInvoke.mockResolvedValue({
@@ -720,7 +1032,9 @@ describe('assistant API', () => {
     expect(result.result.text).toContain(
       '• 2 Packungen Reis (Vorrat prüfen: Menge oder Einheit unklar)',
     );
-    expect(result.result.text).toContain('• 1 Portion Öl (Einkauf nötig: 1 Portion)');
+    expect(result.result.text).toContain(
+      '• 1 Portion Öl (Vorrat prüfen: Menge oder Einheit unklar)',
+    );
     expect(result.result.text).not.toContain('Alles ist ausreichend vorhanden.');
   });
 

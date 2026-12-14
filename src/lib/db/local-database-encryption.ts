@@ -422,6 +422,12 @@ function assertSameSnapshot(source: DatabaseSnapshot, target: DatabaseSnapshot):
   }
 }
 
+function assertSameDatabaseIdentity(source: DatabaseSnapshot, target: DatabaseSnapshot): void {
+  if (source.schemaVersion !== target.schemaVersion || source.ownerUserId !== target.ownerUserId) {
+    throw new Error('SQLCipher-Cutover hat Schema oder Ownership geändert.');
+  }
+}
+
 function escapeSqlPath(path: string): string {
   return path.replace(/'/g, "''");
 }
@@ -600,7 +606,7 @@ async function cleanupCommittedCutover(
     assertCutoverCurrent(assertCurrent);
     await files.delete(plaintextRecoveryFileName);
   } catch {
-    // Recovery enthält dieselben validierten Daten und darf bis zum Restart bleiben.
+    // Recovery enthält den validierten Ausgangsstand; main kann neuere Writes enthalten.
   }
   try {
     assertCutoverCurrent(assertCurrent);
@@ -652,11 +658,22 @@ export async function migratePlaintextDatabase<TDatabase extends CipherDatabase>
       ? requireSharedStoreWriter(dependencies.writerOwner, 'db.cutover.source')
       : undefined;
     // Alle WAL-Seiten müssen vor dem Dateitausch in der Hauptdatei liegen.
-    await runCutoverWriter(
+    const checkpoint = await runCutoverWriter(
       sourceWriterLease,
-      () => source?.execAsync('PRAGMA wal_checkpoint(TRUNCATE)') ?? Promise.resolve(),
+      () =>
+        source?.getFirstAsync<{ busy: number; log: number; checkpointed: number }>(
+          'PRAGMA wal_checkpoint(TRUNCATE)',
+          [],
+        ) ?? Promise.resolve(null),
       assertCurrent,
     );
+    const checkpointCompleted =
+      checkpoint?.busy === 0 &&
+      ((checkpoint.log === -1 && checkpoint.checkpointed === -1) ||
+        (checkpoint.log >= 0 && checkpoint.checkpointed >= checkpoint.log));
+    if (!checkpointCompleted) {
+      throw new Error('Der SQLite-WAL-Checkpoint wurde nicht vollständig abgeschlossen.');
+    }
     await exportPlaintextToEncrypted(
       source,
       files.path(encryptedNextFileName),
@@ -669,8 +686,6 @@ export async function migratePlaintextDatabase<TDatabase extends CipherDatabase>
     assertCutoverCurrent(assertCurrent);
     await closeCutoverDatabase(dependencies, source);
     source = null;
-    sourceWriterLease?.end();
-    sourceWriterLease = undefined;
 
     assertCutoverCurrent(assertCurrent);
     verifiedTarget = await openEncrypted(encryptedNextFileName, key);
@@ -719,65 +734,63 @@ export async function migratePlaintextDatabase<TDatabase extends CipherDatabase>
     throw error;
   }
 
-  assertCutoverCurrent(assertCurrent);
-  await deleteSidecars(files, mainFileName, assertCurrent);
-  await files.delete(plaintextRecoveryFileName);
-  await files.move(mainFileName, plaintextRecoveryFileName);
-
   try {
     assertCutoverCurrent(assertCurrent);
-    await files.move(encryptedNextFileName, mainFileName);
-  } catch (error) {
-    if (files.exists(plaintextRecoveryFileName)) {
-      try {
-        await restorePlaintextRecovery({ ...dependencies, files });
-      } catch {
-        // Preserve the original activation error and leave recovery for restart.
+    await deleteSidecars(files, mainFileName, assertCurrent);
+    await files.delete(plaintextRecoveryFileName);
+    await files.move(mainFileName, plaintextRecoveryFileName);
+
+    try {
+      assertCutoverCurrent(assertCurrent);
+      await files.move(encryptedNextFileName, mainFileName);
+    } catch (error) {
+      if (files.exists(plaintextRecoveryFileName)) {
+        try {
+          await restorePlaintextRecovery({ ...dependencies, files });
+        } catch {
+          // Preserve the original activation error and leave recovery for restart.
+        }
       }
+      try {
+        assertCutoverCurrent(assertCurrent);
+        await files.delete(encryptedNextFileName);
+        await deleteSidecars(files, encryptedNextFileName, assertCurrent);
+      } catch {
+        // A stale account leaves the temporary file for the next safe recovery.
+      }
+      throw error;
     }
+
+    let active: TDatabase | null = null;
     try {
       assertCutoverCurrent(assertCurrent);
-      await files.delete(encryptedNextFileName);
-      await deleteSidecars(files, encryptedNextFileName, assertCurrent);
-    } catch {
-      // A stale account leaves the temporary file for the next safe recovery.
-    }
-    throw error;
-  }
-
-  let active: TDatabase | null = null;
-  try {
-    assertCutoverCurrent(assertCurrent);
-    active = await openEncrypted(mainFileName, key);
-    assertCutoverCurrent(assertCurrent);
-    assertSameSnapshot(sourceSnapshot, await readSnapshot(active));
-    assertCutoverCurrent(assertCurrent);
-  } catch (error) {
-    await closeQuietly(dependencies, active);
-    try {
+      active = await openEncrypted(mainFileName, key);
       assertCutoverCurrent(assertCurrent);
-      await restorePlaintextRecovery({ ...dependencies, files });
-      await files.delete(encryptedNextFileName);
-      await deleteSidecars(files, encryptedNextFileName, assertCurrent);
-    } catch {
-      // Preserve the original activation error and leave recovery for restart.
+      assertSameDatabaseIdentity(sourceSnapshot, await readSnapshot(active));
+      assertCutoverCurrent(assertCurrent);
+    } catch (error) {
+      await closeQuietly(dependencies, active);
+      // The validated encrypted main may already contain successful writes.
+      // Keep it and recovery for the next open instead of restoring an older copy.
+      throw error;
     }
-    throw error;
-  }
 
-  await cleanupCommittedCutover(
-    files,
-    encryptedNextFileName,
-    plaintextRecoveryFileName,
-    assertCurrent,
-  );
-  if (!active) throw new Error('Verschlüsselte Datenbank konnte nicht aktiviert werden.');
-  addDiagnosticStep('db.cutover.completed', {
-    operation: 'db.cutover',
-    outcome: 'completed',
-    outbox_count: sourceSnapshot.outboxCount,
-  });
-  return active;
+    await cleanupCommittedCutover(
+      files,
+      encryptedNextFileName,
+      plaintextRecoveryFileName,
+      assertCurrent,
+    );
+    if (!active) throw new Error('Verschlüsselte Datenbank konnte nicht aktiviert werden.');
+    addDiagnosticStep('db.cutover.completed', {
+      operation: 'db.cutover',
+      outcome: 'completed',
+      outbox_count: sourceSnapshot.outboxCount,
+    });
+    return active;
+  } finally {
+    sourceWriterLease?.end();
+  }
 }
 
 async function reconcileInterruptedCutover<TDatabase extends CipherDatabase>(
@@ -816,6 +829,8 @@ async function reconcileInterruptedCutover<TDatabase extends CipherDatabase>(
     assertCutoverCurrent(assertCurrent);
   } catch (error) {
     await closeQuietly(dependencies, encrypted);
+    if (isSQLiteLockError(error)) throw error;
+
     let plaintext: TDatabase | null = null;
     try {
       // Ein fehlgeschlagenes Löschen einer älteren Recovery kann noch vor dem
@@ -917,11 +932,30 @@ export async function openEncryptedDatabaseWithCutover<TDatabase extends CipherD
     const opened = await dependencies.openEncrypted(dependencies.mainFileName, key);
     assertCutoverCurrent(assertCurrent);
     return opened;
-  } catch {
+  } catch (error) {
+    if (isSQLiteLockError(error)) throw error;
+
     // Entweder eine alte Klartextdatei oder eine verschlüsselte Datei mit
     // verlorenem/falschem Key. Nur ein erfolgreicher Klartext-Read darf den
     // Export starten; andernfalls bleiben Datei und Recovery unangetastet.
     assertCutoverCurrent(assertCurrent);
     return migratePlaintextDatabase(dependencies, key);
   }
+}
+
+function isSQLiteLockError(error: unknown, seen = new Set<object>()): boolean {
+  if (typeof error === 'string') {
+    return /database(?: table)? is locked|SQLITE_(?:BUSY|LOCKED)/i.test(error);
+  }
+  if (typeof error !== 'object' || error === null || seen.has(error)) return false;
+
+  seen.add(error);
+  const candidate = error as { cause?: unknown; code?: unknown; message?: unknown };
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const message = typeof candidate.message === 'string' ? candidate.message : '';
+  if (/database(?: table)? is locked|SQLITE_(?:BUSY|LOCKED)/i.test(`${code} ${message}`)) {
+    return true;
+  }
+
+  return candidate.cause !== undefined && isSQLiteLockError(candidate.cause, seen);
 }

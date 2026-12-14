@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -25,11 +25,12 @@ import { useActiveHousehold } from '@/features/household/active-household-provid
 import { RecipePreviewCard } from '@/features/recipes/components/recipe-preview-card';
 import { formatIsoDate } from '@/lib/format/format-date';
 import { formatAmount } from '@/lib/format/package-size';
+import { getUnitLabel } from '@/lib/units';
 import { AssistantProposalCard } from '../components/assistant-proposal-card';
 import { useAssistantAccess } from '../hooks/use-assistant-access';
 import { useAssistantConversation } from '../hooks/use-assistant-conversation';
 import { useAssistantProposalActions } from '../hooks/use-assistant-proposal-actions';
-import { useAssistantThreads } from '../hooks/use-assistant-threads';
+import { upsertAssistantThread, useAssistantThreads } from '../hooks/use-assistant-threads';
 import type {
   AssistantAttachmentInput,
   AssistantMessage,
@@ -37,6 +38,7 @@ import type {
   AssistantRecipeReference,
   AssistantThread,
   AssistantToolName,
+  RecipeShoppingMode,
 } from '../types';
 
 const STARTER_PROMPTS = ['cook', 'useSoon', 'planWeek'] as const;
@@ -362,19 +364,53 @@ function recipeInventoryLine(
   t: TFunction,
   language: string,
   item: NonNullable<AssistantRecipeReference['inventory']>[number],
+  shoppingMode: RecipeShoppingMode | undefined,
 ): string {
   const amount = (quantity: number, unit: string) => formatAmount(quantity, unit, t, language);
   if (item.recipeQuantity === null || !item.recipeUnit) {
     return t('aiAssistant.recipeInventory.missingAmount', { name: item.name });
   }
   const ingredient = { name: item.name, amount: amount(item.recipeQuantity, item.recipeUnit) };
+  if (
+    item.status === 'unknown' &&
+    item.incompatibleUnits?.length &&
+    item.availableQuantity !== null &&
+    item.unit
+  ) {
+    const stock = t('aiAssistant.recipeInventory.partial', {
+      ...ingredient,
+      available: amount(item.availableQuantity, item.unit),
+    });
+    const mismatch = t('aiAssistant.recipeDraft.stockUnitMismatch', {
+      inventoryUnits: item.incompatibleUnits.map((unit) => getUnitLabel(unit, t)).join(', '),
+      recipeUnit: getUnitLabel(item.recipeUnit, t),
+    });
+    return `${stock} · ${mismatch}`;
+  }
+  if (item.status === 'unknown' && item.incompatibleUnits?.length) {
+    return `${ingredient.amount} ${item.name} · ${t('aiAssistant.recipeDraft.stockUnitMismatch', {
+      inventoryUnits: item.incompatibleUnits.map((unit) => getUnitLabel(unit, t)).join(', '),
+      recipeUnit: getUnitLabel(item.recipeUnit, t),
+    })}`;
+  }
   if (item.status === 'unlinked') {
-    return t('aiAssistant.recipeInventory.toBuy', ingredient);
+    if (shoppingMode === 'shopping_allowed' && item.missingQuantity !== null && item.unit) {
+      return t('aiAssistant.recipeInventory.toBuy', {
+        name: item.name,
+        amount: amount(item.missingQuantity, item.unit),
+      });
+    }
+    return t('aiAssistant.recipeInventory.check', ingredient);
   }
   if (item.availableQuantity !== null && item.unit) {
     const available = amount(item.availableQuantity, item.unit);
     if (item.status === 'sufficient') {
-      return t('aiAssistant.recipeInventory.inStock', { ...ingredient, available });
+      return t(
+        item.isLowerBound
+          ? 'aiAssistant.recipeInventory.inStockAtLeast'
+          : 'aiAssistant.recipeInventory.inStock',
+        { ...ingredient, available },
+      );
     }
     if (item.status === 'insufficient' && item.missingQuantity !== null) {
       return t('aiAssistant.recipeInventory.shortfall', {
@@ -382,6 +418,9 @@ function recipeInventoryLine(
         available,
         missing: amount(item.missingQuantity, item.unit),
       });
+    }
+    if (item.status === 'unknown') {
+      return t('aiAssistant.recipeInventory.partial', { ...ingredient, available });
     }
   }
   return t('aiAssistant.recipeInventory.check', ingredient);
@@ -493,6 +532,31 @@ export function AssistantScreen() {
     persistThreads,
   });
   const { applyingProposalId } = proposalActions;
+  const activeThreadIdForUpdate = activeThread?.id;
+  const removePageContext = useCallback(async () => {
+    setPageContext(null);
+    if (!activeThreadIdForUpdate) return;
+    await persistThreads((currentThreads) => {
+      const currentThread = currentThreads.find((thread) => thread.id === activeThreadIdForUpdate);
+      if (!currentThread) return [...currentThreads];
+      const latestContextMessage = currentThread.messages.findLast(
+        (item) =>
+          item.role === 'user' &&
+          (item.pageContext !== undefined || item.recipeContext !== undefined),
+      );
+      if (!latestContextMessage) return [...currentThreads];
+      const updatedThread: AssistantThread = {
+        ...currentThread,
+        messages: currentThread.messages.map((item) =>
+          item.id === latestContextMessage.id
+            ? { ...item, pageContext: null, recipeContext: null }
+            : item,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      return upsertAssistantThread(currentThreads, updatedThread);
+    });
+  }, [activeThreadIdForUpdate, persistThreads]);
 
   useEffect(() => {
     if (loadError !== null) setError(localizeError(loadError, 'load'));
@@ -870,7 +934,10 @@ export function AssistantScreen() {
                           {item.toolTrace.map((tool) => (
                             <Badge
                               key={`${item.id}-${tool}`}
-                              label={getAssistantToolTraceLabel(t, tool)}
+                              label={getAssistantToolTraceLabel(
+                                i18n.getFixedT(item.replyLanguage ?? i18n.language),
+                                tool,
+                              )}
                               icon={ASSISTANT_TOOL_TRACE[tool].icon}
                               tone="grocery"
                               solid
@@ -882,10 +949,18 @@ export function AssistantScreen() {
                         <View style={styles.recipeReferences}>
                           {item.recipeReferences.map((recipe) => (
                             <View key={`${item.id}-${recipe.source}-${recipe.recipeId}`}>
+                              {recipe.alternative ? (
+                                <Txt variant="caption" tone="secondary">
+                                  {i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                    'aiAssistant.recipeInventory.alternative',
+                                  )}
+                                </Txt>
+                              ) : null}
                               <RecipePreviewCard
                                 title={recipe.title}
                                 coverImagePath={recipe.coverImagePath}
                                 coverSource={recipe.source}
+                                language={item.replyLanguage}
                                 onPress={() => openRecipeReference(recipe)}
                               />
                               {recipe.inventory?.map((ingredient) => (
@@ -894,7 +969,14 @@ export function AssistantScreen() {
                                     i18n.getFixedT(item.replyLanguage ?? i18n.language),
                                     item.replyLanguage ?? i18n.language,
                                     ingredient,
+                                    item.recipeShoppingMode,
                                   )}
+                                  {ingredient.pastBestBeforeDate
+                                    ? ` · ${i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                        'aiAssistant.recipeInventory.pastBestBefore',
+                                        { date: ingredient.pastBestBeforeDate },
+                                      )}`
+                                    : ''}
                                 </Txt>
                               ))}
                               {recipe.inventoryComplete === false ? (
@@ -923,6 +1005,18 @@ export function AssistantScreen() {
                             />
                           ))
                         : null}
+                      {item.role === 'assistant' && item.recipeAlternative ? (
+                        <AssistantProposalCard
+                          proposal={item.recipeAlternative}
+                          message={item}
+                          proposalIndex={item.proposals?.length ?? 0}
+                          applyingProposalId={applyingProposalId}
+                          onApplyMealPlan={proposalActions.applyMealPlanProposal}
+                          onApplyShoppingItem={proposalActions.applyShoppingItemProposal}
+                          onApplyShoppingList={proposalActions.applyShoppingListProposal}
+                          onApplyIngredientSwap={proposalActions.applyIngredientSwapProposal}
+                        />
+                      ) : null}
                       {item.role === 'assistant' && item.suggestions?.length ? (
                         <View style={styles.messageSuggestions}>
                           {item.suggestions.map((suggestion) => (
@@ -1021,7 +1115,8 @@ export function AssistantScreen() {
                     <IconButton
                       icon="x"
                       accessibilityLabel={t('aiAssistant.screen.removeContext')}
-                      onPress={() => setPageContext(null)}
+                      onPress={() => void removePageContext()}
+                      disabled={isSending}
                       size={32}
                       iconSize={16}
                     />

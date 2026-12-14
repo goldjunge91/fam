@@ -1,12 +1,11 @@
 # Verlässliche Rezeptauskünfte im Assistant
 
-Sieben Module decken die neun Review-Befunde ab.
-Die Bestandsauskunft bleibt auch ohne passende Alternative nützlich.
+Die ursprünglichen sieben Module decken neun Review-Befunde ab.
+Der Folgeplan trennt die Erzeugung neuer Entwürfe von Suche und Bestandsauskunft.
 
 Stand 14. Dezember 2026 · Ursprüngliche Reviewbasis `8e17f3ab...8bdf102f` · Epic `fam-usfv` · [Umsetzungsplan](../../../tasks/ai-assistant-reliability/plan.md)
 
-Marco hat die Modulgrenzen und die Regel zur Bestandsauskunft bestätigt.
-Die sieben Module sind lokal umgesetzt. Luna prüft den gemeinsamen Ablauf auf dem iPhone 12 mini im Ziel `remote`.
+Die folgenden Grenzen beschreiben den Zielzustand für neue Rezeptentwürfe.
 Der [Arbeitsstand](../../../tasks/ai-assistant-reliability/status-2026-12-13.md) nennt die geprüfte Gateway-Version und die offenen Gerätefälle.
 
 ## Modulgrenzen
@@ -32,6 +31,33 @@ flowchart LR
     B[database-lifecycle] --> T[Lokale Datenbankprüfung]
 ```
 
+## Modulgrenzen für neue Entwürfe
+
+Das [Gateway](../../../supabase/functions/ai-gateway/handler.ts) koordiniert Zugriff, Kontext, Modellaufrufe, Buchung und Erstattung.
+Die App behält den Einkaufsdialog und die Anzeige.
+
+| Aufgabe | Verantwortung |
+|---|---|
+| [Anfrageart](SPEC-recipe-intent.md) | Unterscheide Neuentwurf, Suche und Bestandsauskunft. |
+| [Entwurf](SPEC-recipe-quality.md) | Prüfe strukturierte Zutaten, Mengen und Vorrat. Titel und Kochschritte bleiben frei. |
+| [Ergebnis](../../../supabase/functions/ai-gateway/recipe-result.ts) | Entscheide über Annahme, einmalige Korrektur, Erhalt des Originals oder Erstattung. |
+
+```mermaid
+flowchart LR
+    I[Anfrageart] --> N[Neuentwurf]
+    I --> S[Suche oder Bestandsauskunft]
+    N --> M[Entwurf ohne private Regelangaben erzeugen]
+    M --> P{Zutaten und Mengen zulässig?}
+    P -->|Erste Ablehnung| M
+    P -->|Zweite Ablehnung| X[Hinweis und Erstattung]
+    P -->|Nur Unverträglichkeit ungeklärt| H[Hinweis zur Eigenprüfung ergänzen]
+    H --> R[Ergebnis und Regelstand prüfen]
+    P -->|Ja| R
+    S --> R
+```
+
+Die Grenzen gelten für Funktionen im bestehenden Gateway. Die App liest weiterhin `recipe_proposal.v1`.
+
 ## Verbindliche Produktentscheidung
 
 - Eine ausdrückliche Bestandsauskunft zeigt das ausgewählte Rezept mit Bedarf, verfügbarem Vorrat, Fehlmengen und Unsicherheiten.
@@ -39,7 +65,11 @@ flowchart LR
 - Gespeicherte und erzeugte Alternativen benötigen ausreichende Bestände und einen vollständigen Abgleich mit den geltenden Lebensmittelregeln.
 - Die erfolgreiche Auskunft kostet einmal den regulären Betrag. Fehlmengen und Unsicherheit rechtfertigen keine Erstattung.
 - Eine fehlende Alternative ändert daran nichts. Die Alternative löst keinen zusätzlichen Anbieteraufruf aus.
-- Neue Empfehlungen und Entwürfe im Vorratsmodus benötigen weiterhin ausreichende Mengen für jede Zutat.
+- Im Vorratsmodus braucht jede gelistete Zutat einen ausreichenden, belegten Bestand.
+- Für direkte Entwürfe gelten die [Lebensmittelregeln für strukturierte Zutaten](SPEC-recipe-quality.md#lebensmittelregeln). Freie Kochtexte brauchen keinen eigenen Nachweis.
+- Bei ungeklärter Unverträglichkeit allein erscheint ein neutraler Hinweis. Ein eindeutiger Konflikt oder eine ungeklärte Allergie verlangt eine Korrektur.
+- Bei aktiven Regeln ergänzen nur geprüfte gespeicherte Alternativen die Originalauskunft.
+- Für einen Neuentwurf gelten höchstens zwei Modellaufrufe, eine Buchung und bei endgültigem Fehlschlag nach Buchung eine Erstattung.
 
 ## Gemeinsame Grenzen
 

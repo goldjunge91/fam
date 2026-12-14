@@ -11,7 +11,32 @@ import { beginAccountSyncRun, registerAccountSyncStopper } from '@/lib/sync/remo
 import { clockCeiling } from '@/lib/sync/server-clock';
 import { reportError } from '@/lib/telemetry';
 
-let isSyncingHouseholds = false;
+type InFlightHouseholdPull = {
+  userId: string;
+  promise: Promise<PullOutcome[] | null>;
+  consumers: number;
+  settled: boolean;
+  finishAccountSyncRun: () => void;
+  drained: Promise<void>;
+  resolveDrained: () => void;
+};
+
+let inFlightHouseholdPull: InFlightHouseholdPull | undefined;
+
+function releaseHouseholdPullConsumer(inFlight: InFlightHouseholdPull): void {
+  inFlight.consumers -= 1;
+  if (!inFlight.settled || inFlight.consumers !== 0 || inFlightHouseholdPull !== inFlight) {
+    return;
+  }
+
+  try {
+    inFlight.finishAccountSyncRun();
+  } finally {
+    inFlightHouseholdPull = undefined;
+    inFlight.resolveDrained();
+  }
+}
+
 async function invalidateHouseholdsQuery(queryClient: QueryClient, userId: string) {
   const queryKey = householdsQueryKey(userId);
   const hadInFlightQuery = queryClient.getQueryState?.(queryKey)?.fetchStatus === 'fetching';
@@ -36,25 +61,64 @@ export async function triggerHouseholdsPull(
   userId: string,
   queryClient?: QueryClient,
 ): Promise<PullOutcome[] | null> {
-  if (isSyncingHouseholds) return null;
-  const finishAccountSyncRun = beginAccountSyncRun();
-  if (!finishAccountSyncRun) return null;
-  isSyncingHouseholds = true;
-  try {
-    const db = await getDatabase();
-    const supabase = getSupabase();
-    const outcomes = await pullHousehold({
-      db,
-      supabase,
-      householdIds: [],
-      entities: ['households'],
-      clockCeilingMs: clockCeiling(serverClock, Date.now()),
-      serverNowMs: serverClock.serverNowMs,
+  let inFlight = inFlightHouseholdPull;
+  if (inFlight && inFlight.userId !== userId) return null;
+  if (inFlight?.settled) {
+    await inFlight.drained;
+    return triggerHouseholdsPull(userId, queryClient);
+  }
+
+  if (!inFlight) {
+    const finishAccountSyncRun = beginAccountSyncRun();
+    if (!finishAccountSyncRun) return null;
+    let resolveDrained: () => void = () => {};
+    const drained = new Promise<void>((resolve) => {
+      resolveDrained = resolve;
     });
 
-    if (queryClient) {
-      await invalidateHouseholdsQuery(queryClient, userId);
-    }
+    const nextInFlight: InFlightHouseholdPull = {
+      userId,
+      promise: Promise.resolve(null),
+      consumers: 0,
+      settled: false,
+      finishAccountSyncRun,
+      drained,
+      resolveDrained,
+    };
+    nextInFlight.promise = (async () => {
+      try {
+        const db = await getDatabase();
+        const supabase = getSupabase();
+        const outcomes = await pullHousehold({
+          db,
+          supabase,
+          householdIds: [],
+          entities: ['households'],
+          clockCeilingMs: clockCeiling(serverClock, Date.now()),
+          serverNowMs: serverClock.serverNowMs,
+        });
+        return outcomes;
+      } catch (err) {
+        reportError(err, {
+          operation: 'sync.bootstrap',
+          entity: 'households',
+          error_code: 'household_bootstrap_sync_failed',
+        });
+        debugWarn('[HouseholdBootstrapSync] Pull fehlgeschlagen:', err);
+        return null;
+      } finally {
+        nextInFlight.settled = true;
+      }
+    })();
+    inFlightHouseholdPull = nextInFlight;
+    inFlight = nextInFlight;
+  }
+
+  inFlight.consumers += 1;
+  try {
+    const outcomes = await inFlight.promise;
+    if (outcomes === null) return null;
+    if (queryClient) await invalidateHouseholdsQuery(queryClient, userId);
 
     debugLog('[HouseholdSync] pull completed', {
       entityCount: outcomes.length,
@@ -75,8 +139,7 @@ export async function triggerHouseholdsPull(
     debugWarn('[HouseholdBootstrapSync] Pull fehlgeschlagen:', err);
     return null;
   } finally {
-    isSyncingHouseholds = false;
-    finishAccountSyncRun();
+    releaseHouseholdPullConsumer(inFlight);
   }
 }
 

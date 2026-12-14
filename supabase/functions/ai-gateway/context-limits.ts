@@ -8,6 +8,7 @@ import type {
 export const CONTEXT_LIMITS = {
   inventoryLots: 50,
   householdRecipes: 50,
+  pageRecipeAlternatives: 8,
   householdComponentsPerRecipe: 50,
   householdIngredientsPerRecipe: 100,
   relevantProductIds: 100,

@@ -19,7 +19,7 @@ export interface PollHouseholdEntitlementOptions {
  * Pollt den Haushalts-Sync kurzzeitig nach einem Kauf oder Restore,
  * bis der serverseitige Webhook die Projektion (plus_active / ai_active)
  * auf den Zielhaushalt in Supabase angewendet und in die lokale SQLite-DB
- * gespiegelt hat.
+ * gespiegelt hat. Gibt null zurück, wenn ein Pull oder lokaler Read fehlschlägt.
  */
 export async function pollHouseholdUntilEntitlementActive({
   tier,
@@ -29,8 +29,8 @@ export async function pollHouseholdUntilEntitlementActive({
   maxWaitMs = 8000,
   initialDelayMs = 600,
   pollIntervalMs = 1200,
-}: PollHouseholdEntitlementOptions): Promise<boolean> {
-  if (!userId) return false;
+}: PollHouseholdEntitlementOptions): Promise<boolean | null> {
+  if (!userId) return null;
 
   const startTime = Date.now();
 
@@ -38,24 +38,32 @@ export async function pollHouseholdUntilEntitlementActive({
     await new Promise((resolve) => setTimeout(resolve, initialDelayMs));
   }
 
-  while (Date.now() - startTime < maxWaitMs) {
-    await triggerHouseholdsPull(userId, queryClient);
+  let lastConfirmedStatus: boolean | null = null;
 
-    try {
-      const db = await getDatabase();
-      const rows = await db.getAllAsync<{ id: string; plus_active: number; ai_active: number }>(
-        `select id, plus_active, ai_active from households`,
-      );
-      const match = rows.find((r) => (activeHouseholdId ? r.id === activeHouseholdId : true));
-      if (match) {
-        if (tier === 'plus' && match.plus_active === 1) return true;
-        if (tier === 'ai' && match.ai_active === 1) return true;
+  while (Date.now() - startTime < maxWaitMs) {
+    const outcomes = await triggerHouseholdsPull(userId, queryClient);
+    if (outcomes === null || outcomes.some((outcome) => outcome.error !== undefined)) {
+      lastConfirmedStatus = null;
+    } else {
+      try {
+        const db = await getDatabase();
+        const rows = await db.getAllAsync<{ id: string; plus_active: number; ai_active: number }>(
+          `select id, plus_active, ai_active from households`,
+        );
+        const match = rows.find((r) => (activeHouseholdId ? r.id === activeHouseholdId : true));
+        if (match) {
+          lastConfirmedStatus = tier === 'plus' ? match.plus_active === 1 : match.ai_active === 1;
+          if (lastConfirmedStatus) return true;
+        } else {
+          lastConfirmedStatus = null;
+        }
+      } catch (err) {
+        lastConfirmedStatus = null;
+        debugWarn(
+          '[pollHouseholdUntilEntitlementActive] Fehler beim Prüfen der Haushaltszeile:',
+          err,
+        );
       }
-    } catch (err) {
-      debugWarn(
-        '[pollHouseholdUntilEntitlementActive] Fehler beim Prüfen der Haushaltszeile:',
-        err,
-      );
     }
 
     if (Date.now() - startTime + pollIntervalMs >= maxWaitMs) {
@@ -65,5 +73,5 @@ export async function pollHouseholdUntilEntitlementActive({
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
 
-  return false;
+  return lastConfirmedStatus;
 }
