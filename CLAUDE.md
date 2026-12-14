@@ -47,11 +47,18 @@ Werten ab. Details: `README.md`, [Expo-App-Konfiguration](https://docs.expo.dev/
 - `CONTEXT.md` — Domänenvokabular & Datenbesitz
 - `docs/adr/` — Architekturentscheidungen
 
-## Agent skills / Task tracking
+## Agent skills
 
-Beads (`bd`) ist der Projekt-Tracker; vollständiges Setup, Regeln und
-Session-Completion-Protokoll stehen **ausschließlich in `AGENTS.md`** (dort
-einmal konsolidiert, siehe Vorschlag oben). Hier nur der Verweis: `bd prime`
-für Kontext, `.agents/skills/beads/SKILL.md` für Details.
+### Issue tracker
+
+Engineering-Aufgaben liegen in Beads (`bd`). Folge `AGENTS.md` und starte mit `bd prime`. Details stehen in `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Die fünf Triagestatus nutzen gleichnamige Beads-Labels. Details stehen in `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Das Repo nutzt ein Single-Context-Layout mit `CONTEXT.md` und `docs/adr/`. Details stehen in `docs/agents/domain.md`.
 
 @AGENTS.md
