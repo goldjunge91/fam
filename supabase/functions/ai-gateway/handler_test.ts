@@ -2554,8 +2554,8 @@ Deno.test('shopping choice accepts a matching saved recipe and reports its missi
     name: 'Brokkoli',
     recipeQuantity: 300,
     recipeUnit: 'g',
-    status: 'unlinked',
-    availableQuantity: null,
+    status: 'insufficient',
+    availableQuantity: 0,
     missingQuantity: 300,
     unit: 'g',
   }]);
@@ -2725,6 +2725,7 @@ Deno.test('stock-only saved recipes reserve repeated amounts and accept proven k
     availableQuantity: 2,
     missingQuantity: 0,
     unit: 'piece',
+    isLowerBound: true,
   });
 
   const mixedUnitRecipe = {
