@@ -8188,6 +8188,13 @@ for (
   const [message, stock, names, expected] of [
     ['Create a recipe using only Eggs and Cheese.', 'Eggs', ['Eggs', 'Cheese'], 200],
     ['Create a recipe using only Eggs and Cheese.', 'Eggs', ['Eggs', 'Cheese', 'Butter'], 502],
+    ['Create a recipe using only 0.5 kg Flour and 200 g Sugar.', 'Rice', ['Flour', 'Sugar'], 200],
+    ['Create a recipe using only 0.5 kg Flour and 200 g Sugar.', 'Rice', [
+      'Flour',
+      'Sugar',
+      'Butter',
+    ], 502],
+    ['Create a recipe using only 0,5 kg Flour and 200 g Sugar.', 'Rice', ['Flour', 'Sugar'], 200],
     ['Create a new recipe without eggs and milk.', 'Milk', ['Spinach'], 200],
     ['Create a new recipe without eggs and milk.', 'Milk', ['Spinach', 'Milk'], 502],
     ['Create a recipe without eggs, milk and butter.', 'Spinach', ['Spinach', 'Milk'], 502],
@@ -8207,8 +8214,8 @@ for (
           servings: 1,
           ingredients: names.map((name) => ({
             name,
-            quantity: 1,
-            unit: 'piece',
+            quantity: name === 'Flour' ? 500 : name === 'Sugar' ? 200 : 1,
+            unit: name === 'Flour' || name === 'Sugar' ? 'g' : 'piece',
             confidence: 'high',
           })),
           steps: ['Cook the ingredients in a pan.'],

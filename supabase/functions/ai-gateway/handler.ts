@@ -1595,13 +1595,14 @@ function parseRequestNumber(value: string | undefined): number | null {
   return REQUEST_NUMBER_WORDS[value.toLocaleLowerCase('de-DE')] ?? null;
 }
 
+const RECIPE_MEASUREMENT =
+  /(?<quantity>\d+(?:[.,]\d+)?)\s*(?<unit>g|gramm?|kg|kilogramm?|ml|milliliter|l|liter|stück|stueck|stk\.?|piece|pieces|packung(?:en)?|paket(?:e)?|package|packages)\s+(?<name>[\p{L}]+(?:-[\p{L}]+)*)/giu;
+
 function requestedRecipeAmounts(
   message: string,
 ): Array<{ token: string; quantity: number; unit: string }> {
   const amounts: Array<{ token: string; quantity: number; unit: string }> = [];
-  const pattern =
-    /(?<quantity>\d+(?:[.,]\d+)?)\s*(?<unit>g|gramm?|kg|kilogramm?|ml|milliliter|l|liter|stück|stueck|stk\.?|piece|pieces|packung(?:en)?|paket(?:e)?|package|packages)\s+(?<name>[\p{L}]+(?:-[\p{L}]+)*)/giu;
-  for (const match of message.matchAll(pattern)) {
+  for (const match of message.matchAll(RECIPE_MEASUREMENT)) {
     const quantity = parseRequestNumber(match.groups?.quantity);
     const unit = match.groups?.unit?.toLocaleLowerCase('de-DE');
     const token = match.groups?.name
@@ -1711,12 +1712,13 @@ function requestedInventoryIngredientsMatchProposal(
   lots: GatewayCookingContext['inventory']['lots'],
 ): boolean {
   const excludedTokens = explicitlyExcludedRecipeTokens(message);
-  const only = /\b(?:nur (?:aus|mit)|using only|only with)\s+([^.!?]+)/iu.exec(message)?.[1];
+  const namesOnly = message.replace(RECIPE_MEASUREMENT, '$<name>');
+  const only = /\b(?:nur (?:aus|mit)|using only|only with)\s+([^.!?]+)/iu.exec(namesOnly)?.[1];
   if (only && !/\b(?:vorrat|bestand|pantry|inventory|in stock)\b|^stock$/iu.test(only)) {
     const key = (name: string) => normalizedRecipeIngredientTokens(name).join(' ');
     const names = only.split(/\s+(?:bitte|please|for|für|ohne|without)\b/iu, 1)[0]!
       .split(/,|\b(?:und|and)\b/iu)
-      .map((item) => key(item.replace(/^\s*\d+\s*(?:g|kg|ml|l|stück|pieces?)\b/iu, '')))
+      .map(key)
       .filter(Boolean);
     if (names.length && ingredients.some(({ name }) => !names.includes(key(name)))) return false;
   }
