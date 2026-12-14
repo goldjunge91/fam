@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entscheidungsbeispiel zur Bestandsauskunft</title>
+<style>
+  body { max-width: 46rem; margin: auto; padding: 1.4rem; font: 1rem/1.5 system-ui, sans-serif; }
+  h1 { font-size: 1.6rem; line-height: 1.2; }
+  fieldset { display: grid; gap: 1rem; padding: 1rem; border: 1px solid currentColor; }
+  label { display: grid; gap: .3rem; }
+  input, select { font: inherit; max-width: 100%; padding: .5rem; }
+  output { display: block; padding-block: 1rem; }
+  dl { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: .6rem; }
+  dt { font-weight: bold; }
+  dd { margin: 0; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
+</style>
+<main>
+  <h1>Bestandsauskunft im Vorratsmodus</h1>
+  <p>Das Beispiel betrachtet eine Zutat des ausgewählten Rezepts.
+  Es setzt eine zulässige, technisch erfolgreiche Auskunft voraus.</p>
+  <p>Dieses Rechenbeispiel gehört zur Spezifikation. Es zeigt keine App-Oberfläche und nutzt keine Haushaltsdaten.</p>
+  <fieldset>
+    <legend>Beispielwerte</legend>
+    <label>Rezeptbedarf in Gramm
+      <input id="need" type="number" min="1" max="100000" value="300" required>
+    </label>
+    <label>Belegter Vorrat in Gramm
+      <input id="stock" type="number" min="0" max="100000" value="125" required>
+    </label>
+    <label>Grundlage der Prüfung
+      <select id="scope">
+        <option value="full">Alle freigegebenen Lose erfasst</option>
+        <option value="partial">Weitere passende Lose möglich</option>
+        <option value="unit">Stück und Gewicht nicht vergleichbar</option>
+        <option value="missing">Rezeptmenge fehlt</option>
+      </select>
+    </label>
+    <label>Alternative aus derselben Anfrage
+      <select id="alternative">
+        <option value="none">Keine vorhanden</option>
+        <option value="saved">Gespeichertes Rezept vollständig geprüft</option>
+        <option value="draft">Neuer Entwurf vollständig geprüft</option>
+        <option value="blocked">Vorrat oder Lebensmittelregeln ungeklärt</option>
+      </select>
+    </label>
+  </fieldset>
+  <output aria-live="polite">
+    <dl>
+      <dt>Original</dt><dd id="original"></dd>
+      <dt>Ergebnis</dt><dd id="result"></dd>
+      <dt>Alternative</dt><dd id="extra"></dd>
+      <dt>Abrechnung</dt><dd id="billing"></dd>
+    </dl>
+  </output>
+  <p>Eine geprüfte Alternative erfüllt alle Mengen-, Haushalts- und Lebensmittelregeln.
+  Ein neuer Entwurf braucht zusätzlich eine brauchbare Zubereitung.</p>
+  <p>Bei einem technischen Fehler ohne nutzbare Antwort gilt die bestehende Fehlerbehandlung.</p>
+</main>
+<script>
+  const field = id => document.getElementById(id);
+  const need = field('need');
+  const stock = field('stock');
+  function showExample() {
+    const scope = field('scope').value;
+    const candidate = field('alternative').value;
+    need.disabled = scope === 'missing' || scope === 'unit';
+    stock.disabled = scope === 'unit';
+    const valid = need.checkValidity() && stock.checkValidity();
+    const required = need.valueAsNumber;
+    const available = stock.valueAsNumber;
+    const unknown = scope === 'missing' || scope === 'unit';
+    const enough = !unknown && available >= required;
+    field('original').textContent = !valid ? 'Bitte ganze Grammwerte im zulässigen Bereich eingeben.'
+      : scope === 'missing' ? 'Rezeptmenge fehlt. Vorrat ' + available + ' g.'
+      : scope === 'unit' ? 'Eine Zwiebel im Rezept. Vorrat 1 kg Zwiebeln.'
+      : 'Bedarf ' + required + ' g. Vorrat ' + (scope === 'partial' ? 'mindestens ' : '') + available + ' g.';
+    field('result').textContent = !valid ? '' : enough ? 'Der belegte Vorrat reicht.'
+      : scope === 'unit' ? 'Keine belegte Umrechnung möglich.'
+      : scope === 'missing' ? 'Fehlmenge wegen unbekannten Bedarfs unklar.'
+      : scope === 'partial' ? 'Fehlmenge wegen unvollständigen Vorrats unklar.'
+      : 'Es fehlen ' + (required - available) + ' g.';
+    field('extra').textContent = !valid ? '' : enough ? 'Im Beispiel ist kein Ersatz nötig.'
+      : candidate === 'saved' ? 'Das geprüfte Rezept ergänzt die Auskunft.'
+      : candidate === 'draft' ? 'Der geprüfte Entwurf ergänzt die Auskunft.'
+      : 'Die Originalauskunft bleibt ohne Alternative sichtbar.';
+    field('billing').textContent = valid ? 'Eine reguläre Buchung. Keine zusätzliche Buchung für die Alternative.' : '';
+  }
+  document.addEventListener('input', showExample);
+  showExample();
+</script>
+</html>
