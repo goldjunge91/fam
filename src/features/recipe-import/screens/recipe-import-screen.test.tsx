@@ -6,6 +6,11 @@ import type { RecipeImportDraft, RecipeImportDraftRecord } from '../types';
 import { RecipeImportScreen } from './recipe-import-screen';
 
 const mockPush = jest.fn();
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 812, scale: 1, fontScale: mockFontScale }),
+}));
 const mockLoadDrafts = jest.fn();
 const mockFindSavedSource = jest.fn();
 const mockSaveDraft = jest.fn();
@@ -257,6 +262,7 @@ async function renderImporter() {
 
 describe('RecipeImportScreen', () => {
   beforeEach(() => {
+    mockFontScale = 1;
     jest.clearAllMocks();
     mockFocusEffects.clear();
     mockUserId = 'user-1';
@@ -314,6 +320,16 @@ describe('RecipeImportScreen', () => {
     expect(screen.queryByText(/Das monatliche Credit-Limit ist erreicht/u)).toBeNull();
     expect(screen.queryByText('Importentwürfe')).not.toBeOnTheScreen();
     expect(screen.queryByText('Noch keine Importentwürfe gespeichert.')).not.toBeOnTheScreen();
+  });
+
+  it('stacks both import sources at large font sizes', async () => {
+    mockFontScale = 1.8;
+    await renderImporter();
+
+    expect(screen.getByTestId('recipe-import-sources')).toHaveStyle({ flexDirection: 'column' });
+    for (const name of ['Text einfügen', 'Foto oder PDF']) {
+      expect(screen.getByRole('button', { name }).parent).not.toHaveStyle({ flex: 1 });
+    }
   });
 
   it('opens the manual recipe editor from the import start screen', async () => {

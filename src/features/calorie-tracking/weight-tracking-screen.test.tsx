@@ -4,6 +4,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WeightTrackingScreen } from '@/features/calorie-tracking/weight-tracking-screen';
 
 const mockUseWeightHistory = jest.fn();
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 320, height: 812, scale: 1, fontScale: mockFontScale }),
+}));
 const mockAddWeightEntry = jest.fn().mockResolvedValue({ id: 'weight-3' });
 let mockSession: { user: { id: string } } | null = { user: { id: 'user-1' } };
 let mockProfile: { tracking_day_start_time: string } | null = { tracking_day_start_time: '00:00' };
@@ -48,6 +53,7 @@ function renderScreen() {
 }
 
 beforeEach(() => {
+  mockFontScale = 1;
   mockUseWeightHistory.mockReset();
   mockAddWeightEntry.mockClear();
   mockSession = { user: { id: 'user-1' } };
@@ -80,6 +86,32 @@ describe('WeightTrackingScreen', () => {
     expect(screen.getByRole('header', { name: 'Historie' })).toBeOnTheScreen();
     expect(screen.getAllByText('80,5 kg').length).toBeGreaterThan(0);
     expect(screen.getByText('Dienstag, 18. August 2026')).toBeOnTheScreen();
+    expect(screen.getByTestId('weight-history-weight-1')).toHaveStyle({ flexDirection: 'row' });
+  });
+
+  it('stellt bei großer Schrift das Gewicht unter das Datum', async () => {
+    mockFontScale = 1.8;
+    await renderScreen();
+    expect(screen.getByTestId('weight-history-weight-1')).toHaveStyle({ flexDirection: 'column' });
+  });
+
+  it('lässt die 14 letzten Tagesangaben horizontal scrollen, ohne die Spalten zu stauchen', async () => {
+    mockUseWeightHistory.mockReturnValue({
+      data: Array.from({ length: 15 }, (_, index) => ({
+        id: String(index),
+        measured_on: `2026-11-${28 - index}`,
+        measured_at: null,
+        weight_kg: 80 + index,
+      })),
+      isLoading: false,
+    });
+
+    await renderScreen();
+
+    expect(screen.getByTestId('weight-chart')).toHaveProp('horizontal', true);
+    expect(screen.getByText('15.')).toBeOnTheScreen();
+    expect(screen.getByText('28.')).toBeOnTheScreen();
+    expect(screen.queryByText('14.')).not.toBeOnTheScreen();
   });
 
   it('speichert einen neuen Eintrag aus dem Gewichtsscreen', async () => {

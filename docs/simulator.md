@@ -82,6 +82,18 @@ Agent-Device-Konfiguration, CLI-Protokolle, Simulator-Runner, Swift-Helfer, Watc
 Runner-Dateien liegen in `.tmp/local-ios-workflow/`. Belege liegen in `build/tmp/local-ios-workflow/runs/`.
 Ein vorhandener Metro-Server aus diesem Projekt bleibt aktiv. Der nächste Lauf erkennt ihn und verwendet denselben Port.
 
+### Wenn der iOS-Entwicklungsclient beim Neuladen hängen bleibt
+
+Prüfe zuerst, ob Metro eine neue iOS-Anfrage erhält. Ein blockierter App-Start und eine fehlerhafte Serverantwort erfordern unterschiedliche Prüfungen.
+
+- Ohne neue Anfrage sichere zwei Prozessaufnahmen. Prüfe, ob `RCTInstance` und `RCTNativeAnimatedTurboModule` gleichzeitig auf die Modulinitialisierung warten.
+- Starte bei diesem Befund den Entwicklungsclient versuchsweise ohne die Tastenkürzel des Expo-Entwicklermenüs.
+  Ergänze beim Öffnen mit Agent Device die Optionen `--relaunch --launch-args=-EXDevMenuKeyCommandsEnabled --launch-args NO`.
+- Verbinde die App mit Metro. Öffne den Gewichtsverlauf und lade die App erneut.
+  Tippe auf „Neuer Eintrag“ und prüfe, ob „Abbrechen“ und „Speichern“ erscheinen. Speichere keinen Eintrag.
+- Starte den Client anschließend ohne diese Argumente neu. Die Tastenkürzel stehen dann wieder zur Verfügung.
+- Bei einem Bundlefehler wie `-1017` erfasse Fehlerdomäne, HTTP-Status und Inhaltstyp getrennt. Entferne personenbezogene Daten aus den Protokollen.
+
 Wenn `simulators.log` oder `simulator-boot.log` `CoreSimulatorService`, `Connection invalid` oder `Operation not permitted` meldet, starte denselben Befehl in Terminal.app.
 Die Codex-Befehls-Sandbox kann Xcode-Simulator-Dienste blockieren. Terminal.app verwendet die lokale macOS-Berechtigung des Benutzers.
 Der Ablauf speichert diesen Fehler samt Protokoll und markiert den Lauf als fehlgeschlagen.

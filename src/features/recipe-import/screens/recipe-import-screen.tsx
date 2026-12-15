@@ -5,11 +5,11 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
-import { rs } from '@/components/theme/index';
+import { font, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Divider, Press, TextField, Txt } from '@/constants/ui';
@@ -149,9 +149,12 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     gap: theme.space.md,
   },
+  stackedSourceCards: {
+    flexDirection: 'column',
+  },
   sourceCard: {
     minHeight: rs(136),
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: theme.space.md,
@@ -358,6 +361,8 @@ function removeQueueDraftReference(queue: QueueItem[], draftId: string): QueueIt
 
 export function RecipeImportScreen() {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stackSources = fontScale >= font.reflowAtScale;
   const { t, i18n } = useTranslation();
   const { session } = useSession();
   const userId = session?.user.id;
@@ -765,11 +770,17 @@ export function RecipeImportScreen() {
             </Txt>
             <Divider style={styles.separatorLine} />
           </View>
-          <View style={[styles.sourceCards, styles.homeSourceCards]}>
+          <View
+            testID="recipe-import-sources"
+            style={[
+              styles.sourceCards,
+              styles.homeSourceCards,
+              stackSources && styles.stackedSourceCards,
+            ]}>
             <Press
               accessibilityRole="button"
               onPress={() => changeView('text')}
-              containerStyle={{ flex: 1 }}
+              containerStyle={stackSources ? undefined : { flex: 1 }}
               style={({ pressed }) => [styles.sourceCard, pressed && styles.sourceCardPressed]}>
               <Feather name="file-text" size={rs(44)} color={colors.text} accessible={false} />
               <Txt variant="heading" weight="700" style={styles.sourceCardText}>
@@ -779,7 +790,7 @@ export function RecipeImportScreen() {
             <Press
               accessibilityRole="button"
               onPress={() => changeView('media')}
-              containerStyle={{ flex: 1 }}
+              containerStyle={stackSources ? undefined : { flex: 1 }}
               style={({ pressed }) => [styles.sourceCard, pressed && styles.sourceCardPressed]}>
               <Feather name="camera" size={rs(44)} color={colors.text} accessible={false} />
               <Txt variant="heading" weight="700" style={styles.sourceCardText}>

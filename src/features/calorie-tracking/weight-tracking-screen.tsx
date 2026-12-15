@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { Screen } from '@/components/layout/screen';
+import { font } from '@/components/theme';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
@@ -44,13 +45,13 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.xs,
   },
   chartArea: {
-    flexDirection: 'row',
+    flexGrow: 1,
     alignItems: 'flex-end',
     minHeight: 154,
     gap: theme.space.xs,
   },
   chartColumn: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: theme.space.xs,
@@ -79,12 +80,18 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: theme.space.md,
+    columnGap: theme.space.md,
+    rowGap: theme.space.xs,
+    paddingVertical: theme.space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.border,
   },
+  stackedHistoryRow: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
   historyCopy: {
-    flex: 1,
+    flexShrink: 1,
     gap: theme.space.xs,
   },
   empty: {
@@ -146,7 +153,7 @@ function Chart({ entries }: { entries: WeightEntryRow[] }) {
           {t('calorieTracking.weight.lastMeasurements', { count: chartEntries.length })}
         </Txt>
       </View>
-      <View style={styles.chartArea}>
+      <ScrollView horizontal testID="weight-chart" contentContainerStyle={styles.chartArea}>
         {chartEntries.map((entry) => {
           const height = 18 + ((entry.weight_kg - minWeight) / range) * 112;
           return (
@@ -158,7 +165,7 @@ function Chart({ entries }: { entries: WeightEntryRow[] }) {
             </View>
           );
         })}
-      </View>
+      </ScrollView>
       <View style={styles.chartScale}>
         <Txt variant="caption" tone="secondary">
           {formatWeight(minWeight, i18n.language)}
@@ -244,6 +251,7 @@ function WeightEntryForm({
 
 export function WeightTrackingScreen() {
   const { t, i18n } = useTranslation();
+  const { fontScale } = useWindowDimensions();
   const { session } = useSession();
   const userId = session?.user.id;
   const { data: profile } = useProfile(userId);
@@ -313,7 +321,13 @@ export function WeightTrackingScreen() {
             </Txt>
           ) : (
             entries.map((entry) => (
-              <View key={entry.id} style={styles.historyRow}>
+              <View
+                key={entry.id}
+                testID={`weight-history-${entry.id}`}
+                style={[
+                  styles.historyRow,
+                  fontScale >= font.reflowAtScale && styles.stackedHistoryRow,
+                ]}>
                 <View style={styles.historyCopy}>
                   <Txt variant="body" weight="700">
                     {formatLogicalDate(entry.measured_on, i18n.language)}
