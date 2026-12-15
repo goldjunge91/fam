@@ -5,6 +5,7 @@ export const AI_ASSISTANT_OPEN_RECIPE_VARIANT_MESSAGES = {
 
 export const AI_ASSISTANT_RECIPE_INTENT_CASES = [
   { message: 'Make me a frittata', requiresRecipeChoice: true },
+  { message: 'Create an omelette with exactly 10 eggs.', requiresRecipeChoice: true },
   { message: 'Ich möchte eine Frittata.', requiresRecipeChoice: true },
   { message: 'Frittata für zwei', requiresRecipeChoice: true },
   { message: 'Omelette for 2', requiresRecipeChoice: true },

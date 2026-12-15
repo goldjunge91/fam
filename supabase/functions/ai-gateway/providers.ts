@@ -1,4 +1,5 @@
 import {
+  AI_GATEWAY_FLOWS,
   type AiGatewayFlow,
   type AiGatewayProjectDefaults,
   DEFAULT_AI_GATEWAY_PROVIDER,
@@ -62,12 +63,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isGroqToolCallGenerationFailure(value: unknown): boolean {
-  if (!isRecord(value) || !isRecord(value.error)) return false;
+function groqBadRequestReason(value: unknown, hasTools: boolean) {
+  if (!isRecord(value) || !isRecord(value.error)) return 'upstream_http_error';
   const error = value.error;
-  return error.type === 'invalid_request_error' &&
-    isRecord(error.failed_generation) &&
-    typeof error.failed_generation.reason === 'string';
+  if (
+    hasTools && (error.code === 'tool_use_failed' ||
+      (error.type === 'invalid_request_error' && isRecord(error.failed_generation) &&
+        typeof error.failed_generation.tool_call_id === 'string'))
+  ) {
+    return 'invalid_tool_call_generation';
+  }
+  if (error.code === 'json_validate_failed') return 'invalid_json_generation';
+  return error.type === 'invalid_request_error' ? 'invalid_request' : 'upstream_http_error';
+}
+
+function safeContentType(response: Response) {
+  const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  return type && ['application/json', 'text/html', 'text/plain'].includes(type) ? type : 'other';
 }
 
 function parseProviderResult(body: unknown, model: string): ProviderResult {
@@ -225,11 +237,8 @@ export function createProviderCompleter(
       ...(input.requestId ? { requestId: input.requestId } : {}),
       ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
     };
-    const flowConfig = resolveAiGatewayFlowConfig(input.flow, {
-      provider: input.provider ?? projectDefaults.provider,
-      model: input.model ?? projectDefaults.model,
-    });
-    const { provider, model } = flowConfig;
+    const provider = input.provider ?? projectDefaults.provider;
+    const model = input.model ?? projectDefaults.model;
     const key = providerKey(provider, config);
     if (!key) return { ok: false, status: 503, error: 'provider_not_configured' };
 
@@ -241,32 +250,38 @@ export function createProviderCompleter(
       if (config.openRouterSiteUrl) headers['HTTP-Referer'] = config.openRouterSiteUrl;
       if (config.openRouterSiteName) headers['X-Title'] = config.openRouterSiteName;
     }
-    const groqQwenJsonCompletion = flowConfig.reasoning.groq !== undefined &&
-      input.responseFormat !== null &&
-      !input.tools?.length;
+    // https://console.groq.com/docs/structured-outputs#supported-models
+    const format = input.responseFormat;
+    const structuredRecipe = provider === 'groq' && isRecord(format) &&
+      format.type === 'json_schema' && isRecord(format.json_schema) &&
+      format.json_schema.name === 'recipe' && format.json_schema.strict === true;
+    const options = resolveAiGatewayFlowConfig(
+      structuredRecipe ? AI_GATEWAY_FLOWS.cookingFromInventory : input.flow,
+      { provider, model },
+    );
+    const tools = structuredRecipe ? undefined : input.tools;
+    const groqQwenJsonCompletion = options.reasoning.groq !== undefined &&
+      format !== null &&
+      !tools?.length;
     // https://console.groq.com/docs/api-reference#chat-create
     const directGroqRecipe = provider === 'groq' && input.parallelToolCalls === false &&
-      input.tools?.length === 1 && input.tools[0]?.function.name === 'propose_recipe';
+      tools?.length === 1 && tools[0]?.function.name === 'propose_recipe';
     const body = {
       model,
       messages: input.messages,
       ...(provider === 'groq'
-        ? { max_completion_tokens: flowConfig.maxTokens }
-        : { max_tokens: flowConfig.maxTokens }),
-      ...((input.responseFormat === null || input.tools?.length)
+        ? { max_completion_tokens: options.maxTokens }
+        : { max_tokens: options.maxTokens }),
+      ...((format === null || tools?.length)
         ? {}
-        : { response_format: normalizedResponseFormat(input.responseFormat) }),
-      ...(groqQwenJsonCompletion ? flowConfig.reasoning.groq : {}),
-      ...(input.tools
-        ? { tools: input.tools, tool_choice: directGroqRecipe ? 'required' : 'auto' }
-        : {}),
-      ...(directGroqRecipe ? { temperature: 0.2 } : {}),
-      ...(input.tools?.length && input.parallelToolCalls === false
-        ? { parallel_tool_calls: false }
-        : {}),
+        : { response_format: normalizedResponseFormat(format) }),
+      ...(groqQwenJsonCompletion ? options.reasoning.groq : {}),
+      ...(tools ? { tools, tool_choice: directGroqRecipe ? 'required' : 'auto' } : {}),
+      ...(directGroqRecipe || structuredRecipe ? { temperature: 0.2 } : {}),
+      ...(tools?.length && input.parallelToolCalls === false ? { parallel_tool_calls: false } : {}),
       ...(provider === 'openrouter' ? { usage: { include: true } } : {}),
-      ...(provider === 'openrouter' && flowConfig.reasoning.openrouter
-        ? { reasoning: flowConfig.reasoning.openrouter }
+      ...(provider === 'openrouter' && options.reasoning.openrouter
+        ? { reasoning: options.reasoning.openrouter }
         : {}),
     };
 
@@ -278,50 +293,43 @@ export function createProviderCompleter(
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs ?? 45_000),
       });
-    } catch (error) {
+    } catch {
       console.warn(JSON.stringify({
         event: 'ai_provider_request_failed',
         ...diagnosticContext,
         provider,
         model,
         reason: 'transport_error',
-        errorType: error instanceof Error ? error.name : typeof error,
       }));
       return { ok: false, status: 502, error: 'provider_unavailable' };
     }
     if (!response.ok) {
-      let recoverableToolCallGeneration = false;
+      let reason = response.status === 429 ? 'rate_limited' : 'upstream_http_error';
       if (provider === 'groq' && response.status === 400) {
-        try {
-          recoverableToolCallGeneration = isGroqToolCallGenerationFailure(
-            await response.clone().json(),
-          );
-        } catch {
-          recoverableToolCallGeneration = false;
-        }
-        // Groq also returns a bare 400 for malformed native tool generations.
-        // The gateway allows one bounded retry and refunds if it remains invalid.
-        if (!recoverableToolCallGeneration && input.tools?.length) {
-          recoverableToolCallGeneration = true;
-        }
+        reason = groqBadRequestReason(
+          await response.json().catch(() => null),
+          Boolean(tools?.length),
+        );
       }
       console.warn(JSON.stringify({
         event: 'ai_provider_request_failed',
         ...diagnosticContext,
         provider,
         model,
-        reason: recoverableToolCallGeneration
-          ? 'invalid_tool_call_generation'
-          : response.status === 429
-          ? 'rate_limited'
-          : 'upstream_http_error',
+        reason,
         upstreamStatus: response.status,
       }));
       return {
         ok: false,
         status: 502,
-        error: response.status === 429 ? 'provider_rate_limited' : 'provider_request_failed',
-        ...(recoverableToolCallGeneration ? { recoverableToolCallGeneration: true } : {}),
+        error: structuredRecipe && reason === 'invalid_json_generation'
+          ? 'provider_invalid_json'
+          : response.status === 429
+          ? 'provider_rate_limited'
+          : 'provider_request_failed',
+        ...(reason === 'invalid_tool_call_generation'
+          ? { recoverableToolCallGeneration: true }
+          : {}),
       };
     }
     let responseBody: unknown;
@@ -334,7 +342,7 @@ export function createProviderCompleter(
         provider,
         model,
         status: response.status,
-        contentType: response.headers.get('content-type'),
+        contentType: safeContentType(response),
         reason: 'invalid_json',
       }));
       return { ok: false, status: 502, error: 'provider_invalid_response' };
@@ -347,7 +355,7 @@ export function createProviderCompleter(
         provider,
         model,
         status: response.status,
-        contentType: response.headers.get('content-type'),
+        contentType: safeContentType(response),
         reason: result.error,
         responseKind: Array.isArray(responseBody) ? 'array' : typeof responseBody,
       }));

@@ -11,9 +11,11 @@ export const ALLOWED_MODELS = [
   'minimax/minimax-m3:free',
 ] as const;
 
+export const GROQ_RECIPE_MODEL = 'openai/gpt-oss-120b';
+
 export const GROQ_ALLOWED_MODELS = [
   'qwen/qwen3.8-27b',
-  'openai/gpt-oss-120b',
+  GROQ_RECIPE_MODEL,
   'openai/gpt-oss-20b',
   'openai/gpt-oss-safeguard-20b',
   'meta-llama/llama-prompt-guard-2-22m',

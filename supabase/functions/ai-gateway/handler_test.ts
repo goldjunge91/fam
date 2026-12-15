@@ -16,6 +16,7 @@ import {
 import {
   AI_GATEWAY_FLOWS,
   type AiGatewayFlow,
+  PROVIDER_DEFAULT_MODELS,
   resolveAiGatewayFlowConfig,
   SHARED_COMPLETION_MAX_TOKENS,
 } from './config.ts';
@@ -115,6 +116,8 @@ function setup(
     updatedFoodRules?: GatewayFoodRules;
     contextError?: { status: number; error: string; message?: string };
     model?: string;
+    defaultProvider?: GatewayProvider;
+    groqModels?: readonly string[];
     providerModel?: string;
     rateLimited?: boolean;
     memberAllowed?: boolean;
@@ -125,6 +128,7 @@ function setup(
     providerInvalidToolCallResponses?: number;
     providerInvalidToolCallAt?: number[];
     providerEmptyResponses?: number;
+    providerInvalidJsonResponses?: number;
     providerThrows?: boolean;
     refundThrows?: boolean;
     recipePage?:
@@ -355,6 +359,9 @@ function setup(
           recoverableToolCallGeneration: true as const,
         });
       }
+      if (callIndex < (options.providerInvalidJsonResponses ?? 0)) {
+        return Promise.resolve({ ok: false as const, status: 502, error: 'provider_invalid_json' });
+      }
       if (callIndex < (options.providerEmptyResponses ?? 0)) {
         return Promise.resolve({
           ok: false as const,
@@ -387,13 +394,10 @@ function setup(
       });
     },
     isRateLimited: () => options.rateLimited ?? false,
-    defaultModel: options.model ?? 'z-ai/glm-5.3-flash',
-    defaultProvider: 'openrouter',
-    providerModels: { openrouter: ALLOWED_MODELS, groq: GROQ_ALLOWED_MODELS },
-    providerDefaultModels: {
-      openrouter: 'z-ai/glm-5.3-flash',
-      groq: 'qwen/qwen3.8-27b',
-    },
+    defaultModel: options.model ?? PROVIDER_DEFAULT_MODELS[options.defaultProvider ?? 'openrouter'],
+    defaultProvider: options.defaultProvider ?? 'openrouter',
+    providerModels: { openrouter: ALLOWED_MODELS, groq: options.groqModels ?? GROQ_ALLOWED_MODELS },
+    providerDefaultModels: PROVIDER_DEFAULT_MODELS,
     modelOverridesEnabled: options.modelOverridesEnabled ?? false,
     modelTestingEnabled: options.modelTestingEnabled ?? false,
     modelTestModels: { openrouter: ALLOWED_MODELS, groq: GROQ_ALLOWED_MODELS },
@@ -5650,7 +5654,7 @@ Deno.test('assistant returns a recipe proposal draft without mutating household 
   assertStringIncludes(calls[0].system, 'exakten Namen');
 });
 
-Deno.test('links Qwen null lot references by unique exact name before checking shopping amounts', async () => {
+Deno.test('links recipe tool lot references by exact name before checking shopping amounts', async () => {
   const context: GatewayCookingContext = {
     ...CONTEXT,
     inventory: {
@@ -5691,7 +5695,6 @@ Deno.test('links Qwen null lot references by unique exact name before checking s
   };
   const { handler, calls, bookings, refunds } = setup({
     context,
-    modelOverridesEnabled: true,
     providerToolCalls: [{
       id: 'qwen-recipe-call',
       name: 'propose_recipe',
@@ -5733,13 +5736,10 @@ Deno.test('links Qwen null lot references by unique exact name before checking s
     history: [],
     includeHouseholdContext: true,
     recipeShoppingMode: 'shopping_allowed',
-    provider: 'groq',
-    model: 'qwen/qwen3.8-27b',
   }));
 
   assertEquals(response.status, 200);
-  assertEquals(calls[0]?.provider, 'groq');
-  assertEquals(calls[0]?.model, 'qwen/qwen3.8-27b');
+  assertEquals(calls[0]?.provider, 'openrouter');
   const body = await response.json();
   const proposal = body.result.proposals[0];
   assertEquals(proposal.ingredients, [
@@ -6880,6 +6880,160 @@ Deno.test('recognizes short egg mentions when preserving a requested past-date l
   }
 });
 
+function groqRecipeRequest(
+  recipeShoppingMode: 'inventory_only' | 'shopping_allowed',
+  options: {
+    model?: string;
+    attachments?: { filename: string; mimeType: string; data: string }[];
+  } = {},
+) {
+  return request({
+    ...options,
+    skill: 'fam-assistant',
+    householdId: 'household-1',
+    language: 'en',
+    message: 'Create a new recipe.',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode,
+  });
+}
+
+Deno.test('Groq rejects a disabled recipe model before booking a credit', async () => {
+  const { handler, bookings, calls } = setup({
+    defaultProvider: 'groq',
+    groqModels: ['qwen/qwen3.8-27b'],
+  });
+  const response = await handler(groqRecipeRequest('shopping_allowed'));
+  assertEquals(response.status, 400);
+  assertEquals(await response.json(), { error: 'model_not_allowed' });
+  assertEquals(bookings, []);
+  assertEquals(calls, []);
+});
+
+Deno.test('Groq preserves media support and explicit local recipe models', async () => {
+  const media = setup({ defaultProvider: 'groq' });
+  await media.handler(groqRecipeRequest('shopping_allowed', {
+    attachments: [{ filename: 'rezept.jpg', mimeType: 'image/jpeg', data: 'aGVsbG8=' }],
+  }));
+  assertEquals(media.calls[0].model, 'qwen/qwen3.8-27b');
+  assertStringIncludes(media.calls[0].transcript, 'data:image/jpeg;base64,aGVsbG8=');
+
+  const local = setup({ defaultProvider: 'groq', modelOverridesEnabled: true });
+  await local.handler(groqRecipeRequest('shopping_allowed', { model: 'openai/gpt-oss-20b' }));
+  assertEquals(local.calls[0].model, 'openai/gpt-oss-20b');
+});
+
+Deno.test('Groq corrects one strict recipe without tools or additional charges', async () => {
+  const recipe = (quantity: number) =>
+    JSON.stringify({
+      title: 'Warm tomatoes',
+      servings: 1,
+      ingredients: [{ name: 'Tomate', quantity, unit: 'piece', confidence: 'high' }],
+      steps: ['Cook the tomatoes over medium heat for 5 minutes until soft.'],
+    });
+  const { handler, calls, bookings, refunds, usageRecords } = setup({
+    defaultProvider: 'groq',
+    providerContents: [recipe(3), recipe(2)],
+  });
+  const response = await handler(groqRecipeRequest('inventory_only'));
+  const body = await response.json();
+  assertEquals(response.status, 200);
+  assertEquals(body.result.toolTrace, []);
+  assertEquals(body.result.proposals[0].ingredients[0].inventoryCheck.status, 'sufficient');
+  assertEquals(calls.length, 2);
+  assertEquals(body.model, 'openai/gpt-oss-120b');
+  assertEquals(usageRecords.map((record) => record.model), [body.model, body.model]);
+  for (const call of calls) {
+    assertEquals(call.model, body.model);
+    assertEquals(call.tools, []);
+    assertEquals(call.parallelToolCalls, undefined);
+    assertEquals(call.transcript.includes('propose_recipe'), false);
+    assertEquals(call.roles.includes('tool'), false);
+    assertObjectMatch(call.responseFormat as object, {
+      type: 'json_schema',
+      json_schema: {
+        name: 'recipe',
+        strict: true,
+        schema: {
+          additionalProperties: false,
+          required: ['title', 'servings', 'ingredients', 'steps'],
+          properties: {
+            ingredients: {
+              items: {
+                additionalProperties: false,
+                required: ['name', 'quantity', 'unit', 'confidence'],
+                properties: { name: { enum: ['Tomate'] } },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+  assertStringIncludes(calls[1].transcript, '["Tomate"]');
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('Groq recovers a rejected JSON generation with one fresh strict recipe', async () => {
+  const { handler, calls, bookings, refunds } = setup({
+    defaultProvider: 'groq',
+    providerInvalidJsonResponses: 1,
+    providerContent: JSON.stringify({
+      title: 'Cream sauce',
+      servings: 2,
+      ingredients: [{ name: 'Cooking cream', quantity: 150, unit: 'ml', confidence: 'high' }],
+      steps: ['Heat the cream for 2 minutes over low heat.'],
+    }),
+  });
+  const response = await handler(groqRecipeRequest('shopping_allowed'));
+  assertEquals(response.status, 200);
+  assertEquals(calls.length, 2);
+  assertEquals(calls[0].model, 'openai/gpt-oss-120b');
+  assertEquals(calls[1].model, calls[0].model);
+  assertEquals(calls[0].responseFormat, calls[1].responseFormat);
+  assertStringIncludes(calls[0].system, 'including butter, oil, salt, spices and water');
+  assertEquals(calls[1].tools, []);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds, []);
+});
+
+Deno.test('Groq shares one correction across empty and invalid recipe responses', async () => {
+  const { handler, calls, bookings, refunds } = setup({
+    defaultProvider: 'groq',
+    providerEmptyResponses: 1,
+    providerContent: 'invalid JSON',
+  });
+  const response = await handler(groqRecipeRequest('inventory_only'));
+  assertEquals(response.status, 422);
+  assertEquals(calls.length, 2);
+  assertEquals(calls[0].responseFormat, calls[1].responseFormat);
+  assertEquals(calls[1].transcript.includes('propose_recipe'), false);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds.length, 1);
+});
+
+Deno.test('Groq rejects malformed recipes and unexpected tools without executing them', async () => {
+  const { handler, calls, bookings, refunds } = setup({
+    defaultProvider: 'groq',
+    providerContent: 'invalid JSON',
+    providerToolCalls: [{
+      id: 'unexpected',
+      name: 'propose_shopping_list_item',
+      arguments: JSON.stringify({ name: 'Milk', quantity: 1, unit: 'l' }),
+    }],
+  });
+  const response = await handler(groqRecipeRequest('shopping_allowed'));
+  assertEquals(await response.json(), { error: 'invalid_recipe_proposal' });
+  assertEquals(calls.length, 2);
+  assertEquals(calls[0].tools, []);
+  assertEquals(calls[1].toolResults, []);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds.length, 1);
+  assertEquals(refunds[0].requestId, bookings[0].requestId);
+});
+
 async function runIntoleranceDraft(
   rules: Partial<GatewayFoodRules>,
   names: string[],
@@ -6903,10 +7057,9 @@ async function runIntoleranceDraft(
       foodRules: { allergies: [], intolerances: [], avoidFoods: [], updatedAt: 'v1', ...rules },
     },
     updatedFoodRules,
-    providerToolRounds: names.map((name) => [{
-      id: 'draft',
-      name: 'propose_recipe',
-      arguments: JSON.stringify({
+    defaultProvider: 'groq',
+    providerContents: names.map((name) =>
+      JSON.stringify({
         title: language === 'de' ? 'Suppe' : 'Soup',
         servings: 1,
         ingredients: [{
@@ -6914,13 +7067,12 @@ async function runIntoleranceDraft(
           quantity: name === 'Tomate' ? 1 : 100,
           unit: name === 'Tomate' ? 'piece' : 'ml',
           confidence: 'high',
-          inventoryLotId: name === stock ? 'cream' : null,
         }],
         steps: [
           language === 'de' ? 'Die Zutaten im Topf erhitzen.' : 'Heat the ingredients in a pan.',
         ],
-      }),
-    }]),
+      })
+    ),
   });
   const response = await configured.handler(request({
     skill: 'fam-assistant',
@@ -7006,9 +7158,9 @@ Deno.test('conflicting ingredients allow only one neutral correction and require
     const accepted = await runIntoleranceDraft(rules, [name, 'Tomate']);
     assertEquals(accepted.status, 200);
     assertEquals(accepted.calls.length, 2);
-    assertEquals(accepted.calls[1]!.toolResults, [
-      JSON.stringify({ error: 'recipe_validation_failed' }),
-    ]);
+    assertEquals(accepted.calls[1]!.toolResults, []);
+    assertEquals(accepted.calls[1]!.transcript.includes(name), false);
+    assertEquals(accepted.calls[1]!.transcript.includes(code), false);
     assertEquals(accepted.draft.ingredients[0].name, 'Tomate');
     assertEquals(accepted.refunds.length, 0);
     const failed = await runIntoleranceDraft(rules, [name, name]);

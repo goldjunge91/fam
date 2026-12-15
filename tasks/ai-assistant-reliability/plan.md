@@ -3,10 +3,10 @@
 Die App klärt die Einkaufswahl vor dem Versand an Groq.
 Danach kann der Assistant eine vollständige Bestandsauskunft mit einer geprüften Alternative verbinden.
 
-Stand 14. Dezember 2026 · [Modulkarte und Produktentscheidung](../../docs/specs/ai-assistant-reliability/CAPABILITY_MAP.md) · Epic `fam-usfv`
+Stand 15. Dezember 2026 · [Modulkarte und Produktentscheidung](../../docs/specs/ai-assistant-reliability/CAPABILITY_MAP.md) · Epic `fam-usfv`
 
 Die Modulgrenzen und die Abrechnung der Auskunft sind bestätigt.
-Die Geräteabnahme endet mit Gateway v128. Die [Ergebnisse](status-2026-12-13.md) nennen die geprüfte Version pro Fall.
+Die [Geräteabnahme](status-2026-12-13.md) nennt die geprüfte Version pro Fall.
 Beads führt die Aufgaben und Abhängigkeiten. Dieser Plan beschreibt die Reihenfolge.
 
 ## Aufgabenindex
@@ -17,7 +17,9 @@ Beads führt die Aufgaben und Abhängigkeiten. Dieser Plan beschreibt die Reihen
 | 1b | `fam-usfv.2` [Vorratsabdeckung](../../docs/specs/ai-assistant-reliability/SPEC-inventory-coverage.md) | Keine | `recipe-inventory-check.ts`, Kontextlader |
 | 2 | `fam-usfv.3` [Gespeichertes Rezept](../../docs/specs/ai-assistant-reliability/SPEC-saved-recipe-check.md) | .1 und .2 | `handler.ts`, `assistant-api.ts`, Rezeptanzeige |
 | Unabhängig | `fam-usfv.4` [Rezeptpositionen](../../docs/specs/ai-assistant-reliability/SPEC-recipe-component-contract.md) | Keine | `CONTEXT.md` |
-| 3a | `fam-usfv.5` [Zubereitung](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) | Keine | `propose_recipe` |
+| 3a | `fam-usfv.5` [Zubereitung](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) | Keine | `validateRecipeDraft` |
+| 3a | `fam-e6gk` [Groq Strict Structured Outputs](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md#entwurf) | .5 | `handler.ts`, `providers.ts` |
+| 3b | `fam-nf22` GPT-OSS 120B für direkte Textentwürfe und Korrekturen | 3a | `config.ts`, `handler.ts` |
 | 3b | `fam-usfv.6` [Antwortsprache](../../docs/specs/ai-assistant-reliability/SPEC-assistant-language.md) | Keine | Modellantwort, Formatierung, Verlauf |
 | Separat | `fam-usfv.7` [Verbindungsmanager](../../docs/specs/ai-assistant-reliability/SPEC-database-lifecycle.md) | Keine | `src/lib/db/local-client.ts` |
 | Review | `fam-usfv.9` Anfrageart und ungeprüfte Rezepttexte | Modul 1 | App und Gateway |
@@ -75,7 +77,7 @@ Der Assistent formuliert Titel und Anleitung selbst. Der Server prüft die Zutat
 
 1. Abgleich mit den [Vorgaben für Entwürfe](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md) und Beads. Der alte Kochplan aus .15 und .16 entfällt.
 2. **.12** Prüfe die strukturierten Zutaten nach jeder Erzeugung gemäß den [Lebensmittelregeln](../../docs/specs/ai-assistant-reliability/SPEC-recipe-quality.md#lebensmittelregeln). Titel und Schritte brauchen keinen eigenen Nachweis.
-3. **.5 und .9** Nur für direkte Neuentwürfe das Werkzeug `propose_recipe` allein anbieten. Ein Korrekturversuch zählt zum Limit von zwei Aufrufen.
+3. **fam-e6gk** Fordere bei Groq direkte Entwürfe mit striktem JSON-Schema ohne Werkzeuge an. Format und Inhalt teilen einen Korrekturversuch.
 4. **.5** Gerichtstypen, Kochaktionen, Indexfelder, Satzvorlagen und deren interne Tests entfernen. Mengen-, Kontext- und Abrechnungstests behalten.
 5. **.18 und .8** Beide Modi, Rührei, Frittata, kaltes Gericht und neue Variante bei geöffneter Rezeptseite prüfen. Unabhängiger Review und Gerätebelege schließen ab.
 
@@ -83,7 +85,7 @@ Der Assistent formuliert Titel und Anleitung selbst. Der Server prüft die Zutat
 flowchart TD
     A[Einkaufswahl und aktueller Regelstand] --> B[Einmal buchen]
     B --> C[Modell erhält freigegebenen Kontext ohne private Regeln]
-    C --> D[Freier Titel, Portionen, Zutaten und Schritte]
+    C --> D[Groq liefert Titel, Portionen, Zutaten und Schritte als JSON]
     D --> P[Server prüft Zutaten und ordnet passende Varianten zu]
     P --> E{Konflikt, ungeklärte Allergie oder ungültiger Entwurf?}
     E -->|Ja| F{Erster Versuch?}
