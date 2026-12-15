@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 
+import { space } from '@/components/theme';
 import { i18n } from '@/i18n';
 import { StreakDashboardCard } from './streak-dashboard-card';
 
@@ -40,5 +41,18 @@ describe('StreakDashboardCard', () => {
     expect(screen.getByTestId('streak-day-1')).toBeOnTheScreen();
     expect(screen.getByText('Neue Serie starten')).toBeOnTheScreen();
     expect(screen.getByText('Bester Wert: 7 Tage')).toBeOnTheScreen();
+  });
+
+  it('lässt bei wenig Platz den Bestwert mit Abstand unter den Starttext umbrechen', async () => {
+    mockStreak = { count: 0, best: 0, activeToday: false };
+    await render(<StreakDashboardCard size="large" />);
+
+    expect(screen.getByText('Starte deine erste Serie')).toBeOnTheScreen();
+    expect(screen.getByText('Bester Wert: 0 Tage')).toBeOnTheScreen();
+    expect(screen.getByTestId('streak-status')).toHaveStyle({
+      flexWrap: 'wrap',
+      columnGap: space.sm,
+      rowGap: space.xs,
+    });
   });
 });

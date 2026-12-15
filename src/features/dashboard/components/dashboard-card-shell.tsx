@@ -88,10 +88,12 @@ const styles = StyleSheet.create({
     minHeight: dashboardCardSizes.large.height,
   },
   smallLargeTextContent: {
+    flex: 0,
     minHeight: dashboardCardSizes.large.height,
     padding: dashboardCardSizes.small.padding,
   },
   largeLargeTextContent: {
+    flex: 0,
     minHeight: dashboardCardSizes.large.height,
     padding: dashboardCardSizes.large.padding,
   },

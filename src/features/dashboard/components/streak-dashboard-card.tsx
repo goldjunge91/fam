@@ -23,13 +23,16 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   metric: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
-    gap: space.sm,
+    columnGap: space.sm,
   },
   smallMetric: {
     flexDirection: 'row',
@@ -38,6 +41,9 @@ const styles = StyleSheet.create({
   },
   status: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.sm,
+    rowGap: space.xs,
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
@@ -149,7 +155,7 @@ function StreakDashboardCard({ size, onLongPress, disabled }: DashboardCardProps
       )}
 
       {!isSmall ? (
-        <View style={[styles.status, { borderTopColor: colors.border }]}>
+        <View testID="streak-status" style={[styles.status, { borderTopColor: colors.border }]}>
           <Txt variant="body" tone={hasStreak ? 'success' : 'secondary'} weight="600">
             {status}
           </Txt>

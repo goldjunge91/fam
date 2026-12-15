@@ -95,19 +95,22 @@ describe('DashboardCardShell', () => {
     });
   });
 
-  it('lets dashboard cards grow when the system text needs more space', async () => {
-    mockFontScale = font.reflowAtScale;
+  it.each(['small', 'large'] as const)(
+    'lässt die %s-Karte bei großer Schrift mit dem Inhalt wachsen',
+    async (size) => {
+      mockFontScale = font.reflowAtScale;
 
-    await render(
-      <DashboardCardShell size="small" accessibilityLabel="Widget">
-        <Pressable />
-      </DashboardCardShell>,
-    );
+      await render(
+        <DashboardCardShell size={size} accessibilityLabel="Widget">
+          <Pressable />
+        </DashboardCardShell>,
+      );
 
-    const card = screen.getByTestId('dashboard-card-shell');
-    expect(card).toHaveStyle({ minHeight: dashboardCardSizes.large.height });
-    expect(card).not.toHaveStyle({ height: dashboardCardSizes.small.height });
-  });
+      const card = screen.getByTestId('dashboard-card-shell');
+      expect(card).toHaveStyle({ minHeight: dashboardCardSizes.large.height, flex: 0 });
+      expect(card).not.toHaveStyle({ height: dashboardCardSizes[size].height });
+    },
+  );
 
   it('reicht die Interaktion an die gemeinsame Card-Basis weiter', async () => {
     const onPress = jest.fn();

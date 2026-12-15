@@ -3321,9 +3321,10 @@ Deno.test('finishes saved recipe alternative attempts after one provider call', 
   }
 });
 
-Deno.test('keeps the original stock check when a serialized alternative fails twice', async () => {
+Deno.test('keeps the original stock check without acting on tool-shaped provider text', async () => {
   const savedRecipe = {
     ...CONTEXT.recipes[0]!,
+    title: 'Kartoffelauflauf',
     source: 'household' as const,
     ingredients: [{ productId: null, normalizedName: 'Spinat', quantity: 300, unit: 'g' }],
   };
@@ -3333,47 +3334,73 @@ Deno.test('keeps the original stock check when a serialized alternative fails tw
       arguments: { ingredients: [], steps: [] },
     })
   }\n\`\`\``;
-  const configured = setup({
-    context: {
-      ...CONTEXT,
-      recipes: [],
-      householdRecipes: [savedRecipe],
-      inventory: {
-        ...CONTEXT.inventory,
-        lots: [{
-          lotId: 'lot-spinach',
-          productId: null,
-          normalizedName: 'Spinat',
-          quantity: 125,
-          unit: 'g',
-          bestBefore: null,
-          useBy: null,
-          storage: 'fridge',
-        }],
-      },
+  const context: GatewayCookingContext = {
+    ...CONTEXT,
+    recipes: [],
+    householdRecipes: [savedRecipe],
+    inventory: {
+      ...CONTEXT.inventory,
+      lots: [{
+        lotId: 'lot-spinach',
+        productId: null,
+        normalizedName: 'Spinat',
+        quantity: 125,
+        unit: 'g',
+        bestBefore: null,
+        useBy: null,
+        storage: 'fridge',
+      }],
     },
-    providerContents: [serializedAlternative, serializedAlternative],
-  });
+  };
+  for (
+    const { message, language, defaultProvider, providerContent } of [
+      {
+        message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
+        language: 'en',
+        defaultProvider: 'openrouter',
+        providerContent: serializedAlternative,
+      },
+      {
+        message: 'What ingredients are still missing for this casserole?',
+        language: 'de',
+        defaultProvider: 'groq',
+        providerContent: JSON.stringify({
+          arguments: { query: 'Spinat' },
+          kind: 'function_call',
+          language: 'en',
+          tool: 'search_recipes',
+        }),
+      },
+    ] as const
+  ) {
+    const configured = setup({ context, defaultProvider, providerContent });
+    const response = await configured.handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message,
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
+      recipeShoppingMode: 'inventory_only',
+      language,
+    }));
+    const body = await response.json();
 
-  const response = await configured.handler(request({
-    skill: 'fam-assistant',
-    householdId: 'household-1',
-    message: 'Reicht der Vorrat für dieses Rezept? Bitte eine Alternative.',
-    history: [],
-    includeHouseholdContext: true,
-    pageContext: { kind: 'recipe', recipeId: savedRecipe.recipeId },
-    recipeShoppingMode: 'inventory_only',
-    language: 'en',
-  }));
-  const body = await response.json();
-
-  assertEquals(response.status, 200);
-  assertEquals(body.result.recipeReferences[0].title, savedRecipe.title);
-  assertEquals(body.result.recipeReferences[0].inventory[0].missingQuantity, 175);
-  assertEquals(body.result.recipeAlternative, undefined);
-  assertEquals(configured.calls.length, 1);
-  assertEquals(configured.bookings.length, 1);
-  assertEquals(configured.refunds, []);
+    assertEquals(response.status, 200);
+    const original = body.result.recipeReferences[0];
+    assertEquals(original.title, savedRecipe.title);
+    assertObjectMatch(original.inventory[0], {
+      recipeQuantity: 300,
+      availableQuantity: 125,
+      missingQuantity: 175,
+    });
+    assertEquals(body.result.recipeAlternative, undefined);
+    assertEquals(body.result.toolTrace, []);
+    assertEquals(body.result.proposals, []);
+    assertEquals(configured.calls.length, 1);
+    assertEquals(configured.bookings.length, 1);
+    assertEquals(configured.refunds, []);
+  }
 });
 
 Deno.test('keeps the original stock check when a free-text alternative is unverified', async () => {

@@ -1,4 +1,5 @@
-import { colorsLight, withAlpha } from '@/components/theme';
+import { StyleSheet } from 'react-native-unistyles';
+import { colorsDark, colorsLight, withAlpha } from '@/components/theme';
 
 import { uiShadowStyles } from './ui-shadow';
 
@@ -45,6 +46,29 @@ describe('uiShadowStyles', () => {
     expect(uiShadowStyles.dashboardCard.boxShadow).toBe(
       '0px 0px 12px 3px rgba(89, 64, 89, 0.25), 0px 4px 9px -4px rgba(42, 31, 44, 0.1)',
     );
+  });
+
+  it('uses the dark accent for the dashboard halo and keeps the lower sheet shadow', () => {
+    const create = StyleSheet.create;
+    const spy = jest
+      .spyOn(StyleSheet, 'create')
+      .mockImplementationOnce((styles) =>
+        create((theme, rt) =>
+          typeof styles === 'function'
+            ? styles({ ...theme, ...colorsDark }, { ...rt, themeName: 'dark' })
+            : styles,
+        ),
+      );
+    try {
+      jest.isolateModules(() => {
+        const { uiShadowStyles } = jest.requireActual<typeof import('./ui-shadow')>('./ui-shadow');
+        expect(uiShadowStyles.dashboardCard.boxShadow).toBe(
+          `0px 0px 12px 3px ${withAlpha(colorsDark.accent, 0.25)}, 0px 4px 9px -4px ${withAlpha(colorsDark.shadowSheet, 0.1)}`,
+        );
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('keeps the documented hotspot and accent-note geometries and reset', () => {
