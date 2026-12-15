@@ -40,6 +40,7 @@ yarn-error.*
 # globalen ~/.gitignore_global des jeweiligen Entwicklers.
 .env
 .env.*
+.groq
 !.env.example
 .env.eas-simulator
 agent-output/

@@ -3,7 +3,7 @@
 Das Modell schreibt Titel und Schritte in der Anfragesprache.
 Das Gateway prüft die Zutatenliste und entscheidet über die Freigabe.
 
-[Modulkarte](CAPABILITY_MAP.md) · `recipe-quality` · `fam-usfv.5` · Bezug `fam-ylrr` · P2
+[Modulkarte](CAPABILITY_MAP.md) · `recipe-quality` · `fam-usfv.5` · `fam-e6gk` · `fam-nf22`
 
 ## Freigabe direkter Entwürfe
 
@@ -48,11 +48,23 @@ Die Bezeichnung allein belegt keine Verträglichkeit.
 
 ## Entwurf
 
+Für direkte Neuentwürfe mit freigegebenem Haushaltskontext nutzt der Assistant [Groq Strict Structured Outputs](https://console.groq.com/docs/structured-outputs).
+Groq liefert das Rezept direkt als JSON. Der Server prüft jede Antwort vor der Ausgabe.
+
+- Nutze für reine Textanfragen in beiden Einkaufsmodi [GPT-OSS 120B](../../../supabase/functions/ai-gateway/config.ts) (`openai/gpt-oss-120b`). Die einmalige Korrektur nutzt dasselbe Modell.
+- Prüfe die Modellfreigabe vor der Creditbuchung. Ohne Freigabe endet die Anfrage vor dem Anbieteraufruf.
+- Behalte bei Anhängen das Medienmodell und bei expliziter lokaler Modellwahl das freigegebene Testmodell.
+- Setze `response_format.type` auf `json_schema` und `strict` auf `true`. Sende auch bei der Korrektur keine Werkzeuge.
+- Verlange `title`, `servings`, `ingredients` und `steps`. Jede Zutat enthält genau `name`, `quantity`, `unit` und `confidence`.
+- Schließe Zusatzfelder auf beiden Ebenen aus. Prüfe Längen, Anzahl und positive Mengen serverseitig.
+- OpenRouter und optionale Alternativen zur Bestandsauskunft behalten `propose_recipe`. Alle Entwürfe verwenden dieselbe [Rezeptprüfung](../../../supabase/functions/ai-gateway/handler.ts).
+
+### Gemeinsame Prüfung
+
 - Fordere genau einen Titel, Portionen, eine strukturierte Zutatenliste und geordnete Schritte als nicht leere Texte.
 - Das Schema enthält keine Gerichtstypen, Aktionscodes, Zutatenindizes oder Garmerkmale. Bewahre gespeicherte Produktnamen.
 - Die KI liefert keine Vorrats-IDs. Der Server verknüpft die gelisteten Zutaten über ihre exakten Namen.
-- Im Vorratsmodus begrenzt das Werkzeug die Namen auf den freigegebenen Bestand. Der Server prüft jede Zuordnung erneut.
-- Für direkte Groq-Entwürfe gilt [ein verpflichtender Werkzeugaufruf](https://console.groq.com/docs/api-reference#chat-create). Die App erhält weiter das bisherige Antwortformat.
+- Im Vorratsmodus begrenzt das Schema die Zutatennamen auf den freigegebenen Bestand. Der Server prüft jede Zuordnung erneut.
 - Verlange pro Zutat eine positive Menge und eine Einheit. Prüfe explizite Mengenwünsche und Ausschlüsse gegen die Liste.
 - Prüfe Vorratsbezüge, erlaubte Auswahl und [vergleichbare Mengen](SPEC-inventory-coverage.md). Zähle dieselbe Vorratsmenge höchstens einmal.
 - **Nur Vorrat.** Jede gelistete Zutat braucht einen exakten Vorratsbezug und eine ausreichende Menge. Korrigiere nur eigenständige Neuentwürfe einmal.
@@ -76,6 +88,8 @@ Prüfe beide Einkaufsmodi auf Deutsch und Englisch.
 
 | Fall | Erwartung |
 |---|---|
+| Groq liefert einen gültigen Entwurf | Beide Einkaufsmodi nutzen das strikte Schema ohne Werkzeugaufruf. Die App erhält `recipe_proposal.v1`. |
+| Groq meldet `json_validate_failed`, danach fehlt Vorrat im Vorratsmodus | Kein dritter Versuch. Einmal erstatten. |
 | Ungeklärte Unverträglichkeit bei sonst gültigem Entwurf | Ein Aufruf, Entwurf mit neutralem Hinweis, keine Erstattung |
 | Eindeutiger Konflikt in beiden Fassungen | Eine neutrale Korrektur, kein Entwurf, eine Erstattung |
 | Ungeklärte Allergie mit zusätzlicher Unverträglichkeit | Keine Freigabe allein mit Hinweis |

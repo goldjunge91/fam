@@ -9,14 +9,14 @@ Das Gateway prüft dieselbe Entscheidung unabhängig vom Client.
 
 - [App](../../../src/features/ai-assistant/recipe-shopping-mode.ts) und [Gateway](../../../supabase/functions/ai-gateway/recipe-intent.ts) prüfen dieselben [Beispiele](../../../test/contracts/ai-assistant-recipe-intent.ts).
 - Unterscheide neue Kochwünsche, Rezeptsuche, Bestandsfragen und ausdrückliche Einkaufslistenaktionen.
-- Die App besitzt Dialog, Abbruch, Übergabe vom Chef-Koch und Wiederholung. Das Gateway besitzt die Freigabe der Rezeptwerkzeuge.
+- Die App steuert Dialog, Abbruch, Übergabe vom Chef-Koch und Wiederholung. Das Gateway wählt das Antwortformat.
 - Eine ausdrückliche Bestandsfrage mit Rezeptbezug liefert dem [Rezeptabgleich](SPEC-saved-recipe-check.md) die Absicht und die ausgewählte Rezept-ID.
 - Der bloße Seitenkontext darf eine andere Anfrage nicht umdeuten. Eine neue Variante bleibt ein Rezeptwunsch.
 - Übernimm für kurze Rezeptfolgefragen nur die erlaubte Vorratsauswahl. Frage die Einkaufswahl erneut ab.
 
 ## Erforderliches Ergebnis
 
-Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Dieselbe Entscheidung steuert Werkzeugfreigabe und Erfolg.
+Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Diese Entscheidung steuert Antwortformat, erlaubte Werkzeuge und Erfolg.
 
 - `recipe-intent.ts` klassifiziert die Anfrage und erhält den ausdrücklichen Seitenbezug.
 - `recipe-result.ts` entscheidet über geprüfte Ergebnisse und eine gegebenenfalls nötige Erstattung.
@@ -24,6 +24,7 @@ Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Dieselbe Ents
 
 | Anfrage | Gültiges Ergebnis |
 |---|---|
+| „Create an omelette with exactly 10 eggs.“ | Frage vor dem Versand nach der Einkaufswahl. Behalte die gewünschte Eierzahl bei. |
 | Neues Gericht oder neue Variante | Ein [freigegebener Entwurf](SPEC-recipe-quality.md) für diese Anfrage. Seitenkontext, Titel und Suchtreffer genügen nicht. |
 | „Zeig mir ein Rezept mit Brokkoli“ | Ein passendes gespeichertes Rezept mit nachgewiesener Identität, zulässigen Zutaten und Mengenprüfung für den Einkaufsmodus. |
 | Ausdrückliche Bestandsauskunft | Die geprüfte Originalkarte mit Bedarf und Vorrat. Eine zulässige Alternative darf folgen. |
@@ -31,10 +32,11 @@ Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Dieselbe Ents
 ## Aufrufgrenzen
 
 - Fordere die Einkaufswahl auch bei älteren Clients vor Buchung und Anbieteraufruf. Die Wahl bleibt kostenlos.
-- Lade den aktuellen Regelstand. Erzeuge direkte Entwürfe auch bei aktiven Regeln ausschließlich über `propose_recipe`.
+- Lade den aktuellen Regelstand. Fordere direkte Groq-Entwürfe mit freigegebenem Haushaltskontext über das [strikte Rezeptformat](SPEC-recipe-quality.md#entwurf) an.
 - Prüfe jede Fassung nach der Erzeugung gemäß [Freigabe](SPEC-recipe-quality.md#freigabe-direkter-entwürfe).
 - Buche einen eigenständigen Neuentwurf höchstens einmal. Erlaube insgesamt höchstens zwei Modellaufrufe unter derselben Anfrage-ID.
-- Nutze den zweiten Aufruf nur für eine Korrektur. Werkzeugfehler, Vorratsprobleme, klare Konflikte und ungeklärte Allergien teilen dieses Limit.
+- Nutze den zweiten Aufruf nur für eine Korrektur. Formatfehler, Vorratsprobleme, klare Konflikte und ungeklärte Allergien teilen dieses Limit.
+- Auch eine leere Antwort oder Groqs Fehler `json_validate_failed` verbraucht einen Versuch. Wiederhole einen unbekannten HTTP-400-Fehler nicht.
 - Bei ungeklärter Unverträglichkeit allein gib den zulässigen Entwurf mit neutralem Hinweis aus. Die reguläre Buchung bleibt bestehen.
 - Formuliere den Korrekturauftrag bei Regelproblemen neutral. Prüfe danach Zutaten, Mengen, Textformat und Sprache vollständig neu.
 - Beende den Ablauf beim ersten gültigen Entwurf. Erstatte bei endgültigem Fehlschlag nach Buchung genau einmal.

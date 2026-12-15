@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
-import { AI_GATEWAY_FLOWS } from './config.ts';
+import { AI_GATEWAY_FLOWS, GROQ_RECIPE_MODEL } from './config.ts';
 import { createGroqAudioTranscriber, createProviderCompleter } from './providers.ts';
 
 function okResponse(overrides: Record<string, unknown> = {}): Response {
@@ -321,7 +321,64 @@ Deno.test('routes Groq tool calls through its OpenAI-compatible endpoint and tok
   }
 });
 
-Deno.test('requires the recipe tool only for direct Groq drafts', async () => {
+Deno.test('sends strict GPT-OSS recipes without tools or Qwen options', async () => {
+  let requestBody = '';
+  const messages = [{ role: 'user' as const, content: 'Frittata für zwei' }];
+  const responseFormat = {
+    type: 'json_schema',
+    json_schema: {
+      name: 'recipe',
+      strict: true,
+      schema: {
+        type: 'object',
+        properties: { title: { type: 'string' } },
+        required: ['title'],
+        additionalProperties: false,
+      },
+    },
+  };
+  const complete = createProviderCompleter({
+    defaultProvider: 'groq',
+    groqKey: 'groq-test-key',
+  }, (_url, init) => {
+    requestBody = String(init?.body);
+    return Promise.resolve(okResponse({
+      choices: [{ message: { content: '{"title":"Frittata"}' } }],
+    }));
+  });
+  const result = await complete({
+    flow: AI_GATEWAY_FLOWS.assistant,
+    model: GROQ_RECIPE_MODEL,
+    messages,
+    responseFormat,
+  });
+  assertEquals(JSON.parse(requestBody), {
+    model: 'openai/gpt-oss-120b',
+    messages,
+    max_completion_tokens: 4_096,
+    response_format: responseFormat,
+    temperature: 0.2,
+  });
+  assertEquals(result.ok && result.content, '{"title":"Frittata"}');
+});
+
+Deno.test('recognizes json_validate_failed only as a format error for strict recipes', async () => {
+  const complete = createProviderCompleter({
+    defaultProvider: 'groq',
+    groqKey: 'groq-test-key',
+  }, () =>
+    Promise.resolve(Response.json({
+      error: { code: 'json_validate_failed', failed_generation: 'private' },
+    }, { status: 400 })));
+  const result = await complete({
+    flow: AI_GATEWAY_FLOWS.assistant,
+    messages: [{ role: 'user', content: 'Frittata' }],
+    responseFormat: { type: 'json_schema', json_schema: { name: 'recipe', strict: true } },
+  });
+  assertEquals(result, { ok: false, status: 502, error: 'provider_invalid_json' });
+});
+
+Deno.test('requires the recipe tool only for single-tool Groq drafts', async () => {
   let requestBody = '';
   const complete = createProviderCompleter({
     defaultProvider: 'groq',
@@ -485,28 +542,48 @@ Deno.test('marks Groq rejected tool generations for one safe recovery attempt', 
   })]);
 });
 
-Deno.test('marks a bare Groq 400 with tools for one bounded recovery attempt', async () => {
-  const complete = createProviderCompleter({
-    defaultProvider: 'groq',
-    groqKey: 'groq-test-key',
-  }, () => Promise.resolve(new Response('', { status: 400 })));
-
-  const result = await complete({
-    flow: AI_GATEWAY_FLOWS.assistant,
-    model: 'qwen/qwen3.8-27b',
-    messages: [{ role: 'user', content: 'Make me scrambled eggs.' }],
-    tools: [{
-      type: 'function',
-      function: { name: 'propose_recipe', description: 'Recipe draft.', parameters: {} },
-    }],
-  });
-
-  assertEquals(result, {
-    ok: false,
-    status: 502,
-    error: 'provider_request_failed',
-    recoverableToolCallGeneration: true,
-  });
+Deno.test('does not retry unrelated Groq 400s as tool failures or log upstream text', async () => {
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (line: string) => warnings.push(line);
+  try {
+    for (
+      const body of [
+        '',
+        JSON.stringify({ error: { code: 'json_validate_failed', message: 'private' } }),
+        JSON.stringify({
+          error: {
+            type: 'invalid_request_error',
+            code: 'private code',
+            message: 'private message',
+            failed_generation: { reason: 'private reason' },
+          },
+        }),
+      ]
+    ) {
+      const complete = createProviderCompleter({
+        defaultProvider: 'groq',
+        groqKey: 'groq-test-key',
+      }, () => Promise.resolve(new Response(body, { status: 400 })));
+      const result = await complete({
+        flow: AI_GATEWAY_FLOWS.assistant,
+        messages: [{ role: 'user', content: 'private prompt' }],
+        tools: [{
+          type: 'function',
+          function: { name: 'get_inventory', description: 'Inventory', parameters: {} },
+        }],
+      });
+      assertEquals(result, { ok: false, status: 502, error: 'provider_request_failed' });
+    }
+  } finally {
+    console.warn = originalWarn;
+  }
+  assertEquals(warnings.map((line) => JSON.parse(line).reason), [
+    'upstream_http_error',
+    'invalid_json_generation',
+    'invalid_request',
+  ]);
+  assertEquals(warnings.join('').includes('private'), false);
 });
 
 Deno.test('logs safe metadata when a successful provider response is not JSON', async () => {
@@ -523,7 +600,7 @@ Deno.test('logs safe metadata when a successful provider response is not JSON', 
       Promise.resolve(
         new Response('private provider response', {
           status: 200,
-          headers: { 'content-type': 'text/html' },
+          headers: { 'content-type': 'text/html; data=private' },
         }),
       ));
     const result = await complete({
@@ -540,6 +617,7 @@ Deno.test('logs safe metadata when a successful provider response is not JSON', 
   assertEquals(warnings[0]?.includes('ai_provider_response_unusable'), true);
   assertEquals(warnings[0]?.includes('invalid_json'), true);
   assertEquals(warnings[0]?.includes('text/html'), true);
+  assertEquals(warnings[0]?.includes('data=private'), false);
   assertEquals(warnings[0]?.includes('private prompt'), false);
   assertEquals(warnings[0]?.includes('private provider response'), false);
 });
@@ -551,10 +629,14 @@ Deno.test('normalizes fetch throws and upstream status failures without exposing
     warnings.push(values.map(String).join(' '));
   }) as typeof console.warn;
   try {
-    const thrown = createProviderCompleter({
-      defaultProvider: 'groq',
-      groqKey: 'groq-test-key',
-    }, () => Promise.reject(new Error('private upstream failure')));
+    const thrown = createProviderCompleter(
+      {
+        defaultProvider: 'groq',
+        groqKey: 'groq-test-key',
+      },
+      () =>
+        Promise.reject(Object.assign(new Error('private upstream failure'), { name: 'private' })),
+    );
     assertEquals(
       await thrown({
         flow: AI_GATEWAY_FLOWS.assistant,
@@ -593,7 +675,6 @@ Deno.test('normalizes fetch throws and upstream status failures without exposing
       provider: 'groq',
       model: 'qwen/qwen3.8-27b',
       reason: 'transport_error',
-      errorType: 'Error',
     }),
     JSON.stringify({
       event: 'ai_provider_request_failed',

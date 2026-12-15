@@ -3,7 +3,7 @@
 Die ursprünglichen sieben Module decken neun Review-Befunde ab.
 Der Folgeplan trennt die Erzeugung neuer Entwürfe von Suche und Bestandsauskunft.
 
-Stand 14. Dezember 2026 · Ursprüngliche Reviewbasis `8e17f3ab...8bdf102f` · Epic `fam-usfv` · [Umsetzungsplan](../../../tasks/ai-assistant-reliability/plan.md)
+Stand 15. Dezember 2026 · Ursprüngliche Reviewbasis `8e17f3ab...8bdf102f` · Epic `fam-usfv` · [Umsetzungsplan](../../../tasks/ai-assistant-reliability/plan.md)
 
 Die folgenden Grenzen beschreiben den Zielzustand für neue Rezeptentwürfe.
 Der [Arbeitsstand](../../../tasks/ai-assistant-reliability/status-2026-12-13.md) nennt die geprüfte Gateway-Version und die offenen Gerätefälle.
@@ -46,8 +46,8 @@ Die App behält den Einkaufsdialog und die Anzeige.
 flowchart LR
     I[Anfrageart] --> N[Neuentwurf]
     I --> S[Suche oder Bestandsauskunft]
-    N --> M[Entwurf ohne private Regelangaben erzeugen]
-    M --> P{Zutaten und Mengen zulässig?}
+    N --> M[Groq erhält Rezeptformat ohne private Regeln]
+    M --> P{Format, Zutaten und Mengen zulässig?}
     P -->|Erste Ablehnung| M
     P -->|Zweite Ablehnung| X[Hinweis und Erstattung]
     P -->|Nur Unverträglichkeit ungeklärt| H[Hinweis zur Eigenprüfung ergänzen]
@@ -70,6 +70,7 @@ Die Grenzen gelten für Funktionen im bestehenden Gateway. Die App liest weiterh
 - Bei ungeklärter Unverträglichkeit allein erscheint ein neutraler Hinweis. Ein eindeutiger Konflikt oder eine ungeklärte Allergie verlangt eine Korrektur.
 - Bei aktiven Regeln ergänzen nur geprüfte gespeicherte Alternativen die Originalauskunft.
 - Für einen Neuentwurf gelten höchstens zwei Modellaufrufe, eine Buchung und bei endgültigem Fehlschlag nach Buchung eine Erstattung.
+- Direkte Textentwürfe nutzen bei Groq [GPT-OSS 120B](SPEC-recipe-quality.md#entwurf). Die übrigen Funktionen behalten ihre Modellwahl.
 
 ## Gemeinsame Grenzen
 
