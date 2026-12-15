@@ -66,6 +66,10 @@ const DATABASE_LIFECYCLE_ERROR =
   'Die lokale Datenbank ist im aktuellen Lifecycle nicht zugelassen.';
 const DATABASE_CONTEXT_MISMATCH_ERROR =
   'Die lokale Datenbank ist bereits in einem anderen Ausführungskontext geöffnet.';
+const DATABASE_ACCOUNT_CHANGED_ERROR =
+  'Der Datenbankzugriff wurde durch einen Accountwechsel abgebrochen.';
+const DATABASE_WIPE_INCOMPLETE_ERROR =
+  'Die lokale Datenbank bleibt nach einem fehlgeschlagenen Wipe gesperrt.';
 
 function contextKey(context: DatabaseExecutionContext): string {
   return context.kind === 'foreground'
@@ -326,22 +330,6 @@ async function runLocalDrizzleMigrations(
   );
 }
 
-let rawDatabase: import('expo-sqlite').SQLiteDatabase | null = null;
-let database: SerializedSqlDatabase | null = null;
-let drizzleDatabase: DrizzleDatabase | null = null;
-let opening: Promise<SerializedSqlDatabase> | null = null;
-let lifecycleClosing: Promise<DatabaseLifecycleCloseResult> | null = null;
-let wipeInProgress: Promise<void> | null = null;
-let lifecycleGeneration = 0;
-let openSequence = 0;
-let connectionContextKey: string | null = null;
-let connectionAccount: ActiveDatabaseAccount | null = null;
-const pendingDatabaseCleanups = new Map<
-  import('expo-sqlite').SQLiteDatabase,
-  PendingDatabaseCleanup
->();
-let openingContextKey: string | null = null;
-
 const NO_ACTIVE_USER_ERROR = 'Ohne angemeldeten Nutzer ist die lokale Datenbank gesperrt.';
 const DATABASE_CLOSING_ERROR = 'Die lokale Datenbank wird geschlossen.';
 
@@ -370,100 +358,29 @@ async function runStartupStep(
   }
 }
 
-/** Der zuletzt gemeldete angemeldete Nutzer. `null` = noch unbekannt oder abgemeldet. */
-let activeUserId: string | null = null;
-// Der Sync-Pfad liest die Account-ID ohne statischen Import dieses Moduls
-// (native/ESM-Kette, siehe src/lib/sync/active-account.ts).
-registerActiveAccountResolver(() => activeUserId);
-/** Für welche Nutzer-Id die geöffnete Datei bereits geprüft wurde. */
-let checkedUserId: string | null = null;
-
-export function getActiveDatabaseAccount(): ActiveDatabaseAccount {
-  return { userId: activeUserId, generation: lifecycleGeneration };
-}
-
-export function setActiveUserId(userId: string | null): void {
-  if (activeUserId !== userId) lifecycleGeneration += 1;
-  activeUserId = userId;
-}
-
-function isVerifiedForActiveUser(): boolean {
-  return (
-    activeUserId !== null &&
-    checkedUserId === activeUserId &&
-    connectionAccount !== null &&
-    connectionAccount.userId === activeUserId &&
-    connectionAccount.generation === lifecycleGeneration
-  );
-}
+type DatabaseConnectionManagerState = {
+  rawDatabase: import('expo-sqlite').SQLiteDatabase | null;
+  database: SerializedSqlDatabase | null;
+  drizzleDatabase: DrizzleDatabase | null;
+  opening: Promise<SerializedSqlDatabase> | null;
+  openingAccount: ActiveDatabaseAccount | null;
+  lifecycleClosing: Promise<DatabaseLifecycleCloseResult> | null;
+  wipeInProgress: Promise<void> | null;
+  wipeFailure: unknown | null;
+  lifecycleGeneration: number;
+  openSequence: number;
+  connectionContextKey: string | null;
+  connectionAccount: ActiveDatabaseAccount | null;
+  pendingDatabaseCleanups: Map<import('expo-sqlite').SQLiteDatabase, PendingDatabaseCleanup>;
+  openingContextKey: string | null;
+  activeUserId: string | null;
+  checkedUserId: string | null;
+};
 
 function sameAccount(left: ActiveDatabaseAccount, right: ActiveDatabaseAccount): boolean {
   return left.userId === right.userId && left.generation === right.generation;
 }
 
-function currentDatabaseConnection(): DatabaseConnection | null {
-  if (!database && !rawDatabase) return null;
-  if (!database || !rawDatabase || !connectionAccount) {
-    throw new Error('Der lokale Datenbankzustand besitzt keine eindeutige Connection-Ownership.');
-  }
-  return { db: database, raw: rawDatabase, account: connectionAccount };
-}
-
-function clearCurrentConnection(raw: import('expo-sqlite').SQLiteDatabase): void {
-  if (rawDatabase !== raw) return;
-  rawDatabase = null;
-  database = null;
-  drizzleDatabase = null;
-  connectionContextKey = null;
-  connectionAccount = null;
-  resetOffDumpAttachment();
-}
-
-function hasUnresolvedDatabaseCleanup(): boolean {
-  for (const pending of pendingDatabaseCleanups.values()) {
-    if (pending.state === 'unresolved') return true;
-  }
-  return false;
-}
-
-function registerDatabaseHandle(
-  raw: import('expo-sqlite').SQLiteDatabase,
-  account: ActiveDatabaseAccount,
-  openId: number,
-): PendingDatabaseCleanup {
-  const existing = pendingDatabaseCleanups.get(raw);
-  if (existing) {
-    if (existing.openId !== openId || !sameAccount(existing.account, account)) {
-      throw new Error('Ein SQLite-Handle besitzt bereits eine andere Lifecycle-Ownership.');
-    }
-    return existing;
-  }
-
-  const pending: PendingDatabaseCleanup = {
-    raw,
-    account: { ...account },
-    openId,
-    state: 'opening',
-    close: () => raw.closeAsync(),
-  };
-  pendingDatabaseCleanups.set(raw, pending);
-  return pending;
-}
-
-function setDatabaseHandleCleanup(
-  raw: import('expo-sqlite').SQLiteDatabase,
-  close: () => Promise<void>,
-  state?: PendingDatabaseCleanup['state'],
-): void {
-  const pending = pendingDatabaseCleanups.get(raw);
-  if (!pending) {
-    throw new Error('Ein geöffneter SQLite-Handle besitzt keine Lifecycle-Ownership.');
-  }
-  pending.close = close;
-  if (state) pending.state = state;
-}
-
-/** expo-sqlite meldet einen bereits geschlossenen Handle so. */
 function isClosedResourceError(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -473,608 +390,849 @@ function isClosedResourceError(error: unknown): boolean {
   );
 }
 
-async function closeRegisteredDatabaseHandle(
-  raw: import('expo-sqlite').SQLiteDatabase,
-): Promise<void> {
-  const pending = pendingDatabaseCleanups.get(raw);
-  if (!pending) {
-    try {
-      await raw.closeAsync();
-    } catch (error) {
-      // Bereits geschlossen ist der Zielzustand: ein Handle, das ueber
-      // recoverAfterCleanupFailure und die Deregistrierung doppelt geschlossen
-      // wird, darf die eigentliche Ursache nicht verdecken (fam-i7yf).
-      if (!isClosedResourceError(error)) throw error;
-    }
-    return;
+class DatabaseConnectionManager {
+  readonly #state: DatabaseConnectionManagerState = {
+    rawDatabase: null,
+    database: null,
+    drizzleDatabase: null,
+    opening: null,
+    openingAccount: null,
+    lifecycleClosing: null,
+    wipeInProgress: null,
+    wipeFailure: null,
+    lifecycleGeneration: 0,
+    openSequence: 0,
+    connectionContextKey: null,
+    connectionAccount: null,
+    pendingDatabaseCleanups: new Map(),
+    openingContextKey: null,
+    activeUserId: null,
+    checkedUserId: null,
+  };
+
+  getActiveDatabaseAccount(): ActiveDatabaseAccount {
+    return { userId: this.#state.activeUserId, generation: this.#state.lifecycleGeneration };
   }
 
-  try {
-    await pending.close();
-  } catch (error) {
-    pending.state = 'unresolved';
-    throw error;
-  }
-  if (pendingDatabaseCleanups.get(raw) === pending) pendingDatabaseCleanups.delete(raw);
-}
-
-async function closeOpeningDatabaseHandles(openId: number): Promise<unknown[]> {
-  const errors: unknown[] = [];
-  const openingHandles = [...pendingDatabaseCleanups.values()].filter(
-    (pending) => pending.openId === openId && pending.state === 'opening',
-  );
-  for (const pending of openingHandles) {
-    try {
-      await closeRegisteredDatabaseHandle(pending.raw);
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  return errors;
-}
-
-async function closePendingDatabaseCleanups(
-  expectedAccount?: ActiveDatabaseAccount,
-): Promise<DatabaseLifecycleCloseResult | null> {
-  const pending = [...pendingDatabaseCleanups.values()];
-  if (pending.length === 0) return null;
-
-  if (expectedAccount) {
-    const mismatch = pending.find((entry) => !sameAccount(entry.account, expectedAccount));
-    if (mismatch) return { status: 'ownership-mismatch', account: mismatch.account };
+  setActiveUserId(userId: string | null): void {
+    if (this.#state.activeUserId !== userId) this.#state.lifecycleGeneration += 1;
+    this.#state.activeUserId = userId;
   }
 
-  const errors: unknown[] = [];
-  for (const entry of pending) {
-    try {
-      await closeRegisteredDatabaseHandle(entry.raw);
-    } catch (error) {
-      errors.push(error);
-    }
+  getDatabase(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<SerializedSqlDatabase> {
+    return this.getDatabaseInternal(context, this.getActiveDatabaseAccount());
   }
-  if (errors.length > 0) throw errors[0];
-  return { status: 'closed', account: pending[0].account };
-}
 
-function assertLifecycle(
-  generation: number,
-  userId: string,
-  context: DatabaseExecutionContext,
-): void {
-  assertDatabaseAdmission(context);
-  if (hasUnresolvedDatabaseCleanup()) throw new Error(DATABASE_CLOSING_ERROR);
-  if (generation !== lifecycleGeneration || activeUserId !== userId || wipeInProgress !== null) {
-    throw new Error('Der Datenbankzugriff wurde durch einen Accountwechsel abgebrochen.');
+  getDrizzleDatabase(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<DrizzleDatabase> {
+    return this.getDrizzleDatabaseInternal(context, this.getActiveDatabaseAccount());
   }
-}
 
-async function open(
-  openId: number,
-  context: DatabaseExecutionContext,
-  generation: number,
-  userId: string,
-): Promise<DatabaseConnection> {
-  const assertCurrent = () => assertLifecycle(generation, userId, context);
-  assertCurrent();
-  dbTrace('OPEN-START', { openId });
-  const SQLite = loadSQLite();
-  const directories = getDatabaseDirectories(SQLite);
-  const databaseDirectory = directories.primary;
-  const writerOwner = createDatabaseWriterOwner(context);
-  const fileWriterOwner = isAppGroupDirectory(directories, databaseDirectory)
-    ? writerOwner
-    : undefined;
+  runWithCurrentDatabase<T>(
+    action: (db: SerializedSqlDatabase) => Promise<T>,
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<T> {
+    return this.runWithCurrentDatabaseInternal(action, context, this.getActiveDatabaseAccount());
+  }
 
-  assertCurrent();
-  const key = await getOrCreateDatabaseEncryptionKey(writerOwner);
-  assertCurrent();
-  const openingAccount: ActiveDatabaseAccount = { userId, generation };
-  const files = fileWriterOwner
-    ? createExpoDatabaseFileOps(databaseDirectory, { writerOwner: fileWriterOwner })
-    : createExpoDatabaseFileOps(databaseDirectory);
-  const openPlaintext = async (fileName: string) => {
-    assertCurrent();
-    const opened = await SQLite.openDatabaseAsync(
-      fileName,
-      { useNewConnection: true },
-      databaseDirectory,
+  close(expectedAccount?: ActiveDatabaseAccount): Promise<DatabaseLifecycleCloseResult> {
+    return this.closeDatabaseForLifecycleInternal(expectedAccount);
+  }
+
+  deleteLocalDatabase(context: DatabaseExecutionContext = FOREGROUND_CONTEXT): Promise<void> {
+    return this.deleteLocalDatabaseInternal(context);
+  }
+
+  private isVerifiedForActiveUser(): boolean {
+    return (
+      this.#state.activeUserId !== null &&
+      this.#state.checkedUserId === this.#state.activeUserId &&
+      this.#state.connectionAccount !== null &&
+      this.#state.connectionAccount.userId === this.#state.activeUserId &&
+      this.#state.connectionAccount.generation === this.#state.lifecycleGeneration
     );
-    registerDatabaseHandle(opened, openingAccount, openId);
+  }
+
+  private currentDatabaseConnection(): DatabaseConnection | null {
+    if (!this.#state.database && !this.#state.rawDatabase) return null;
+    if (!this.#state.database || !this.#state.rawDatabase || !this.#state.connectionAccount) {
+      throw new Error('Der lokale Datenbankzustand besitzt keine eindeutige Connection-Ownership.');
+    }
+    return {
+      db: this.#state.database,
+      raw: this.#state.rawDatabase,
+      account: this.#state.connectionAccount,
+    };
+  }
+
+  private clearCurrentConnection(raw: import('expo-sqlite').SQLiteDatabase): void {
+    if (this.#state.rawDatabase !== raw) return;
+    this.#state.rawDatabase = null;
+    this.#state.database = null;
+    this.#state.drizzleDatabase = null;
+    this.#state.connectionContextKey = null;
+    this.#state.connectionAccount = null;
+    resetOffDumpAttachment();
+  }
+
+  private hasUnresolvedDatabaseCleanup(): boolean {
+    for (const pending of this.#state.pendingDatabaseCleanups.values()) {
+      if (pending.state === 'unresolved') return true;
+    }
+    return false;
+  }
+
+  private registerDatabaseHandle(
+    raw: import('expo-sqlite').SQLiteDatabase,
+    account: ActiveDatabaseAccount,
+    openId: number,
+  ): PendingDatabaseCleanup {
+    const existing = this.#state.pendingDatabaseCleanups.get(raw);
+    if (existing) {
+      if (existing.openId !== openId || !sameAccount(existing.account, account)) {
+        throw new Error('Ein SQLite-Handle besitzt bereits eine andere Lifecycle-Ownership.');
+      }
+      return existing;
+    }
+
+    const pending: PendingDatabaseCleanup = {
+      raw,
+      account: { ...account },
+      openId,
+      state: 'opening',
+      close: () => raw.closeAsync(),
+    };
+    this.#state.pendingDatabaseCleanups.set(raw, pending);
+    return pending;
+  }
+
+  private setDatabaseHandleCleanup(
+    raw: import('expo-sqlite').SQLiteDatabase,
+    close: () => Promise<void>,
+    state?: PendingDatabaseCleanup['state'],
+  ): void {
+    const pending = this.#state.pendingDatabaseCleanups.get(raw);
+    if (!pending) {
+      throw new Error('Ein geöffneter SQLite-Handle besitzt keine Lifecycle-Ownership.');
+    }
+    pending.close = close;
+    if (state) pending.state = state;
+  }
+
+  /** expo-sqlite meldet einen bereits geschlossenen Handle so. */
+  private async closeRegisteredDatabaseHandle(
+    raw: import('expo-sqlite').SQLiteDatabase,
+  ): Promise<void> {
+    const pending = this.#state.pendingDatabaseCleanups.get(raw);
+    if (!pending) {
+      try {
+        await raw.closeAsync();
+      } catch (error) {
+        // Bereits geschlossen ist der Zielzustand: ein Handle, das ueber
+        // recoverAfterCleanupFailure und die Deregistrierung doppelt geschlossen
+        // wird, darf die eigentliche Ursache nicht verdecken (fam-i7yf).
+        if (!isClosedResourceError(error)) throw error;
+      }
+      return;
+    }
+
     try {
-      assertCurrent();
-      return opened;
+      await pending.close();
     } catch (error) {
-      await closeRegisteredDatabaseHandle(opened);
+      pending.state = 'unresolved';
       throw error;
     }
-  };
-  const openEncrypted = async (fileName: string, encryptionKey: string) => {
-    assertCurrent();
-    const opened = await SQLite.openDatabaseAsync(
-      fileName,
-      {
-        useNewConnection: true,
-      },
-      databaseDirectory,
+    if (this.#state.pendingDatabaseCleanups.get(raw) === pending)
+      this.#state.pendingDatabaseCleanups.delete(raw);
+  }
+
+  private async closeOpeningDatabaseHandles(openId: number): Promise<unknown[]> {
+    const errors: unknown[] = [];
+    const openingHandles = [...this.#state.pendingDatabaseCleanups.values()].filter(
+      (pending) => pending.openId === openId && pending.state === 'opening',
     );
-    registerDatabaseHandle(opened, openingAccount, openId);
-    try {
-      assertCurrent();
-      // Muss das allererste Statement nach openDatabaseAsync bleiben.
-      dbTrace('KEY-START', { openId });
+    for (const pending of openingHandles) {
       try {
-        await keyAndVerifyDatabase(opened, encryptionKey);
-        dbTrace('KEY-OK', { openId });
+        await this.closeRegisteredDatabaseHandle(pending.raw);
       } catch (error) {
-        dbTrace('KEY-FAIL', { error: errorMessage(error), openId });
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
+
+  private async closePendingDatabaseCleanups(
+    expectedAccount?: ActiveDatabaseAccount,
+  ): Promise<DatabaseLifecycleCloseResult | null> {
+    const pending = [...this.#state.pendingDatabaseCleanups.values()];
+    if (pending.length === 0) return null;
+
+    if (expectedAccount) {
+      const mismatch = pending.find((entry) => !sameAccount(entry.account, expectedAccount));
+      if (mismatch) return { status: 'ownership-mismatch', account: mismatch.account };
+    }
+
+    const errors: unknown[] = [];
+    for (const entry of pending) {
+      try {
+        await this.closeRegisteredDatabaseHandle(entry.raw);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) throw errors[0];
+    return { status: 'closed', account: pending[0].account };
+  }
+
+  private assertLifecycle(
+    generation: number,
+    userId: string,
+    context: DatabaseExecutionContext,
+  ): void {
+    assertDatabaseAdmission(context);
+    if (this.hasUnresolvedDatabaseCleanup()) throw new Error(DATABASE_CLOSING_ERROR);
+    if (
+      generation !== this.#state.lifecycleGeneration ||
+      this.#state.activeUserId !== userId ||
+      this.#state.wipeInProgress !== null
+    ) {
+      throw new Error(DATABASE_ACCOUNT_CHANGED_ERROR);
+    }
+  }
+
+  private async open(
+    openId: number,
+    context: DatabaseExecutionContext,
+    generation: number,
+    userId: string,
+  ): Promise<DatabaseConnection> {
+    const assertCurrent = () => this.assertLifecycle(generation, userId, context);
+    assertCurrent();
+    dbTrace('OPEN-START', { openId });
+    const SQLite = loadSQLite();
+    const directories = getDatabaseDirectories(SQLite);
+    const databaseDirectory = directories.primary;
+    const writerOwner = createDatabaseWriterOwner(context);
+    const fileWriterOwner = isAppGroupDirectory(directories, databaseDirectory)
+      ? writerOwner
+      : undefined;
+
+    assertCurrent();
+    const key = await getOrCreateDatabaseEncryptionKey(writerOwner);
+    assertCurrent();
+    const openingAccount: ActiveDatabaseAccount = { userId, generation };
+    const files = fileWriterOwner
+      ? createExpoDatabaseFileOps(databaseDirectory, { writerOwner: fileWriterOwner })
+      : createExpoDatabaseFileOps(databaseDirectory);
+    const openPlaintext = async (fileName: string) => {
+      assertCurrent();
+      const opened = await SQLite.openDatabaseAsync(
+        fileName,
+        { useNewConnection: true },
+        databaseDirectory,
+      );
+      this.registerDatabaseHandle(opened, openingAccount, openId);
+      try {
+        assertCurrent();
+        return opened;
+      } catch (error) {
+        await this.closeRegisteredDatabaseHandle(opened);
         throw error;
       }
+    };
+    const openEncrypted = async (fileName: string, encryptionKey: string) => {
       assertCurrent();
-      return opened;
+      const opened = await SQLite.openDatabaseAsync(
+        fileName,
+        {
+          useNewConnection: true,
+        },
+        databaseDirectory,
+      );
+      this.registerDatabaseHandle(opened, openingAccount, openId);
+      try {
+        assertCurrent();
+        // Muss das allererste Statement nach openDatabaseAsync bleiben.
+        dbTrace('KEY-START', { openId });
+        try {
+          await keyAndVerifyDatabase(opened, encryptionKey);
+          dbTrace('KEY-OK', { openId });
+        } catch (error) {
+          dbTrace('KEY-FAIL', { error: errorMessage(error), openId });
+          throw error;
+        }
+        assertCurrent();
+        return opened;
+      } catch (error) {
+        await this.closeRegisteredDatabaseHandle(opened);
+        throw error;
+      }
+    };
+
+    let openedDatabase: import('expo-sqlite').SQLiteDatabase;
+    try {
+      openedDatabase = await openEncryptedDatabaseWithCutover(
+        {
+          files,
+          mainFileName: DATABASE_FILE_NAMES.main,
+          encryptedNextFileName: DATABASE_FILE_NAMES.encryptedNext,
+          plaintextRecoveryFileName: DATABASE_FILE_NAMES.plaintextRecovery,
+          openPlaintext,
+          openEncrypted,
+          closeDatabase: (database) => this.closeRegisteredDatabaseHandle(database),
+          writerOwner,
+          assertCurrent,
+          retainUnresolvedSourceCleanup: (databaseToClose, close) => {
+            this.registerDatabaseHandle(databaseToClose, openingAccount, openId);
+            this.setDatabaseHandleCleanup(databaseToClose, close, 'unresolved');
+          },
+        },
+        key,
+      );
+      this.registerDatabaseHandle(openedDatabase, openingAccount, openId);
+      assertCurrent();
+      dbTrace('OPEN-CONNECTION-OK', { openId });
     } catch (error) {
-      await closeRegisteredDatabaseHandle(opened);
+      const closeErrors = await this.closeOpeningDatabaseHandles(openId);
+      dbTrace('OPEN-CONNECTION-FAIL', { error: errorMessage(error), openId });
+      if (closeErrors.length > 0) {
+        throw new Error('Die veraltete Datenbanköffnung konnte nicht geschlossen werden.', {
+          cause: new AggregateError([error, ...closeErrors]),
+        });
+      }
       throw error;
     }
-  };
-
-  let openedDatabase: import('expo-sqlite').SQLiteDatabase;
-  try {
-    openedDatabase = await openEncryptedDatabaseWithCutover(
-      {
-        files,
-        mainFileName: DATABASE_FILE_NAMES.main,
-        encryptedNextFileName: DATABASE_FILE_NAMES.encryptedNext,
-        plaintextRecoveryFileName: DATABASE_FILE_NAMES.plaintextRecovery,
-        openPlaintext,
-        openEncrypted,
-        closeDatabase: closeRegisteredDatabaseHandle,
-        writerOwner,
-        assertCurrent,
-        retainUnresolvedSourceCleanup: (databaseToClose, close) => {
-          registerDatabaseHandle(databaseToClose, openingAccount, openId);
-          setDatabaseHandleCleanup(databaseToClose, close, 'unresolved');
-        },
+    const db = serializeDatabase(toDriver(openedDatabase), {
+      writerOwner,
+      signal: context.signal,
+      recoverAfterCleanupFailure: async () => {
+        try {
+          await openedDatabase.closeAsync();
+        } catch (error) {
+          const pending = this.#state.pendingDatabaseCleanups.get(openedDatabase);
+          if (pending) pending.state = 'unresolved';
+          throw error;
+        }
+        this.#state.pendingDatabaseCleanups.delete(openedDatabase);
+        this.clearCurrentConnection(openedDatabase);
       },
-      key,
+    });
+    this.setDatabaseHandleCleanup(openedDatabase, () =>
+      db.closeForLifecycle(() => openedDatabase.closeAsync()),
     );
-    registerDatabaseHandle(openedDatabase, openingAccount, openId);
-    assertCurrent();
-    dbTrace('OPEN-CONNECTION-OK', { openId });
-  } catch (error) {
-    const closeErrors = await closeOpeningDatabaseHandles(openId);
-    dbTrace('OPEN-CONNECTION-FAIL', { error: errorMessage(error), openId });
-    if (closeErrors.length > 0) {
-      throw new Error('Die veraltete Datenbanköffnung konnte nicht geschlossen werden.', {
-        cause: new AggregateError([error, ...closeErrors]),
+    const runOwnedStartupStep = (step: string, operation: () => Promise<unknown>) =>
+      runStartupStep(openId, step, async () => {
+        assertCurrent();
+        await operation();
+        assertCurrent();
       });
-    }
-    throw error;
-  }
-  const db = serializeDatabase(toDriver(openedDatabase), {
-    writerOwner,
-    signal: context.signal,
-    recoverAfterCleanupFailure: async () => {
+
+    try {
+      // Netz fuer Connections, die uns nicht gehoeren: die Devtools-Registrierung
+      // von `expo-sqlite` im Dev-Build und WAL-Checkpoints. Die Zugriffe der App
+      // selbst laufen serialisiert ueber eine Connection und kollidieren nicht mehr
+      // (siehe `serialize.ts`) — dieser PRAGMA ersetzt das nicht. Er muss vor dem
+      // WAL-Modus gesetzt werden, damit auch der erste potenziell sperrende
+      // Schreibzugriff beim Öffnen warten kann. Wert 5000, weil die UI alle 3 s
+      // pollt: kuerzer hiesse, mitten im normalen Takt aufzugeben.
+      await runOwnedStartupStep('busy_timeout', () => db.execAsync('PRAGMA busy_timeout = 5000'));
+
+      await runOwnedStartupStep('foreign_keys', () => ensureForeignKeys(db));
+
+      // WAL muss ausserhalb jeder Transaktion gesetzt werden — innerhalb lehnt
+      // SQLite den Moduswechsel ab. Deshalb hier, vor den Migrationen. Bei einer
+      // bereits als WAL geöffneten Datei bleibt der lock-sensitive Wechsel aus.
+      await runOwnedStartupStep('journal_mode_wal', () => ensureWalJournalMode(db));
+
+      await runOwnedStartupStep('drizzle_migrations', () =>
+        runLocalDrizzleMigrations(openedDatabase, db),
+      );
+      await runOwnedStartupStep('admission_final', async () => {
+        assertDatabaseAdmission(context);
+      });
+      dbTrace('INIT-OK', { openId });
+    } catch (error) {
+      // Nie automatisch löschen: In der Datei kann eine nicht synchronisierte
+      // Outbox liegen. Insbesondere ein falscher/verlorener Key darf keinen
+      // destruktiven "Recovery"-Pfad auslösen.
+      dbTrace('INIT-FAIL', { error: errorMessage(error), openId });
+      debugWarn('[db] Initialisierung fehlgeschlagen; Datenbank bleibt erhalten:', error);
       try {
-        await openedDatabase.closeAsync();
+        await this.closeRegisteredDatabaseHandle(openedDatabase);
+      } catch (closeError) {
+        // Die Bereinigung nach einem Init-Fehler darf die eigentliche Ursache
+        // nie ersetzen (fam-i7yf: der Init-Fehler ist die meldbare Ursache).
+        debugWarn(
+          '[db] Bereinigung nach fehlgeschlagener Initialisierung fehlgeschlagen:',
+          closeError,
+        );
+      }
+      throw error;
+    }
+
+    return { raw: openedDatabase, db, account: { userId, generation } };
+  }
+
+  private async openAndVerify(
+    openId: number,
+    generation: number,
+    userId: string,
+    context: DatabaseExecutionContext,
+  ): Promise<SerializedSqlDatabase> {
+    dbTrace('VERIFY-START', {
+      hasCachedConnection: Boolean(this.#state.database && this.#state.rawDatabase),
+      openId,
+    });
+    const requestedAccount = { userId, generation };
+    let connection =
+      this.currentDatabaseConnection() ?? (await this.open(openId, context, generation, userId));
+
+    try {
+      this.assertLifecycle(generation, userId, context);
+      if (
+        this.#state.checkedUserId !== userId ||
+        !sameAccount(connection.account, requestedAccount)
+      ) {
+        const verified = await ensureDatabaseBelongsTo(
+          connection.db,
+          userId,
+          async () => {
+            await this.closeAndDeleteFile(connection, context);
+            this.assertLifecycle(generation, userId, context);
+            connection = await this.open(openId, context, generation, userId);
+            this.assertLifecycle(generation, userId, context);
+            return connection.db;
+          },
+          () => this.assertLifecycle(generation, userId, context),
+        );
+        connection = {
+          ...connection,
+          db: verified as SerializedSqlDatabase,
+          account: requestedAccount,
+        };
+      }
+
+      this.assertLifecycle(generation, userId, context);
+      this.#state.rawDatabase = connection.raw;
+      this.#state.database = connection.db;
+      this.#state.connectionContextKey = contextKey(context);
+      this.#state.connectionAccount = requestedAccount;
+      this.#state.checkedUserId = userId;
+      // Publication and registry release are synchronous, so the raw handle is
+      // always owned by either pending cleanup or the active connection.
+      this.#state.pendingDatabaseCleanups.delete(connection.raw);
+      dbTrace('READY', { openId });
+      return connection.db;
+    } catch (error) {
+      dbTrace('VERIFY-FAIL', { error: errorMessage(error), openId });
+      // Eine noch nicht veröffentlichte Connection gehört ausschließlich diesem
+      // fehlgeschlagenen Open-Lauf und darf nicht bis nach dem Wipe offen bleiben.
+      if (connection.raw !== this.#state.rawDatabase) {
+        try {
+          await this.closeRegisteredDatabaseHandle(connection.raw);
+        } catch (closeError) {
+          throw new Error('Eine veraltete Datenbanköffnung konnte nicht geschlossen werden.', {
+            cause: closeError,
+          });
+        }
+      }
+      throw error;
+    }
+  }
+
+  private getDatabaseInternal(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+    requestedAccount: ActiveDatabaseAccount = this.getActiveDatabaseAccount(),
+  ): Promise<SerializedSqlDatabase> {
+    if (this.#state.activeUserId === null) {
+      return Promise.reject(new Error(NO_ACTIVE_USER_ERROR));
+    }
+    if (!sameAccount(requestedAccount, this.getActiveDatabaseAccount())) {
+      return Promise.reject(new Error(DATABASE_ACCOUNT_CHANGED_ERROR));
+    }
+    if (this.#state.wipeInProgress) {
+      return Promise.reject(new Error('Die lokale Datenbank wird gerade gelöscht.'));
+    }
+    if (this.#state.wipeFailure !== null) {
+      return Promise.reject(
+        new Error(DATABASE_WIPE_INCOMPLETE_ERROR, {
+          cause: this.#state.wipeFailure,
+        }),
+      );
+    }
+    if (this.hasUnresolvedDatabaseCleanup()) {
+      return Promise.reject(new Error(DATABASE_CLOSING_ERROR));
+    }
+
+    try {
+      assertDatabaseAdmission(context);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+
+    const requestedContextKey = contextKey(context);
+    if (this.#state.lifecycleClosing) {
+      return this.#state.lifecycleClosing.then(() =>
+        this.getDatabaseInternal(context, requestedAccount),
+      );
+    }
+    if (this.#state.database && this.#state.connectionContextKey !== requestedContextKey) {
+      return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
+    }
+    if (this.#state.database && this.isVerifiedForActiveUser()) {
+      return Promise.resolve(this.#state.database);
+    }
+
+    if (this.#state.opening) {
+      if (
+        this.#state.openingAccount &&
+        !sameAccount(this.#state.openingAccount, requestedAccount)
+      ) {
+        return this.#state.opening
+          .catch(() => undefined)
+          .then(() => this.getDatabaseInternal(context, requestedAccount));
+      }
+      if (this.#state.openingContextKey !== requestedContextKey) {
+        return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
+      }
+      dbTrace('REQUEST-JOINED');
+      return this.#state.opening;
+    }
+
+    this.#state.openSequence += 1;
+    const openId = this.#state.openSequence;
+    const generation = requestedAccount.generation;
+    const userId = requestedAccount.userId;
+    if (userId === null) return Promise.reject(new Error(NO_ACTIVE_USER_ERROR));
+    this.#state.openingAccount = { ...requestedAccount };
+    this.#state.openingContextKey = requestedContextKey;
+    dbTrace('REQUEST-NEW', { generation, openId });
+    const pending = measureOperation('db.open', async () => {
+      try {
+        return await this.openAndVerify(openId, generation, userId, context);
       } catch (error) {
-        const pending = pendingDatabaseCleanups.get(openedDatabase);
-        if (pending) pending.state = 'unresolved';
+        dbTrace('REQUEST-FAIL', { error: errorMessage(error), openId });
         throw error;
       }
-      pendingDatabaseCleanups.delete(openedDatabase);
-      clearCurrentConnection(openedDatabase);
-    },
-  });
-  setDatabaseHandleCleanup(openedDatabase, () =>
-    db.closeForLifecycle(() => openedDatabase.closeAsync()),
-  );
-  const runOwnedStartupStep = (step: string, operation: () => Promise<unknown>) =>
-    runStartupStep(openId, step, async () => {
-      assertCurrent();
-      await operation();
-      assertCurrent();
+    }).finally(() => {
+      dbTrace('REQUEST-SETTLED', { openId });
+      if (this.#state.opening === pending) {
+        this.#state.opening = null;
+        this.#state.openingAccount = null;
+        this.#state.openingContextKey = null;
+      }
     });
+    this.#state.opening = pending;
 
-  try {
-    // Netz fuer Connections, die uns nicht gehoeren: die Devtools-Registrierung
-    // von `expo-sqlite` im Dev-Build und WAL-Checkpoints. Die Zugriffe der App
-    // selbst laufen serialisiert ueber eine Connection und kollidieren nicht mehr
-    // (siehe `serialize.ts`) — dieser PRAGMA ersetzt das nicht. Er muss vor dem
-    // WAL-Modus gesetzt werden, damit auch der erste potenziell sperrende
-    // Schreibzugriff beim Öffnen warten kann. Wert 5000, weil die UI alle 3 s
-    // pollt: kuerzer hiesse, mitten im normalen Takt aufzugeben.
-    await runOwnedStartupStep('busy_timeout', () => db.execAsync('PRAGMA busy_timeout = 5000'));
-
-    await runOwnedStartupStep('foreign_keys', () => ensureForeignKeys(db));
-
-    // WAL muss ausserhalb jeder Transaktion gesetzt werden — innerhalb lehnt
-    // SQLite den Moduswechsel ab. Deshalb hier, vor den Migrationen. Bei einer
-    // bereits als WAL geöffneten Datei bleibt der lock-sensitive Wechsel aus.
-    await runOwnedStartupStep('journal_mode_wal', () => ensureWalJournalMode(db));
-
-    await runOwnedStartupStep('drizzle_migrations', () =>
-      runLocalDrizzleMigrations(openedDatabase, db),
-    );
-    await runOwnedStartupStep('admission_final', async () => {
-      assertDatabaseAdmission(context);
-    });
-    dbTrace('INIT-OK', { openId });
-  } catch (error) {
-    // Nie automatisch löschen: In der Datei kann eine nicht synchronisierte
-    // Outbox liegen. Insbesondere ein falscher/verlorener Key darf keinen
-    // destruktiven "Recovery"-Pfad auslösen.
-    dbTrace('INIT-FAIL', { error: errorMessage(error), openId });
-    debugWarn('[db] Initialisierung fehlgeschlagen; Datenbank bleibt erhalten:', error);
-    try {
-      await closeRegisteredDatabaseHandle(openedDatabase);
-    } catch (closeError) {
-      // Die Bereinigung nach einem Init-Fehler darf die eigentliche Ursache
-      // nie ersetzen (fam-i7yf: der Init-Fehler ist die meldbare Ursache).
-      debugWarn(
-        '[db] Bereinigung nach fehlgeschlagener Initialisierung fehlgeschlagen:',
-        closeError,
-      );
-    }
-    throw error;
+    return this.#state.opening;
   }
 
-  return { raw: openedDatabase, db, account: { userId, generation } };
-}
+  private async getDrizzleDatabaseInternal(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+    requestedAccount: ActiveDatabaseAccount = this.getActiveDatabaseAccount(),
+  ): Promise<DrizzleDatabase> {
+    const db = await this.getDatabaseInternal(context, requestedAccount);
+    if (!sameAccount(requestedAccount, this.getActiveDatabaseAccount())) {
+      throw new Error(DATABASE_ACCOUNT_CHANGED_ERROR);
+    }
+    this.#state.drizzleDatabase ??= createDrizzleDatabase(db);
+    return this.#state.drizzleDatabase;
+  }
 
-async function openAndVerify(
-  openId: number,
-  generation: number,
-  userId: string,
-  context: DatabaseExecutionContext,
-): Promise<SerializedSqlDatabase> {
-  dbTrace('VERIFY-START', {
-    hasCachedConnection: Boolean(database && rawDatabase),
-    openId,
-  });
-  const requestedAccount = { userId, generation };
-  let connection = currentDatabaseConnection() ?? (await open(openId, context, generation, userId));
+  /**
+   * Runs a retryable, lifecycle-reserved action against the current account.
+   * An app-background close can begin between `getDatabase()` and the action's
+   * own lifecycle reservation; wait for that close and retry only while the
+   * same account generation remains active.
+   */
+  private async runWithCurrentDatabaseInternal<T>(
+    action: (db: SerializedSqlDatabase) => Promise<T>,
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+    requestedAccount: ActiveDatabaseAccount = this.getActiveDatabaseAccount(),
+  ): Promise<T> {
+    const userId = requestedAccount.userId;
+    if (userId === null) throw new Error(NO_ACTIVE_USER_ERROR);
+    const generation = requestedAccount.generation;
 
-  try {
-    assertLifecycle(generation, userId, context);
-    if (checkedUserId !== userId || !sameAccount(connection.account, requestedAccount)) {
-      const verified = await ensureDatabaseBelongsTo(
-        connection.db,
-        userId,
-        async () => {
-          await closeAndDeleteFile(connection, context);
-          assertLifecycle(generation, userId, context);
-          connection = await open(openId, context, generation, userId);
-          assertLifecycle(generation, userId, context);
-          return connection.db;
-        },
-        () => assertLifecycle(generation, userId, context),
+    while (true) {
+      this.assertLifecycle(generation, userId, context);
+      const db = await this.getDatabaseInternal(context, requestedAccount);
+      this.assertLifecycle(generation, userId, context);
+
+      try {
+        return await action(db);
+      } catch (error) {
+        const closing = this.#state.lifecycleClosing;
+        if (errorMessage(error) !== DATABASE_CLOSING_ERROR) throw error;
+        if (closing) {
+          await closing;
+          continue;
+        }
+
+        // A very fast close can settle before this rejection is observed. Retry
+        // only if getDatabase has replaced the closed connection successfully.
+        this.assertLifecycle(generation, userId, context);
+        const reopenedDb = await this.getDatabaseInternal(context, requestedAccount);
+        this.assertLifecycle(generation, userId, context);
+        if (reopenedDb === db) throw error;
+      }
+    }
+  }
+
+  /** Schließt die SQLite-Verbindung nach dem Leeren der serialisierten Query-Warteschlange. */
+  private closeDatabaseForLifecycleInternal(
+    expectedAccount?: ActiveDatabaseAccount,
+  ): Promise<DatabaseLifecycleCloseResult> {
+    if (this.#state.lifecycleClosing) {
+      if (!expectedAccount) return this.#state.lifecycleClosing;
+      return this.#state.lifecycleClosing.then(() =>
+        this.closeDatabaseForLifecycleInternal(expectedAccount),
       );
-      connection = {
-        ...connection,
-        db: verified as SerializedSqlDatabase,
-        account: requestedAccount,
-      };
     }
 
-    assertLifecycle(generation, userId, context);
-    rawDatabase = connection.raw;
-    database = connection.db;
-    connectionContextKey = contextKey(context);
-    connectionAccount = requestedAccount;
-    checkedUserId = userId;
-    // Publication and registry release are synchronous, so the raw handle is
-    // always owned by either pending cleanup or the active connection.
-    pendingDatabaseCleanups.delete(connection.raw);
-    dbTrace('READY', { openId });
-    return connection.db;
-  } catch (error) {
-    dbTrace('VERIFY-FAIL', { error: errorMessage(error), openId });
-    // Eine noch nicht veröffentlichte Connection gehört ausschließlich diesem
-    // fehlgeschlagenen Open-Lauf und darf nicht bis nach dem Wipe offen bleiben.
-    if (connection.raw !== rawDatabase) {
+    const closing = (async (): Promise<DatabaseLifecycleCloseResult> => {
+      if (this.#state.opening) {
+        try {
+          await this.#state.opening;
+        } catch {
+          // A failed open may have retained a raw handle because its own close
+          // failed. Continue and inspect the retained connection directly.
+        }
+      }
+
+      let pendingCleanupResult: DatabaseLifecycleCloseResult | null = null;
+      if (this.#state.pendingDatabaseCleanups.size > 0) {
+        try {
+          pendingCleanupResult = await this.closePendingDatabaseCleanups(expectedAccount);
+        } catch (error) {
+          debugWarn('[db] Offener SQLite-Handle konnte nicht geschlossen werden:', error);
+          throw error;
+        }
+        if (pendingCleanupResult?.status === 'ownership-mismatch') return pendingCleanupResult;
+      }
+
+      const connection = this.currentDatabaseConnection();
+      if (!connection) return pendingCleanupResult ?? { status: 'not-open' };
+      if (expectedAccount && !sameAccount(connection.account, expectedAccount)) {
+        return { status: 'ownership-mismatch', account: connection.account };
+      }
+
       try {
-        await closeRegisteredDatabaseHandle(connection.raw);
-      } catch (closeError) {
-        throw new Error('Eine veraltete Datenbanköffnung konnte nicht geschlossen werden.', {
-          cause: closeError,
+        await connection.db.closeForLifecycle(() => connection.raw.closeAsync());
+        this.clearCurrentConnection(connection.raw);
+        dbTrace('LIFECYCLE-CLOSED');
+        return { status: 'closed', account: connection.account };
+      } catch (error) {
+        debugWarn('[db] Verbindung beim App-Wechsel konnte nicht geschlossen werden:', error);
+        throw error;
+      }
+    })().finally(() => {
+      if (this.#state.lifecycleClosing === closing) this.#state.lifecycleClosing = null;
+    });
+    this.#state.lifecycleClosing = closing;
+    return closing;
+  }
+
+  private async closeAndDeleteFile(
+    connection: DatabaseConnection | undefined,
+    context: DatabaseExecutionContext,
+  ): Promise<void> {
+    assertDatabaseAdmission(context);
+    this.#state.wipeFailure = new Error(DATABASE_WIPE_INCOMPLETE_ERROR);
+    const SQLite = loadSQLite();
+    const errors: unknown[] = [];
+    const connectionToClose = connection ?? this.currentDatabaseConnection();
+
+    if (connectionToClose) {
+      const isPublishedConnection = connectionToClose.raw === this.#state.rawDatabase;
+      if (
+        !isPublishedConnection &&
+        !this.#state.pendingDatabaseCleanups.has(connectionToClose.raw)
+      ) {
+        this.registerDatabaseHandle(
+          connectionToClose.raw,
+          connectionToClose.account,
+          this.#state.openSequence,
+        );
+        this.setDatabaseHandleCleanup(connectionToClose.raw, () =>
+          connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync()),
+        );
+      }
+
+      try {
+        if (this.#state.pendingDatabaseCleanups.has(connectionToClose.raw)) {
+          await this.closeRegisteredDatabaseHandle(connectionToClose.raw);
+        } else {
+          await connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync());
+        }
+      } catch (error) {
+        throw new Error('Die lokale Datenbank konnte nicht geschlossen werden.', {
+          cause: error,
         });
       }
     }
-    throw error;
+
+    if (this.#state.pendingDatabaseCleanups.size > 0) {
+      try {
+        await this.closePendingDatabaseCleanups();
+      } catch (error) {
+        throw new Error('Die lokale Datenbank konnte nicht geschlossen werden.', {
+          cause: error,
+        });
+      }
+    }
+
+    // Die geloeschte Datei nimmt jeden bisherigen `ATTACH ... AS off_dump` mit —
+    // ohne diesen Reset wuerde `attachOffDump()` faelschlich "schon angehaengt"
+    // gegen die naechste, frische Connection melden (siehe off-dump.ts).
+    if (connectionToClose) this.clearCurrentConnection(connectionToClose.raw);
+    else resetOffDumpAttachment();
+    this.#state.checkedUserId = null;
+
+    const filesToDelete = [
+      DATABASE_FILE_NAMES.main,
+      DATABASE_FILE_NAMES.encryptedNext,
+      DATABASE_FILE_NAMES.plaintextRecovery,
+      `${DATABASE_FILE_NAMES.main}-wal`,
+      `${DATABASE_FILE_NAMES.main}-shm`,
+      `${DATABASE_FILE_NAMES.main}-journal`,
+      `${DATABASE_FILE_NAMES.encryptedNext}-wal`,
+      `${DATABASE_FILE_NAMES.encryptedNext}-shm`,
+      `${DATABASE_FILE_NAMES.encryptedNext}-journal`,
+      `${DATABASE_FILE_NAMES.plaintextRecovery}-wal`,
+      `${DATABASE_FILE_NAMES.plaintextRecovery}-shm`,
+      `${DATABASE_FILE_NAMES.plaintextRecovery}-journal`,
+    ];
+
+    try {
+      const directories = getDatabaseDirectories(SQLite);
+      const directoriesToDelete = [
+        ...new Set([directories.primary, directories.defaultDirectory, directories.appGroup]),
+      ].filter((directory): directory is string => directory !== undefined);
+      const writerOwner = createDatabaseWriterOwner(context);
+      for (const directory of directoriesToDelete) {
+        const files = isAppGroupDirectory(directories, directory)
+          ? createExpoDatabaseFileOps(directory, { writerOwner })
+          : createExpoDatabaseFileOps(directory);
+        for (const fileName of filesToDelete) {
+          try {
+            await files.delete(fileName);
+          } catch (error) {
+            errors.push(error);
+          }
+        }
+
+        const remainingFiles = filesToDelete.filter((fileName) => files.exists(fileName));
+        if (remainingFiles.length > 0) {
+          errors.push(
+            new Error(
+              `Sensitive Datenbankdateien konnten nicht gelöscht werden: ${remainingFiles.join(', ')}`,
+            ),
+          );
+        }
+      }
+    } catch (error) {
+      errors.push(error);
+    }
+
+    if (errors.length > 0) {
+      const failure = new Error('Der lokale Datenbank-Wipe ist fehlgeschlagen.', {
+        cause: errors[0],
+      });
+      this.#state.wipeFailure = failure;
+      throw failure;
+    }
+
+    // Den Key nie vor den Dateien löschen. Sonst würde ein fehlgeschlagener Wipe
+    // die verbliebene Datenbank nur unlesbar machen, aber nicht entfernen.
+    try {
+      await deleteDatabaseEncryptionKey(createDatabaseWriterOwner(context));
+    } catch (error) {
+      const failure = new Error('Der lokale Datenbank-Wipe ist fehlgeschlagen.', { cause: error });
+      this.#state.wipeFailure = failure;
+      throw failure;
+    }
+    this.#state.wipeFailure = null;
   }
+
+  private deleteLocalDatabaseInternal(
+    context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
+  ): Promise<void> {
+    if (this.#state.wipeInProgress) return this.#state.wipeInProgress;
+    try {
+      assertDatabaseAdmission(context);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+
+    // Synchronous barrier: Jeder bereits gestartete Open-Lauf wird stale, und
+    // jeder neue Aufruf sieht `wipeInProgress`, bevor der erste await erreicht ist.
+    this.#state.lifecycleGeneration += 1;
+    this.#state.checkedUserId = null;
+    const pendingOpening = this.#state.opening;
+    const wipe = (async () => {
+      if (pendingOpening) {
+        try {
+          await pendingOpening;
+        } catch {
+          // Ein durch die Generation absichtlich abgebrochener Open-Lauf ist hier
+          // erwartbar. Der anschließende Datei-Check entscheidet über den Wipe.
+        }
+      }
+
+      await this.closeAndDeleteFile(undefined, context);
+      this.#state.checkedUserId = null;
+      this.#state.wipeFailure = null;
+    })().finally(() => {
+      if (this.#state.wipeInProgress === wipe) this.#state.wipeInProgress = null;
+    });
+
+    this.#state.wipeInProgress = wipe;
+    return wipe;
+  }
+}
+
+const databaseConnectionManager = new DatabaseConnectionManager();
+registerActiveAccountResolver(() => databaseConnectionManager.getActiveDatabaseAccount().userId);
+
+export function getActiveDatabaseAccount(): ActiveDatabaseAccount {
+  return databaseConnectionManager.getActiveDatabaseAccount();
+}
+
+export function setActiveUserId(userId: string | null): void {
+  databaseConnectionManager.setActiveUserId(userId);
 }
 
 export function getDatabase(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<SerializedSqlDatabase> {
-  if (activeUserId === null) {
-    return Promise.reject(new Error(NO_ACTIVE_USER_ERROR));
-  }
-  if (wipeInProgress) {
-    return Promise.reject(new Error('Die lokale Datenbank wird gerade gelöscht.'));
-  }
-  if (hasUnresolvedDatabaseCleanup()) {
-    return Promise.reject(new Error(DATABASE_CLOSING_ERROR));
-  }
-
-  try {
-    assertDatabaseAdmission(context);
-  } catch (error) {
-    return Promise.reject(error);
-  }
-
-  const requestedContextKey = contextKey(context);
-  if (lifecycleClosing) {
-    return lifecycleClosing.then(() => getDatabase(context));
-  }
-  if (database && isVerifiedForActiveUser()) {
-    if (connectionContextKey !== requestedContextKey) {
-      return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
-    }
-    return Promise.resolve(database);
-  }
-
-  if (opening) {
-    if (openingContextKey !== requestedContextKey) {
-      return Promise.reject(new Error(DATABASE_CONTEXT_MISMATCH_ERROR));
-    }
-    dbTrace('REQUEST-JOINED');
-    return opening;
-  }
-
-  openSequence += 1;
-  const openId = openSequence;
-  const generation = lifecycleGeneration;
-  const userId = activeUserId;
-  openingContextKey = requestedContextKey;
-  dbTrace('REQUEST-NEW', { generation, openId });
-  const pending = measureOperation('db.open', async () => {
-    try {
-      return await openAndVerify(openId, generation, userId, context);
-    } catch (error) {
-      dbTrace('REQUEST-FAIL', { error: errorMessage(error), openId });
-      throw error;
-    }
-  }).finally(() => {
-    dbTrace('REQUEST-SETTLED', { openId });
-    if (opening === pending) {
-      opening = null;
-      openingContextKey = null;
-    }
-  });
-  opening = pending;
-
-  return opening;
+  return databaseConnectionManager.getDatabase(context);
 }
 
-export async function getDrizzleDatabase(
+export function getDrizzleDatabase(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<DrizzleDatabase> {
-  const db = await getDatabase(context);
-  drizzleDatabase ??= createDrizzleDatabase(db);
-  return drizzleDatabase;
+  return databaseConnectionManager.getDrizzleDatabase(context);
 }
 
-/**
- * Runs a retryable, lifecycle-reserved action against the current account.
- * An app-background close can begin between `getDatabase()` and the action's
- * own lifecycle reservation; wait for that close and retry only while the
- * same account generation remains active.
- */
-export async function runWithCurrentDatabase<T>(
+export function runWithCurrentDatabase<T>(
   action: (db: SerializedSqlDatabase) => Promise<T>,
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<T> {
-  const userId = activeUserId;
-  if (userId === null) throw new Error(NO_ACTIVE_USER_ERROR);
-  const generation = lifecycleGeneration;
-
-  while (true) {
-    assertLifecycle(generation, userId, context);
-    const db = await getDatabase(context);
-    assertLifecycle(generation, userId, context);
-
-    try {
-      return await action(db);
-    } catch (error) {
-      const closing = lifecycleClosing;
-      if (errorMessage(error) !== DATABASE_CLOSING_ERROR) throw error;
-      if (closing) {
-        await closing;
-        continue;
-      }
-
-      // A very fast close can settle before this rejection is observed. Retry
-      // only if getDatabase has replaced the closed connection successfully.
-      assertLifecycle(generation, userId, context);
-      const reopenedDb = await getDatabase(context);
-      assertLifecycle(generation, userId, context);
-      if (reopenedDb === db) throw error;
-    }
-  }
+  return databaseConnectionManager.runWithCurrentDatabase(action, context);
 }
 
-/** Schließt die SQLite-Verbindung nach dem Leeren der serialisierten Query-Warteschlange. */
 export function closeDatabaseForLifecycle(
   expectedAccount?: ActiveDatabaseAccount,
 ): Promise<DatabaseLifecycleCloseResult> {
-  if (lifecycleClosing) {
-    if (!expectedAccount) return lifecycleClosing;
-    return lifecycleClosing.then(() => closeDatabaseForLifecycle(expectedAccount));
-  }
-
-  const closing = (async (): Promise<DatabaseLifecycleCloseResult> => {
-    if (opening) {
-      try {
-        await opening;
-      } catch {
-        // A failed open may have retained a raw handle because its own close
-        // failed. Continue and inspect the retained connection directly.
-      }
-    }
-
-    let pendingCleanupResult: DatabaseLifecycleCloseResult | null = null;
-    if (pendingDatabaseCleanups.size > 0) {
-      try {
-        pendingCleanupResult = await closePendingDatabaseCleanups(expectedAccount);
-      } catch (error) {
-        debugWarn('[db] Offener SQLite-Handle konnte nicht geschlossen werden:', error);
-        throw error;
-      }
-      if (pendingCleanupResult?.status === 'ownership-mismatch') return pendingCleanupResult;
-    }
-
-    const connection = currentDatabaseConnection();
-    if (!connection) return pendingCleanupResult ?? { status: 'not-open' };
-    if (expectedAccount && !sameAccount(connection.account, expectedAccount)) {
-      return { status: 'ownership-mismatch', account: connection.account };
-    }
-
-    try {
-      await connection.db.closeForLifecycle(() => connection.raw.closeAsync());
-      clearCurrentConnection(connection.raw);
-      dbTrace('LIFECYCLE-CLOSED');
-      return { status: 'closed', account: connection.account };
-    } catch (error) {
-      debugWarn('[db] Verbindung beim App-Wechsel konnte nicht geschlossen werden:', error);
-      throw error;
-    }
-  })().finally(() => {
-    if (lifecycleClosing === closing) lifecycleClosing = null;
-  });
-  lifecycleClosing = closing;
-  return closing;
-}
-
-async function closeAndDeleteFile(
-  connection: DatabaseConnection | undefined,
-  context: DatabaseExecutionContext,
-): Promise<void> {
-  assertDatabaseAdmission(context);
-  const SQLite = loadSQLite();
-  const errors: unknown[] = [];
-  const connectionToClose = connection ?? currentDatabaseConnection();
-
-  if (connectionToClose) {
-    const isPublishedConnection = connectionToClose.raw === rawDatabase;
-    if (!isPublishedConnection && !pendingDatabaseCleanups.has(connectionToClose.raw)) {
-      registerDatabaseHandle(connectionToClose.raw, connectionToClose.account, openSequence);
-      setDatabaseHandleCleanup(connectionToClose.raw, () =>
-        connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync()),
-      );
-    }
-
-    try {
-      if (pendingDatabaseCleanups.has(connectionToClose.raw)) {
-        await closeRegisteredDatabaseHandle(connectionToClose.raw);
-      } else {
-        await connectionToClose.db.closeForLifecycle(() => connectionToClose.raw.closeAsync());
-      }
-    } catch (error) {
-      throw new Error('Die lokale Datenbank konnte nicht geschlossen werden.', {
-        cause: error,
-      });
-    }
-  }
-
-  if (pendingDatabaseCleanups.size > 0) {
-    try {
-      await closePendingDatabaseCleanups();
-    } catch (error) {
-      throw new Error('Die lokale Datenbank konnte nicht geschlossen werden.', {
-        cause: error,
-      });
-    }
-  }
-
-  // Die geloeschte Datei nimmt jeden bisherigen `ATTACH ... AS off_dump` mit —
-  // ohne diesen Reset wuerde `attachOffDump()` faelschlich "schon angehaengt"
-  // gegen die naechste, frische Connection melden (siehe off-dump.ts).
-  if (connectionToClose) clearCurrentConnection(connectionToClose.raw);
-  else resetOffDumpAttachment();
-
-  const filesToDelete = [
-    DATABASE_FILE_NAMES.main,
-    DATABASE_FILE_NAMES.encryptedNext,
-    DATABASE_FILE_NAMES.plaintextRecovery,
-    `${DATABASE_FILE_NAMES.main}-wal`,
-    `${DATABASE_FILE_NAMES.main}-shm`,
-    `${DATABASE_FILE_NAMES.main}-journal`,
-    `${DATABASE_FILE_NAMES.encryptedNext}-wal`,
-    `${DATABASE_FILE_NAMES.encryptedNext}-shm`,
-    `${DATABASE_FILE_NAMES.encryptedNext}-journal`,
-    `${DATABASE_FILE_NAMES.plaintextRecovery}-wal`,
-    `${DATABASE_FILE_NAMES.plaintextRecovery}-shm`,
-    `${DATABASE_FILE_NAMES.plaintextRecovery}-journal`,
-  ];
-
-  try {
-    const directories = getDatabaseDirectories(SQLite);
-    const directoriesToDelete = [
-      ...new Set([directories.primary, directories.defaultDirectory, directories.appGroup]),
-    ].filter((directory): directory is string => directory !== undefined);
-    const writerOwner = createDatabaseWriterOwner(context);
-    for (const directory of directoriesToDelete) {
-      const files = isAppGroupDirectory(directories, directory)
-        ? createExpoDatabaseFileOps(directory, { writerOwner })
-        : createExpoDatabaseFileOps(directory);
-      for (const fileName of filesToDelete) {
-        try {
-          await files.delete(fileName);
-        } catch (error) {
-          errors.push(error);
-        }
-      }
-
-      const remainingFiles = filesToDelete.filter((fileName) => files.exists(fileName));
-      if (remainingFiles.length > 0) {
-        errors.push(
-          new Error(
-            `Sensitive Datenbankdateien konnten nicht gelöscht werden: ${remainingFiles.join(', ')}`,
-          ),
-        );
-      }
-    }
-  } catch (error) {
-    errors.push(error);
-  }
-
-  if (errors.length > 0) {
-    throw new Error('Der lokale Datenbank-Wipe ist fehlgeschlagen.', {
-      cause: errors[0],
-    });
-  }
-
-  // Den Key nie vor den Dateien löschen. Sonst würde ein fehlgeschlagener Wipe
-  // die verbliebene Datenbank nur unlesbar machen, aber nicht entfernen.
-  await deleteDatabaseEncryptionKey(createDatabaseWriterOwner(context));
+  return databaseConnectionManager.close(expectedAccount);
 }
 
 export function deleteLocalDatabase(
   context: DatabaseExecutionContext = FOREGROUND_CONTEXT,
 ): Promise<void> {
-  if (wipeInProgress) return wipeInProgress;
-
-  // Synchronous barrier: Jeder bereits gestartete Open-Lauf wird stale, und
-  // jeder neue Aufruf sieht `wipeInProgress`, bevor der erste await erreicht ist.
-  lifecycleGeneration += 1;
-  const pendingOpening = opening;
-  const wipe = (async () => {
-    if (pendingOpening) {
-      try {
-        await pendingOpening;
-      } catch {
-        // Ein durch die Generation absichtlich abgebrochener Open-Lauf ist hier
-        // erwartbar. Der anschließende Datei-Check entscheidet über den Wipe.
-      }
-    }
-
-    await closeAndDeleteFile(undefined, context);
-    checkedUserId = null;
-  })().finally(() => {
-    if (wipeInProgress === wipe) wipeInProgress = null;
-  });
-
-  wipeInProgress = wipe;
-  return wipe;
+  return databaseConnectionManager.deleteLocalDatabase(context);
 }

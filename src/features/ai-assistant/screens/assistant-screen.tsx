@@ -1,11 +1,18 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { BackButton } from '@/components/layout/back-button';
 import { HubScreen } from '@/components/layout/hub-screen';
@@ -17,21 +24,35 @@ import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { RecipePreviewCard } from '@/features/recipes/components/recipe-preview-card';
 import { formatIsoDate } from '@/lib/format/format-date';
+import { formatAmount } from '@/lib/format/package-size';
+import { getUnitLabel } from '@/lib/units';
 import { AssistantProposalCard } from '../components/assistant-proposal-card';
 import { useAssistantAccess } from '../hooks/use-assistant-access';
 import { useAssistantConversation } from '../hooks/use-assistant-conversation';
 import { useAssistantProposalActions } from '../hooks/use-assistant-proposal-actions';
-import { useAssistantThreads } from '../hooks/use-assistant-threads';
+import { upsertAssistantThread, useAssistantThreads } from '../hooks/use-assistant-threads';
 import type {
   AssistantAttachmentInput,
+  AssistantMessage,
   AssistantPageContext,
   AssistantRecipeReference,
   AssistantThread,
   AssistantToolName,
+  RecipeShoppingMode,
 } from '../types';
 
 const STARTER_PROMPTS = ['cook', 'useSoon', 'planWeek'] as const;
 type StarterPrompt = (typeof STARTER_PROMPTS)[number];
+type KeyboardAvoidanceBehavior = 'height' | 'padding';
+
+/** Selects the keyboard response for the current platform. */
+export function getAssistantKeyboardBehavior(
+  platform: typeof Platform.OS,
+): KeyboardAvoidanceBehavior | undefined {
+  if (platform === 'ios') return 'padding';
+  if (platform === 'android') return 'height';
+  return undefined;
+}
 
 type AssistantToolIcon =
   | 'search'
@@ -52,7 +73,15 @@ const ASSISTANT_TOOL_TRACE = {
   propose_recipe: { icon: 'plus-circle' },
 } satisfies Record<AssistantToolName, { icon: AssistantToolIcon }>;
 
+const MESSAGE_LIST_SCROLL_POSITION = {
+  autoscrollToBottomThreshold: 0.2,
+  startRenderingFromBottom: true,
+} as const;
+
 const styles = StyleSheet.create((theme) => ({
+  keyboardAvoider: {
+    flex: 1,
+  },
   root: {
     flex: 1,
     paddingHorizontal: theme.space.lg,
@@ -241,6 +270,7 @@ type AssistantRouteParams = {
   initialMessage?: string | string[];
   newThread?: string | string[];
   focusedInventoryLotIds?: string | string[];
+  recipeShoppingMode?: string | string[];
   pageContextKind?: string | string[];
   pageContextRecipeId?: string | string[];
   pageContextWeekStart?: string | string[];
@@ -329,6 +359,73 @@ function getAssistantToolTraceLabel(t: TFunction, tool: AssistantToolName): stri
   }
 }
 
+/** Localizes the stock or shopping status attached to a saved recipe. */
+function recipeInventoryLine(
+  t: TFunction,
+  language: string,
+  item: NonNullable<AssistantRecipeReference['inventory']>[number],
+  shoppingMode: RecipeShoppingMode | undefined,
+): string {
+  const amount = (quantity: number, unit: string) => formatAmount(quantity, unit, t, language);
+  if (item.recipeQuantity === null || !item.recipeUnit) {
+    return t('aiAssistant.recipeInventory.missingAmount', { name: item.name });
+  }
+  const ingredient = { name: item.name, amount: amount(item.recipeQuantity, item.recipeUnit) };
+  if (
+    item.status === 'unknown' &&
+    item.incompatibleUnits?.length &&
+    item.availableQuantity !== null &&
+    item.unit
+  ) {
+    const stock = t('aiAssistant.recipeInventory.partial', {
+      ...ingredient,
+      available: amount(item.availableQuantity, item.unit),
+    });
+    const mismatch = t('aiAssistant.recipeDraft.stockUnitMismatch', {
+      inventoryUnits: item.incompatibleUnits.map((unit) => getUnitLabel(unit, t)).join(', '),
+      recipeUnit: getUnitLabel(item.recipeUnit, t),
+    });
+    return `${stock} · ${mismatch}`;
+  }
+  if (item.status === 'unknown' && item.incompatibleUnits?.length) {
+    return `${ingredient.amount} ${item.name} · ${t('aiAssistant.recipeDraft.stockUnitMismatch', {
+      inventoryUnits: item.incompatibleUnits.map((unit) => getUnitLabel(unit, t)).join(', '),
+      recipeUnit: getUnitLabel(item.recipeUnit, t),
+    })}`;
+  }
+  if (item.status === 'unlinked') {
+    if (shoppingMode === 'shopping_allowed' && item.missingQuantity !== null && item.unit) {
+      return t('aiAssistant.recipeInventory.toBuy', {
+        name: item.name,
+        amount: amount(item.missingQuantity, item.unit),
+      });
+    }
+    return t('aiAssistant.recipeInventory.check', ingredient);
+  }
+  if (item.availableQuantity !== null && item.unit) {
+    const available = amount(item.availableQuantity, item.unit);
+    if (item.status === 'sufficient') {
+      return t(
+        item.isLowerBound
+          ? 'aiAssistant.recipeInventory.inStockAtLeast'
+          : 'aiAssistant.recipeInventory.inStock',
+        { ...ingredient, available },
+      );
+    }
+    if (item.status === 'insufficient' && item.missingQuantity !== null) {
+      return t('aiAssistant.recipeInventory.shortfall', {
+        ...ingredient,
+        available,
+        missing: amount(item.missingQuantity, item.unit),
+      });
+    }
+    if (item.status === 'unknown') {
+      return t('aiAssistant.recipeInventory.partial', { ...ingredient, available });
+    }
+  }
+  return t('aiAssistant.recipeInventory.check', ingredient);
+}
+
 /** Returns a short label for the context attached to the next message. */
 function pageContextLabel(t: TFunction, context: AssistantPageContext): string {
   return context.kind === 'recipe'
@@ -344,11 +441,17 @@ export function AssistantScreen() {
     initialMessage: initialMessageParam,
     newThread: newThreadParam,
     focusedInventoryLotIds: focusedInventoryLotIdsParam,
+    recipeShoppingMode: recipeShoppingModeParam,
     pageContextKind,
     pageContextRecipeId,
     pageContextWeekStart,
   } = useAssistantRouteParams();
   const initialMessage = firstSearchParam(initialMessageParam);
+  const shoppingModeParam = firstSearchParam(recipeShoppingModeParam);
+  const recipeShoppingMode =
+    shoppingModeParam === 'inventory_only' || shoppingModeParam === 'shopping_allowed'
+      ? shoppingModeParam
+      : undefined;
   const focusedInventoryLotIds = useMemo(
     () => parseFocusedInventoryLotIds(focusedInventoryLotIdsParam),
     [focusedInventoryLotIdsParam],
@@ -363,6 +466,7 @@ export function AssistantScreen() {
   const userId = session?.user.id;
   const { activeHouseholdId } = useActiveHousehold();
   const assistantThreads = useAssistantThreads(userId, activeHouseholdId);
+  const messageListRef = useRef<FlashListRef<AssistantMessage>>(null);
   const {
     activeThread,
     activeThreadId,
@@ -373,6 +477,23 @@ export function AssistantScreen() {
     selectThread,
     threads,
   } = assistantThreads;
+  const latestMessage = activeThread?.messages.at(-1) ?? null;
+  const previousLatestMessageRef = useRef<{
+    threadId: string | null;
+    messageId: string | null;
+  }>({ threadId: null, messageId: null });
+  useEffect(() => {
+    const previous = previousLatestMessageRef.current;
+    const newMessageInActiveThread =
+      previous.threadId === activeThreadId && previous.messageId !== (latestMessage?.id ?? null);
+    previousLatestMessageRef.current = {
+      threadId: activeThreadId,
+      messageId: latestMessage?.id ?? null,
+    };
+    if (newMessageInActiveThread && latestMessage?.role === 'user') {
+      messageListRef.current?.scrollToEnd({ animated: false });
+    }
+  }, [activeThreadId, latestMessage?.id, latestMessage?.role]);
   const assistantAccess = useAssistantAccess(userId, activeHouseholdId);
   const { hasAI, creditStatus, isRestoringPurchases } = assistantAccess;
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -411,6 +532,31 @@ export function AssistantScreen() {
     persistThreads,
   });
   const { applyingProposalId } = proposalActions;
+  const activeThreadIdForUpdate = activeThread?.id;
+  const removePageContext = useCallback(async () => {
+    setPageContext(null);
+    if (!activeThreadIdForUpdate) return;
+    await persistThreads((currentThreads) => {
+      const currentThread = currentThreads.find((thread) => thread.id === activeThreadIdForUpdate);
+      if (!currentThread) return [...currentThreads];
+      const latestContextMessage = currentThread.messages.findLast(
+        (item) =>
+          item.role === 'user' &&
+          (item.pageContext !== undefined || item.recipeContext !== undefined),
+      );
+      if (!latestContextMessage) return [...currentThreads];
+      const updatedThread: AssistantThread = {
+        ...currentThread,
+        messages: currentThread.messages.map((item) =>
+          item.id === latestContextMessage.id
+            ? { ...item, pageContext: null, recipeContext: null }
+            : item,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      return upsertAssistantThread(currentThreads, updatedThread);
+    });
+  }, [activeThreadIdForUpdate, persistThreads]);
 
   useEffect(() => {
     if (loadError !== null) setError(localizeError(loadError, 'load'));
@@ -428,15 +574,20 @@ export function AssistantScreen() {
       return;
     }
 
-    const handoverKey = `${initialMessage}:${focusedInventoryLotIds?.join(',') ?? ''}:${shouldStartNewThread}`;
+    const handoverKey = `${initialMessage}:${focusedInventoryLotIds?.join(',') ?? ''}:${recipeShoppingMode ?? ''}:${shouldStartNewThread}`;
     if (handledHandoverRef.current === handoverKey) return;
     handledHandoverRef.current = handoverKey;
-    void sendMessage(initialMessage, { startNewThread: true, focusedInventoryLotIds });
+    void sendMessage(initialMessage, {
+      startNewThread: true,
+      focusedInventoryLotIds,
+      recipeShoppingMode,
+    });
   }, [
     activeHouseholdId,
     focusedInventoryLotIds,
     hasAI,
     initialMessage,
+    recipeShoppingMode,
     isLoading,
     sendMessage,
     shouldStartNewThread,
@@ -580,409 +731,467 @@ export function AssistantScreen() {
   const hasReadyContext = Boolean(userId && activeHouseholdId);
 
   return (
-    <HubScreen
-      header={{
-        title: 'fam',
-        leading: <BackButton label={t('aiAssistant.screen.back')} href="/(app)" variant="header" />,
-        trailing: hasAI ? (
-          <View style={styles.headerActions}>
-            <IconButton
-              icon="edit-3"
-              accessibilityLabel={t('aiAssistant.screen.newChat')}
-              onPress={() => {
-                setIsHistoryOpen(false);
-                void handleStartNewThread();
-              }}
-              color={colors.accent}
-              bg={colors.backgroundSoft}
-              size={40}
-              iconSize={18}
-            />
-            {threads.length > 0 ? (
+    <KeyboardAvoidingView
+      testID="assistant-keyboard-avoidance"
+      style={styles.keyboardAvoider}
+      behavior={getAssistantKeyboardBehavior(Platform.OS)}>
+      <HubScreen
+        header={{
+          title: 'fam',
+          leading: (
+            <BackButton label={t('aiAssistant.screen.back')} href="/(app)" variant="header" />
+          ),
+          trailing: hasAI ? (
+            <View style={styles.headerActions}>
               <IconButton
-                icon="menu"
-                accessibilityLabel={
-                  isHistoryOpen
-                    ? t('aiAssistant.screen.historyClose')
-                    : t('aiAssistant.screen.historyOpen')
-                }
-                onPress={() => setIsHistoryOpen((open) => !open)}
+                icon="edit-3"
+                accessibilityLabel={t('aiAssistant.screen.newChat')}
+                onPress={() => {
+                  setIsHistoryOpen(false);
+                  void handleStartNewThread();
+                }}
                 color={colors.accent}
                 bg={colors.backgroundSoft}
                 size={40}
                 iconSize={18}
               />
-            ) : null}
-          </View>
-        ) : null,
-      }}>
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined}>
-        {isLoading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator color={colors.accent} />
-          </View>
-        ) : !userId ? (
-          <View style={styles.centered}>
-            <Txt variant="body">{t('aiAssistant.screen.signIn')}</Txt>
-          </View>
-        ) : !hasAI ? (
-          <View style={styles.centered}>
-            <AccessibleHeading label={t('aiAssistant.paywall.title')} />
-            <Txt variant="body" center>
-              {t('aiAssistant.paywall.description')}
-            </Txt>
-            <Button
-              title={t('aiAssistant.paywall.view')}
-              onPress={() => router.push('/settings/plus-and-ai?tier=ai')}
-              full
-            />
-            <Button
-              title={
-                isRestoringPurchases
-                  ? t('aiAssistant.paywall.restoring')
-                  : t('aiAssistant.paywall.restore')
-              }
-              disabled={isRestoringPurchases}
-              onPress={() => void assistantAccess.restoreAIEntitlement()}
-              loading={isRestoringPurchases}
-              variant="secondary"
-              full
-            />
-          </View>
-        ) : !hasReadyContext ? (
-          <View style={styles.centered}>
-            <Txt variant="body" center>
-              {t('aiAssistant.screen.noHousehold')}
-            </Txt>
-          </View>
-        ) : (
-          <>
-            {isHistoryOpen && threads.length > 0 ? (
-              <Card style={styles.threadHistory}>
-                <View style={styles.threadHistoryHeader}>
-                  <Txt variant="label" weight="700">
-                    {t('aiAssistant.history.title')}
-                  </Txt>
-                </View>
-                <ScrollView
-                  style={styles.threadStrip}
-                  contentContainerStyle={styles.threadStripContent}
-                  showsVerticalScrollIndicator={false}>
-                  {threads.map((thread) => (
-                    <View key={thread.id} style={styles.threadHistoryRow}>
-                      <Press
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: thread.id === activeThreadId }}
-                        selected={thread.id === activeThreadId}
-                        onPress={() => {
-                          selectThread(thread.id);
-                          setFailedMessage(null);
-                          setError(null);
-                          setIsHistoryOpen(false);
-                        }}
-                        onLongPress={() => confirmDeleteThread(thread)}
-                        style={styles.selectionButton}>
-                        <Txt variant="navigation" numberOfLines={1}>
-                          {thread.title || t('aiAssistant.history.conversation')}
-                        </Txt>
-                      </Press>
-                      <IconButton
-                        icon="trash-2"
-                        accessibilityLabel={t('aiAssistant.history.deleteAccessibility', {
-                          title: thread.title || t('aiAssistant.history.conversation'),
-                        })}
-                        onPress={() => confirmDeleteThread(thread)}
-                        color={colors.danger}
-                        bg={colors.backgroundSoft}
-                        size={40}
-                        iconSize={18}
-                      />
-                    </View>
-                  ))}
-                </ScrollView>
-              </Card>
-            ) : null}
-            {creditStatus ? (
-              <View style={styles.creditHeader}>
-                <Txt variant="caption" tone="secondary" style={styles.creditNote}>
-                  {t('aiAssistant.credit.remaining', { count: creditStatus.creditsRemaining })}
-                </Txt>
-              </View>
-            ) : null}
-            <FlashList
-              testID="assistant-message-list"
-              data={activeThread?.messages ?? []}
-              keyExtractor={(item) => item.id}
-              ListHeaderComponent={
-                activeThread ? (
-                  <View style={styles.conversationDate}>
-                    <Txt variant="caption" tone="secondary">
-                      {t('aiAssistant.history.startedOn', {
-                        date: formatIsoDate(activeThread.createdAt.slice(0, 10), i18n.language),
-                      })}
+              {threads.length > 0 ? (
+                <IconButton
+                  icon="menu"
+                  accessibilityLabel={
+                    isHistoryOpen
+                      ? t('aiAssistant.screen.historyClose')
+                      : t('aiAssistant.screen.historyOpen')
+                  }
+                  onPress={() => setIsHistoryOpen((open) => !open)}
+                  color={colors.accent}
+                  bg={colors.backgroundSoft}
+                  size={40}
+                  iconSize={18}
+                />
+              ) : null}
+            </View>
+          ) : null,
+        }}>
+        <View style={styles.root}>
+          {isLoading ? (
+            <View style={styles.centered}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : !userId ? (
+            <View style={styles.centered}>
+              <Txt variant="body">{t('aiAssistant.screen.signIn')}</Txt>
+            </View>
+          ) : !hasAI ? (
+            <View style={styles.centered}>
+              <AccessibleHeading label={t('aiAssistant.paywall.title')} />
+              <Txt variant="body" center>
+                {t('aiAssistant.paywall.description')}
+              </Txt>
+              <Button
+                title={t('aiAssistant.paywall.view')}
+                onPress={() => router.push('/settings/plus-and-ai?tier=ai')}
+                full
+              />
+              <Button
+                title={
+                  isRestoringPurchases
+                    ? t('aiAssistant.paywall.restoring')
+                    : t('aiAssistant.paywall.restore')
+                }
+                disabled={isRestoringPurchases}
+                onPress={() => void assistantAccess.restoreAIEntitlement()}
+                loading={isRestoringPurchases}
+                variant="secondary"
+                full
+              />
+            </View>
+          ) : !hasReadyContext ? (
+            <View style={styles.centered}>
+              <Txt variant="body" center>
+                {t('aiAssistant.screen.noHousehold')}
+              </Txt>
+            </View>
+          ) : (
+            <>
+              {isHistoryOpen && threads.length > 0 ? (
+                <Card style={styles.threadHistory}>
+                  <View style={styles.threadHistoryHeader}>
+                    <Txt variant="label" weight="700">
+                      {t('aiAssistant.history.title')}
                     </Txt>
                   </View>
-                ) : null
-              }
-              renderItem={({ item }) => (
-                <View
-                  style={[
-                    styles.messageRow,
-                    item.role === 'user' ? styles.userMessageRow : styles.assistantMessageRow,
-                  ]}>
-                  {item.role === 'assistant' ? (
-                    <Surface tone="soft" style={styles.assistantAvatar}>
-                      <Txt variant="glyph" tone="accent" weight="700">
-                        ✦
-                      </Txt>
-                    </Surface>
-                  ) : null}
-                  <View
-                    style={
-                      item.role === 'user' ? styles.userMessageStack : styles.assistantMessageStack
-                    }>
-                    {item.role === 'user' && item.attachments?.length ? (
-                      <View style={styles.attachmentRow}>
-                        {item.attachments.map((attachment) => (
-                          <Txt
-                            key={`${item.id}-${attachment.filename}`}
-                            variant="caption"
-                            tone="secondary"
-                            numberOfLines={1}
-                            style={styles.attachmentName}>
-                            {attachment.mimeType === 'application/pdf'
-                              ? t('aiAssistant.screen.attachmentPdf')
-                              : t('aiAssistant.screen.attachmentImage')}{' '}
-                            · {attachment.filename}
+                  <ScrollView
+                    style={styles.threadStrip}
+                    contentContainerStyle={styles.threadStripContent}
+                    showsVerticalScrollIndicator={false}>
+                    {threads.map((thread) => (
+                      <View key={thread.id} style={styles.threadHistoryRow}>
+                        <Press
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: thread.id === activeThreadId }}
+                          selected={thread.id === activeThreadId}
+                          onPress={() => {
+                            selectThread(thread.id);
+                            setFailedMessage(null);
+                            setError(null);
+                            setIsHistoryOpen(false);
+                          }}
+                          onLongPress={() => confirmDeleteThread(thread)}
+                          style={styles.selectionButton}>
+                          <Txt variant="navigation" numberOfLines={1}>
+                            {thread.title || t('aiAssistant.history.conversation')}
                           </Txt>
-                        ))}
+                        </Press>
+                        <IconButton
+                          icon="trash-2"
+                          accessibilityLabel={t('aiAssistant.history.deleteAccessibility', {
+                            title: thread.title || t('aiAssistant.history.conversation'),
+                          })}
+                          onPress={() => confirmDeleteThread(thread)}
+                          color={colors.danger}
+                          bg={colors.backgroundSoft}
+                          size={40}
+                          iconSize={18}
+                        />
                       </View>
-                    ) : null}
-                    <View
-                      style={[
-                        styles.messageBubble,
-                        item.role === 'user' ? styles.userMessageBubble : undefined,
-                      ]}>
-                      <Txt variant="body" tone="primary">
-                        {item.text}
+                    ))}
+                  </ScrollView>
+                </Card>
+              ) : null}
+              {creditStatus ? (
+                <View style={styles.creditHeader}>
+                  <Txt variant="caption" tone="secondary" style={styles.creditNote}>
+                    {t('aiAssistant.credit.remaining', { count: creditStatus.creditsRemaining })}
+                  </Txt>
+                </View>
+              ) : null}
+              <FlashList
+                testID="assistant-message-list"
+                ref={messageListRef}
+                key={activeThreadId ?? 'empty'}
+                data={activeThread?.messages ?? []}
+                keyExtractor={(item) => item.id}
+                maintainVisibleContentPosition={MESSAGE_LIST_SCROLL_POSITION}
+                ListHeaderComponent={
+                  activeThread ? (
+                    <View style={styles.conversationDate}>
+                      <Txt variant="caption" tone="secondary">
+                        {t('aiAssistant.history.startedOn', {
+                          date: formatIsoDate(activeThread.createdAt.slice(0, 10), i18n.language),
+                        })}
                       </Txt>
                     </View>
-                    {item.role === 'assistant' && item.toolTrace?.length ? (
-                      <View style={styles.toolTraceRow}>
-                        {item.toolTrace.map((tool) => (
-                          <Badge
-                            key={`${item.id}-${tool}`}
-                            label={getAssistantToolTraceLabel(t, tool)}
-                            icon={ASSISTANT_TOOL_TRACE[tool].icon}
-                            tone="grocery"
-                            solid
-                          />
-                        ))}
-                      </View>
+                  ) : null
+                }
+                renderItem={({ item }) => (
+                  <View
+                    style={[
+                      styles.messageRow,
+                      item.role === 'user' ? styles.userMessageRow : styles.assistantMessageRow,
+                    ]}>
+                    {item.role === 'assistant' ? (
+                      <Surface tone="soft" style={styles.assistantAvatar}>
+                        <Txt variant="glyph" tone="accent" weight="700">
+                          ✦
+                        </Txt>
+                      </Surface>
                     ) : null}
-                    {item.role === 'assistant' && item.recipeReferences?.length ? (
-                      <View style={styles.recipeReferences}>
-                        {item.recipeReferences.map((recipe) => (
-                          <RecipePreviewCard
-                            key={`${item.id}-${recipe.source}-${recipe.recipeId}`}
-                            title={recipe.title}
-                            coverImagePath={recipe.coverImagePath}
-                            coverSource={recipe.source}
-                            onPress={() => openRecipeReference(recipe)}
-                          />
-                        ))}
+                    <View
+                      style={
+                        item.role === 'user'
+                          ? styles.userMessageStack
+                          : styles.assistantMessageStack
+                      }>
+                      {item.role === 'user' && item.attachments?.length ? (
+                        <View style={styles.attachmentRow}>
+                          {item.attachments.map((attachment) => (
+                            <Txt
+                              key={`${item.id}-${attachment.filename}`}
+                              variant="caption"
+                              tone="secondary"
+                              numberOfLines={1}
+                              style={styles.attachmentName}>
+                              {attachment.mimeType === 'application/pdf'
+                                ? t('aiAssistant.screen.attachmentPdf')
+                                : t('aiAssistant.screen.attachmentImage')}{' '}
+                              · {attachment.filename}
+                            </Txt>
+                          ))}
+                        </View>
+                      ) : null}
+                      <View
+                        style={[
+                          styles.messageBubble,
+                          item.role === 'user' ? styles.userMessageBubble : undefined,
+                        ]}>
+                        <Txt variant="body" tone="primary">
+                          {item.text}
+                        </Txt>
                       </View>
-                    ) : null}
-                    {item.role === 'assistant'
-                      ? item.proposals?.map((proposal, index) => (
-                          <AssistantProposalCard
-                            key={`${item.id}-${String(index)}`}
-                            proposal={proposal}
-                            message={item}
-                            proposalIndex={index}
-                            applyingProposalId={applyingProposalId}
-                            onApplyMealPlan={proposalActions.applyMealPlanProposal}
-                            onApplyShoppingItem={proposalActions.applyShoppingItemProposal}
-                            onApplyShoppingList={proposalActions.applyShoppingListProposal}
-                            onApplyIngredientSwap={proposalActions.applyIngredientSwapProposal}
-                          />
-                        ))
-                      : null}
-                    {item.role === 'assistant' && item.suggestions?.length ? (
-                      <View style={styles.messageSuggestions}>
-                        {item.suggestions.map((suggestion) => (
-                          <Button
-                            key={suggestion}
-                            title={suggestion}
-                            disabled={isSending}
-                            onPress={() => void sendMessage(suggestion)}
-                            variant="secondary"
-                            size="sm"
-                            flat
-                          />
-                        ))}
-                      </View>
-                    ) : null}
+                      {item.role === 'assistant' && item.toolTrace?.length ? (
+                        <View style={styles.toolTraceRow}>
+                          {item.toolTrace.map((tool) => (
+                            <Badge
+                              key={`${item.id}-${tool}`}
+                              label={getAssistantToolTraceLabel(
+                                i18n.getFixedT(item.replyLanguage ?? i18n.language),
+                                tool,
+                              )}
+                              icon={ASSISTANT_TOOL_TRACE[tool].icon}
+                              tone="grocery"
+                              solid
+                            />
+                          ))}
+                        </View>
+                      ) : null}
+                      {item.role === 'assistant' && item.recipeReferences?.length ? (
+                        <View style={styles.recipeReferences}>
+                          {item.recipeReferences.map((recipe) => (
+                            <View key={`${item.id}-${recipe.source}-${recipe.recipeId}`}>
+                              {recipe.alternative ? (
+                                <Txt variant="caption" tone="secondary">
+                                  {i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                    'aiAssistant.recipeInventory.alternative',
+                                  )}
+                                </Txt>
+                              ) : null}
+                              <RecipePreviewCard
+                                title={recipe.title}
+                                coverImagePath={recipe.coverImagePath}
+                                coverSource={recipe.source}
+                                language={item.replyLanguage}
+                                onPress={() => openRecipeReference(recipe)}
+                              />
+                              {recipe.inventory?.map((ingredient) => (
+                                <Txt key={ingredient.id} variant="caption" tone="secondary">
+                                  {recipeInventoryLine(
+                                    i18n.getFixedT(item.replyLanguage ?? i18n.language),
+                                    item.replyLanguage ?? i18n.language,
+                                    ingredient,
+                                    item.recipeShoppingMode,
+                                  )}
+                                  {ingredient.pastBestBeforeDate
+                                    ? ` · ${i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                        'aiAssistant.recipeInventory.pastBestBefore',
+                                        { date: ingredient.pastBestBeforeDate },
+                                      )}`
+                                    : ''}
+                                </Txt>
+                              ))}
+                              {recipe.inventoryComplete === false ? (
+                                <Txt variant="caption" tone="secondary">
+                                  {i18n.getFixedT(item.replyLanguage ?? i18n.language)(
+                                    'aiAssistant.recipeInventory.incomplete',
+                                  )}
+                                </Txt>
+                              ) : null}
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                      {item.role === 'assistant'
+                        ? item.proposals?.map((proposal, index) => (
+                            <AssistantProposalCard
+                              key={`${item.id}-${String(index)}`}
+                              proposal={proposal}
+                              message={item}
+                              proposalIndex={index}
+                              applyingProposalId={applyingProposalId}
+                              onApplyMealPlan={proposalActions.applyMealPlanProposal}
+                              onApplyShoppingItem={proposalActions.applyShoppingItemProposal}
+                              onApplyShoppingList={proposalActions.applyShoppingListProposal}
+                              onApplyIngredientSwap={proposalActions.applyIngredientSwapProposal}
+                            />
+                          ))
+                        : null}
+                      {item.role === 'assistant' && item.recipeAlternative ? (
+                        <AssistantProposalCard
+                          proposal={item.recipeAlternative}
+                          message={item}
+                          proposalIndex={item.proposals?.length ?? 0}
+                          applyingProposalId={applyingProposalId}
+                          onApplyMealPlan={proposalActions.applyMealPlanProposal}
+                          onApplyShoppingItem={proposalActions.applyShoppingItemProposal}
+                          onApplyShoppingList={proposalActions.applyShoppingListProposal}
+                          onApplyIngredientSwap={proposalActions.applyIngredientSwapProposal}
+                        />
+                      ) : null}
+                      {item.role === 'assistant' && item.suggestions?.length ? (
+                        <View style={styles.messageSuggestions}>
+                          {item.suggestions.map((suggestion) => (
+                            <Button
+                              key={suggestion}
+                              title={suggestion}
+                              disabled={isSending}
+                              onPress={() => void sendMessage(suggestion)}
+                              variant="secondary"
+                              size="sm"
+                              flat
+                            />
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-              )}
-              ListEmptyComponent={
-                <View style={styles.emptyState}>
-                  <AccessibleHeading label={t('aiAssistant.screen.emptyTitle')} />
-                  <View style={styles.starterPrompts}>
-                    <Button
-                      title={t('aiAssistant.screen.cookFromStock')}
-                      onPress={() => router.push('/chef-koch')}
-                      variant="secondary"
-                      full
-                      flat
-                    />
-                    {STARTER_PROMPTS.map((prompt) => (
+                )}
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <AccessibleHeading label={t('aiAssistant.screen.emptyTitle')} />
+                    <View style={styles.starterPrompts}>
                       <Button
-                        key={prompt}
-                        title={getStarterPromptLabel(t, prompt)}
-                        onPress={() => handleStarterPrompt(prompt)}
+                        title={t('aiAssistant.screen.cookFromStock')}
+                        onPress={() => router.push('/chef-koch')}
                         variant="secondary"
                         full
                         flat
                       />
+                      {STARTER_PROMPTS.map((prompt) => (
+                        <Button
+                          key={prompt}
+                          title={getStarterPromptLabel(t, prompt)}
+                          onPress={() => handleStarterPrompt(prompt)}
+                          variant="secondary"
+                          full
+                          flat
+                        />
+                      ))}
+                    </View>
+                  </View>
+                }
+                contentContainerStyle={styles.messageListContent}
+                style={styles.messageList}
+                keyboardShouldPersistTaps="handled"
+              />
+              {isSending ? (
+                <View
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityLabel={t('aiAssistant.screen.workingAccessibility')}
+                  accessibilityState={{ busy: true }}
+                  style={styles.assistantWorking}>
+                  <ActivityIndicator color={colors.accent} />
+                  <Txt variant="navigation" tone="secondary" style={styles.assistantWorkingText}>
+                    {t('aiAssistant.screen.working')}
+                  </Txt>
+                </View>
+              ) : null}
+              {error ? (
+                <View style={styles.assistantError}>
+                  <Txt variant="navigation" tone="danger">
+                    {error}
+                  </Txt>
+                  {failedMessage?.threadId === activeThreadId && failedMessage.retryable ? (
+                    <Button
+                      accessibilityLabel={t('aiAssistant.screen.retry')}
+                      disabled={isSending}
+                      loading={isSending}
+                      onPress={() => void retryFailedMessage()}
+                      title={t('aiAssistant.screen.retry')}
+                      variant="secondary"
+                      size="sm"
+                      full
+                      flat
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+              {creditStatus?.warningReached ? (
+                <Txt variant="navigation" tone="secondary">
+                  {t('aiAssistant.credit.warning')}
+                </Txt>
+              ) : null}
+              {creditStatus?.blocked ? (
+                <Txt variant="navigation" tone="danger">
+                  {t('aiAssistant.credit.blocked')}
+                </Txt>
+              ) : null}
+              <View style={styles.composer}>
+                {pageContext ? (
+                  <View style={styles.contextRow}>
+                    <Txt variant="caption" tone="secondary" style={styles.contextLabel}>
+                      {pageContextLabel(t, pageContext)}
+                    </Txt>
+                    <IconButton
+                      icon="x"
+                      accessibilityLabel={t('aiAssistant.screen.removeContext')}
+                      onPress={() => void removePageContext()}
+                      disabled={isSending}
+                      size={32}
+                      iconSize={16}
+                    />
+                  </View>
+                ) : null}
+                {attachments.length > 0 ? (
+                  <View style={styles.attachmentRow}>
+                    {attachments.map((attachment, index) => (
+                      <View key={`${attachment.uri}-${String(index)}`} style={styles.contextRow}>
+                        <Txt
+                          variant="caption"
+                          tone="secondary"
+                          numberOfLines={1}
+                          style={styles.attachmentName}>
+                          {attachment.name}
+                        </Txt>
+                        <IconButton
+                          icon="x"
+                          accessibilityLabel={t('aiAssistant.screen.removeAttachment', {
+                            name: attachment.name,
+                          })}
+                          onPress={() =>
+                            setAttachments((current) =>
+                              current.filter((_, itemIndex) => itemIndex !== index),
+                            )
+                          }
+                          size={32}
+                          iconSize={16}
+                        />
+                      </View>
                     ))}
                   </View>
-                </View>
-              }
-              contentContainerStyle={styles.messageListContent}
-              style={styles.messageList}
-              keyboardShouldPersistTaps="handled"
-            />
-            {isSending ? (
-              <View
-                accessible
-                accessibilityRole="progressbar"
-                accessibilityLabel={t('aiAssistant.screen.workingAccessibility')}
-                accessibilityState={{ busy: true }}
-                style={styles.assistantWorking}>
-                <ActivityIndicator color={colors.accent} />
-                <Txt variant="navigation" tone="secondary" style={styles.assistantWorkingText}>
-                  {t('aiAssistant.screen.working')}
-                </Txt>
-              </View>
-            ) : null}
-            {error ? (
-              <View style={styles.assistantError}>
-                <Txt variant="navigation" tone="danger">
-                  {error}
-                </Txt>
-                {failedMessage?.threadId === activeThreadId && failedMessage.retryable ? (
-                  <Button
-                    accessibilityLabel={t('aiAssistant.screen.retry')}
-                    disabled={isSending}
-                    loading={isSending}
-                    onPress={() => void retryFailedMessage()}
-                    title={t('aiAssistant.screen.retry')}
-                    variant="secondary"
-                    size="sm"
-                    full
-                    flat
-                  />
                 ) : null}
-              </View>
-            ) : null}
-            {creditStatus?.warningReached ? (
-              <Txt variant="navigation" tone="secondary">
-                {t('aiAssistant.credit.warning')}
-              </Txt>
-            ) : null}
-            {creditStatus?.blocked ? (
-              <Txt variant="navigation" tone="danger">
-                {t('aiAssistant.credit.blocked')}
-              </Txt>
-            ) : null}
-            <View style={styles.composer}>
-              {pageContext ? (
-                <View style={styles.contextRow}>
-                  <Txt variant="caption" tone="secondary" style={styles.contextLabel}>
-                    {pageContextLabel(t, pageContext)}
-                  </Txt>
+                <View style={styles.composerRow}>
                   <IconButton
-                    icon="x"
-                    accessibilityLabel={t('aiAssistant.screen.removeContext')}
-                    onPress={() => setPageContext(null)}
-                    size={32}
-                    iconSize={16}
+                    icon="paperclip"
+                    accessibilityLabel={t('aiAssistant.attachments.pickerTitle')}
+                    onPress={openAttachmentPicker}
+                    disabled={attachments.length >= 5 || isSending}
+                  />
+                  <View style={styles.composerField}>
+                    <TextField
+                      value={message}
+                      onChangeText={(nextMessage) => {
+                        setMessage(nextMessage);
+                      }}
+                      editable={!isSending && !creditStatus?.blocked}
+                      size="large"
+                      multiline
+                      placeholder={t('aiAssistant.screen.placeholder')}
+                      accessibilityLabel={t('aiAssistant.screen.messageInput')}
+                      style={styles.composerInput}
+                      onSubmitEditing={() => void sendMessage()}
+                    />
+                  </View>
+                  <IconButton
+                    icon="send"
+                    accessibilityLabel={t('aiAssistant.screen.sendMessage')}
+                    disabled={
+                      (!message.trim() && attachments.length === 0) ||
+                      isSending ||
+                      creditStatus?.blocked
+                    }
+                    onPress={() => void sendMessage()}
+                    color={colors.onAccent}
+                    bg={colors.accent}
+                    size={56}
+                    iconSize={22}
                   />
                 </View>
-              ) : null}
-              {attachments.length > 0 ? (
-                <View style={styles.attachmentRow}>
-                  {attachments.map((attachment, index) => (
-                    <View key={`${attachment.uri}-${String(index)}`} style={styles.contextRow}>
-                      <Txt
-                        variant="caption"
-                        tone="secondary"
-                        numberOfLines={1}
-                        style={styles.attachmentName}>
-                        {attachment.name}
-                      </Txt>
-                      <IconButton
-                        icon="x"
-                        accessibilityLabel={t('aiAssistant.screen.removeAttachment', {
-                          name: attachment.name,
-                        })}
-                        onPress={() =>
-                          setAttachments((current) =>
-                            current.filter((_, itemIndex) => itemIndex !== index),
-                          )
-                        }
-                        size={32}
-                        iconSize={16}
-                      />
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-              <View style={styles.composerRow}>
-                <IconButton
-                  icon="paperclip"
-                  accessibilityLabel={t('aiAssistant.attachments.pickerTitle')}
-                  onPress={openAttachmentPicker}
-                  disabled={attachments.length >= 5 || isSending}
-                />
-                <View style={styles.composerField}>
-                  <TextField
-                    value={message}
-                    onChangeText={(nextMessage) => {
-                      setMessage(nextMessage);
-                    }}
-                    editable={!isSending && !creditStatus?.blocked}
-                    size="large"
-                    multiline
-                    placeholder={t('aiAssistant.screen.placeholder')}
-                    accessibilityLabel={t('aiAssistant.screen.messageInput')}
-                    style={styles.composerInput}
-                    onSubmitEditing={() => void sendMessage()}
-                  />
-                </View>
-                <IconButton
-                  icon="send"
-                  accessibilityLabel={t('aiAssistant.screen.sendMessage')}
-                  disabled={
-                    (!message.trim() && attachments.length === 0) ||
-                    isSending ||
-                    creditStatus?.blocked
-                  }
-                  onPress={() => void sendMessage()}
-                  color={colors.onAccent}
-                  bg={colors.accent}
-                  size={56}
-                  iconSize={22}
-                />
               </View>
-            </View>
-          </>
-        )}
-      </KeyboardAvoidingView>
-    </HubScreen>
+            </>
+          )}
+        </View>
+      </HubScreen>
+    </KeyboardAvoidingView>
   );
 }

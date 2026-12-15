@@ -30,6 +30,16 @@ Danach wartet der Ablauf auf 1,5 Sekunden Ruhe. Ohne Textprüfung wartet er dire
 Während der Aufnahme öffnet Agent Device das App-Menü, hält es offen und schließt es wieder.
 Diese Navigation ändert keine Haushaltsdaten. Der Ablauf prüft die tatsächliche MP4-Dauer mit `ffprobe`.
 
+### StoreKit-Testkäufe bei der Abnahme
+
+Marco hat StoreKit-Sandbox-Käufe und Abo-Testkäufe innerhalb des iOS-Simulators ausdrücklich freigegeben.
+Wenn eine Paywall die Geräteabnahme blockiert, führe den nötigen Simulator-Testfluss aus.
+Frage dafür nicht erneut nach Zustimmung.
+Nutze dafür den Sandbox- oder Testpfad des Simulators.
+Diese Freigabe gilt nur für Testtransaktionen innerhalb des iOS-Simulators.
+Sie gilt nicht für echte Geräte, Live-Abbuchungen oder externe Checkouts.
+Wenn der Ablauf den Simulator verlässt, stoppe und frage nach einer gesonderten Freigabe.
+
 ```mermaid
 flowchart TD
   A[Watchman beobachten lassen] --> B[Metro Status prüfen]

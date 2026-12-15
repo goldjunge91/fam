@@ -40,12 +40,13 @@ jest.mock('@/features/household/query-keys', () => ({
   householdsQueryKey: (userId: string | undefined) => ['households', 'by-user', userId] as const,
 }));
 
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import {
   triggerHouseholdsPull,
   useHouseholdsBootstrapSync,
 } from '@/lib/sync/household-bootstrap-sync';
+import type { PullOutcome } from '@/lib/sync/pull';
 
 function fakeQueryClient() {
   return { invalidateQueries: jest.fn() };
@@ -79,22 +80,30 @@ describe('triggerHouseholdsPull', () => {
     expect(call.householdIds).toEqual([]);
   });
 
-  it('serialisiert nebenlaeufige Aufrufe ueber die eigene In-Flight-Sperre', async () => {
-    let resolvePull: (value: unknown) => void = () => {};
+  it('teilt denselben laufenden Pull mit parallelen Aufrufen desselben Nutzers', async () => {
+    let resolvePull: (value: PullOutcome[]) => void = () => {};
+    let signalPullStarted: () => void = () => {};
+    const pullStarted = new Promise<void>((resolve) => {
+      signalPullStarted = resolve;
+    });
+    const outcomes: PullOutcome[] = [
+      { entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 },
+    ];
     mockPullHousehold.mockReturnValue(
       new Promise((resolve) => {
         resolvePull = resolve;
+        signalPullStarted();
       }),
     );
 
     const first = triggerHouseholdsPull('user-1');
     const second = triggerHouseholdsPull('user-1');
 
-    expect(await second).toBeNull();
-    resolvePull([
-      { entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 },
-    ]);
-    await first;
+    await pullStarted;
+    resolvePull(outcomes);
+
+    await expect(first).resolves.toEqual(outcomes);
+    await expect(second).resolves.toEqual(outcomes);
 
     expect(mockPullHousehold).toHaveBeenCalledTimes(1);
   });
@@ -112,6 +121,57 @@ describe('triggerHouseholdsPull', () => {
       queryKey: ['households', 'by-user', 'user-1'],
       refetchType: 'all',
     });
+  });
+
+  it('hält den Kontosync bis zum Abschluss der Haushaltsabfrage offen', async () => {
+    let resolveInvalidation: () => void = () => {};
+    const invalidationPending = new Promise<void>((resolve) => {
+      resolveInvalidation = resolve;
+    });
+    const queryClient = fakeQueryClient();
+    queryClient.invalidateQueries.mockReturnValue(invalidationPending);
+    const finishAccountSyncRun = jest.fn();
+    mockBeginAccountSyncRun.mockReturnValue(finishAccountSyncRun);
+    mockPullHousehold.mockResolvedValue([
+      { entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 },
+    ]);
+
+    // biome-ignore lint/suspicious/noExplicitAny: Test-Double, keine echte QueryClient-Instanz noetig
+    const pull = triggerHouseholdsPull('user-1', queryClient as any);
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalled());
+
+    expect(finishAccountSyncRun).not.toHaveBeenCalled();
+    resolveInvalidation();
+    await expect(pull).resolves.not.toBeNull();
+    expect(finishAccountSyncRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('startet nach einem abgeschlossenen Refetch einen neuen Server-Pull', async () => {
+    let resolveInvalidation: () => void = () => {};
+    const invalidationPending = new Promise<void>((resolve) => {
+      resolveInvalidation = resolve;
+    });
+    const queryClient = fakeQueryClient();
+    queryClient.invalidateQueries.mockReturnValueOnce(invalidationPending);
+    const firstOutcomes: PullOutcome[] = [
+      { entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 },
+    ];
+    const refreshedOutcomes: PullOutcome[] = [
+      { entity: 'households', pagesFetched: 1, rowsWritten: 1, rowsSkippedAsLocalWins: 0 },
+    ];
+    mockPullHousehold.mockResolvedValueOnce(firstOutcomes).mockResolvedValueOnce(refreshedOutcomes);
+
+    // biome-ignore lint/suspicious/noExplicitAny: Test-Double, keine echte QueryClient-Instanz noetig
+    const first = triggerHouseholdsPull('user-1', queryClient as any);
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalled());
+    const afterActivation = triggerHouseholdsPull('user-1');
+    await Promise.resolve();
+    expect(mockPullHousehold).toHaveBeenCalledTimes(1);
+
+    resolveInvalidation();
+    await expect(first).resolves.toEqual(firstOutcomes);
+    await expect(afterActivation).resolves.toEqual(refreshedOutcomes);
+    expect(mockPullHousehold).toHaveBeenCalledTimes(2);
   });
 
   it('ohne uebergebenen QueryClient bleibt das Verhalten unveraendert (kein Crash)', async () => {
@@ -203,6 +263,45 @@ describe('useHouseholdsBootstrapSync', () => {
     });
     expect(mockPullHousehold).toHaveBeenCalledTimes(1);
 
+    await unmount();
+  });
+
+  it('meldet bei einem noch laufenden Pull nach 20 Sekunden keinen vorzeitigen Fehler', async () => {
+    jest.useFakeTimers();
+    let resolvePull!: (value: PullOutcome[]) => void;
+    mockPullHousehold.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePull = resolve;
+        }),
+    );
+
+    const { result, unmount } = await renderHook(() => useHouseholdsBootstrapSync('user-1'));
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(20_000);
+    });
+    const showedPrematureError = result.current.isInitialSyncError;
+
+    await act(async () => {
+      resolvePull([
+        {
+          entity: 'households',
+          pagesFetched: 1,
+          rowsWritten: 0,
+          rowsSkippedAsLocalWins: 0,
+        },
+      ]);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockPullHousehold).toHaveBeenCalledTimes(1);
+    expect(showedPrematureError).toBe(false);
+    expect(result.current).toMatchObject({
+      isInitialSyncComplete: true,
+      isInitialSyncError: false,
+    });
     await unmount();
   });
 });

@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(27);
+select plan(28);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob@example.com');
@@ -182,6 +182,19 @@ select ok(
   (select grams is null and quantity is null and unit is null
    from public.recipe_component_items where id = :'imported_missing_item_id'),
   'fehlende Menge und Einheit bleiben bei einer importierten Textposition null'
+);
+
+select throws_ok(
+  format(
+    $$ insert into public.recipe_component_items
+         (component_id, recipe_id, household_id, product_id, sub_component_id,
+          grams, quantity, unit, source_text, ingredient_source_type)
+       values (%L, %L, %L, null, null, null, null, 'g', %L, null) $$,
+    :'sauce_id', :'recipe_id', :'hid', 'Importtext ohne Quellenart'
+  ),
+  '23514',
+  'new row for relation "recipe_component_items" violates check constraint "recipe_component_items_exactly_one_target"',
+  'Quelltext ohne import_source darf keine unverlinkte Position speichern'
 );
 
 -- component_id/sub_component_id absichtlich so gewaehlt, dass die Kombination

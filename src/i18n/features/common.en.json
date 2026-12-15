@@ -75,6 +75,12 @@
     "packagePlural": "Packages",
     "portion": "Portion",
     "portionPlural": "Portions",
+    "cup": "cup",
+    "cupPlural": "cups",
+    "tbsp": "tbsp",
+    "tsp": "tsp",
+    "pinch": "pinch",
+    "pinchPlural": "pinches",
     "perPackage": "per package"
   },
   "modules": {

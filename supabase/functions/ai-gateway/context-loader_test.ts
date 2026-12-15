@@ -67,6 +67,11 @@ class FakeQuery {
     return this;
   }
 
+  ilike(column: string, value: string): this {
+    this.call.filters.push({ kind: 'ilike', column, value });
+    return this;
+  }
+
   gt(column: string, value: unknown): this {
     this.call.filters.push({ kind: 'gt', column, value });
     return this;
@@ -84,6 +89,11 @@ class FakeQuery {
 
   in(column: string, value: string[]): this {
     this.call.filters.push({ kind: 'in', column, value });
+    return this;
+  }
+
+  neq(column: string, value: unknown): this {
+    this.call.filters.push({ kind: 'neq', column, value });
     return this;
   }
 
@@ -108,7 +118,21 @@ class FakeQuery {
   private materializedResponse(): FakeResponse {
     if (!Array.isArray(this.response.data)) return this.response;
 
-    const data = [...this.response.data].sort((left, right) => {
+    const filteredData = this.response.data.filter((row) => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return true;
+      const record = row as Record<string, unknown>;
+      return this.call.filters.every(({ kind, column, value }) => {
+        const rowValue = record[column];
+        if (kind === 'gte' && typeof rowValue === 'string' && typeof value === 'string') {
+          return rowValue >= value;
+        }
+        if (kind === 'lte' && typeof rowValue === 'string' && typeof value === 'string') {
+          return rowValue <= value;
+        }
+        return true;
+      });
+    });
+    const data = [...filteredData].sort((left, right) => {
       if (
         typeof left !== 'object' || left === null || Array.isArray(left) ||
         typeof right !== 'object' || right === null || Array.isArray(right)
@@ -268,6 +292,106 @@ Deno.test('loads only the explicit page recipe and keeps shopping names as bound
   assertEquals(calls.some((call) => call.table === 'catalog_recipe_component_items'), false);
 });
 
+Deno.test('loads a bounded set of active household alternatives for an explicit stock check', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const selectedRows = recipeRows('recipe-page');
+  const alternativeRows = recipeRows('recipe-alternative');
+  const { client, calls } = fakeClient({
+    fridge_items: [{ data: [], error: null, count: 0 }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+    recipes: [
+      { data: [pageRecipeData()], error: null },
+      {
+        data: [
+          pageRecipeData('recipe-alternative', 'Alternative'),
+          {
+            ...pageRecipeData('recipe-deleted', 'Deleted'),
+            deleted_at: '2026-11-01T00:00:00.000Z',
+          },
+          { ...pageRecipeData('recipe-other-household', 'Other'), household_id: 'household-2' },
+          pageRecipeData('recipe-page', 'Selected'),
+        ],
+        error: null,
+      },
+    ],
+    recipe_components: [...selectedRows.recipe_components, ...alternativeRows.recipe_components],
+    recipe_component_items: [
+      ...selectedRows.recipe_component_items,
+      ...alternativeRows.recipe_component_items,
+    ],
+  });
+
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    { kind: 'recipe', recipeId: 'recipe-page' },
+    client as never,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), [
+    'recipe-page',
+    'recipe-alternative',
+  ]);
+  const recipeCalls = calls.filter((call) => call.table === 'recipes');
+  assertEquals(recipeCalls.length, 2);
+  assertEquals(recipeCalls[1]?.filters, [
+    { kind: 'eq', column: 'household_id', value: 'household-1' },
+    { kind: 'is', column: 'deleted_at', value: null },
+    { kind: 'neq', column: 'id', value: 'recipe-page' },
+  ]);
+  assertEquals(recipeCalls[1]?.orders, [
+    { column: 'title', ascending: true, nullsFirst: false },
+    { column: 'id', ascending: true, nullsFirst: false },
+  ]);
+  assertEquals(recipeCalls[1]?.limit, CONTEXT_LIMITS.pageRecipeAlternatives);
+});
+
+Deno.test('keeps the selected recipe when optional alternative ingredients fail to load', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const selectedRows = recipeRows('recipe-page');
+  const { client } = fakeClient({
+    fridge_items: [{ data: [], error: null, count: 0 }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+    recipes: [
+      { data: [pageRecipeData()], error: null },
+      { data: [pageRecipeData('recipe-alternative', 'Alternative')], error: null },
+    ],
+    recipe_components: [
+      ...selectedRows.recipe_components,
+      { data: null, error: { message: 'optional alternative query failed' } },
+    ],
+    recipe_component_items: [
+      ...selectedRows.recipe_component_items,
+      { data: [], error: null },
+    ],
+  });
+
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    { kind: 'recipe', recipeId: 'recipe-page' },
+    client as never,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), ['recipe-page']);
+});
+
 Deno.test('loads visible meal-plan recipes in date order without an unrelated household fallback', async () => {
   const { loadCookingContext } = await loadContextModule();
   const mealEntries = Array.from({ length: CONTEXT_LIMITS.mealPlanEntries + 1 }, (_, index) => ({
@@ -360,7 +484,43 @@ Deno.test('loads a bounded and stable household recipe selection for the general
     { column: 'title', ascending: true, nullsFirst: false },
     { column: 'id', ascending: true, nullsFirst: false },
   ]);
-  assertEquals(recipeCall?.limit, CONTEXT_LIMITS.householdRecipes);
+  assertEquals(recipeCall?.limit, CONTEXT_LIMITS.householdRecipes + 1);
+  assertEquals(result.context.householdRecipesTruncated, undefined);
+});
+
+Deno.test('marks an all-recipes lookup truncated when a recipe exists after the context limit', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const { client, calls } = fakeClient({
+    fridge_items: [{ data: [], error: null, count: 0 }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+    recipes: [{
+      data: Array.from(
+        { length: CONTEXT_LIMITS.householdRecipes + 1 },
+        (_, index) => pageRecipeData(`recipe-${String(index).padStart(2, '0')}`, `Recipe ${index}`),
+      ),
+      error: null,
+    }],
+  });
+
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    undefined,
+    client as never,
+    undefined,
+    { mode: 'all' },
+  );
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  assertEquals(result.context.householdRecipesTruncated, true);
+  assertEquals(result.context.householdRecipes?.length, 0);
+  assertEquals(
+    calls.find((call) => call.table === 'recipes')?.limit,
+    CONTEXT_LIMITS.householdRecipes + 1,
+  );
 });
 
 Deno.test('resolves proposal recipe ids only from active recipes in the requested household', async () => {
@@ -406,6 +566,111 @@ Deno.test('resolves proposal recipe ids only from active recipes in the requeste
   assertEquals(recipeCall?.orders, []);
 });
 
+Deno.test('loads an exact named recipe before bounded alternatives and page context', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const targetRows = recipeRows('recipe-quiche');
+  const pageRows = recipeRows('recipe-page');
+  const alternativeRows = recipeRows('recipe-alternative');
+  const target = pageRecipeData('recipe-quiche', 'Quiche Lorraine');
+  const page = pageRecipeData('recipe-page', 'Kartoffelauflauf');
+  const { client, calls } = fakeClient({
+    fridge_items: [{ data: [], error: null, count: 0 }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+    recipes: [
+      { data: [target], error: null },
+      { data: [target, page], error: null },
+      { data: [pageRecipeData('recipe-alternative', 'Zucchini-Pfanne')], error: null },
+    ],
+    recipe_components: [
+      ...targetRows.recipe_components,
+      ...pageRows.recipe_components,
+      ...alternativeRows.recipe_components,
+    ],
+    recipe_component_items: [
+      ...targetRows.recipe_component_items,
+      ...pageRows.recipe_component_items,
+      ...alternativeRows.recipe_component_items,
+    ],
+  });
+
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    { kind: 'recipe', recipeId: 'recipe-page' },
+    client as never,
+    undefined,
+    { mode: 'title', title: 'Quiche Lorraine' },
+    undefined,
+    true,
+  );
+
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), [
+    'recipe-quiche',
+    'recipe-page',
+    'recipe-alternative',
+  ]);
+  assertEquals(calls.filter((call) => call.table === 'recipes').map((call) => call.filters), [
+    [
+      { kind: 'eq', column: 'household_id', value: 'household-1' },
+      { kind: 'is', column: 'deleted_at', value: null },
+      { kind: 'ilike', column: 'title', value: 'Quiche Lorraine' },
+    ],
+    [
+      { kind: 'eq', column: 'household_id', value: 'household-1' },
+      { kind: 'is', column: 'deleted_at', value: null },
+      { kind: 'in', column: 'id', value: ['recipe-quiche', 'recipe-page'] },
+    ],
+    [
+      { kind: 'eq', column: 'household_id', value: 'household-1' },
+      { kind: 'is', column: 'deleted_at', value: null },
+      { kind: 'neq', column: 'id', value: 'recipe-quiche' },
+    ],
+  ]);
+  assertEquals(calls.find((call) => call.table === 'recipes')?.limit, 2);
+});
+
+Deno.test('rejects missing and ambiguous named recipe titles before loading ingredients', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const cases = [
+    { recipes: [], expectedError: 'recipe_not_found' },
+    {
+      recipes: [
+        pageRecipeData('recipe-1', 'Quiche Lorraine'),
+        pageRecipeData('recipe-2', 'Quiche Lorraine'),
+      ],
+      expectedError: 'recipe_name_ambiguous',
+    },
+  ];
+  for (const testCase of cases) {
+    const { client, calls } = fakeClient({
+      fridge_items: [{ data: [], error: null, count: 0 }],
+      shopping_list_items: [{ data: [], error: null, count: 0 }],
+      recipes: [{ data: testCase.recipes, error: null }],
+    });
+
+    const result = await loadCookingContext(
+      'household-1',
+      'Bearer user-token',
+      null,
+      [],
+      undefined,
+      client as never,
+      undefined,
+      { mode: 'title', title: 'Quiche Lorraine' },
+    );
+
+    assertEquals(result.ok, false);
+    if (result.ok) throw new Error('expected named recipe lookup to fail');
+    assertEquals(result.error, testCase.expectedError);
+    assertEquals(calls.filter((call) => call.table === 'recipe_components'), []);
+    assertEquals(calls.filter((call) => call.table === 'recipe_component_items'), []);
+  }
+});
+
 Deno.test('keeps page-context recipe priority over an additional household selection', async () => {
   const { loadCookingContext } = await loadContextModule();
   const { client } = fakeClient({
@@ -431,31 +696,125 @@ Deno.test('keeps page-context recipe priority over an additional household selec
   assertEquals(result.context.householdRecipes?.map((recipe) => recipe.recipeId), ['recipe-page']);
 });
 
+Deno.test('loads valid imported recipe positions without inventing product or food-rule mappings', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  for (const sourceType of ['import_source', 'recipe_text']) {
+    const rows = recipeRows();
+    const { client, calls } = fakeClient({
+      fridge_items: [{ data: [], error: null, count: 0 }],
+      shopping_list_items: [{ data: [], error: null, count: 0 }],
+      recipes: [{ data: [pageRecipeData()], error: null }],
+      ...rows,
+      recipe_component_items: [{
+        data: [{
+          ...rows.recipe_component_items[0].data[0],
+          product_id: null,
+          products: null,
+          source_text: 'Kartoffeln',
+          ingredient_source_type: sourceType,
+          quantity: 300,
+          unit: 'g',
+        }],
+        error: null,
+      }],
+    });
+    const result = await loadCookingContext(
+      'household-1',
+      'Bearer user-token',
+      EMPTY_RULE_SNAPSHOT,
+      [],
+      { kind: 'recipe', recipeId: 'recipe-page' },
+      client as never,
+    );
+    assertEquals(result.ok, true);
+    if (!result.ok) throw new Error('expected context to load');
+    if (sourceType === 'import_source') {
+      const recipe = result.context.householdRecipes?.[0];
+      assertEquals(recipe?.ingredients[0]?.normalizedName, 'Kartoffeln');
+      assertEquals(recipe?.ingredients[0]?.quantity, 300);
+      assertEquals(recipe?.ingredients[0]?.unit, 'g');
+      assertEquals(recipe?.ingredients[0]?.productId, null);
+      assertEquals(recipe?.canonicalIngredientMappingComplete, false);
+      assertEquals(
+        calls.find((call) => call.table === 'recipe_component_items')?.select?.includes(
+          'source_text',
+        ),
+        true,
+      );
+    } else {
+      assertEquals(result.context.householdRecipes, []);
+      assertEquals(result.context.unavailableRecipeIds, ['recipe-page']);
+    }
+  }
+});
+
+Deno.test('loads displayed inventory amounts and package contents from stored thousandths', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const { client, calls } = fakeClient({
+    fridge_items: [{
+      data: [{
+        id: 'lot-passata',
+        product_id: null,
+        name: 'Passierte Tomaten',
+        quantity: 1000,
+        unit: 'package',
+        package_size: 500000,
+        package_size_unit: 'g',
+        expiry_date: null,
+        location_id: null,
+      }],
+      error: null,
+      count: 1,
+    }],
+    shopping_list_items: [{ data: [], error: null, count: 0 }],
+  });
+  const result = await loadCookingContext(
+    'household-1',
+    'Bearer user-token',
+    null,
+    [],
+    undefined,
+    client as never,
+  );
+  assertEquals(result.ok, true);
+  if (!result.ok) throw new Error('expected context to load');
+  const lot = result.context.inventory.lots[0];
+  assertEquals(lot.quantity, 1);
+  assertEquals(lot.packageSize, 500);
+  assertEquals(lot.packageSizeUnit, 'g');
+  assertEquals(
+    calls.find((call) => call.table === 'fridge_items')?.select?.includes('package_size'),
+    true,
+  );
+});
+
 Deno.test('loads inventory by expiry relevance before applying the lot cap', async () => {
   const { loadCookingContext } = await loadContextModule();
-  const undatedRows = Array.from(
+  const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const expiredRows = Array.from(
     { length: CONTEXT_LIMITS.inventoryLots + 1 },
     (_, index) => ({
-      id: `undated-${String(index).padStart(3, '0')}`,
+      id: `expired-${String(index).padStart(3, '0')}`,
       product_id: null,
-      name: `Undatiert ${String(index).padStart(3, '0')}`,
+      name: `Expired ${String(index).padStart(3, '0')}`,
       quantity: 1,
       unit: 'piece',
-      expiry_date: null,
+      expiry_date: pastDate,
       location_id: null,
     }),
   );
   const { client, calls } = fakeClient({
     fridge_items: [{
       data: [
-        ...undatedRows,
+        ...expiredRows,
         {
-          id: 'expires-first',
+          id: 'current-date-first',
           product_id: null,
-          name: 'Bald verbrauchen',
+          name: 'Noch verwendbar',
           quantity: 1,
           unit: 'piece',
-          expiry_date: '2026-11-12',
+          expiry_date: futureDate,
           location_id: null,
         },
       ],
@@ -476,39 +835,92 @@ Deno.test('loads inventory by expiry relevance before applying the lot cap', asy
 
   assertEquals(result.ok, true);
   if (!result.ok) throw new Error('expected context to load');
-  assertEquals(result.context.inventory.lots[0]?.lotId, 'expires-first');
+  assertEquals(result.context.inventory.lots[0]?.lotId, 'current-date-first');
   assertEquals(result.context.inventory.lots.length, CONTEXT_LIMITS.inventoryLots);
   assertEquals(result.context.inventory.omittedCount, 2);
+  assertEquals(result.context.inventory.scope, 'household');
+  assertEquals(result.context.inventory.lots[0]?.expiryDate, futureDate);
+  assertEquals(result.context.inventory.lots[0]?.bestBefore, null);
+  assertEquals(result.context.inventory.lots[0]?.useBy, null);
   assertEquals(
     calls.find((call) => call.table === 'fridge_items')?.orders,
     [
-      { column: 'expiry_date', ascending: true, nullsFirst: false },
+      { column: 'expiry_date', ascending: false, nullsFirst: true },
       { column: 'name', ascending: true, nullsFirst: false },
       { column: 'id', ascending: true, nullsFirst: false },
     ],
   );
 });
 
-Deno.test('limits soon-to-use focus to the five nearest dated lots', async () => {
+Deno.test('distinguishes fifty from fifty-one household lots across count fallbacks', async () => {
   const { loadCookingContext } = await loadContextModule();
-  const today = new Date();
-  const dateAtOffset = (days: number) => {
-    const date = new Date(today);
-    date.setUTCDate(date.getUTCDate() + days);
-    return date.toISOString().slice(0, 10);
-  };
-  const offsets = [-2, -1, 0, 1, 2, 3, 5, 11];
-  const rows = offsets.map((days) => ({
-    id: `lot-${days}`,
-    product_id: null,
-    name: `Lebensmittel ${days}`,
-    quantity: 1,
-    unit: 'piece',
-    expiry_date: dateAtOffset(days),
-    location_id: null,
-  }));
+  const cases = [
+    { lotCount: CONTEXT_LIMITS.inventoryLots, reportedCount: CONTEXT_LIMITS.inventoryLots },
+    { lotCount: CONTEXT_LIMITS.inventoryLots + 1 },
+    { lotCount: CONTEXT_LIMITS.inventoryLots + 1, reportedCount: CONTEXT_LIMITS.inventoryLots },
+  ];
+  for (const { lotCount, reportedCount } of cases) {
+    const rows = Array.from({ length: lotCount }, (_, index) => ({
+      id: `lot-${index}`,
+      product_id: null,
+      name: `Lebensmittel ${index}`,
+      quantity: 1,
+      unit: 'piece',
+      expiry_date: null,
+      location_id: null,
+    }));
+    const { client, calls } = fakeClient({
+      fridge_items: [{
+        data: rows,
+        error: null,
+        ...(reportedCount === undefined ? {} : { count: reportedCount }),
+      }],
+      shopping_list_items: [{ data: [], error: null, count: 0 }],
+    });
+
+    const result = await loadCookingContext(
+      'household-1',
+      'Bearer user-token',
+      null,
+      [],
+      undefined,
+      client as never,
+    );
+
+    assertEquals(result.ok, true);
+    if (!result.ok) throw new Error('expected context to load');
+    assertEquals(result.context.inventory.lots.length, CONTEXT_LIMITS.inventoryLots);
+    assertEquals(
+      result.context.inventory.omittedCount ?? 0,
+      lotCount - CONTEXT_LIMITS.inventoryLots,
+    );
+    assertEquals(
+      result.context.inventory.truncated === true,
+      lotCount > CONTEXT_LIMITS.inventoryLots,
+    );
+    assertEquals(
+      calls.find((call) => call.table === 'fridge_items')?.limit,
+      CONTEXT_LIMITS.inventoryLots + 1,
+    );
+  }
+});
+
+Deno.test('marks an explicit lot selection separately from full household inventory', async () => {
+  const { loadCookingContext } = await loadContextModule();
   const { client, calls } = fakeClient({
-    fridge_items: [{ data: rows, error: null, count: rows.length }],
+    fridge_items: [{
+      data: [{
+        id: 'selected-lot',
+        product_id: null,
+        name: 'Tomate',
+        quantity: 1,
+        unit: 'piece',
+        expiry_date: null,
+        location_id: null,
+      }],
+      error: null,
+      count: 1,
+    }],
     shopping_list_items: [{ data: [], error: null, count: 0 }],
   });
 
@@ -519,31 +931,84 @@ Deno.test('limits soon-to-use focus to the five nearest dated lots', async () =>
     [],
     undefined,
     client as never,
-    undefined,
-    undefined,
-    'soon_to_use',
+    ['selected-lot'],
   );
 
   assertEquals(result.ok, true);
   if (!result.ok) throw new Error('expected context to load');
-  assertEquals(result.context.inventory.lots.map((lot) => lot.lotId), [
-    'lot--2',
-    'lot--1',
-    'lot-0',
-    'lot-1',
-    'lot-2',
-  ]);
-  assertEquals(result.context.inventory.omittedCount, 3);
-  const inventoryCall = calls.find((call) => call.table === 'fridge_items');
-  assertEquals(inventoryCall?.limit, 5);
+  assertEquals(result.context.inventory.scope, 'selected_lots');
   assertEquals(
-    inventoryCall?.filters.find((filter) => filter.kind === 'lte'),
-    {
-      kind: 'lte',
-      column: 'expiry_date',
-      value: dateAtOffset(10),
-    },
+    calls.find((call) => call.table === 'fridge_items')?.filters.find(
+      (filter) => filter.kind === 'in',
+    ),
+    { kind: 'in', column: 'id', value: ['selected-lot'] },
   );
+});
+
+Deno.test('filters expired lots before limiting soon-to-use focus', async () => {
+  const { loadCookingContext } = await loadContextModule();
+  const today = new Date();
+  const dateAtOffset = (days: number) => {
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+  const offsets = [-5, -4, -3, -2, -1, 1];
+  for (const lotCount of [5, 6]) {
+    const rows = offsets.slice(0, lotCount).map((days) => ({
+      id: `lot-${days}`,
+      product_id: null,
+      name: `Lebensmittel ${days}`,
+      quantity: 1,
+      unit: 'piece',
+      expiry_date: dateAtOffset(days),
+      location_id: null,
+    }));
+    const { client, calls } = fakeClient({
+      fridge_items: [{ data: rows, error: null }],
+      shopping_list_items: [{ data: [], error: null, count: 0 }],
+    });
+
+    const result = await loadCookingContext(
+      'household-1',
+      'Bearer user-token',
+      null,
+      [],
+      undefined,
+      client as never,
+      undefined,
+      undefined,
+      'soon_to_use',
+    );
+
+    assertEquals(result.ok, true);
+    if (!result.ok) throw new Error('expected context to load');
+    assertEquals(
+      result.context.inventory.lots.map((lot) => lot.lotId),
+      lotCount === 5 ? [] : ['lot-1'],
+    );
+    assertEquals(result.context.inventory.omittedCount ?? 0, 0);
+    assertEquals(result.context.inventory.truncated === true, false);
+    assertEquals(result.context.inventory.scope, 'soon_to_use');
+    const inventoryCall = calls.find((call) => call.table === 'fridge_items');
+    assertEquals(inventoryCall?.limit, 6);
+    assertEquals(
+      inventoryCall?.filters.find((filter) => filter.kind === 'gte'),
+      {
+        kind: 'gte',
+        column: 'expiry_date',
+        value: dateAtOffset(0),
+      },
+    );
+    assertEquals(
+      inventoryCall?.filters.find((filter) => filter.kind === 'lte'),
+      {
+        kind: 'lte',
+        column: 'expiry_date',
+        value: dateAtOffset(10),
+      },
+    );
+  }
 });
 
 Deno.test('omits meal-plan recipe references that are missing, soft-deleted, or incomplete', async () => {

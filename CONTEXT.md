@@ -236,6 +236,18 @@ dazu. Neue Tabellen erhalten während des Frosts kein vorsorgliches
 Household-eigenes, editierbares Rezept mit Autor und Soft-Delete. Es besteht
 aus Recipe Components und Recipe Steps.
 
+### Recipe Draft
+
+Ein noch nicht gespeicherter Rezeptvorschlag mit Zutatenmengen und Zubereitung.
+Seine Vorratsprüfung bezieht sich ausschließlich auf freigegebene Inventory Items.
+Sie unterscheidet ausreichende, fehlende, nicht prüfbare und nicht belegte Mengen.
+Packungsinhalt erlaubt eine Umrechnung nur mit bekannter Größe und Einheit.
+Gewicht und Volumen sind ohne belegte Dichte nicht austauschbar.
+Vor jeder Kochanfrage wählt der Nutzer kostenlos, ob Einkauf erlaubt ist.
+Ohne Einkauf enthält der Entwurf ausschließlich ausreichend vorhandene, exakt belegte Vorratszutaten.
+Mit Einkauf zeigt der Entwurf die benötigten Fehlmengen. Unklare Bestände bleiben ausdrücklich ungeprüft.
+Die Wahl fügt keine Artikel zur Einkaufsliste hinzu.
+
 ### Recipe Component
 
 Kompositionsbaustein eines Recipes, zum Beispiel „Nudeln“ oder „Soße“. Eine
@@ -244,8 +256,29 @@ Component Items.
 
 ### Recipe Component Item
 
-Position innerhalb einer Recipe Component. Sie verweist entweder auf ein
-Product mit Menge oder rekursiv auf eine andere Component desselben Recipes.
+Eine Rezeptposition hat genau eine von drei zulässigen Formen. Struktur,
+Herkunft, Produktzuordnung und Vorratsprüfung belegen verschiedene Aussagen.
+
+- **Product-Bezug:** `product_id` verweist auf ein Product.
+  `sub_component_id` bleibt leer.
+- **Rezept-Unterposition:** `sub_component_id` verweist auf eine weitere Recipe
+  Component desselben Recipes. `product_id` bleibt leer. Ihre enthaltenen
+  Positionen zählen bei der Auflösung einmal.
+- **Importtext ohne Bezug:** Beide IDs bleiben leer.
+  `ingredient_source_type` ist `import_source`. `source_text` enthält nach dem
+  Trimmen lesbaren Text. Diese Form darf vor der Product-Zuordnung bestehen.
+
+`source_text` repariert keine fehlende Product- oder Unterpositions-ID. Nur die
+Importform erlaubt beide IDs leer. Der Importtext belegt keine Product-Identität
+und keine geprüfte Lebensmittelzuordnung.
+
+`ingredient_mapping` enthält getrennte Prüfnachweise. Nur eine vollständige,
+aktuelle Zuordnung darf Lebensmittelregeln stützen.
+
+Bei Importpositionen dürfen `quantity` und `unit` unbekannt sein. Leite aus
+`source_text` weder Rezeptbedarf noch Fehlmengen ab. Eine Vorratsauskunft braucht
+eine eigene Prüfung mit strukturierter Menge und Einheit.
+
 `Ingredient` oder `Zutat` ist nur für den Product-Fall informell korrekt und
 kein vollständiges Synonym.
 

@@ -20,7 +20,10 @@ export type ProviderCompletionInput = {
   model?: string;
   messages: ProviderMessage[];
   tools?: ProviderTool[];
+  parallelToolCalls?: false;
   responseFormat?: ProviderResponseFormat;
+  requestId?: string;
+  attempt?: number;
 };
 
 export type ProviderConfiguration = {
@@ -35,6 +38,8 @@ export type ProviderConfiguration = {
   groqBaseUrl?: string;
   timeoutMs?: number;
 };
+
+type ParsedProviderToolCall = { id: string; name: string; arguments: string };
 
 function providerBaseUrl(provider: GatewayProvider, config: ProviderConfiguration): string {
   return (provider === 'groq'
@@ -51,6 +56,18 @@ function normalizedResponseFormat(value: ProviderResponseFormat | undefined) {
   return value === 'json_object'
     ? { type: 'json_object' as const }
     : value ?? { type: 'json_object' as const };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isGroqToolCallGenerationFailure(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.error)) return false;
+  const error = value.error;
+  return error.type === 'invalid_request_error' &&
+    isRecord(error.failed_generation) &&
+    typeof error.failed_generation.reason === 'string';
 }
 
 function parseProviderResult(body: unknown, model: string): ProviderResult {
@@ -74,17 +91,44 @@ function parseProviderResult(body: unknown, model: string): ProviderResult {
     ? record.content
     : null;
   const rawToolCalls = Array.isArray(record.tool_calls) ? record.tool_calls : [];
-  const toolCalls = rawToolCalls.flatMap((call: unknown) => {
-    if (typeof call !== 'object' || call === null || Array.isArray(call)) return [];
+  const toolCalls: ParsedProviderToolCall[] = [];
+  for (const call of rawToolCalls) {
+    if (typeof call !== 'object' || call === null || Array.isArray(call)) continue;
     const tool = call as Record<string, unknown>;
     const fn = tool.function;
-    if (typeof fn !== 'object' || fn === null || Array.isArray(fn)) return [];
+    if (typeof fn !== 'object' || fn === null || Array.isArray(fn)) continue;
     const functionRecord = fn as Record<string, unknown>;
-    return typeof tool.id === 'string' && typeof functionRecord.name === 'string' &&
-        typeof functionRecord.arguments === 'string'
-      ? [{ id: tool.id, name: functionRecord.name, arguments: functionRecord.arguments }]
-      : [];
-  });
+    if (functionRecord.name === 'propose_recipe') {
+      if (
+        typeof tool.id === 'string' && tool.id.trim().length > 0 && tool.id.length <= 128
+      ) {
+        toolCalls.push({
+          id: tool.id,
+          name: 'propose_recipe',
+          arguments: typeof functionRecord.arguments === 'string'
+            ? functionRecord.arguments
+            : 'null',
+        });
+      } else {
+        toolCalls.push({
+          id: 'invalid-recipe-call',
+          name: 'propose_recipe',
+          arguments: 'null',
+        });
+      }
+      continue;
+    }
+    if (
+      typeof tool.id === 'string' && typeof functionRecord.name === 'string' &&
+      typeof functionRecord.arguments === 'string'
+    ) {
+      toolCalls.push({
+        id: tool.id,
+        name: functionRecord.name,
+        arguments: functionRecord.arguments,
+      });
+    }
+  }
   if (content === null && toolCalls.length === 0) {
     return { ok: false, status: 502, error: 'provider_empty_response' };
   }
@@ -177,6 +221,10 @@ export function createProviderCompleter(
   };
 
   return async (input) => {
+    const diagnosticContext = {
+      ...(input.requestId ? { requestId: input.requestId } : {}),
+      ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
+    };
     const flowConfig = resolveAiGatewayFlowConfig(input.flow, {
       provider: input.provider ?? projectDefaults.provider,
       model: input.model ?? projectDefaults.model,
@@ -196,6 +244,9 @@ export function createProviderCompleter(
     const groqQwenJsonCompletion = flowConfig.reasoning.groq !== undefined &&
       input.responseFormat !== null &&
       !input.tools?.length;
+    // https://console.groq.com/docs/api-reference#chat-create
+    const directGroqRecipe = provider === 'groq' && input.parallelToolCalls === false &&
+      input.tools?.length === 1 && input.tools[0]?.function.name === 'propose_recipe';
     const body = {
       model,
       messages: input.messages,
@@ -206,7 +257,13 @@ export function createProviderCompleter(
         ? {}
         : { response_format: normalizedResponseFormat(input.responseFormat) }),
       ...(groqQwenJsonCompletion ? flowConfig.reasoning.groq : {}),
-      ...(input.tools ? { tools: input.tools, tool_choice: 'auto' } : {}),
+      ...(input.tools
+        ? { tools: input.tools, tool_choice: directGroqRecipe ? 'required' : 'auto' }
+        : {}),
+      ...(directGroqRecipe ? { temperature: 0.2 } : {}),
+      ...(input.tools?.length && input.parallelToolCalls === false
+        ? { parallel_tool_calls: false }
+        : {}),
       ...(provider === 'openrouter' ? { usage: { include: true } } : {}),
       ...(provider === 'openrouter' && flowConfig.reasoning.openrouter
         ? { reasoning: flowConfig.reasoning.openrouter }
@@ -224,6 +281,7 @@ export function createProviderCompleter(
     } catch (error) {
       console.warn(JSON.stringify({
         event: 'ai_provider_request_failed',
+        ...diagnosticContext,
         provider,
         model,
         reason: 'transport_error',
@@ -232,17 +290,38 @@ export function createProviderCompleter(
       return { ok: false, status: 502, error: 'provider_unavailable' };
     }
     if (!response.ok) {
+      let recoverableToolCallGeneration = false;
+      if (provider === 'groq' && response.status === 400) {
+        try {
+          recoverableToolCallGeneration = isGroqToolCallGenerationFailure(
+            await response.clone().json(),
+          );
+        } catch {
+          recoverableToolCallGeneration = false;
+        }
+        // Groq also returns a bare 400 for malformed native tool generations.
+        // The gateway allows one bounded retry and refunds if it remains invalid.
+        if (!recoverableToolCallGeneration && input.tools?.length) {
+          recoverableToolCallGeneration = true;
+        }
+      }
       console.warn(JSON.stringify({
         event: 'ai_provider_request_failed',
+        ...diagnosticContext,
         provider,
         model,
-        reason: response.status === 429 ? 'rate_limited' : 'upstream_http_error',
+        reason: recoverableToolCallGeneration
+          ? 'invalid_tool_call_generation'
+          : response.status === 429
+          ? 'rate_limited'
+          : 'upstream_http_error',
         upstreamStatus: response.status,
       }));
       return {
         ok: false,
         status: 502,
         error: response.status === 429 ? 'provider_rate_limited' : 'provider_request_failed',
+        ...(recoverableToolCallGeneration ? { recoverableToolCallGeneration: true } : {}),
       };
     }
     let responseBody: unknown;
@@ -251,6 +330,7 @@ export function createProviderCompleter(
     } catch {
       console.warn(JSON.stringify({
         event: 'ai_provider_response_unusable',
+        ...diagnosticContext,
         provider,
         model,
         status: response.status,
@@ -263,6 +343,7 @@ export function createProviderCompleter(
     if (!result.ok) {
       console.warn(JSON.stringify({
         event: 'ai_provider_response_unusable',
+        ...diagnosticContext,
         provider,
         model,
         status: response.status,

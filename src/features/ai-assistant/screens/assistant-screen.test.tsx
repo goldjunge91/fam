@@ -1,19 +1,45 @@
-import { act, render, renderHook, screen, userEvent, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { Alert, type PressableProps, type TextInputProps } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  Alert,
+  Keyboard,
+  type KeyboardEvent,
+  type PressableProps,
+  type TextInputProps,
+} from 'react-native';
 import type { LocalInventoryItem } from '@/features/inventory/use-inventory-items';
+import { AI_ASSISTANT_RECIPE_INTENT_CASES } from '../../../../test/contracts/ai-assistant-recipe-intent';
 import { useAssistantAccess } from '../hooks/use-assistant-access';
 import { useAssistantThreads } from '../hooks/use-assistant-threads';
-import type { AssistantThread } from '../types';
-import { AssistantScreen } from './assistant-screen';
+import type { AssistantReply, AssistantThread } from '../types';
+import { AssistantScreen, getAssistantKeyboardBehavior } from './assistant-screen';
+
+async function chooseShoppingMode(label = 'Nein, nur aus dem Vorrat') {
+  const choice = jest
+    .mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.text === label);
+  expect(choice).toBeDefined();
+  await act(async () => choice?.onPress?.());
+}
 
 const mockRouterPush = jest.fn();
 const mockRouterBack = jest.fn();
+const mockScrollToEnd = jest.fn();
 const mockLoadThreads = jest.fn();
 const mockSaveThreads = jest.fn();
 const mockDeleteAssistantThread = jest.fn();
 const mockGetCreditStatus = jest.fn();
 const mockSendMessage = jest.fn();
+const mockInvokeGateway = jest.fn();
 const mockApplyProposal = jest.fn();
 const mockApplyIngredientSwap = jest.fn();
 const mockApplyShoppingList = jest.fn();
@@ -52,23 +78,34 @@ type MockHeaderProps = { header: { title: string; trailing?: ReactNode }; childr
 jest.mock('@shopify/flash-list', () => {
   const React = require('react');
   const { ScrollView: NativeScrollView } = require('react-native');
-  return {
-    FlashList: ({
-      data,
-      renderItem,
-      ListHeaderComponent,
-      ListEmptyComponent,
-      testID,
-    }: {
-      data: unknown[];
-      renderItem: (args: { item: unknown }) => ReactNode;
-      ListHeaderComponent?: ReactNode;
-      ListEmptyComponent?: ReactNode | (() => ReactNode);
-      testID?: string;
-    }) =>
-      React.createElement(
+  const FlashList = React.forwardRef(
+    (
+      {
+        data,
+        renderItem,
+        ListHeaderComponent,
+        ListEmptyComponent,
+        maintainVisibleContentPosition,
+        testID,
+      }: {
+        data: unknown[];
+        renderItem: (args: { item: unknown }) => ReactNode;
+        ListHeaderComponent?: ReactNode;
+        ListEmptyComponent?: ReactNode | (() => ReactNode);
+        maintainVisibleContentPosition?: {
+          autoscrollToBottomThreshold?: number;
+          startRenderingFromBottom?: boolean;
+        };
+        testID?: string;
+      },
+      ref: Ref<unknown>,
+    ) => {
+      React.useImperativeHandle(ref, () => ({
+        scrollToEnd: (...args: unknown[]) => mockScrollToEnd(...args),
+      }));
+      return React.createElement(
         NativeScrollView,
-        { testID },
+        { testID, maintainVisibleContentPosition },
         ListHeaderComponent,
         data.length
           ? data.map((item, index) =>
@@ -77,18 +114,26 @@ jest.mock('@shopify/flash-list', () => {
           : typeof ListEmptyComponent === 'function'
             ? React.createElement(ListEmptyComponent)
             : ListEmptyComponent,
-      ),
+      );
+    },
+  );
+  return {
+    FlashList,
   };
 });
 
 jest.mock('react-i18next', () => {
   const translate = (language: 'de' | 'en', key: string, options?: Record<string, unknown>) => {
+    const [namespace, ...segments] = key.split('.');
     const loadedCatalog =
-      language === 'de'
-        ? require('@/i18n/features/ai-assistant.de.json')
-        : require('@/i18n/features/ai-assistant.en.json');
+      namespace === 'common'
+        ? language === 'de'
+          ? require('@/i18n/features/common.de.json')
+          : require('@/i18n/features/common.en.json')
+        : language === 'de'
+          ? require('@/i18n/features/ai-assistant.de.json')
+          : require('@/i18n/features/ai-assistant.en.json');
     const mockCatalog = loadedCatalog.default ?? loadedCatalog;
-    const segments = key.split('.').slice(1);
     const resolveValue = (path: string[]) =>
       path.reduce<unknown>((current, segment) => {
         if (typeof current !== 'object' || current === null) return undefined;
@@ -114,8 +159,12 @@ jest.mock('react-i18next', () => {
   };
 
   return {
+    initReactI18next: jest.requireActual('react-i18next').initReactI18next,
     useTranslation: () => ({
-      i18n: { language: mockAssistantLanguage },
+      i18n: {
+        language: mockAssistantLanguage,
+        getFixedT: (language: 'de' | 'en') => translations[language],
+      },
       t: translations[mockAssistantLanguage],
     }),
   };
@@ -136,11 +185,22 @@ jest.mock('@/features/recipes/components/recipe-preview-card', () => {
   const React = require('react');
   const { Pressable: NativePressable, Text: NativeText } = require('react-native');
   return {
-    RecipePreviewCard: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    RecipePreviewCard: ({
+      title,
+      onPress,
+      language,
+    }: {
+      title: string;
+      onPress: () => void;
+      language?: 'de' | 'en';
+    }) =>
       React.createElement(
         NativePressable,
         { accessibilityRole: 'button', accessibilityLabel: title, onPress },
         React.createElement(NativeText, null, title),
+        language
+          ? React.createElement(NativeText, null, language === 'de' ? 'Rezept' : 'Recipe')
+          : null,
       ),
   };
 });
@@ -285,7 +345,8 @@ jest.mock('@/constants/ui', () => {
     Surface: ({ children }: { children: ReactNode }) =>
       React.createElement(NativeView, null, children),
     TextField: (props: TextInputProps) => React.createElement(NativeInput, props),
-    Txt: ({ children }: { children: ReactNode }) => React.createElement(NativeText, null, children),
+    Txt: ({ accessibilityRole, children }: { accessibilityRole?: 'header'; children: ReactNode }) =>
+      React.createElement(NativeText, { accessibilityRole }, children),
   };
 });
 jest.mock('@/features/auth/session-provider', () => ({
@@ -343,6 +404,9 @@ jest.mock('../data/apply-shopping-list-proposal', () => ({
 jest.mock('../data/assistant-api', () => ({
   getAiCreditStatus: (...args: unknown[]) => mockGetCreditStatus(...args),
   sendAssistantMessage: (...args: unknown[]) => mockSendMessage(...args),
+}));
+jest.mock('@/lib/backend/supabase/remote-client', () => ({
+  getSupabase: () => ({ functions: { invoke: mockInvokeGateway } }),
 }));
 jest.mock('../data/assistant-attachments', () => ({
   encodeAssistantAttachments: (...args: unknown[]) => mockEncodeAttachments(...args),
@@ -515,6 +579,70 @@ describe('AssistantScreen', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it.each([
+    ['ios', 'padding'],
+    ['android', 'height'],
+    ['web', undefined],
+  ] as const)('uses %s keyboard behavior', (platform, behavior) =>
+    expect(getAssistantKeyboardBehavior(platform)).toBe(behavior),
+  );
+
+  it('keeps the hub header, messages, and composer inside keyboard avoidance', async () => {
+    await renderAssistant();
+
+    const keyboardAvoidance = screen.getByTestId('assistant-keyboard-avoidance');
+    expect(keyboardAvoidance).toContainElement(screen.getByText('fam'));
+    expect(keyboardAvoidance).toContainElement(screen.getByTestId('assistant-message-list'));
+    expect(keyboardAvoidance).toContainElement(
+      screen.getByRole('button', { name: 'Nachricht senden' }),
+    );
+  });
+
+  it('adds iOS keyboard height as bottom padding on the whole assistant screen', async () => {
+    const windowHeight = 812;
+    const keyboardTop = 512;
+    const keyboardListener = jest.spyOn(Keyboard, 'addListener');
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+
+    await renderAssistant();
+
+    const keyboardAvoidance = screen.getByTestId('assistant-keyboard-avoidance');
+    const onKeyboardWillShow = keyboardListener.mock.calls.find(
+      ([eventName]) => eventName === 'keyboardWillShow',
+    )?.[1];
+    expect(onKeyboardWillShow).toBeDefined();
+
+    await fireEvent(keyboardAvoidance, 'layout', {
+      nativeEvent: {
+        layout: { x: 0, y: 0, width: 375, height: windowHeight },
+      },
+      persist: jest.fn(),
+    });
+
+    await act(async () => {
+      onKeyboardWillShow?.({
+        duration: 250,
+        easing: 'keyboard',
+        endCoordinates: {
+          screenX: 0,
+          screenY: keyboardTop,
+          width: 375,
+          height: windowHeight - keyboardTop,
+        },
+        startCoordinates: {
+          screenX: 0,
+          screenY: windowHeight,
+          width: 375,
+          height: 0,
+        },
+        isEventFromThisApp: true,
+      } satisfies KeyboardEvent);
+      await Promise.resolve();
+    });
+
+    expect(keyboardAvoidance).toHaveStyle({ paddingBottom: windowHeight - keyboardTop });
+  });
+
   it('asks the user to sign in when the session is missing', async () => {
     mockUserId = null;
     const signedOut = await render(<AssistantScreen />);
@@ -544,6 +672,28 @@ describe('AssistantScreen', () => {
     expect(mockSaveThreads).not.toHaveBeenCalled();
   });
 
+  it('applies thread updates to the latest persisted list', async () => {
+    mockThreads = [assistantThread()];
+    const { result } = await renderHook(() => useAssistantThreads('user-1', 'household-1'));
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.persistThreads((currentThreads) => {
+        const [currentThread] = currentThreads;
+        if (!currentThread) return [...currentThreads];
+        return [
+          {
+            ...currentThread,
+            title: 'Updated conversation',
+          },
+        ];
+      });
+    });
+
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[];
+    expect(savedThreads[0]?.title).toBe('Updated conversation');
+  });
+
   it('renders the assistant shell and tool trace in English', async () => {
     mockAssistantLanguage = 'en';
     await renderAssistant();
@@ -556,6 +706,7 @@ describe('AssistantScreen', () => {
 
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'What can I cook today?' }));
+    await chooseShoppingMode('No, use only my stock');
     await user.press(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Checked pantry')).toBeOnTheScreen();
@@ -751,7 +902,7 @@ describe('AssistantScreen', () => {
     );
   });
 
-  it('does not poll for a household entitlement when the user ID is unavailable', async () => {
+  it('reports an inconclusive restore when the user ID is unavailable', async () => {
     const { result } = await renderHook(() => useAssistantAccess(undefined, 'household-1'));
 
     await act(async () => {
@@ -761,8 +912,28 @@ describe('AssistantScreen', () => {
     expect(mockSyncEntitlement).toHaveBeenCalledWith('household-1', { active: true });
     expect(mockPollEntitlement).not.toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledWith(
+      'Wiederherstellen fehlgeschlagen',
+      'Deine Käufe konnten nicht wiederhergestellt werden.',
+    );
+  });
+
+  it('meldet den Restore nicht als inaktiv, wenn der Haushalts-Pull fehlschlägt', async () => {
+    mockHasAI = false;
+    mockPollEntitlement.mockResolvedValueOnce(null);
+    await renderAssistant();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole('button', { name: 'Käufe wiederherstellen' }));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Wiederherstellen fehlgeschlagen',
+        'Deine Käufe konnten nicht wiederhergestellt werden.',
+      ),
+    );
+    expect(Alert.alert).not.toHaveBeenCalledWith(
       'Haushaltsfreigabe noch nicht aktiv',
-      'Dein KI-Abo wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.',
+      expect.any(String),
       expect.any(Array),
     );
   });
@@ -798,11 +969,155 @@ describe('AssistantScreen', () => {
 
   it('opens the assistant with a recipe context from route params and lets the user remove it', async () => {
     mockRouteParams = { pageContextKind: 'recipe', pageContextRecipeId: ['recipe-1', 'ignored'] };
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'recipe-check',
+          role: 'user',
+          text: 'Habe ich alles für dieses Rezept?',
+          createdAt: '2026-11-08T00:00:00Z',
+          pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+          recipeContext: { focusedInventoryLotIds: ['lot-spinach'] },
+        },
+        {
+          id: 'recipe-answer',
+          role: 'assistant',
+          text: 'Dem Rezept fehlen Zutaten.',
+          createdAt: '2026-11-08T00:00:01Z',
+        },
+      ]),
+    ];
     await renderAssistant();
     expect(screen.getByText('Rezept als Seitenkontext')).toBeOnTheScreen();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Seitenkontext entfernen' }));
     expect(screen.queryByText('Rezept als Seitenkontext')).toBeNull();
+
+    await waitFor(() => expect(mockSaveThreads).toHaveBeenCalled());
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[];
+    expect(savedThreads[0]?.messages[0]).toMatchObject({ pageContext: null, recipeContext: null });
+    expect(Date.parse(savedThreads[0]?.updatedAt ?? '')).toBeGreaterThan(
+      Date.parse('2026-11-08T00:00:00Z'),
+    );
+
+    await user.type(
+      screen.getByLabelText('Nachricht an den Assistant'),
+      'Welche Mengen fehlen noch?',
+    );
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('pageContext');
+    expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('focusedInventoryLotIds');
+  });
+
+  it('asks for a shopping choice when a recipe page gets a named stock question', async () => {
+    mockRouteParams = { pageContextKind: 'recipe', pageContextRecipeId: 'recipe-1' };
+    await renderAssistant();
+    const user = userEvent.setup();
+    const message = 'Habe ich alles für den Kartoffelauflauf im Vorrat?';
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), message);
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Dürfen Zutaten eingekauft werden?',
+      expect.any(String),
+      expect.any(Array),
+    );
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    await chooseShoppingMode('Nein, nur aus dem Vorrat');
+
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message,
+          recipeShoppingMode: 'inventory_only',
+          pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+        }),
+      ),
+    );
+  });
+
+  it.each(['Habe ich genug Kartoffelsalat im Vorrat?', 'How many eggs are in the pantry?'])(
+    'keeps "%s" out of a reopened recipe check',
+    async (message) => {
+      mockThreads = [
+        assistantThread([
+          {
+            id: 'recipe-check',
+            role: 'user',
+            text: 'Habe ich alles für den Kartoffelauflauf im Vorrat?',
+            createdAt: '2026-11-08T00:00:00Z',
+            pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+            recipeContext: {},
+          },
+          {
+            id: 'recipe-answer',
+            role: 'assistant',
+            text: 'Der Vorrat reicht für den Auflauf.',
+            createdAt: '2026-11-08T00:00:01Z',
+          },
+        ]),
+      ];
+      await renderAssistant();
+      const user = userEvent.setup();
+
+      await user.type(screen.getByLabelText('Nachricht an den Assistant'), message);
+      await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(mockSendMessage.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ message }));
+      expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('recipeShoppingMode');
+      expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('pageContext');
+    },
+  );
+
+  it('restores a saved recipe page context and shopping mode for a missing-amount follow-up', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'recipe-check',
+          role: 'user',
+          text: 'Habe ich alles für dieses Rezept?',
+          createdAt: '2026-11-08T00:00:00Z',
+          pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+          recipeShoppingMode: 'inventory_only',
+          recipeContext: {},
+        },
+        {
+          id: 'recipe-answer',
+          role: 'assistant',
+          text: 'Der Vorrat reicht nicht vollständig.',
+          createdAt: '2026-11-08T00:00:01Z',
+          recipeReferences: [],
+        },
+      ]),
+    ];
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText('Nachricht an den Assistant'),
+      'Welche Mengen fehlen noch?',
+    );
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Dürfen Zutaten eingekauft werden?',
+      expect.any(String),
+      expect.any(Array),
+    );
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    await chooseShoppingMode('Nein, nur aus dem Vorrat');
+
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Welche Mengen fehlen noch?',
+          recipeShoppingMode: 'inventory_only',
+          pageContext: { kind: 'recipe', recipeId: 'recipe-1' },
+        }),
+      ),
+    );
   });
 
   it('sends a Chef-Koch handover once in a new conversation', async () => {
@@ -815,6 +1130,7 @@ describe('AssistantScreen', () => {
       initialMessage: ['Was kann ich aus diesen Vorräten kochen?\nTomate, Spinat'],
       newThread: '1',
       focusedInventoryLotIds: 'lot-tomato',
+      recipeShoppingMode: 'inventory_only',
     };
 
     await renderAssistant();
@@ -846,6 +1162,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
 
     await waitFor(() =>
@@ -855,6 +1172,23 @@ describe('AssistantScreen', () => {
           pageContext: { kind: 'meal_plan', weekStartDate: '2026-11-09' },
         }),
       ),
+    );
+  });
+
+  it('starts a new handover when only the shopping choice changes', async () => {
+    mockRouteParams = {
+      initialMessage: 'Kochen mit Tomate',
+      newThread: '1',
+      focusedInventoryLotIds: 'lot-tomato',
+      recipeShoppingMode: 'inventory_only',
+    };
+    const view = await renderAssistant();
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    mockRouteParams = { ...mockRouteParams, recipeShoppingMode: 'shopping_allowed' };
+    await view.rerender(<AssistantScreen />);
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(2));
+    expect(mockSendMessage.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ recipeShoppingMode: 'shopping_allowed', history: [] }),
     );
   });
 
@@ -962,7 +1296,10 @@ describe('AssistantScreen', () => {
     expect(screen.queryByText('Bald ablaufend')).not.toBeOnTheScreen();
   });
 
-  it('sends the cooking question directly with server-selected soon-to-use inventory', async () => {
+  it.each([
+    ['Nein, nur aus dem Vorrat', 'inventory_only'],
+    ['Ja, Einkauf ist okay', 'shopping_allowed'],
+  ])('fragt vor der Kochanfrage kostenlos nach der Wahl: %s', async (label, mode) => {
     const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     mockInventoryItems = [
       expiringInventoryItem('lot-mushrooms', 'Champignons', soon),
@@ -970,8 +1307,13 @@ describe('AssistantScreen', () => {
     ];
     await renderAssistant();
     const user = userEvent.setup();
+    const creditCalls = mockGetCreditStatus.mock.calls.length;
 
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    expect(mockSaveThreads).not.toHaveBeenCalled();
+    expect(mockGetCreditStatus).toHaveBeenCalledTimes(creditCalls);
+    await chooseShoppingMode(label);
     await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Lass mich schauen, was bald abläuft …')).not.toBeOnTheScreen();
     expect(screen.queryByText('Bald ablaufend')).not.toBeOnTheScreen();
@@ -979,8 +1321,151 @@ describe('AssistantScreen', () => {
       expect.objectContaining({
         message: 'Was kann ich heute kochen?',
         inventoryFocus: 'soon_to_use',
+        recipeShoppingMode: mode,
       }),
     );
+  });
+
+  it.each([
+    'Bitte schlage ein Rezept mit Brokkoli vor.',
+    'Hast du eine Abendessen-Idee?',
+    'Hast du eine Mittagessen-Idee?',
+    'Was koche ich aus Brokkoli?',
+    'Was mache ich mit Brokkoli?',
+    'Gericht mit Brokkoli',
+    'Nenne eine einfache Idee fürs Abendessen.',
+    'Was gibt es heute zu essen?',
+    'Was könntest du aus Brokkoli zubereiten?',
+    'Erstelle ein Tomatenrezept.',
+    'Was können wir kochen?',
+    'Schlage eine einfache Eierpfanne mit 2 Eiern und 30 g Gouda vor.',
+    'Empfiehl mir eine Eierpfanne mit Spinat.',
+    'Schlage eine schnelle Eierpfanne mit 2 Eiern, 30 g Gouda und 75 g Blattspinat vor.',
+    'Schlage eine Brokkoli-Ei-Frittata mit 150 g Brokkoli, 2 Eiern und 150 g Blattspinat vor. Zeige den fehlenden Einkauf genau.',
+    'Schlage eine Tomatensuppe vor.',
+    'Schlage einen Kartoffelauflauf vor.',
+    'Schlage einen Kartoffelsalat vor.',
+    'Schlage eine einfache Brokkoli-Spinat-Ei-Pfanne vor. Nutze 2 Eier und 150 g Blattspinat. Bitte verwende einen schlichten Rezepttitel als normalen Text. Zeige die benötigte Menge und den vorhandenen Bestand jeder Zutat.',
+    ...AI_ASSISTANT_RECIPE_INTENT_CASES.filter(
+      ({ requiresRecipeChoice }) => requiresRecipeChoice,
+    ).map(({ message }) => message),
+  ])(
+    'fragt bei einer freien Rezeptanfrage lokal vor dem ersten AI-Aufruf nach: %s',
+    async (text) => {
+      await renderAssistant();
+      const user = userEvent.setup();
+      const creditCalls = mockGetCreditStatus.mock.calls.length;
+      await user.type(screen.getByLabelText('Nachricht an den Assistant'), text);
+      await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Dürfen Zutaten eingekauft werden?',
+        expect.any(String),
+        expect.any(Array),
+      );
+      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(mockSaveThreads).not.toHaveBeenCalled();
+      expect(mockGetCreditStatus).toHaveBeenCalledTimes(creditCalls);
+
+      await chooseShoppingMode('Ja, Einkauf ist okay');
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: text,
+          recipeShoppingMode: 'shopping_allowed',
+        }),
+      );
+    },
+  );
+
+  it('fragt für eine Folgefrage erneut und behält die genaue Vorratsauswahl', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'cook',
+          role: 'user',
+          text: 'Kochen',
+          createdAt: 'now',
+          recipeContext: { focusedInventoryLotIds: ['lot-tomato'] },
+        },
+      ]),
+    ];
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), 'Noch eine Idee');
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    await chooseShoppingMode('Ja, Einkauf ist okay');
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipeShoppingMode: 'shopping_allowed',
+        focusedInventoryLotIds: ['lot-tomato'],
+      }),
+    );
+  });
+
+  it('does not carry recipe choice or inventory context into an explicit shopping-list request', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'cook',
+          role: 'user',
+          text: 'Kochen',
+          createdAt: 'now',
+          recipeContext: { focusedInventoryLotIds: ['lot-tomato'] },
+        },
+      ]),
+    ];
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText('Nachricht an den Assistant'),
+      'Setze die Zutaten fürs Tomatenrezept auf die Einkaufsliste',
+    );
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    const payload = mockSendMessage.mock.calls[0]?.[0];
+    expect(payload).toEqual(
+      expect.objectContaining({
+        message: 'Setze die Zutaten fürs Tomatenrezept auf die Einkaufsliste',
+      }),
+    );
+    expect(payload?.recipeShoppingMode).toBeUndefined();
+    expect(payload?.focusedInventoryLotIds).toBeUndefined();
+    expect(payload?.inventoryFocus).toBeUndefined();
+  });
+
+  it('keeps an explicit shopping-list action out of the recipe-choice flow', async () => {
+    await renderAssistant();
+    const user = userEvent.setup();
+    const message =
+      'Schlage eine Brokkoli-Spinat-Pfanne vor und setze die Zutaten auf die Einkaufsliste';
+
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), message);
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockSendMessage.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ message }));
+    expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('recipeShoppingMode');
+  });
+
+  it.each([
+    'Schlage eine Bratpfanne für meinen Induktionsherd vor',
+    'Schlage eine Eisenpfanne für meinen Induktionsherd vor',
+  ])('does not ask for recipe mode when the user asks about cookware: %s', async (message) => {
+    await renderAssistant();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), message);
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockSendMessage.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ message }));
+    expect(mockSendMessage.mock.calls[0]?.[0]).not.toHaveProperty('recipeShoppingMode');
   });
 
   it('does not start the expiring flow for another starter prompt', async () => {
@@ -1016,6 +1501,26 @@ describe('AssistantScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
     await waitFor(() => expect(mockSendMessage).toHaveBeenCalled());
     expect(mockSendMessage.mock.calls.at(-1)?.[0]).not.toHaveProperty('focusedInventoryLotIds');
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('asks locally before retrying a free-text recipe rejected for missing choice', async () => {
+    mockSendMessage.mockRejectedValueOnce(
+      Object.assign(new Error('Bitte Einkaufswahl treffen'), {
+        retryable: true,
+        requiresRecipeShoppingChoice: true,
+      }),
+    );
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), 'Freie Nachricht');
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockSendMessage).toHaveBeenCalledTimes(1);
+    await chooseShoppingMode('Ja, Einkauf ist okay');
+    expect(mockSendMessage.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ recipeShoppingMode: 'shopping_allowed' }),
+    );
   });
 
   it('sends the cooking question with attachments and server-selected inventory', async () => {
@@ -1036,6 +1541,7 @@ describe('AssistantScreen', () => {
     options?.find((option) => option.text === 'PDF auswählen')?.onPress?.();
     expect(await screen.findByText('Rezept.pdf')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     expect(screen.queryByText('Lass mich schauen, was bald abläuft …')).not.toBeOnTheScreen();
     expect(screen.queryByText('Bald ablaufend')).not.toBeOnTheScreen();
     await waitFor(() => expect(mockSendMessage).toHaveBeenCalled());
@@ -1057,6 +1563,7 @@ describe('AssistantScreen', () => {
     expect(screen.queryByRole('button', { name: 'Rezept importieren' })).not.toBeOnTheScreen();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
     await waitFor(() =>
       expect(mockSendMessage).toHaveBeenCalledWith(
@@ -1077,6 +1584,7 @@ describe('AssistantScreen', () => {
     expect(screen.getByText('Linsensuppe: Sahne → Hafercuisine')).toBeOnTheScreen();
     expect(screen.getByText('8 Credits übrig')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Mit Reis' }));
+    await chooseShoppingMode();
     await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(2));
     expect(mockSendMessage.mock.calls[1]?.[0]).toEqual(
       expect.objectContaining({ message: 'Mit Reis' }),
@@ -1088,6 +1596,7 @@ describe('AssistantScreen', () => {
       result: {
         text: 'Dazu passt dieses Gericht.',
         suggestions: [],
+        recipeShoppingMode: 'shopping_allowed',
         recipeReferences: [
           {
             recipeId: 'catalog-1',
@@ -1095,6 +1604,79 @@ describe('AssistantScreen', () => {
             source: 'catalog',
             slug: 'kichererbsenpfanne',
             coverImagePath: 'catalog/kichererbsenpfanne.jpg',
+            inventoryComplete: true,
+            inventory: [
+              {
+                id: 'catalog-1-0',
+                name: 'Kichererbsen',
+                recipeQuantity: 250,
+                recipeUnit: 'g',
+                status: 'unlinked',
+                availableQuantity: null,
+                missingQuantity: 250,
+                unit: 'g',
+              },
+              {
+                id: 'catalog-1-1',
+                name: 'Spinat',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'insufficient',
+                availableQuantity: 125,
+                missingQuantity: 175,
+                unit: 'g',
+                pastBestBeforeDate: '2026-12-01',
+              },
+              {
+                id: 'catalog-1-2',
+                name: 'Gouda',
+                recipeQuantity: null,
+                recipeUnit: null,
+                status: 'unlinked',
+                availableQuantity: null,
+                missingQuantity: null,
+                unit: null,
+              },
+              {
+                id: 'catalog-1-3',
+                name: 'Paprika',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'unknown',
+                availableQuantity: 125,
+                missingQuantity: null,
+                unit: 'g',
+              },
+              {
+                id: 'catalog-1-4',
+                name: 'Zucchini',
+                recipeQuantity: 1,
+                recipeUnit: 'kg',
+                status: 'unknown',
+                availableQuantity: null,
+                missingQuantity: null,
+                unit: null,
+                incompatibleUnits: ['piece'],
+              },
+              {
+                id: 'catalog-1-5',
+                name: 'Karotte',
+                recipeQuantity: 2,
+                recipeUnit: 'kg',
+                status: 'unknown',
+                availableQuantity: 1,
+                missingQuantity: null,
+                unit: 'kg',
+                incompatibleUnits: ['piece'],
+              },
+            ],
+          },
+          {
+            recipeId: 'catalog-2',
+            title: 'Kartoffelpfanne',
+            source: 'catalog',
+            slug: 'kartoffelpfanne',
+            alternative: true,
           },
         ],
         proposals: [],
@@ -1104,9 +1686,30 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
 
     expect(await screen.findByText('Kichererbsenpfanne')).toBeOnTheScreen();
+    expect(await screen.findByText('Alternative')).toBeOnTheScreen();
+    expect(await screen.findByText('Kartoffelpfanne')).toBeOnTheScreen();
+    expect(await screen.findByText('Einkauf: 250 g Kichererbsen')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('300 g Paprika · Vorrat: mindestens 125 g · Fehlmenge unklar'),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText('1 kg Zucchini · Im Vorrat: Stück; Rezept benötigt: Kilogramm (kg).'),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        '2 kg Karotte · Vorrat: mindestens 1 kg · Fehlmenge unklar · Im Vorrat: Stück; Rezept benötigt: Kilogramm (kg).',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        '300 g Spinat · Vorrat: 125 g · Fehlt: 175 g · Mindesthaltbarkeitsdatum überschritten: 2026-12-01',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Gouda · Rezeptmenge oder Einheit fehlt')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Kichererbsenpfanne' }));
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/recipe/catalog/[slug]',
@@ -1114,8 +1717,355 @@ describe('AssistantScreen', () => {
     });
   });
 
+  it('renders the optional recipe alternative after the original result', async () => {
+    const warning = 'Prüfe Zutaten und Verpackungen vor dem Kochen.';
+    mockSendMessage.mockResolvedValueOnce({
+      requestId: 'recipe-alternative-reply',
+      skill: 'fam-assistant',
+      model: 'test-model',
+      result: {
+        kind: 'assistant_reply.v1',
+        text: 'Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.',
+        recipeShoppingMode: 'inventory_only',
+        suggestions: [],
+        recipeReferences: [
+          {
+            recipeId: 'recipe-1',
+            title: 'Spinatauflauf',
+            source: 'household',
+            inventory: [
+              {
+                id: 'recipe-1-0',
+                name: 'Spinat',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'insufficient',
+                availableQuantity: 125,
+                missingQuantity: 175,
+                unit: 'g',
+              },
+            ],
+          },
+        ],
+        proposals: [],
+        recipeAlternative: {
+          kind: 'recipe_proposal.v1',
+          alternative: true,
+          title: 'Kartoffelpfanne',
+          servings: 2,
+          ingredients: [
+            {
+              name: 'Kartoffel',
+              quantity: 1,
+              unit: 'piece',
+              confidence: 'high',
+              inventoryCheck: {
+                status: 'sufficient',
+                availableQuantity: 2,
+                missingQuantity: 0,
+                unit: 'piece',
+              },
+            },
+          ],
+          steps: ['Gare Kartoffel vollständig durch und prüfe die dickste Stelle.'],
+          notes: null,
+          warnings: [warning],
+        },
+        toolTrace: [],
+      },
+    } satisfies AssistantReply);
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(
+      await screen.findByText('300 g Spinat · Vorrat: 125 g · Fehlt: 175 g'),
+    ).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Rezeptentwurf' })).toBeOnTheScreen();
+    expect(await screen.findByText('Alternative')).toBeOnTheScreen();
+    expect(await screen.findByText('Kartoffelpfanne')).toBeOnTheScreen();
+    expect(await screen.findByText(/1 .* Kartoffel/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Gare Kartoffel vollständig durch/)).toBeOnTheScreen();
+    expect(screen.getByText(warning)).toBeOnTheScreen();
+    const renderedTree = JSON.stringify(screen.toJSON());
+    expect(renderedTree.indexOf('Spinatauflauf')).toBeLessThan(renderedTree.indexOf('Alternative'));
+  });
+
+  it('shows the saved inventory unit beside an incompatible recipe unit', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      requestId: 'recipe-unit-mismatch-reply',
+      skill: 'fam-assistant',
+      model: 'test-model',
+      result: {
+        kind: 'assistant_reply.v1',
+        text: 'Der Entwurf ist bereit.',
+        language: 'de',
+        recipeShoppingMode: 'shopping_allowed',
+        suggestions: [],
+        recipeReferences: [],
+        proposals: [
+          {
+            kind: 'recipe_proposal.v1',
+            title: 'Eierpfanne',
+            servings: 1,
+            ingredients: [
+              {
+                name: 'Eier',
+                quantity: 200,
+                unit: 'g',
+                confidence: 'high',
+                inventoryCheck: {
+                  status: 'unknown',
+                  availableQuantity: null,
+                  missingQuantity: null,
+                  unit: null,
+                  incompatibleUnits: ['piece'],
+                },
+              },
+            ],
+            steps: ['Gare die Eier vollständig durch.'],
+            notes: null,
+            warnings: [],
+          },
+        ],
+        toolTrace: ['propose_recipe'],
+      },
+    } satisfies AssistantReply);
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode('Ja, Einkauf ist okay');
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(await screen.findByText('Eierpfanne')).toBeOnTheScreen();
+    expect(screen.getByText('Im Vorrat: Stück; Rezept benötigt: Gramm (g).')).toBeOnTheScreen();
+  });
+
+  it('shows lower bounds and uncertainty without asking to buy in stock-only mode', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      requestId: 'recipe-lower-bound-reply',
+      skill: 'fam-assistant',
+      model: 'test-model',
+      result: {
+        kind: 'assistant_reply.v1',
+        text: 'Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.',
+        recipeShoppingMode: 'inventory_only',
+        suggestions: [],
+        recipeReferences: [
+          {
+            recipeId: 'recipe-1',
+            title: 'Spinatauflauf',
+            source: 'household',
+            inventory: [
+              {
+                id: 'recipe-1-0',
+                name: 'Spinat',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'sufficient',
+                availableQuantity: 350,
+                missingQuantity: 0,
+                unit: 'g',
+                isLowerBound: true,
+              },
+              {
+                id: 'recipe-1-1',
+                name: 'Salz',
+                recipeQuantity: 1,
+                recipeUnit: 'Prise',
+                status: 'unlinked',
+                availableQuantity: null,
+                missingQuantity: 1,
+                unit: 'Prise',
+              },
+              {
+                id: 'recipe-1-2',
+                name: 'Paprika',
+                recipeQuantity: 200,
+                recipeUnit: 'g',
+                status: 'insufficient',
+                availableQuantity: 0,
+                missingQuantity: 200,
+                unit: 'g',
+              },
+            ],
+          },
+        ],
+        proposals: [],
+        toolTrace: [],
+      },
+    } satisfies AssistantReply);
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(await screen.findByText('300 g Spinat · Vorrat: mindestens 350 g')).toBeOnTheScreen();
+    expect(await screen.findByText(/Salz · Bestand prüfen/)).toBeOnTheScreen();
+    expect(await screen.findByText('200 g Paprika · Vorrat: 0 g · Fehlt: 200 g')).toBeOnTheScreen();
+    expect(screen.queryByText(/Einkauf/)).not.toBeOnTheScreen();
+  });
+
+  it('uses the answer language for saved recipe status when the app language differs', async () => {
+    mockAssistantLanguage = 'de';
+    mockSendMessage.mockResolvedValueOnce({
+      requestId: 'recipe-answer-language-reply',
+      skill: 'fam-assistant',
+      model: 'test-model',
+      result: {
+        kind: 'assistant_reply.v1',
+        text: 'Saved recipes show stock, missing amounts, and uncertainty.',
+        language: 'en',
+        recipeShoppingMode: 'shopping_allowed',
+        suggestions: [],
+        recipeReferences: [
+          {
+            recipeId: 'catalog-1',
+            title: 'Chickpea bake',
+            source: 'catalog',
+            slug: 'chickpea-bake',
+            inventory: [
+              {
+                id: 'catalog-1-0',
+                name: 'Chickpeas',
+                recipeQuantity: 250,
+                recipeUnit: 'g',
+                status: 'unlinked',
+                availableQuantity: null,
+                missingQuantity: 250,
+                unit: 'g',
+              },
+              {
+                id: 'catalog-1-1',
+                name: 'Spinach',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'sufficient',
+                availableQuantity: 450,
+                missingQuantity: 0,
+                unit: 'g',
+              },
+              {
+                id: 'catalog-1-2',
+                name: 'Bell peppers',
+                recipeQuantity: 300,
+                recipeUnit: 'g',
+                status: 'unknown',
+                availableQuantity: 125,
+                missingQuantity: null,
+                unit: 'g',
+              },
+            ],
+          },
+        ],
+        proposals: [],
+        toolTrace: [],
+      },
+    } satisfies AssistantReply);
+
+    await renderAssistant();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText('Nachricht an den Assistant'),
+      'Show me a recipe with chickpeas.',
+    );
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await chooseShoppingMode();
+
+    expect(await screen.findByText('Buy: 250 g Chickpeas')).toBeOnTheScreen();
+    expect(screen.getByText('300 g Spinach · In stock: 450 g')).toBeOnTheScreen();
+    expect(
+      screen.getByText('300 g Bell peppers · In stock: at least 125 g · Shortage unclear'),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Saved recipes show stock, missing amounts, and uncertainty.'),
+    ).toBeOnTheScreen();
+    const savedThreads = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[] | undefined;
+    expect(savedThreads?.[0]?.messages[1]?.replyLanguage).toBe('en');
+  });
+
+  it('keeps saved tool labels in the language of their assistant message', async () => {
+    mockAssistantLanguage = 'en';
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'saved-answer',
+          role: 'assistant',
+          text: 'Der Bestand ist geprüft.',
+          createdAt: '2026-11-08T00:00:00.000Z',
+          replyLanguage: 'de',
+          toolTrace: ['get_inventory'],
+        },
+      ]),
+    ];
+
+    await renderAssistant();
+
+    expect(screen.getByText('Vorrat geprüft')).toBeOnTheScreen();
+    expect(screen.queryByText('Checked pantry')).not.toBeOnTheScreen();
+  });
+
+  it('uses a stored reply language to render proposal cards after reopening a thread', async () => {
+    mockAssistantLanguage = 'en';
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'saved-answer',
+          role: 'assistant',
+          text: 'Vorschlag für eine Einkaufsliste.',
+          createdAt: '2026-11-08T00:00:00.000Z',
+          replyLanguage: 'de',
+          proposals: [shoppingItemProposal],
+        },
+      ]),
+    ];
+
+    await renderAssistant();
+
+    expect(screen.getByRole('header', { name: 'Zur Einkaufsliste' })).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'To shopping list' })).not.toBeOnTheScreen();
+  });
+
+  it('renders saved recipe cards in the reply language after reopening a thread', async () => {
+    mockAssistantLanguage = 'en';
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'saved-answer',
+          role: 'assistant',
+          text: 'Der Bestand ist geprüft.',
+          createdAt: '2026-11-08T00:00:00.000Z',
+          replyLanguage: 'de',
+          recipeReferences: [
+            {
+              recipeId: 'recipe-1',
+              title: 'Kartoffelauflauf',
+              source: 'household',
+            },
+          ],
+        },
+      ]),
+    ];
+
+    await renderAssistant();
+
+    expect(screen.getByText('Rezept')).toBeOnTheScreen();
+    expect(screen.queryByText('Recipe')).not.toBeOnTheScreen();
+  });
+
   it('shows visible progress while the Assistant is working', async () => {
+    mockRouteParams = { pageContextKind: 'recipe', pageContextRecipeId: 'recipe-1' };
     let resolveReply: ((value: unknown) => void) | undefined;
+    let resolveAttachments: (() => void) | undefined;
+    mockEncodeAttachments.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAttachments = () => resolve([]);
+        }),
+    );
     mockSendMessage.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -1125,9 +2075,18 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
 
+    await waitFor(() => expect(mockEncodeAttachments).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Seitenkontext entfernen' })).toBeDisabled();
+    await act(async () => resolveAttachments?.());
+    await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
+    expect(mockSendMessage.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ pageContext: { kind: 'recipe', recipeId: 'recipe-1' } }),
+    );
     expect(screen.getByRole('progressbar', { name: 'Assistant arbeitet' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Seitenkontext entfernen' })).toBeDisabled();
     resolveReply?.({
       result: {
         text: 'Fertig.',
@@ -1152,29 +2111,44 @@ describe('AssistantScreen', () => {
   });
 
   it.each([
-    ['Dieses AI-Modell ist derzeit nicht verfügbar.', 'This AI model is currently unavailable.'],
+    [
+      'Dieses AI-Modell ist derzeit nicht verfügbar.',
+      'model_not_allowed',
+      'This AI model is currently unavailable.',
+    ],
     [
       'Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.',
+      'provider_not_configured',
       'The selected AI provider is not configured on the server. Please choose another model.',
     ],
     [
       'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.',
+      'provider_rate_limited',
       'The AI is currently busy. Please try again later.',
     ],
     [
       'Die Antwort des Assistant hatte ein ungültiges Format.',
-      'The Assistant response had an invalid format.',
+      'invalid_assistant_reply',
+      'The AI returned an invalid response. Please try again.',
     ],
-  ])('localizes a known Assistant error: %s', async (serverError, expectedMessage) => {
-    mockAssistantLanguage = 'en';
-    mockSendMessage.mockRejectedValueOnce(new Error(serverError));
-    await renderAssistant();
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Message the Assistant'), 'Please help');
-    await user.press(screen.getByRole('button', { name: 'Send message' }));
+    [
+      'recipe_ingredients_unavailable',
+      'recipe_ingredients_unavailable',
+      'The ingredients for this recipe could not be fully loaded. Open the recipe and check ingredient amounts and product links. Try again only after correcting the recipe.',
+    ],
+  ])(
+    'localizes a known Assistant error by code: %s',
+    async (serverError, code, expectedMessage) => {
+      mockAssistantLanguage = 'en';
+      mockSendMessage.mockRejectedValueOnce(Object.assign(new Error(serverError), { code }));
+      await renderAssistant();
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Message the Assistant'), 'Please help');
+      await user.press(screen.getByRole('button', { name: 'Send message' }));
 
-    expect(await screen.findByText(expectedMessage)).toBeOnTheScreen();
-  });
+      expect(await screen.findByText(expectedMessage)).toBeOnTheScreen();
+    },
+  );
 
   it('keeps a successful reply visible when household chat sync fails afterward', async () => {
     mockSendMessage.mockResolvedValueOnce({
@@ -1205,6 +2179,59 @@ describe('AssistantScreen', () => {
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
   });
 
+  it('retains the complete saved recipe when sending and retrying a follow-up', async () => {
+    const recipe = [
+      'Rezeptentwurf: Gemüsepfanne',
+      'Zutaten',
+      '• 2 Stück Eier',
+      'Zubereitung',
+      'Das Gemüse in einer Pfanne anbraten. '.repeat(130),
+    ].join('\n');
+    mockThreads = [
+      assistantThread([{ id: 'draft', role: 'assistant', text: recipe, createdAt: 'now' }]),
+    ];
+    const { sendAssistantMessage } =
+      jest.requireActual<typeof import('../data/assistant-api')>('../data/assistant-api');
+    mockSendMessage
+      .mockImplementationOnce(sendAssistantMessage)
+      .mockImplementationOnce(sendAssistantMessage);
+    mockInvokeGateway
+      .mockResolvedValueOnce({ data: { error: 'provider_unavailable' }, error: new Error() })
+      .mockResolvedValueOnce({
+        data: {
+          skill: 'fam-assistant',
+          requestId: 'reply',
+          model: 'test',
+          result: {
+            kind: 'assistant_reply.v1',
+            text: 'Ja, das geht.',
+            suggestions: [],
+            toolTrace: [],
+            proposals: [],
+          },
+        },
+        error: null,
+      });
+
+    await renderAssistant();
+    const user = userEvent.setup();
+    expect(await screen.findByText(recipe.trim())).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), 'Geht das auch ohne Ei?');
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+
+    expect(await screen.findByText('Ja, das geht.')).toBeOnTheScreen();
+    expect(screen.getByText(recipe.trim())).toBeOnTheScreen();
+    expect(mockInvokeGateway).toHaveBeenCalledTimes(2);
+    for (const [, { body }] of mockInvokeGateway.mock.calls) {
+      expect(body.history).toHaveLength(1);
+      expect(body.history[0].text).toContain('2 Stück Eier');
+      expect(body.history[0].text.length).toBeLessThanOrEqual(4_000);
+    }
+    const saved = mockSaveThreads.mock.calls.at(-1)?.[2] as AssistantThread[];
+    expect(saved[0]?.messages[0]?.text).toBe(recipe);
+  });
+
   it('retries a refunded provider response without duplicating the user message', async () => {
     mockSendMessage.mockRejectedValueOnce(
       Object.assign(new Error('Die KI konnte gerade keine passende Antwort erstellen.'), {
@@ -1214,6 +2241,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
 
     await waitFor(() => expect(screen.getByText('Hier sind Ideen.')).toBeOnTheScreen());
@@ -1239,6 +2267,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
     await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
 
@@ -1262,6 +2291,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
 
     expect(await screen.findByText('Hier sind Ideen.')).toBeOnTheScreen();
@@ -1286,8 +2316,10 @@ describe('AssistantScreen', () => {
     await renderAssistant();
     const user = userEvent.setup();
     await user.press(screen.getByRole('button', { name: 'Was kann ich heute kochen?' }));
+    await chooseShoppingMode();
     await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
     await user.press(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await chooseShoppingMode();
 
     expect(await screen.findByText('Hier sind Ideen.')).toBeOnTheScreen();
     expect(screen.queryByText('Creditstatus nicht verfügbar')).toBeNull();
@@ -1310,6 +2342,108 @@ describe('AssistantScreen', () => {
 
     expect(screen.getByText('Begonnen am 08.11.2026')).toBeOnTheScreen();
     expect(screen.getAllByText('Begonnen am 08.11.2026')).toHaveLength(1);
+  });
+
+  it('keeps a delayed follow-up reachable after reopening a long thread', async () => {
+    const followup = 'Welche Zutaten fehlen und in welchen Mengen?';
+    const reply = {
+      model: 'assistant-model',
+      result: {
+        text: 'Es fehlen 5 g Salz und 1 g Pfeffer. '.repeat(60),
+        suggestions: [],
+        recipeReferences: [],
+        proposals: [],
+        toolTrace: [],
+      },
+    };
+    let finishReply: (value: typeof reply) => void = () => undefined;
+    mockSendMessage.mockReturnValueOnce(
+      new Promise<typeof reply>((resolve) => {
+        finishReply = resolve;
+      }),
+    );
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'recipe-request',
+          role: 'user',
+          text: 'Erstelle einen ausführlichen Rezeptentwurf.',
+          createdAt: '2026-11-08T00:00:00Z',
+        },
+        {
+          id: 'long-draft',
+          role: 'assistant',
+          text: 'Ein langer Rezeptentwurf. '.repeat(400),
+          createdAt: '2026-11-08T00:01:00Z',
+        },
+      ]),
+    ];
+    mockSaveThreads.mockImplementation(
+      async (_userId, _householdId, threads: AssistantThread[]) => {
+        mockThreads = threads;
+      },
+    );
+
+    const view = await renderAssistant();
+
+    expect(screen.getByTestId('assistant-message-list')).toHaveProp(
+      'maintainVisibleContentPosition',
+      { autoscrollToBottomThreshold: 0.2, startRenderingFromBottom: true },
+    );
+    mockScrollToEnd.mockClear();
+    const statusCallsBeforeSend = mockGetCreditStatus.mock.calls.length;
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Nachricht an den Assistant'), followup);
+    await user.press(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(mockScrollToEnd).toHaveBeenCalledWith({ animated: false });
+    expect(
+      await screen.findByRole('progressbar', { name: 'Assistant arbeitet' }),
+    ).toBeOnTheScreen();
+    expect(await screen.findByText(followup)).toBeOnTheScreen();
+
+    await act(async () => finishReply(reply));
+    expect(await screen.findByText(reply.result.text)).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(mockGetCreditStatus).toHaveBeenCalledTimes(statusCallsBeforeSend + 1),
+    );
+    expect(mockThreads[0]?.messages.map(({ role }) => role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+    ]);
+
+    await view.unmount();
+    await renderAssistant();
+
+    expect(screen.getByText(reply.result.text)).toBeOnTheScreen();
+    expect(mockSendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not force-scroll when reopening a thread that ends with a user message', async () => {
+    mockThreads = [
+      assistantThread([
+        {
+          id: 'existing-draft',
+          role: 'assistant',
+          text: 'Ein älterer Rezeptentwurf.',
+          createdAt: '2026-11-08T00:00:00Z',
+        },
+        {
+          id: 'existing-followup',
+          role: 'user',
+          text: 'Welche Menge fehlt noch?',
+          createdAt: '2026-11-08T00:01:00Z',
+        },
+      ]),
+    ];
+    mockScrollToEnd.mockClear();
+
+    await renderAssistant();
+
+    expect(screen.getByText('Welche Menge fehlt noch?')).toBeOnTheScreen();
+    expect(mockScrollToEnd).not.toHaveBeenCalled();
   });
 
   it('blocks sending when credits are exhausted', async () => {

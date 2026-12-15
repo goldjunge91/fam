@@ -44,6 +44,7 @@ import { isLocalSupabaseUrl } from '../_shared/revenuecat-environment.ts';
 import { requireSupabaseSecretKey } from '../_shared/env.ts';
 import { isPublicHttpsUrl, loadRecipePage } from './recipe-source.ts';
 import { CONTEXT_LIMITS, limitContextArray, limitContextString } from './context-limits.ts';
+import { decodeInventoryAmount } from './recipe-inventory-check.ts';
 import {
   loadRelevantCatalogRecipes,
   type RecipeContextClient,
@@ -116,6 +117,17 @@ function relationProductName(value: unknown): string | null {
     return first && typeof first.name === 'string' ? first.name.trim() : null;
   }
   return isRecord(value) && typeof value.name === 'string' ? value.name.trim() : null;
+}
+
+/** Import rows preserve their source label before a product is linked. */
+function householdIngredientName(row: {
+  product_id: string | null;
+  ingredient_source_type: string | null;
+  source_text?: string | null;
+  products: unknown;
+}): string | null {
+  if (row.product_id) return relationProductName(row.products);
+  return row.ingredient_source_type === 'import_source' ? row.source_text?.trim() || null : null;
 }
 
 function hasCurrentIngredientReview(
@@ -410,6 +422,7 @@ export async function loadCookingContext(
   focusedInventoryLotIds?: readonly string[],
   householdRecipeSelection?: HouseholdRecipeSelection,
   inventoryFocus?: 'soon_to_use',
+  loadPageRecipeAlternatives = false,
 ) {
   const client = clientOverride === undefined
     ? createClient(supabaseUrl, anonKey, {
@@ -486,7 +499,10 @@ export async function loadCookingContext(
 
   let inventoryQuery = client
     .from('fridge_items')
-    .select('id, product_id, name, quantity, unit, expiry_date, location_id', { count: 'exact' })
+    .select(
+      'id, product_id, name, quantity, unit, package_size, package_size_unit, expiry_date, location_id',
+      { count: 'exact' },
+    )
     .eq('household_id', householdId)
     .is('deleted_at', null)
     .gt('quantity', 0);
@@ -495,23 +511,29 @@ export async function loadCookingContext(
   }
   if (inventoryFocus === 'soon_to_use') {
     const soonToUseCutoff = new Date();
+    const today = new Date().toISOString().slice(0, 10);
     soonToUseCutoff.setUTCDate(
       soonToUseCutoff.getUTCDate() + SOON_TO_USE_EXPIRY_WINDOW_DAYS,
     );
+    if (focusedInventoryLotIds === undefined) {
+      inventoryQuery = inventoryQuery.gte('expiry_date', today);
+    }
     inventoryQuery = inventoryQuery.lte(
       'expiry_date',
       soonToUseCutoff.toISOString().slice(0, 10),
     );
   }
+  const inventoryLimit = inventoryFocus === 'soon_to_use'
+    ? SOON_TO_USE_INVENTORY_LIMIT
+    : CONTEXT_LIMITS.inventoryLots;
   inventoryQuery = inventoryQuery
-    .order('expiry_date', { ascending: true, nullsFirst: false })
+    .order('expiry_date', {
+      ascending: inventoryFocus === 'soon_to_use',
+      nullsFirst: inventoryFocus !== 'soon_to_use',
+    })
     .order('name', { ascending: true })
     .order('id', { ascending: true })
-    .limit(
-      inventoryFocus === 'soon_to_use'
-        ? SOON_TO_USE_INVENTORY_LIMIT
-        : CONTEXT_LIMITS.inventoryLots + 1,
-    );
+    .limit(inventoryLimit + 1);
   const {
     data: inventoryRows,
     error: inventoryError,
@@ -553,30 +575,38 @@ export async function loadCookingContext(
       lotId: limitContextString(row.id),
       productId: row.product_id ? limitContextString(row.product_id) : null,
       normalizedName: limitContextString(String(row.name)),
-      quantity: typeof row.quantity === 'number' ? row.quantity : null,
+      quantity: decodeInventoryAmount(row.quantity),
       unit: typeof row.unit === 'string' ? limitContextString(row.unit) : null,
-      bestBefore: normalizeDate(row.expiry_date),
+      packageSize: decodeInventoryAmount(row.package_size),
+      packageSizeUnit: typeof row.package_size_unit === 'string'
+        ? limitContextString(row.package_size_unit)
+        : null,
+      bestBefore: null,
       useBy: null,
+      expiryDate: normalizeDate(row.expiry_date),
       storage: storageKind(
         row.location_id ? locations.get(row.location_id) : null,
       ),
     }))
     .filter((lot) => lot.normalizedName.length > 0)
     .sort((a, b) => {
-      const aDate = a.useBy ?? a.bestBefore;
-      const bDate = b.useBy ?? b.bestBefore;
+      const aDate = a.useBy ?? a.bestBefore ?? a.expiryDate ?? null;
+      const bDate = b.useBy ?? b.bestBefore ?? b.expiryDate ?? null;
       if (aDate !== bDate) {
-        if (aDate === null) return 1;
-        if (bDate === null) return -1;
-        return aDate.localeCompare(bDate);
+        if (aDate === null) return inventoryFocus === 'soon_to_use' ? 1 : -1;
+        if (bDate === null) return inventoryFocus === 'soon_to_use' ? -1 : 1;
+        return inventoryFocus === 'soon_to_use'
+          ? aDate.localeCompare(bDate)
+          : bDate.localeCompare(aDate);
       }
       return a.normalizedName.localeCompare(b.normalizedName, 'de') ||
         a.lotId.localeCompare(b.lotId);
     });
-  const boundedLots = limitContextArray(allLots, CONTEXT_LIMITS.inventoryLots);
+  const boundedLots = limitContextArray(allLots, inventoryLimit);
+  const observedInventoryCount = Math.max(inventoryCount ?? 0, allLots.length);
   const inventoryOmittedCount = Math.max(
     0,
-    (inventoryCount ?? allLots.length) - boundedLots.values.length,
+    observedInventoryCount - boundedLots.values.length,
   );
 
   const shoppingListResult = hasHouseholdFoodRuleSnapshot
@@ -739,22 +769,59 @@ export async function loadCookingContext(
     }
   }
 
+  const householdRecipeSelect =
+    'id, household_id, deleted_at, title, prep_time_minutes, cook_time_minutes, default_servings, dietary_tags, updated_at, cover_image_path';
+  const titleSelection = householdRecipeSelection?.mode === 'title'
+    ? householdRecipeSelection
+    : null;
+  const requestedTitleRecipeResult = titleSelection
+    ? await client.from('recipes')
+      .select(householdRecipeSelect)
+      .eq('household_id', householdId)
+      .is('deleted_at', null)
+      .ilike('title', titleSelection.title)
+      .limit(2)
+    : { data: [], error: null };
+  if (requestedTitleRecipeResult.error) {
+    return {
+      ok: false as const,
+      status: 500,
+      error: 'household_recipe_lookup_failed',
+      message: requestedTitleRecipeResult.error.message,
+    };
+  }
+  const normalizeTitle = (value: string) =>
+    value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('de-DE');
+  const exactRequestedTitleRows = (requestedTitleRecipeResult.data ?? []).filter((row) =>
+    titleSelection !== null && row.household_id === householdId && row.deleted_at === null &&
+    typeof row.title === 'string' &&
+    normalizeTitle(row.title) === normalizeTitle(titleSelection.title)
+  );
+  if (titleSelection !== null && exactRequestedTitleRows.length === 0) {
+    return { ok: false as const, status: 422, error: 'recipe_not_found' };
+  }
+  if (titleSelection !== null && exactRequestedTitleRows.length > 1) {
+    return { ok: false as const, status: 422, error: 'recipe_name_ambiguous' };
+  }
+  const requestedTitleRecipeId = exactRequestedTitleRows[0]?.id ?? null;
   const prioritizedHouseholdRecipeIds = [
+    ...(requestedTitleRecipeId ? [requestedTitleRecipeId] : []),
     ...(pageContext?.kind === 'recipe' ? [pageContext.recipeId] : []),
     ...mealPlanRecipeIds,
   ].filter((id, index, ids) => id.trim().length > 0 && ids.indexOf(id) === index);
   // Page context remains authoritative; context-free Assistant calls use either all or exact ids.
-  const selectionHouseholdRecipeIds = pageContext === undefined &&
-      householdRecipeSelection?.mode === 'ids'
-    ? [...householdRecipeSelection.recipeIds]
+  const selectionHouseholdRecipeIds = pageContext === undefined
+    ? householdRecipeSelection?.mode === 'ids'
+      ? [...householdRecipeSelection.recipeIds]
+      : requestedTitleRecipeId
+      ? [requestedTitleRecipeId]
+      : []
     : [];
   const shouldLoadAllHouseholdRecipes = pageContext === undefined &&
     householdRecipeSelection?.mode === 'all';
   const householdRecipeIds = pageContext === undefined
     ? selectionHouseholdRecipeIds
     : prioritizedHouseholdRecipeIds;
-  const householdRecipeSelect =
-    'id, household_id, deleted_at, title, prep_time_minutes, cook_time_minutes, default_servings, dietary_tags, updated_at, cover_image_path';
   const householdRecipeQuery = client
     .from('recipes')
     .select(householdRecipeSelect)
@@ -764,7 +831,7 @@ export async function loadCookingContext(
     ? await householdRecipeQuery
       .order('title', { ascending: true })
       .order('id', { ascending: true })
-      .limit(CONTEXT_LIMITS.householdRecipes)
+      .limit(CONTEXT_LIMITS.householdRecipes + 1)
     : householdRecipeIds.length === 0
     ? { data: [], error: null }
     : await householdRecipeQuery
@@ -778,9 +845,14 @@ export async function loadCookingContext(
       message: householdRecipesResult.error.message,
     };
   }
-  const fetchedHouseholdRecipeRows = (householdRecipesResult.data ?? []).filter((row) =>
+  const queriedHouseholdRecipeRows = (householdRecipesResult.data ?? []).filter((row) =>
     row.household_id === householdId && row.deleted_at === null
   );
+  const householdRecipesTruncated = shouldLoadAllHouseholdRecipes &&
+    queriedHouseholdRecipeRows.length > CONTEXT_LIMITS.householdRecipes;
+  const fetchedHouseholdRecipeRows = shouldLoadAllHouseholdRecipes
+    ? queriedHouseholdRecipeRows.slice(0, CONTEXT_LIMITS.householdRecipes)
+    : queriedHouseholdRecipeRows;
   const householdRowsById = new Map(
     fetchedHouseholdRecipeRows.map((row) => [row.id, row]),
   );
@@ -790,6 +862,28 @@ export async function loadCookingContext(
       const row = householdRowsById.get(recipeId);
       return row ? [row] : [];
     });
+  const pageRecipeId = pageContext?.kind === 'recipe' ? pageContext.recipeId : null;
+  const alternativeAnchorRecipeId = requestedTitleRecipeId ?? pageRecipeId;
+  const alternativesResult = loadPageRecipeAlternatives && alternativeAnchorRecipeId !== null &&
+      householdRowsById.has(alternativeAnchorRecipeId)
+    ? await client.from('recipes')
+      .select(householdRecipeSelect)
+      .eq('household_id', householdId)
+      .is('deleted_at', null)
+      .neq('id', alternativeAnchorRecipeId)
+      .order('title', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(CONTEXT_LIMITS.pageRecipeAlternatives)
+    : { data: [], error: null };
+  if (alternativesResult.error) {
+    console.warn(JSON.stringify({ event: 'assistant_recipe_alternative_lookup_failed' }));
+  }
+  const alternativeRows = (alternativesResult.data ?? []).filter((row) =>
+    row.household_id === householdId && row.deleted_at === null &&
+    row.id !== alternativeAnchorRecipeId && !householdRowsById.has(row.id)
+  );
+  const pageRecipeAlternativeIds = new Set(alternativeRows.map((row) => row.id));
+  householdRecipeRows.push(...alternativeRows);
   const loadedHouseholdRecipeIds = householdRecipeRows.map((row) => row.id);
   type HouseholdComponentRow = { id: string; recipe_id: string; name: string };
   type HouseholdItemRow = {
@@ -801,6 +895,7 @@ export async function loadCookingContext(
     unit: string | null;
     ingredient_mapping: unknown;
     ingredient_source_type: string | null;
+    source_text: string | null;
     ingredient_source_id: string | null;
     ingredient_source_url: string | null;
     ingredient_source_version: string | null;
@@ -809,6 +904,7 @@ export async function loadCookingContext(
   };
   const componentRowsByRecipe = new Map<string, HouseholdComponentRow[]>();
   const householdItemRowsByRecipe = new Map<string, HouseholdItemRow[]>();
+  const failedAlternativeRecipeIds = new Set<string>();
   for (const recipeId of loadedHouseholdRecipeIds) {
     const [componentRowsResult, itemRowsResult] = await Promise.all([
       client.from('recipe_components')
@@ -820,7 +916,7 @@ export async function loadCookingContext(
         .limit(CONTEXT_LIMITS.householdComponentsPerRecipe + 1),
       client.from('recipe_component_items')
         .select(
-          'id, recipe_id, product_id, sub_component_id, quantity, unit, ingredient_mapping, ingredient_source_type, ingredient_source_id, ingredient_source_url, ingredient_source_version, ingredient_source_license, products(name)',
+          'id, recipe_id, product_id, sub_component_id, quantity, unit, source_text, ingredient_mapping, ingredient_source_type, ingredient_source_id, ingredient_source_url, ingredient_source_version, ingredient_source_license, products(name)',
         )
         .eq('household_id', householdId)
         .eq('recipe_id', recipeId)
@@ -829,6 +925,10 @@ export async function loadCookingContext(
         .limit(CONTEXT_LIMITS.householdIngredientsPerRecipe + 1),
     ]);
     if (componentRowsResult.error || itemRowsResult.error) {
+      if (pageRecipeAlternativeIds.has(recipeId)) {
+        failedAlternativeRecipeIds.add(recipeId);
+        continue;
+      }
       return {
         ok: false as const,
         status: 500,
@@ -846,7 +946,7 @@ export async function loadCookingContext(
     );
   }
 
-  const incompleteHouseholdRecipeIds = new Set<string>();
+  const incompleteHouseholdRecipeIds = new Set(failedAlternativeRecipeIds);
   for (const recipeId of loadedHouseholdRecipeIds) {
     const components = componentRowsByRecipe.get(recipeId) ?? [];
     const items = householdItemRowsByRecipe.get(recipeId) ?? [];
@@ -875,7 +975,7 @@ export async function loadCookingContext(
         }
         continue;
       }
-      if (!row.product_id || !relationProductName(row.products)) {
+      if (!householdIngredientName(row)) {
         incompleteHouseholdRecipeIds.add(recipeId);
       }
     }
@@ -883,6 +983,26 @@ export async function loadCookingContext(
   const completeHouseholdRecipeIds = loadedHouseholdRecipeIds.filter(
     (recipeId) => !incompleteHouseholdRecipeIds.has(recipeId),
   );
+  if (pageContext?.kind === 'recipe' && incompleteHouseholdRecipeIds.has(pageContext.recipeId)) {
+    const components = componentRowsByRecipe.get(pageContext.recipeId) ?? [];
+    const items = householdItemRowsByRecipe.get(pageContext.recipeId) ?? [];
+    const foodItems = items.filter((item) => !item.sub_component_id);
+    console.warn(JSON.stringify({
+      event: 'recipe_page_ingredients_unavailable',
+      componentCount: components.length,
+      unnamedComponentCount: components.filter((item) => !item.name.trim()).length,
+      itemCount: items.length,
+      unlinkedItemCount: foodItems.filter((item) => !item.product_id).length,
+      unavailableProductCount: foodItems.filter((item) =>
+        !relationProductName(item.products)
+      ).length,
+      danglingComponentCount: items.filter((item) =>
+        item.sub_component_id && !components.some((component) =>
+          component.id === item.sub_component_id
+        )
+      ).length,
+    }));
+  }
   const householdItemRows = completeHouseholdRecipeIds.flatMap(
     (recipeId) => householdItemRowsByRecipe.get(recipeId) ?? [],
   );
@@ -1014,7 +1134,7 @@ export async function loadCookingContext(
     // Subcomponent links are structural. Their child component positions are
     // counted for completeness but are not repeated as food ingredients.
     if (row.sub_component_id) continue;
-    const name = relationProductName(row.products);
+    const name = householdIngredientName(row);
     if (!name) continue;
     const ingredients = householdIngredientsByRecipe.get(row.recipe_id) ?? [];
     ingredients.push({
@@ -1129,12 +1249,18 @@ export async function loadCookingContext(
       source: 'inventory',
       fetchedAt: new Date().toISOString(),
       lots: boundedLots.values,
+      scope: focusedInventoryLotIds !== undefined
+        ? 'selected_lots'
+        : inventoryFocus === 'soon_to_use'
+        ? 'soon_to_use'
+        : 'household',
       ...(inventoryOmittedCount > 0
         ? { truncated: true, omittedCount: inventoryOmittedCount }
         : {}),
     } satisfies GatewayInventoryContext,
     recipes,
     householdRecipes,
+    ...(householdRecipesTruncated ? { householdRecipesTruncated: true } : {}),
     ...(incompleteHouseholdRecipeIds.size > 0
       ? { unavailableRecipeIds: [...incompleteHouseholdRecipeIds] }
       : {}),

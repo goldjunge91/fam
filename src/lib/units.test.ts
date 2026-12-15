@@ -32,7 +32,11 @@ describe('normalizeUnit', () => {
     expect(normalizeUnit('packung')).toBe('package');
     expect(normalizeUnit('pkg')).toBe('package');
     expect(normalizeUnit('portion')).toBe('portion');
-    expect(normalizeUnit('pck')).toBe('portion');
+    expect(normalizeUnit('pck')).toBe('package');
+    expect(normalizeUnit('packages')).toBe('package');
+    expect(normalizeUnit('Pakete')).toBe('package');
+    expect(normalizeUnit('pieces')).toBe('piece');
+    expect(normalizeUnit('Portionen')).toBe('portion');
   });
 });
 

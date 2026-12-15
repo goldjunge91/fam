@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
 import { debugError } from '@/lib/observability/debug-log';
 import { RecipeArtwork, RecipeHeroCard, RecipePreviewCard } from './recipe-preview-card';
 
@@ -50,6 +51,53 @@ describe('RecipeArtwork', () => {
 });
 
 describe('recipe preview cards', () => {
+  it('uses the saved reply language when the app language has changed', async () => {
+    const appLanguage = i18n.language;
+    let unmount: (() => Promise<void>) | undefined;
+
+    try {
+      await i18n.changeLanguage('en');
+      const view = await render(
+        <RecipePreviewCard
+          title="Kartoffelauflauf"
+          coverImagePath="covers/kartoffelauflauf.jpg"
+          language="de"
+          onPress={jest.fn()}
+        />,
+      );
+      unmount = view.unmount;
+
+      expect(screen.getByText('Rezept')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Bild von Kartoffelauflauf')).toBeOnTheScreen();
+    } finally {
+      await unmount?.();
+      await i18n.changeLanguage(appLanguage);
+    }
+  });
+
+  it('uses the current app language when the saved reply has no language', async () => {
+    const appLanguage = i18n.language;
+    let unmount: (() => Promise<void>) | undefined;
+
+    try {
+      await i18n.changeLanguage('en');
+      const view = await render(
+        <RecipePreviewCard
+          title="Potato bake"
+          coverImagePath="covers/potato-bake.jpg"
+          onPress={jest.fn()}
+        />,
+      );
+      unmount = view.unmount;
+
+      expect(screen.getByText('Recipe')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Image of Potato bake')).toBeOnTheScreen();
+    } finally {
+      await unmount?.();
+      await i18n.changeLanguage(appLanguage);
+    }
+  });
+
   it('zeigt Standard-Metadaten und öffnet die Rezeptkarte', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();

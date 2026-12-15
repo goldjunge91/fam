@@ -9,7 +9,9 @@ import { rs } from '@/components/theme/index';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Card, Pill, Press, Surface, Txt } from '@/constants/ui';
 import { useRecipeCoverUrl } from '@/features/recipes/data/household-recipe-images';
+import type { AppLanguage } from '@/i18n';
 import { getDatabase } from '@/lib/db/local-client';
+import { formatAmount } from '@/lib/format/package-size';
 import { getUnitLabel } from '@/lib/units';
 import type { AssistantMessage, AssistantProposal } from '../types';
 
@@ -85,8 +87,15 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 /** Renders a meal card inside an assistant meal-plan proposal. */
-function AssistantProposalMealRow({ meal }: { meal: MealPlanProposalItem }) {
-  const { t, i18n } = useTranslation();
+function AssistantProposalMealRow({
+  meal,
+  language,
+  t,
+}: {
+  meal: MealPlanProposalItem;
+  language: AppLanguage;
+  t: TFunction;
+}) {
   const { data: coverImagePath } = useQuery({
     queryKey: ['assistant-recipe-cover-path', meal.recipeId],
     queryFn: async () => {
@@ -99,7 +108,7 @@ function AssistantProposalMealRow({ meal }: { meal: MealPlanProposalItem }) {
     },
   });
   const { data: imageUrl } = useRecipeCoverUrl(coverImagePath);
-  const locale = i18n.language.startsWith('en') ? 'en-US' : 'de-DE';
+  const locale = language === 'en' ? 'en-US' : 'de-DE';
   const day = new Date(`${meal.date}T12:00:00`).toLocaleDateString(locale, {
     weekday: 'short',
   });
@@ -157,8 +166,92 @@ export function AssistantProposalCard({
   onApplyShoppingList,
   onApplyIngredientSwap,
 }: AssistantProposalCardProps) {
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
+  const language =
+    message.replyLanguage ??
+    ((i18n.resolvedLanguage ?? i18n.language).startsWith('en') ? 'en' : 'de');
+  const t = i18n.getFixedT(language);
   const key = `${message.id}-${String(proposalIndex)}`;
+
+  if (proposal.kind === 'recipe_proposal.v1') {
+    return (
+      <Card style={styles.card}>
+        <AccessibleHeading label={t('aiAssistant.recipeDraft.reference')} />
+        {proposal.alternative ? (
+          <Txt variant="caption" tone="secondary">
+            {t('aiAssistant.recipeInventory.alternative')}
+          </Txt>
+        ) : null}
+        <Txt variant="body" weight="700">
+          {proposal.title}
+        </Txt>
+        <Txt variant="caption" tone="secondary">
+          {t('aiAssistant.recipeDraft.notSaved')}
+        </Txt>
+        {proposal.servings === null ? null : (
+          <Txt variant="caption" tone="secondary">
+            {t('aiAssistant.recipeDraft.servings', { count: proposal.servings })}
+          </Txt>
+        )}
+        <Txt variant="caption" tone="secondary">
+          {t('aiAssistant.recipeDraft.ingredients')}
+        </Txt>
+        {proposal.ingredients.map((ingredient, ingredientIndex) => {
+          const label =
+            ingredient.quantity !== null && ingredient.unit
+              ? formatAmount(ingredient.quantity, ingredient.unit, t, language)
+              : t('aiAssistant.recipeDraft.quantityUnknown');
+          const stockCheck = ingredient.inventoryCheck;
+          const stock =
+            stockCheck?.status === 'sufficient'
+              ? t(
+                  stockCheck.isLowerBound
+                    ? 'aiAssistant.recipeDraft.stockSufficientAtLeast'
+                    : 'aiAssistant.recipeDraft.stockSufficient',
+                  {
+                    amount: formatAmount(
+                      stockCheck.availableQuantity,
+                      stockCheck.unit,
+                      t,
+                      language,
+                    ),
+                  },
+                )
+              : stockCheck?.status === 'unknown' &&
+                  stockCheck.incompatibleUnits?.length &&
+                  ingredient.unit
+                ? t('aiAssistant.recipeDraft.stockUnitMismatch', {
+                    inventoryUnits: stockCheck.incompatibleUnits
+                      .map((inventoryUnit) => getUnitLabel(inventoryUnit, t))
+                      .join(', '),
+                    recipeUnit: getUnitLabel(ingredient.unit, t),
+                  })
+                : t('aiAssistant.recipeDraft.stockUnknown');
+          return (
+            <View key={`${ingredient.name}-${String(ingredientIndex)}`}>
+              <Txt variant="body">{`${label} ${ingredient.name}`}</Txt>
+              <Txt variant="caption" tone="secondary">
+                {stock}
+              </Txt>
+            </View>
+          );
+        })}
+        <Txt variant="caption" tone="secondary">
+          {t('aiAssistant.recipeDraft.steps')}
+        </Txt>
+        {proposal.steps.map((step, index) => (
+          <Txt key={`${key}-step-${String(index)}`} variant="body">
+            {`${index + 1}. ${step}`}
+          </Txt>
+        ))}
+        {proposal.warnings.map((warning, index) => (
+          <Txt key={`${key}-warning-${String(index)}`} variant="caption" tone="secondary">
+            {warning}
+          </Txt>
+        ))}
+      </Card>
+    );
+  }
 
   if (proposal.kind === 'meal_plan_proposal.v1') {
     const meals = proposal.meals
@@ -177,7 +270,12 @@ export function AssistantProposalCard({
           {t('aiAssistant.mealPlan.title', { count: proposal.meals.length })}
         </Txt>
         {proposal.meals.map((meal) => (
-          <AssistantProposalMealRow key={`${meal.date}-${meal.mealSlot}`} meal={meal} />
+          <AssistantProposalMealRow
+            key={`${meal.date}-${meal.mealSlot}`}
+            meal={meal}
+            language={language}
+            t={t}
+          />
         ))}
         <Pill
           tone="pantry"

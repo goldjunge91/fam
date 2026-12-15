@@ -26,7 +26,35 @@
     "ingredients": "Zutaten",
     "steps": "Zubereitung",
     "notes": "Hinweis",
-    "warnings": "Bitte beachten"
+    "warnings": "Bitte beachten",
+    "quantityUnknown": "Menge prüfen",
+    "stockSufficient": "Vorrat reicht: {{amount}}",
+    "stockSufficientAtLeast": "Mindestens {{amount}} vorhanden; Vorrat reicht.",
+    "stockInsufficient": "Einkauf nötig: {{missing}}; im Vorrat: {{available}}",
+    "stockPartial": "Mindestens {{available}} vorhanden; Fehlmenge unklar",
+    "stockUnknown": "Vorrat prüfen: Menge oder Einheit unklar",
+    "stockUnitMismatch": "Im Vorrat: {{inventoryUnits}}; Rezept benötigt: {{recipeUnit}}.",
+    "purchaseNeeded": "Einkauf nötig: {{amount}}"
+  },
+  "recipeChoice": {
+    "title": "Dürfen Zutaten eingekauft werden?",
+    "message": "Diese Auswahl kostet keine Credits. Es wird nichts auf die Einkaufsliste gesetzt.",
+    "inventoryOnly": "Nein, nur aus dem Vorrat",
+    "shoppingAllowed": "Ja, Einkauf ist okay"
+  },
+  "recipeInventory": {
+    "alternative": "Alternative",
+    "linked": "Gespeicherte Rezepte zeigen Vorrat, Fehlmengen und offene Unsicherheiten.",
+    "food_rules_checked": "Die angezeigten Rezepte wurden mit den Lebensmittelregeln aller Mitessenden abgeglichen.",
+    "inStock": "{{amount}} {{name}} · Vorrat: {{available}}",
+    "inStockAtLeast": "{{amount}} {{name}} · Vorrat: mindestens {{available}}",
+    "shortfall": "{{amount}} {{name}} · Vorrat: {{available}} · Fehlt: {{missing}}",
+    "partial": "{{amount}} {{name}} · Vorrat: mindestens {{available}} · Fehlmenge unklar",
+    "missingAmount": "{{name}} · Rezeptmenge oder Einheit fehlt",
+    "toBuy": "Einkauf: {{amount}} {{name}}",
+    "check": "{{amount}} {{name}} · Bestand prüfen",
+    "incomplete": "Weitere Zutaten konnten nicht geprüft werden.",
+    "pastBestBefore": "Mindesthaltbarkeitsdatum überschritten: {{date}}"
   },
   "mealPlan": {
     "mealAccessibility": "{{name}}, {{day}}, {{count}} Portionen",
@@ -182,6 +210,13 @@
     "portionPlural": "Portionen"
   },
   "errors": {
+    "invalidRecipeProposal": "Die Rezeptmengen konnten nicht zuverlässig geprüft werden. Bitte versuche es erneut.",
+    "recipeNotFound": "Dieses Rezept ist in diesem Haushalt nicht gespeichert. Prüfe den Namen oder speichere es zuerst.",
+    "recipeNameAmbiguous": "Mehrere gespeicherte Rezepte passen zu diesem Namen. Öffne das gewünschte Rezept und prüfe es dort.",
+    "recipeLookupIncomplete": "Ich konnte nicht alle gespeicherten Rezepte prüfen. Nenne bitte den vollständigen Rezeptnamen.",
+    "recipeIngredientsUnavailable": "Die Zutaten dieses Rezepts konnten nicht vollständig geladen werden. Öffne das Rezept und prüfe Zutatenmengen und Produktverknüpfungen. Versuche es erst nach der Korrektur erneut.",
+    "inventoryRecipeUnavailable": "Mit diesen Vorräten konnte kein Rezept mit ausreichenden Mengen erstellt werden. Bitte wähle andere Vorräte.",
+    "recipeShoppingChoiceRequired": "Bitte wähle vor dem Rezeptvorschlag, ob fehlende Zutaten eingekauft werden dürfen. Tippe auf Erneut versuchen.",
     "aiSubscriptionRequired": "Für den Assistant brauchst du das AI-Abo dieses Haushalts.",
     "creditLimitExceeded": "Das monatliche AI-Credit-Limit ist erreicht.",
     "foodRuleSnapshotUnavailable": "Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.",
@@ -196,6 +231,10 @@
     "providerRequestFailed": "Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.",
     "assistantUnavailable": "Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.",
     "chatSyncFailed": "Der Chat konnte nicht mit dem Haushalt synchronisiert werden. Bitte prüfe deine Verbindung und versuche es erneut.",
-    "invalidAssistantResponse": "Die Antwort des Assistant hatte ein ungültiges Format."
+    "invalidAssistantResponse": "Die Antwort des Assistant hatte ein ungültiges Format.",
+    "modelTestProviderNotConfigured": "Der {{provider}}-API-Key fehlt in der lokalen Supabase-Functions-Umgebung.",
+    "modelTestingUnavailable": "Modelltests sind nur mit der lokalen Supabase-Instanz verfügbar.",
+    "modelTestFailed": "Der Modelltest konnte nicht abgeschlossen werden.",
+    "invalidModelTestResponse": "Der Modelltest lieferte eine ungültige Antwort."
   }
 }

@@ -166,11 +166,14 @@ create table if not exists public.recipe_component_items (
   constraint recipe_component_items_exactly_one_target
     check (
       (
-        ingredient_source_type = 'import_source'
-        and nullif(trim(source_text), '') is not null
-        and num_nonnulls(product_id, sub_component_id) = 0
+        num_nonnulls(product_id, sub_component_id) = 1
       )
-      or num_nonnulls(product_id, sub_component_id) = 1
+      or (
+        num_nonnulls(product_id, sub_component_id) = 0
+        and ingredient_source_type is not null
+        and ingredient_source_type = 'import_source'
+        and nullif(trim(source_text), '') is not null
+      )
     ),
   constraint recipe_component_item_raw_input check (
     (

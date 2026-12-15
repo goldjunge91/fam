@@ -7,6 +7,10 @@ import type {
   AssistantProposal,
   AssistantThread,
 } from '../types';
+import {
+  isAssistantRecipeReference,
+  isVerifiedAssistantRecipeAlternative,
+} from './assistant-recipe-contract';
 
 const LEGACY_THREADS_KEY = 'ai-assistant.threads.v1';
 const LEGACY_MIGRATION_KEY = 'ai-assistant.threads.v2.legacy-household';
@@ -66,6 +70,9 @@ function isAssistantAttachmentMetadata(value: unknown): value is AssistantAttach
 
 function isAssistantProposal(value: unknown): value is AssistantProposal {
   if (!isRecord(value)) return false;
+  if (value.kind === 'recipe_proposal.v1') {
+    return isVerifiedAssistantRecipeAlternative(value);
+  }
   if (value.kind === 'meal_plan_proposal.v1') {
     return (
       (typeof value.foodRulesUpdatedAt === 'string' || value.foodRulesUpdatedAt === null) &&
@@ -144,6 +151,35 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
   );
 }
 
+function isAssistantRecipeAlternative(value: unknown): value is AssistantProposal {
+  return isAssistantProposal(value) && isRecord(value) && value.kind === 'recipe_proposal.v1';
+}
+
+function sanitizeStoredThreadContent(threads: readonly unknown[]): unknown[] {
+  return threads.map((thread) => {
+    if (!isRecord(thread) || !Array.isArray(thread.messages)) return thread;
+    return {
+      ...thread,
+      messages: thread.messages.map((message) => {
+        if (!isRecord(message)) return message;
+        const sanitized = Object.fromEntries(
+          Object.entries(message).filter(
+            ([key, value]) => key !== 'recipeAlternative' || isAssistantRecipeAlternative(value),
+          ),
+        );
+        if (message.recipeReferences !== undefined) {
+          const validReferences = Array.isArray(message.recipeReferences)
+            ? message.recipeReferences.filter(isAssistantRecipeReference)
+            : [];
+          if (validReferences.length > 0) sanitized.recipeReferences = validReferences;
+          else delete sanitized.recipeReferences;
+        }
+        return sanitized;
+      }),
+    };
+  });
+}
+
 function isAssistantThread(value: unknown): value is AssistantThread {
   if (!isRecord(value)) return false;
   return (
@@ -160,15 +196,40 @@ function isAssistantThread(value: unknown): value is AssistantThread {
         typeof message.id === 'string' &&
         (message.role === 'user' || message.role === 'assistant') &&
         typeof message.text === 'string' &&
+        (message.replyLanguage === undefined ||
+          message.replyLanguage === 'de' ||
+          message.replyLanguage === 'en') &&
+        (message.recipeShoppingMode === undefined ||
+          message.recipeShoppingMode === 'inventory_only' ||
+          message.recipeShoppingMode === 'shopping_allowed') &&
         typeof message.createdAt === 'string' &&
         (message.attachments === undefined ||
           (Array.isArray(message.attachments) &&
             message.attachments.length > 0 &&
             message.attachments.length <= 5 &&
             message.attachments.every(isAssistantAttachmentMetadata))) &&
-        (message.pageContext === undefined || isAssistantPageContext(message.pageContext)) &&
+        (message.pageContext === undefined ||
+          message.pageContext === null ||
+          isAssistantPageContext(message.pageContext)) &&
+        (message.recipeContext === undefined ||
+          message.recipeContext === null ||
+          (isRecord(message.recipeContext) &&
+            (message.recipeContext.focusedInventoryLotIds === undefined ||
+              (Array.isArray(message.recipeContext.focusedInventoryLotIds) &&
+                message.recipeContext.focusedInventoryLotIds.length <= 50 &&
+                message.recipeContext.focusedInventoryLotIds.every(
+                  (id) => typeof id === 'string' && id.length > 0,
+                ))) &&
+            (message.recipeContext.inventoryFocus === undefined ||
+              message.recipeContext.inventoryFocus === 'soon_to_use'))) &&
         (message.proposals === undefined ||
           (Array.isArray(message.proposals) && message.proposals.every(isAssistantProposal))) &&
+        (message.recipeReferences === undefined ||
+          (Array.isArray(message.recipeReferences) &&
+            message.recipeReferences.length <= 8 &&
+            message.recipeReferences.every(isAssistantRecipeReference))) &&
+        (message.recipeAlternative === undefined ||
+          isAssistantRecipeAlternative(message.recipeAlternative)) &&
         (message.toolTrace === undefined ||
           (Array.isArray(message.toolTrace) &&
             message.toolTrace.every((tool) =>
@@ -232,7 +293,7 @@ export async function loadAssistantThreads(
     const deletedThreadIds = new Set(
       data.filter((thread) => thread.deleted_at !== null).map((thread) => thread.thread_id),
     );
-    cloudThreads = data
+    const cloudCandidates = data
       .filter((thread) => thread.deleted_at === null)
       .map((thread) => ({
         id: thread.thread_id,
@@ -241,12 +302,13 @@ export async function loadAssistantThreads(
         messages: thread.messages,
         createdAt: thread.created_at,
         updatedAt: thread.updated_at,
-      }))
-      .filter(isAssistantThread);
+      }));
+    cloudThreads = sanitizeStoredThreadContent(cloudCandidates).filter(isAssistantThread);
     const mergedThreads = mergeAssistantThreads(localThreads, cloudThreads, deletedThreadIds);
+    const threadsToSync = changedAssistantThreads(mergedThreads, cloudThreads);
     storage.set(cacheKey, JSON.stringify(mergedThreads));
     try {
-      await saveCloudAssistantThreads(householdId, mergedThreads);
+      await saveCloudAssistantThreads(householdId, threadsToSync);
     } catch {
       // Keep the encrypted local copy available when the household is offline.
     }
@@ -261,7 +323,7 @@ function parseThreads(stored: string | null): AssistantThread[] {
   try {
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isAssistantThread).slice(0, MAX_THREADS);
+    return sanitizeStoredThreadContent(parsed).filter(isAssistantThread).slice(0, MAX_THREADS);
   } catch {
     return [];
   }
@@ -283,6 +345,16 @@ function mergeAssistantThreads(
     .slice(0, MAX_THREADS);
 }
 
+function changedAssistantThreads(
+  threads: readonly AssistantThread[],
+  previousThreads: readonly AssistantThread[],
+): AssistantThread[] {
+  const previousById = new Map(previousThreads.map((thread) => [thread.id, thread]));
+  return threads.filter(
+    (thread) => JSON.stringify(previousById.get(thread.id)) !== JSON.stringify(thread),
+  );
+}
+
 async function saveCloudAssistantThreads(
   householdId: string,
   threads: readonly AssistantThread[],
@@ -298,10 +370,52 @@ async function saveCloudAssistantThreads(
     updated_at: thread.updatedAt,
     deleted_at: null,
   }));
-  const { error } = await getSupabase()
+  const supabase = getSupabase();
+  const threadIds = rows.map((row) => row.thread_id);
+  const { error: insertError } = await supabase
     .from(THREADS_TABLE)
-    .upsert(rows, { onConflict: 'household_id,thread_id' });
-  if (error) throw error;
+    .upsert(rows, { onConflict: 'household_id,thread_id', ignoreDuplicates: true });
+  if (insertError) throw insertError;
+
+  const { data: existingRows, error: readError } = await supabase
+    .from(THREADS_TABLE)
+    .select('thread_id, title, model, messages, created_at, updated_at, deleted_at')
+    .eq('household_id', householdId)
+    .in('thread_id', threadIds);
+  if (readError) throw readError;
+
+  const existingById = new Map(existingRows.map((row) => [row.thread_id, row]));
+  const rowsToUpdate = rows.filter((row) => {
+    const existing = existingById.get(row.thread_id);
+    return (
+      existing?.deleted_at === null &&
+      (existing.title !== row.title ||
+        existing.model !== row.model ||
+        JSON.stringify(existing.messages) !== JSON.stringify(row.messages) ||
+        existing.created_at !== row.created_at ||
+        existing.updated_at !== row.updated_at)
+    );
+  });
+
+  const updates = await Promise.all(
+    rowsToUpdate.map((row) =>
+      supabase
+        .from(THREADS_TABLE)
+        .update({
+          title: row.title,
+          model: row.model,
+          messages: row.messages,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        })
+        .eq('household_id', householdId)
+        .eq('thread_id', row.thread_id)
+        .is('deleted_at', null)
+        .lte('updated_at', row.updated_at),
+    ),
+  );
+  const updateError = updates.find((result) => result.error)?.error;
+  if (updateError) throw updateError;
 }
 
 export async function saveAssistantThreads(
@@ -310,10 +424,11 @@ export async function saveAssistantThreads(
   threads: readonly AssistantThread[],
 ): Promise<void> {
   const storage = await getEncryptedAccountStorage(userId);
+  const cacheKey = `${THREADS_KEY_PREFIX}${householdId}`;
   const sortedThreads = [...threads]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .slice(0, MAX_THREADS);
-  storage.set(`${THREADS_KEY_PREFIX}${householdId}`, JSON.stringify(sortedThreads));
+  storage.set(cacheKey, JSON.stringify(sortedThreads));
   try {
     await saveCloudAssistantThreads(householdId, sortedThreads);
   } catch (error) {
@@ -322,10 +437,27 @@ export async function saveAssistantThreads(
 }
 
 export async function deleteAssistantThread(householdId: string, threadId: string): Promise<void> {
-  const { error } = await getSupabase()
+  const supabase = getSupabase();
+  const deletedAt = new Date().toISOString();
+  const { error: insertError } = await supabase.from(THREADS_TABLE).upsert(
+    {
+      household_id: householdId,
+      thread_id: threadId,
+      title: '',
+      model: '',
+      messages: [],
+      created_at: deletedAt,
+      updated_at: deletedAt,
+      deleted_at: deletedAt,
+    },
+    { onConflict: 'household_id,thread_id', ignoreDuplicates: true },
+  );
+  if (insertError) throw new AssistantThreadSyncError(insertError);
+
+  const { error } = await supabase
     .from(THREADS_TABLE)
     .update({
-      deleted_at: new Date().toISOString(),
+      deleted_at: deletedAt,
       title: '',
       model: '',
       messages: [],

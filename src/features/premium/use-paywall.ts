@@ -21,7 +21,7 @@ import type { PaywallTier } from './types';
 
 export interface PaywallActivationStatus {
   aiEntitlementSynced: boolean | null;
-  householdEntitlementActive: boolean;
+  householdEntitlementActive: boolean | null;
   confirmed: boolean;
 }
 
@@ -103,7 +103,7 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
   const synchronizeActivation = useCallback(
     async (customerInfo: CustomerInfo): Promise<PaywallActivationStatus> => {
       let aiEntitlementSynced: boolean | null = null;
-      let householdEntitlementActive = false;
+      let householdEntitlementActive: boolean | null = null;
 
       if (userId) {
         if (tier === 'ai') {
@@ -121,7 +121,7 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
         householdEntitlementActive,
         confirmed:
           Boolean(userId) &&
-          householdEntitlementActive &&
+          householdEntitlementActive === true &&
           (tier === 'plus' || aiEntitlementSynced === true),
       };
     },

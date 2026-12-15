@@ -300,6 +300,7 @@ Deno.test('routes Groq tool calls through its OpenAI-compatible endpoint and tok
         parameters: {},
       },
     }],
+    parallelToolCalls: false,
   });
 
   assertEquals(url, 'https://api.groq.com/openai/v1/chat/completions');
@@ -312,10 +313,37 @@ Deno.test('routes Groq tool calls through its OpenAI-compatible endpoint and tok
   assertEquals('reasoning_effort' in body, false);
   assertEquals(body.tools[0].function.name, 'get_inventory');
   assertEquals(body.tool_choice, 'auto');
+  assertEquals(body.parallel_tool_calls, false);
   assertEquals(result.ok, true);
   if (result.ok) {
     assertEquals(result.content, null);
     assertEquals(result.toolCalls, [{ id: 'call-1', name: 'get_inventory', arguments: '{}' }]);
+  }
+});
+
+Deno.test('requires the recipe tool only for direct Groq drafts', async () => {
+  let requestBody = '';
+  const complete = createProviderCompleter({
+    defaultProvider: 'groq',
+    groqKey: 'groq-test-key',
+  }, (_url, init) => {
+    requestBody = String(init?.body);
+    return Promise.resolve(okResponse());
+  });
+  for (const direct of [true, false]) {
+    await complete({
+      flow: AI_GATEWAY_FLOWS.assistant,
+      messages: [{ role: 'user', content: 'Frittata für zwei' }],
+      tools: [{
+        type: 'function',
+        function: { name: 'propose_recipe', description: 'Recipe draft.', parameters: {} },
+      }],
+      parallelToolCalls: direct ? false : undefined,
+    });
+    const body = JSON.parse(requestBody) as Record<string, unknown>;
+    assertEquals(body.tool_choice, direct ? 'required' : 'auto');
+    assertEquals(body.temperature, direct ? 0.2 : undefined);
+    assertEquals(body.parallel_tool_calls, direct ? false : undefined);
   }
 });
 
@@ -389,6 +417,96 @@ Deno.test('normalizes provider request failures without leaking upstream respons
     messages: [{ role: 'user', content: 'Test' }],
   });
   assertEquals(result, { ok: false, status: 502, error: 'provider_request_failed' });
+});
+
+Deno.test('marks Groq rejected tool generations for one safe recovery attempt', async () => {
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  let requestBody = '';
+  console.warn = ((...values: unknown[]) => {
+    warnings.push(values.map(String).join(' '));
+  }) as typeof console.warn;
+  try {
+    const complete = createProviderCompleter({
+      defaultProvider: 'groq',
+      groqKey: 'groq-test-key',
+    }, (_url, init) => {
+      requestBody = String(init?.body);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: {
+              message: 'Invalid tool call generated',
+              type: 'invalid_request_error',
+              failed_generation: {
+                reason: 'Tool call arguments are not valid JSON',
+                tool_call_id: 'call-1',
+                attempted_arguments: 'private upstream content',
+              },
+            },
+          }),
+          { status: 400 },
+        ),
+      );
+    });
+
+    const result = await complete({
+      flow: AI_GATEWAY_FLOWS.assistant,
+      model: 'qwen/qwen3.8-27b',
+      messages: [{ role: 'user', content: 'Was ist im Vorrat?' }],
+      tools: [{
+        type: 'function',
+        function: { name: 'get_inventory', description: 'Vorrat lesen.', parameters: {} },
+      }],
+      requestId: 'request-17',
+      attempt: 2,
+    });
+
+    assertEquals(result, {
+      ok: false,
+      status: 502,
+      error: 'provider_request_failed',
+      recoverableToolCallGeneration: true,
+    });
+    assertEquals(JSON.stringify(result).includes('private upstream content'), false);
+    assertEquals('requestId' in JSON.parse(requestBody), false);
+    assertEquals('attempt' in JSON.parse(requestBody), false);
+  } finally {
+    console.warn = originalWarn;
+  }
+  assertEquals(warnings, [JSON.stringify({
+    event: 'ai_provider_request_failed',
+    requestId: 'request-17',
+    attempt: 2,
+    provider: 'groq',
+    model: 'qwen/qwen3.8-27b',
+    reason: 'invalid_tool_call_generation',
+    upstreamStatus: 400,
+  })]);
+});
+
+Deno.test('marks a bare Groq 400 with tools for one bounded recovery attempt', async () => {
+  const complete = createProviderCompleter({
+    defaultProvider: 'groq',
+    groqKey: 'groq-test-key',
+  }, () => Promise.resolve(new Response('', { status: 400 })));
+
+  const result = await complete({
+    flow: AI_GATEWAY_FLOWS.assistant,
+    model: 'qwen/qwen3.8-27b',
+    messages: [{ role: 'user', content: 'Make me scrambled eggs.' }],
+    tools: [{
+      type: 'function',
+      function: { name: 'propose_recipe', description: 'Recipe draft.', parameters: {} },
+    }],
+  });
+
+  assertEquals(result, {
+    ok: false,
+    status: 502,
+    error: 'provider_request_failed',
+    recoverableToolCallGeneration: true,
+  });
 });
 
 Deno.test('logs safe metadata when a successful provider response is not JSON', async () => {
@@ -558,6 +676,54 @@ Deno.test('fails closed for empty, non-object, and malformed tool-call responses
     toolCalls: [{ id: 'valid', name: 'get_inventory', arguments: '{}' }],
     model: 'z-ai/glm-5.3-flash',
   });
+});
+
+Deno.test('preserves malformed recipe calls as ordered invalid revisions', async () => {
+  for (
+    const toolCalls of [
+      [
+        { id: 'valid-recipe', function: { name: 'propose_recipe', arguments: '{"steps":[]}' } },
+        { id: 'invalid-recipe', function: { name: 'propose_recipe', arguments: null } },
+      ],
+      [
+        { id: 'invalid-recipe', function: { name: 'propose_recipe', arguments: null } },
+        { id: 'valid-recipe', function: { name: 'propose_recipe', arguments: '{"steps":[]}' } },
+      ],
+      [{ id: '', function: { name: 'propose_recipe', arguments: '{"steps":[]}' } }],
+    ]
+  ) {
+    const complete = createProviderCompleter({
+      defaultProvider: 'openrouter',
+      openRouterKey: 'openrouter-test-key',
+    }, () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: null, tool_calls: toolCalls } }],
+          }),
+          { status: 200 },
+        ),
+      ));
+
+    const result = await complete({
+      flow: AI_GATEWAY_FLOWS.assistant,
+      model: 'z-ai/glm-5.3-flash',
+      messages: [{ role: 'user', content: 'Make a recipe.' }],
+    });
+
+    assertEquals(result, {
+      ok: true,
+      content: null,
+      toolCalls: toolCalls.map((call) => ({
+        id: call.id.trim().length > 0 && call.id.length <= 128 ? call.id : 'invalid-recipe-call',
+        name: 'propose_recipe',
+        arguments: call.id.trim().length > 0 && call.id.length <= 128
+          ? call.function.arguments ?? 'null'
+          : 'null',
+      })),
+      model: 'z-ai/glm-5.3-flash',
+    });
+  }
 });
 
 Deno.test('keeps provider-specific token and JSON options bounded for both providers', async () => {

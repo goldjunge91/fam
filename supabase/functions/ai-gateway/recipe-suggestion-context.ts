@@ -20,6 +20,7 @@ export type RecipeSuggestionGatewayInput = {
       unit: string | null;
       bestBefore: string | null;
       useBy: string | null;
+      expiryDate?: string | null;
     }>;
   };
   recipes: ReadonlyArray<{
@@ -90,7 +91,8 @@ function validDateOnly(value: string | null): string | null {
 function effectiveExpiry(
   lot: RecipeSuggestionGatewayInput['inventory']['lots'][number],
 ): string | null {
-  return validDateOnly(lot.useBy) ?? validDateOnly(lot.bestBefore);
+  return validDateOnly(lot.useBy) ?? validDateOnly(lot.bestBefore) ??
+    validDateOnly(lot.expiryDate ?? null);
 }
 
 function hasInvalidDate(
@@ -98,7 +100,8 @@ function hasInvalidDate(
 ): boolean {
   return (
     (lot.useBy !== null && validDateOnly(lot.useBy) === null) ||
-    (lot.bestBefore !== null && validDateOnly(lot.bestBefore) === null)
+    (lot.bestBefore !== null && validDateOnly(lot.bestBefore) === null) ||
+    (lot.expiryDate != null && validDateOnly(lot.expiryDate) === null)
   );
 }
 

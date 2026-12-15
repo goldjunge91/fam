@@ -14,6 +14,7 @@ jest.mock('react-native-mmkv', () => ({
 }));
 
 import {
+  getCurrentAppLanguage,
   getDeviceLanguage,
   getInitialLanguage,
   getLanguageOverride,
@@ -69,6 +70,18 @@ describe('app language', () => {
     expect(getLanguageOverride()).toBeNull();
     expect(getDeviceLanguage()).toBe('en');
     expect(getInitialLanguage()).toBe('en');
+  });
+
+  it('resolves the current app language from an override or the current device locale', async () => {
+    await i18n.changeLanguage('en');
+    expect(getCurrentAppLanguage()).toBe('en');
+
+    await setLanguageOverride('de');
+    expect(getCurrentAppLanguage()).toBe('de');
+
+    mockDeviceLanguage = 'fr';
+    await setLanguageOverride(null);
+    expect(getCurrentAppLanguage()).toBe('de');
   });
 
   it('prefers and persists an explicit dev language override', async () => {

@@ -16,21 +16,42 @@ import localMigrations from '../../../drizzle/local/migrations';
 
 const mockExistingFiles = new Set(['fam-v2.db', 'fam-v2.db-wal']);
 let failMainFileDeletion = true;
+let failWalFileDeletion = false;
+let mockDatabaseOwner: string | null = null;
+let mockDatabaseOwnerReads = 0;
 const mockDeleteFile = jest.fn(async (fileName: string) => {
-  if (fileName === 'fam-v2.db' && failMainFileDeletion) {
+  if (
+    (fileName === 'fam-v2.db' && failMainFileDeletion) ||
+    (fileName === 'fam-v2.db-wal' && failWalFileDeletion)
+  ) {
     throw new Error('native delete failed');
   }
   mockExistingFiles.delete(fileName);
+  if (fileName === 'fam-v2.db' && !failWalFileDeletion) mockDatabaseOwner = null;
 });
 const mockRawDatabase = {
   execAsync: jest.fn().mockResolvedValue(undefined),
-  runAsync: jest.fn().mockResolvedValue({ lastInsertRowId: 0, changes: 0 }),
+  runAsync: jest.fn().mockImplementation((source: string, parameters: unknown[] = []) => {
+    if (source.includes('insert or replace into app_meta') && parameters[0] === 'user_id') {
+      mockDatabaseOwner = String(parameters[1]);
+    }
+    return Promise.resolve({ lastInsertRowId: 0, changes: 0 });
+  }),
   getAllAsync: jest.fn().mockResolvedValue([]),
-  getFirstAsync: jest
-    .fn()
-    .mockImplementation((source: string) =>
-      Promise.resolve(source === 'PRAGMA journal_mode' ? { journal_mode: 'wal' } : null),
-    ),
+  getFirstAsync: jest.fn().mockImplementation((source: string, parameters: unknown[] = []) => {
+    if (source.includes('select value from app_meta') && parameters[0] === 'user_id') {
+      mockDatabaseOwnerReads += 1;
+    }
+    return Promise.resolve(
+      source === 'PRAGMA journal_mode'
+        ? { journal_mode: 'wal' }
+        : source.includes('select value from app_meta') &&
+            parameters[0] === 'user_id' &&
+            mockDatabaseOwner
+          ? { value: mockDatabaseOwner }
+          : null,
+    );
+  }),
   prepareAsync: jest.fn(),
   closeAsync: jest.fn().mockResolvedValue(undefined),
 };
@@ -108,9 +129,7 @@ jest.mock('drizzle-orm/expo-sqlite/migrator', () => ({
   migrate: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/lib/db/drizzle-driver', () => ({ createDrizzleDatabase: jest.fn() }));
-jest.mock('@/lib/db/ownership', () => ({
-  ensureDatabaseBelongsTo: jest.fn(async (db) => db),
-}));
+jest.mock('@/lib/db/ownership', () => ({ ensureDatabaseBelongsTo: jest.fn(async (db) => db) }));
 jest.mock('@/lib/off-dump/off-dump-state', () => ({ resetOffDumpAttachment: jest.fn() }));
 jest.mock('@/lib/telemetry', () => ({
   measureOperation: (_name: string, operation: () => Promise<unknown>) => operation(),
@@ -685,6 +704,7 @@ describe('database client lifecycle', () => {
   });
 
   it('blockiert ohne Session und drained eine laufende Query vor einem fail-closed Wipe', async () => {
+    const originalFailMainFileDeletion = failMainFileDeletion;
     mockRawDatabase.closeAsync.mockClear();
     setActiveUserId(null);
     await expect(getDatabase()).rejects.toThrow(/Ohne angemeldeten Nutzer/);
@@ -740,6 +760,10 @@ describe('database client lifecycle', () => {
     expect(mockRawDatabase.closeAsync).toHaveBeenCalledTimes(2);
     expect(deleteDatabaseEncryptionKey).not.toHaveBeenCalled();
 
+    failMainFileDeletion = false;
+    await deleteLocalDatabase();
+    failMainFileDeletion = true;
+
     let finishOpen: ((value: typeof mockRawDatabase) => void) | undefined;
     jest.mocked(openEncryptedDatabaseWithCutover).mockImplementationOnce(
       () =>
@@ -763,6 +787,10 @@ describe('database client lifecycle', () => {
     await expect(staleOpening).rejects.toThrow(/Accountwechsel/);
     await expect(deferredWipe).rejects.toThrow(/Wipe ist fehlgeschlagen/);
     await expect(getDatabase()).rejects.toThrow(/Ohne angemeldeten Nutzer/);
+
+    failMainFileDeletion = false;
+    await deleteLocalDatabase();
+    failMainFileDeletion = originalFailMainFileDeletion;
   });
 
   it('weist einen normalen Datenbank-Open nach native resigning synchron zurück', async () => {
@@ -775,6 +803,32 @@ describe('database client lifecycle', () => {
     expect(jest.mocked(SQLite.openDatabaseAsync).mock.calls.length).toBe(openCallsBefore);
 
     mockLifecycleState = 'active';
+    setActiveUserId(null);
+  });
+
+  it('hinterlässt nach einem abgelaufenen Wipe-Kontext keine dauerhafte Sperre', async () => {
+    setActiveUserId('expired-wipe-user');
+    const cancellation = new AbortController();
+    cancellation.abort();
+    const backgroundContext = {
+      kind: 'background' as const,
+      name: 'expired wipe test',
+      token: 'expired-wipe-context',
+      signal: cancellation.signal,
+      ended: false,
+      end: jest.fn(),
+    };
+
+    await expect(
+      deleteLocalDatabase({
+        kind: 'background',
+        backgroundContext,
+        signal: cancellation.signal,
+      }),
+    ).rejects.toThrow(/abgelaufen/);
+    await expect(getDatabase()).resolves.toBeDefined();
+
+    await closeDatabaseForLifecycle();
     setActiveUserId(null);
   });
 
@@ -800,6 +854,48 @@ describe('database client lifecycle', () => {
 
     mockLifecycleState = 'active';
     setActiveUserId(null);
+  });
+
+  it('verweigert nach erneuter Anmeldung die alte Hintergrundverbindung im Vordergrund', async () => {
+    const owner = jest.requireMock<typeof import('@/lib/db/ownership')>('@/lib/db/ownership');
+    const previousOwner = mockDatabaseOwner;
+    const userId = 'same-account-different-context';
+    mockDatabaseOwner = userId;
+    jest
+      .mocked(owner.ensureDatabaseBelongsTo)
+      .mockImplementation(
+        jest.requireActual<typeof import('@/lib/db/ownership')>('@/lib/db/ownership')
+          .ensureDatabaseBelongsTo,
+      );
+    try {
+      setActiveUserId(userId);
+      const previousAccount = getActiveDatabaseAccount();
+      const background = await getDatabase({
+        kind: 'background',
+        backgroundContext: {
+          kind: 'background',
+          name: 'background-sync',
+          token: 'previous-background',
+          signal: new AbortController().signal,
+          ended: false,
+          end: jest.fn(),
+        },
+      });
+
+      setActiveUserId(null);
+      setActiveUserId(userId);
+      await expect(getDatabase()).rejects.toThrow(/anderen Ausführungskontext/);
+      await expect(closeDatabaseForLifecycle(previousAccount)).resolves.toEqual({
+        status: 'closed',
+        account: previousAccount,
+      });
+      await expect(getDatabase()).resolves.not.toBe(background);
+    } finally {
+      jest.mocked(owner.ensureDatabaseBelongsTo).mockImplementation(async (db) => db);
+      mockDatabaseOwner = previousOwner;
+      await closeDatabaseForLifecycle();
+      setActiveUserId(null);
+    }
   });
 
   it('schließt die Background-Connection trotz eines bereits gestarteten Accountwechsels', async () => {
@@ -940,6 +1036,129 @@ describe('database client lifecycle', () => {
       deleteKey.mockClear();
       debugWarn.mockClear();
       mockRawDatabase.closeAsync.mockClear();
+      setActiveUserId(null);
+    }
+  });
+
+  it('gibt einem Aufruf von Konto A nach einem laufenden Close keine Verbindung von Konto B', async () => {
+    setActiveUserId('close-race-user-a');
+    await getDatabase();
+
+    let finishClose: (() => void) | undefined;
+    let markCloseStarted: (() => void) | undefined;
+    const closeStarted = new Promise<void>((resolve) => {
+      markCloseStarted = resolve;
+    });
+    mockRawDatabase.closeAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishClose = resolve;
+          markCloseStarted?.();
+        }),
+    );
+
+    const closing = closeDatabaseForLifecycle();
+    await closeStarted;
+    const requestForA = getDatabase();
+    setActiveUserId('close-race-user-b');
+    const requestForB = getDatabase();
+
+    finishClose?.();
+    await closing;
+
+    await expect(requestForA).rejects.toThrow(/Accountwechsel/);
+    await expect(requestForB).resolves.toBeDefined();
+    expect(getActiveDatabaseAccount().userId).toBe('close-race-user-b');
+
+    await closeDatabaseForLifecycle();
+    setActiveUserId(null);
+  });
+
+  it('wartet Konto B auf eine fremde Öffnung und öffnet beim ersten Aufruf selbst', async () => {
+    setActiveUserId('open-race-user-a');
+    const { openEncryptedDatabaseWithCutover: openCutover } = jest.requireMock(
+      '@/lib/db/local-database-encryption',
+    ) as { openEncryptedDatabaseWithCutover: jest.Mock };
+    openCutover.mockClear();
+
+    let finishOpen: ((database: typeof mockRawDatabase) => void) | undefined;
+    let markOpenStarted: (() => void) | undefined;
+    const openStarted = new Promise<void>((resolve) => {
+      markOpenStarted = resolve;
+    });
+    openCutover.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOpen = resolve;
+          markOpenStarted?.();
+        }),
+    );
+
+    const requestForA = getDatabase();
+    await openStarted;
+    setActiveUserId('open-race-user-b');
+    const requestForB = getDatabase();
+
+    finishOpen?.(mockRawDatabase);
+
+    await expect(requestForA).rejects.toThrow(/Accountwechsel/);
+    await expect(requestForB).resolves.toBeDefined();
+    expect(openCutover).toHaveBeenCalledTimes(2);
+    expect(getActiveDatabaseAccount().userId).toBe('open-race-user-b');
+
+    await closeDatabaseForLifecycle();
+    setActiveUserId(null);
+  });
+
+  it('sperrt den Datenbankzugriff nach einem fehlgeschlagenen WAL-Wipe bis zum erfolgreichen Retry', async () => {
+    const ownerModule = jest.requireMock('@/lib/db/ownership') as {
+      ensureDatabaseBelongsTo: jest.MockedFunction<
+        typeof import('@/lib/db/ownership').ensureDatabaseBelongsTo
+      >;
+    };
+    const originalEnsureOwnership = ownerModule.ensureDatabaseBelongsTo.getMockImplementation();
+    const originalFailMainFileDeletion = failMainFileDeletion;
+    const originalFailWalFileDeletion = failWalFileDeletion;
+    const originalOwner = mockDatabaseOwner;
+
+    failMainFileDeletion = false;
+    failWalFileDeletion = false;
+    mockDatabaseOwner = null;
+    mockDatabaseOwnerReads = 0;
+    ownerModule.ensureDatabaseBelongsTo.mockImplementation(
+      jest.requireActual('@/lib/db/ownership').ensureDatabaseBelongsTo,
+    );
+
+    try {
+      setActiveUserId('wipe-owner-user-a');
+      await getDatabase();
+      expect(mockDatabaseOwner).toBe('wipe-owner-user-a');
+
+      setActiveUserId('wipe-owner-user-b');
+      failWalFileDeletion = true;
+      await expect(getDatabase()).rejects.toThrow(/Wipe ist fehlgeschlagen/);
+      const ownerReadsAfterFailedWipe = mockDatabaseOwnerReads;
+
+      setActiveUserId('wipe-owner-user-a');
+      await expect(getDatabase()).rejects.toThrow(/Wipe.*gesperrt/);
+      expect(mockDatabaseOwnerReads).toBe(ownerReadsAfterFailedWipe);
+
+      failWalFileDeletion = false;
+      await deleteLocalDatabase();
+      expect(mockDatabaseOwner).toBeNull();
+
+      setActiveUserId('wipe-owner-user-b');
+      await getDatabase();
+      expect(mockDatabaseOwner).toBe('wipe-owner-user-b');
+      expect(mockDatabaseOwnerReads).toBeGreaterThan(ownerReadsAfterFailedWipe);
+    } finally {
+      failMainFileDeletion = originalFailMainFileDeletion;
+      failWalFileDeletion = originalFailWalFileDeletion;
+      mockDatabaseOwner = originalOwner;
+      ownerModule.ensureDatabaseBelongsTo.mockImplementation(
+        originalEnsureOwnership ?? ((db) => Promise.resolve(db)),
+      );
+      await closeDatabaseForLifecycle().catch(() => undefined);
       setActiveUserId(null);
     }
   });

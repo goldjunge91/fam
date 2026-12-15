@@ -277,12 +277,17 @@ function createCutoverHarness(options?: {
   failRecoveryCleanup?: boolean;
   failRecoveryCleanupOnce?: boolean;
   encryptedOpenAlwaysFails?: boolean;
+  encryptedOpenError?: unknown;
+  encryptedOpenErrorForFile?: string;
+  walCheckpointBusy?: boolean;
   mainStartsPlaintext?: boolean;
+  siriWriteAfterEncryptedActivation?: boolean;
   plaintextOpenFails?: boolean;
   plaintextReadFails?: boolean;
   failDetach?: boolean;
   failSourceClose?: boolean;
   assertCurrent?: () => void;
+  onMove?: (from: string, to: string) => void;
 }) {
   const main = 'fam-v2.db';
   const next = 'fam-v2.encrypted.next.db';
@@ -332,6 +337,10 @@ function createCutoverHarness(options?: {
       const snapshot = snapshots.get(from);
       snapshots.delete(from);
       if (snapshot) snapshots.set(to, snapshot);
+      if (options?.siriWriteAfterEncryptedActivation && from === next && to === main && snapshot) {
+        snapshots.set(main, { ...snapshot, outboxCount: snapshot.outboxCount + 1 });
+      }
+      options?.onMove?.(from, to);
     },
     path: (name) => `/sqlite/${name}`,
   };
@@ -368,6 +377,13 @@ function createCutoverHarness(options?: {
     async getFirstAsync<T>(source: string, params?: readonly (string | number | null)[]) {
       if (options?.plaintextReadFails && this.fileName === main) {
         throw new Error('file is not a database');
+      }
+      if (source.includes('wal_checkpoint')) {
+        return (
+          options?.walCheckpointBusy
+            ? { busy: 1, log: 7, checkpointed: 2 }
+            : { busy: 0, log: 7, checkpointed: 7 }
+        ) as T;
       }
       if (source === 'PRAGMA cipher_status' || source === 'PRAGMA encrypted.cipher_status') {
         return { cipher_status: 1 } as T;
@@ -412,6 +428,10 @@ function createCutoverHarness(options?: {
   }
 
   const closeDatabase = jest.fn((database: FakeDatabase) => database.closeAsync());
+  const openPlaintext = jest.fn(async (fileName: string) => {
+    if (options?.plaintextOpenFails) throw new Error('kein Klartext');
+    return new FakeDatabase(fileName, 'plaintext');
+  });
   const dependencies: DatabaseEncryptionCutoverDependencies<FakeDatabase> = {
     files: fileOps,
     mainFileName: main,
@@ -420,11 +440,14 @@ function createCutoverHarness(options?: {
     assertCurrent: options?.assertCurrent,
     closeDatabase,
     retainUnresolvedSourceCleanup,
-    async openPlaintext(fileName) {
-      if (options?.plaintextOpenFails) throw new Error('kein Klartext');
-      return new FakeDatabase(fileName, 'plaintext');
-    },
+    openPlaintext,
     async openEncrypted(fileName) {
+      if (
+        options?.encryptedOpenError &&
+        (!options.encryptedOpenErrorForFile || options.encryptedOpenErrorForFile === fileName)
+      ) {
+        throw options.encryptedOpenError;
+      }
       if (options?.encryptedOpenAlwaysFails || !encryptedFiles.has(fileName)) {
         throw new Error('falscher Schlüssel');
       }
@@ -440,6 +463,7 @@ function createCutoverHarness(options?: {
     executed,
     cleanupEvents,
     closeDatabase,
+    openPlaintext,
     retainUnresolvedSourceCleanup,
     snapshots,
     main,
@@ -556,8 +580,12 @@ describe('SQLCipher-Cutover', () => {
     expect(harness.dependencies.assertCurrent).toHaveBeenCalled();
   });
 
-  it('hält dieselbe Writer-Lease bis zum Close der Klartextquelle', async () => {
-    const harness = createCutoverHarness();
+  it('hält dieselbe Writer-Lease während des Dateitauschs', async () => {
+    let leaseEnded = false;
+    const leaseStateAtMove: boolean[] = [];
+    const harness = createCutoverHarness({
+      onMove: () => leaseStateAtMove.push(leaseEnded),
+    });
     const names: string[] = [];
     const ends: jest.Mock<void, []>[] = [];
     const writerOwner = {
@@ -566,6 +594,7 @@ describe('SQLCipher-Cutover', () => {
         let ended = false;
         const end = jest.fn(() => {
           ended = true;
+          leaseEnded = true;
           harness.cleanupEvents.push('end');
         });
         ends.push(end);
@@ -586,6 +615,7 @@ describe('SQLCipher-Cutover', () => {
     expect(names).toEqual(['db.cutover.source']);
     expect(ends).toHaveLength(1);
     expect(ends[0]).toHaveBeenCalledTimes(1);
+    expect(leaseStateAtMove).toEqual([false, false]);
     expect(harness.cleanupEvents).toEqual(['detach', 'close', 'end']);
   });
 
@@ -700,6 +730,20 @@ describe('SQLCipher-Cutover', () => {
     expect(harness.moves).toEqual([]);
   });
 
+  it('vertraut einer gültigen encrypted main bei später niedrigerer Outbox', async () => {
+    const harness = createCutoverHarness({ plaintextReadFails: true });
+    harness.files.add(harness.recovery);
+    harness.snapshots.set(harness.recovery, { ...harness.sourceSnapshot, outboxCount: 8 });
+
+    const active = await openEncryptedDatabaseWithCutover(harness.dependencies, key);
+    await active.closeAsync();
+
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.files.has(harness.recovery)).toBe(false);
+    expect(harness.snapshots.get(harness.main)?.outboxCount).toBe(7);
+    expect(harness.moves).toEqual([]);
+  });
+
   it('erhält bei Restart mit unlesbarer main sowohl main als auch Recovery fail-closed', async () => {
     const harness = createCutoverHarness({
       encryptedOpenAlwaysFails: true,
@@ -758,5 +802,119 @@ describe('SQLCipher-Cutover', () => {
     expect(harness.moves).toEqual([]);
     expect(harness.executed).toEqual([]);
     expect(harness.deleted.filter((name) => name.startsWith(harness.main))).toEqual([]);
+  });
+
+  it('reicht SQLite-Locks durch, ohne die Klartextmigration zu starten', async () => {
+    const lockError = new Error('FunctionCallException: execAsync fehlgeschlagen', {
+      cause: new Error('SQLiteErrorException: database is locked'),
+    });
+    const harness = createCutoverHarness({ encryptedOpenError: lockError });
+
+    await expect(openEncryptedDatabaseWithCutover(harness.dependencies, key)).rejects.toBe(
+      lockError,
+    );
+
+    expect(harness.openPlaintext).not.toHaveBeenCalled();
+    expect(harness.moves).toEqual([]);
+    expect(harness.executed).toEqual([]);
+    expect(harness.deleted).not.toContain(harness.main);
+    expect(harness.deleted).not.toContain(harness.recovery);
+    expect(harness.files.has(harness.main)).toBe(true);
+  });
+
+  it('rollt einen validierten Dateiumstieg bei einem anschließenden SQLite-Lock nicht zurück', async () => {
+    const lockError = new Error('FunctionCallException: execAsync fehlgeschlagen', {
+      cause: new Error('SQLiteErrorException: database is locked'),
+    });
+    const harness = createCutoverHarness({
+      encryptedOpenError: lockError,
+      encryptedOpenErrorForFile: 'fam-v2.db',
+      mainStartsPlaintext: true,
+    });
+
+    await expect(migratePlaintextDatabase(harness.dependencies, key)).rejects.toBe(lockError);
+
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.files.has(harness.recovery)).toBe(true);
+    expect(harness.files.has(harness.next)).toBe(false);
+    expect(harness.snapshots.get(harness.main)).toEqual(harness.sourceSnapshot);
+    expect(harness.moves).toEqual([
+      [harness.main, harness.recovery],
+      [harness.next, harness.main],
+    ]);
+  });
+
+  it('stellt nach einem temporären Öffnungsfehler kein älteres Backup wieder her', async () => {
+    const openError = new Error('SQLITE_CANTOPEN: temporary file access failure');
+    const harness = createCutoverHarness({
+      encryptedOpenError: openError,
+      encryptedOpenErrorForFile: 'fam-v2.db',
+      mainStartsPlaintext: true,
+      siriWriteAfterEncryptedActivation: true,
+    });
+
+    await expect(migratePlaintextDatabase(harness.dependencies, key)).rejects.toBe(openError);
+
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.files.has(harness.recovery)).toBe(true);
+    expect(harness.snapshots.get(harness.main)?.outboxCount).toBe(8);
+    expect(harness.snapshots.get(harness.recovery)?.outboxCount).toBe(7);
+    expect(harness.moves).toEqual([
+      [harness.main, harness.recovery],
+      [harness.next, harness.main],
+    ]);
+  });
+
+  it('bewahrt einen Siri-Schreibzugriff nach dem Dateitausch und stellt kein älteres Backup wieder her', async () => {
+    const harness = createCutoverHarness({
+      mainStartsPlaintext: true,
+      siriWriteAfterEncryptedActivation: true,
+    });
+
+    const active = await migratePlaintextDatabase(harness.dependencies, key);
+    await active.closeAsync();
+
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.files.has(harness.recovery)).toBe(false);
+    expect(harness.files.has(harness.next)).toBe(false);
+    expect(harness.snapshots.get(harness.main)?.outboxCount).toBe(8);
+    expect(harness.moves).toEqual([
+      [harness.main, harness.recovery],
+      [harness.next, harness.main],
+    ]);
+  });
+
+  it('reicht einen SQLite-Lock beim Wiederanlauf mit Recovery unverändert durch', async () => {
+    const lockError = new Error('database is locked');
+    const harness = createCutoverHarness({
+      encryptedOpenError: lockError,
+      encryptedOpenErrorForFile: 'fam-v2.db',
+    });
+    harness.files.add(harness.recovery);
+    harness.snapshots.set(harness.recovery, { ...harness.sourceSnapshot });
+
+    await expect(openEncryptedDatabaseWithCutover(harness.dependencies, key)).rejects.toBe(
+      lockError,
+    );
+
+    expect(harness.openPlaintext).not.toHaveBeenCalled();
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.files.has(harness.recovery)).toBe(true);
+    expect(harness.moves).toEqual([]);
+    expect(harness.snapshots.get(harness.main)).toEqual(harness.sourceSnapshot);
+    expect(harness.snapshots.get(harness.recovery)).toEqual(harness.sourceSnapshot);
+  });
+
+  it('bricht vor dem Dateitausch ab, wenn der WAL-Checkpoint durch einen Leser blockiert ist', async () => {
+    const harness = createCutoverHarness({ mainStartsPlaintext: true, walCheckpointBusy: true });
+
+    await expect(migratePlaintextDatabase(harness.dependencies, key)).rejects.toThrow(
+      /WAL-Checkpoint wurde nicht vollständig abgeschlossen/,
+    );
+
+    expect(harness.moves).toEqual([]);
+    expect(harness.files.has(harness.main)).toBe(true);
+    expect(harness.snapshots.get(harness.main)).toEqual(harness.sourceSnapshot);
+    expect(harness.executed.some((statement) => statement.includes('ATTACH DATABASE'))).toBe(false);
   });
 });

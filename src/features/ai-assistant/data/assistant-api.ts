@@ -1,7 +1,10 @@
-import { i18n } from '@/i18n';
+import { type AppLanguage, getCurrentAppLanguage, i18n } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import { formatAmount } from '@/lib/format/package-size';
 import { debugWarn } from '@/lib/observability/debug-log';
+import { getUnitLabel } from '@/lib/units';
 import type { AiProvider } from '../model-catalog';
+import type { RecipeShoppingMode } from '../recipe-shopping-mode';
 import type {
   AiCreditStatus,
   AssistantAttachment,
@@ -9,18 +12,26 @@ import type {
   AssistantPageContext,
   AssistantProposal,
   AssistantProposalFoodRuleCoverage,
-  AssistantRecipeReference,
+  AssistantRecipeProposal,
   AssistantReply,
   AssistantToolName,
 } from '../types';
+import { limitAssistantHistory } from './assistant-history';
+import {
+  isAssistantRecipeDraft,
+  isAssistantRecipeReference,
+  isVerifiedAssistantRecipeAlternative,
+} from './assistant-recipe-contract';
 import { getDevAiModelSelection } from './dev-ai-model-selection';
 
 type SendAssistantMessageInput = {
   householdId: string;
   message: string;
+  language?: AppLanguage;
   history: readonly AssistantHistoryMessage[];
   includeHouseholdContext: boolean;
   focusedInventoryLotIds?: readonly string[];
+  recipeShoppingMode?: RecipeShoppingMode;
   inventoryFocus?: 'soon_to_use';
   pageContext?: AssistantPageContext;
   attachments?: readonly AssistantAttachment[];
@@ -36,8 +47,8 @@ function validIsoDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function gatewayError(message: string, retryable = false): Error {
-  return Object.assign(new Error(message), { retryable });
+function gatewayError(message: string, retryable = false, code?: string): Error {
+  return Object.assign(new Error(message), { retryable, ...(code ? { code } : {}) });
 }
 
 function isAiCreditStatus(value: unknown): value is AiCreditStatus {
@@ -48,24 +59,6 @@ function isAiCreditStatus(value: unknown): value is AiCreditStatus {
     Number.isInteger(value.creditLimit) &&
     typeof value.warningReached === 'boolean' &&
     typeof value.blocked === 'boolean'
-  );
-}
-
-function isAssistantRecipeReference(value: unknown): value is AssistantRecipeReference {
-  return (
-    isRecord(value) &&
-    typeof value.recipeId === 'string' &&
-    value.recipeId.length > 0 &&
-    value.recipeId.length <= 128 &&
-    typeof value.title === 'string' &&
-    value.title.length > 0 &&
-    value.title.length <= 200 &&
-    (value.source === 'household' || value.source === 'catalog') &&
-    (value.source !== 'catalog' || (typeof value.slug === 'string' && value.slug.length > 0)) &&
-    (value.slug === undefined || (typeof value.slug === 'string' && value.slug.length <= 160)) &&
-    (value.coverImagePath === undefined ||
-      value.coverImagePath === null ||
-      (typeof value.coverImagePath === 'string' && value.coverImagePath.length <= 500))
   );
 }
 
@@ -92,6 +85,9 @@ function isProposalFoodRuleCoverage(value: unknown): value is AssistantProposalF
 
 function isAssistantProposal(value: unknown): value is AssistantProposal {
   if (!isRecord(value)) return false;
+  if (value.kind === 'recipe_proposal.v1') {
+    return isVerifiedAssistantRecipeAlternative(value);
+  }
   if (value.kind === 'meal_plan_proposal.v1') {
     const recipeIds = Array.isArray(value.meals)
       ? new Set(value.meals.filter(isRecord).map((meal) => meal.recipeId))
@@ -185,100 +181,84 @@ function isAssistantProposal(value: unknown): value is AssistantProposal {
   );
 }
 
-type AssistantRecipeDraft = {
-  kind: 'recipe_proposal.v1';
-  title: string;
-  servings: number | null;
-  ingredients: Array<{
-    name: string;
-    quantity: number | null;
-    unit: string | null;
-    confidence: 'high' | 'medium' | 'low';
-  }>;
-  steps: string[];
-  notes: string | null;
-  warnings: string[];
-};
-
-/** Recognizes recipe drafts returned by the gateway before app UI support exists. */
-function isAssistantRecipeDraft(value: unknown): value is AssistantRecipeDraft {
-  return (
-    isRecord(value) &&
-    value.kind === 'recipe_proposal.v1' &&
-    typeof value.title === 'string' &&
-    value.title.trim().length > 0 &&
-    value.title.length <= 160 &&
-    (value.servings === null ||
-      (typeof value.servings === 'number' &&
-        Number.isInteger(value.servings) &&
-        value.servings > 0)) &&
-    Array.isArray(value.ingredients) &&
-    value.ingredients.length > 0 &&
-    value.ingredients.length <= 60 &&
-    value.ingredients.every(
-      (ingredient) =>
-        isRecord(ingredient) &&
-        typeof ingredient.name === 'string' &&
-        ingredient.name.trim().length > 0 &&
-        ingredient.name.length <= 300 &&
-        (ingredient.quantity === null ||
-          (typeof ingredient.quantity === 'number' && Number.isFinite(ingredient.quantity))) &&
-        (ingredient.unit === null ||
-          (typeof ingredient.unit === 'string' && ingredient.unit.length <= 20)) &&
-        ['high', 'medium', 'low'].includes(String(ingredient.confidence)),
-    ) &&
-    Array.isArray(value.steps) &&
-    value.steps.length > 0 &&
-    value.steps.length <= 40 &&
-    value.steps.every(
-      (step) => typeof step === 'string' && step.trim().length > 0 && step.length <= 2_000,
-    ) &&
-    (value.notes === null || (typeof value.notes === 'string' && value.notes.length <= 2_000)) &&
-    Array.isArray(value.warnings) &&
-    value.warnings.length <= 20 &&
-    value.warnings.every((warning) => typeof warning === 'string' && warning.trim().length > 0)
-  );
-}
+type AssistantRecipeDraft = AssistantRecipeProposal;
 
 /** Preserves a gateway recipe draft as readable chat text without losing the reply. */
-function formatAssistantRecipeDraft(draft: AssistantRecipeDraft): string {
-  const ingredientLines = draft.ingredients.map(
-    ({ name, quantity, unit }) =>
-      `• ${quantity === null ? '' : `${quantity}${unit ? ` ${unit}` : ' '}`}${name}`,
-  );
+function formatAssistantRecipeDraft(
+  draft: AssistantRecipeDraft,
+  language: AppLanguage,
+  recipeShoppingMode: RecipeShoppingMode | undefined,
+): string {
+  const t = i18n.getFixedT(language);
+  const amount = (quantity: number, unit: string) => formatAmount(quantity, unit, t, language);
+  const ingredientLines = draft.ingredients.map(({ name, quantity, unit, inventoryCheck }) => {
+    const availableLowerBound =
+      inventoryCheck?.status === 'unknown'
+        ? (inventoryCheck.availableLowerBound ??
+          (inventoryCheck.availableQuantity !== null && inventoryCheck.unit !== null
+            ? { quantity: inventoryCheck.availableQuantity, unit: inventoryCheck.unit }
+            : undefined))
+        : undefined;
+    const label = [quantity === null ? '' : amount(quantity, unit ?? ''), name.trim()]
+      .filter(Boolean)
+      .join(' ');
+    const stock =
+      inventoryCheck?.status === 'sufficient'
+        ? t(
+            inventoryCheck.isLowerBound
+              ? 'aiAssistant.recipeDraft.stockSufficientAtLeast'
+              : 'aiAssistant.recipeDraft.stockSufficient',
+            {
+              amount: amount(inventoryCheck.availableQuantity, inventoryCheck.unit),
+            },
+          )
+        : inventoryCheck?.status === 'insufficient'
+          ? t('aiAssistant.recipeDraft.stockInsufficient', {
+              available: amount(inventoryCheck.availableQuantity, inventoryCheck.unit),
+              missing: amount(inventoryCheck.missingQuantity, inventoryCheck.unit),
+            })
+          : inventoryCheck?.status === 'unlinked' &&
+              recipeShoppingMode === 'shopping_allowed' &&
+              quantity !== null &&
+              unit
+            ? t('aiAssistant.recipeDraft.purchaseNeeded', { amount: amount(quantity, unit) })
+            : inventoryCheck?.status === 'unknown' && availableLowerBound !== undefined
+              ? t('aiAssistant.recipeDraft.stockPartial', {
+                  available: amount(availableLowerBound.quantity, availableLowerBound.unit),
+                })
+              : inventoryCheck?.status === 'unknown' &&
+                  inventoryCheck.incompatibleUnits?.length &&
+                  unit
+                ? t('aiAssistant.recipeDraft.stockUnitMismatch', {
+                    inventoryUnits: inventoryCheck.incompatibleUnits
+                      .map((inventoryUnit) => getUnitLabel(inventoryUnit, t))
+                      .join(', '),
+                    recipeUnit: getUnitLabel(unit, t),
+                  })
+                : t('aiAssistant.recipeDraft.stockUnknown');
+    const details = [quantity === null ? t('aiAssistant.recipeDraft.quantityUnknown') : null, stock]
+      .filter(Boolean)
+      .join('; ');
+    return `• ${label} (${details})`;
+  });
   const sections = [
-    `${i18n.t('aiAssistant.recipeDraft.title')}: ${draft.title}`,
-    i18n.t('aiAssistant.recipeDraft.notSaved'),
+    draft.alternative ? t('aiAssistant.recipeInventory.alternative') : null,
+    `${t('aiAssistant.recipeDraft.title')}: ${draft.title}`,
+    t('aiAssistant.recipeDraft.notSaved'),
     draft.servings === null
       ? null
-      : i18n.t('aiAssistant.recipeDraft.servings', { count: draft.servings }),
-    i18n.t('aiAssistant.recipeDraft.ingredients'),
+      : t('aiAssistant.recipeDraft.servings', { count: draft.servings }),
+    t('aiAssistant.recipeDraft.ingredients'),
     ...ingredientLines,
     '',
-    i18n.t('aiAssistant.recipeDraft.steps'),
+    t('aiAssistant.recipeDraft.steps'),
     ...draft.steps.map((step, index) => `${index + 1}. ${step}`),
-    draft.notes?.trim()
-      ? `${i18n.t('aiAssistant.recipeDraft.notes')}: ${draft.notes.trim()}`
-      : null,
+    draft.notes?.trim() ? `${t('aiAssistant.recipeDraft.notes')}: ${draft.notes.trim()}` : null,
     draft.warnings.length > 0
-      ? `${i18n.t('aiAssistant.recipeDraft.warnings')}: ${draft.warnings.join(' ')}`
+      ? `${t('aiAssistant.recipeDraft.warnings')}: ${draft.warnings.join(' ')}`
       : null,
   ];
   return sections.filter((section): section is string => section !== null).join('\n');
-}
-
-/** Removes spatial references that misdescribe where the appended draft appears. */
-function normalizeRecipeDraftReferences(text: string): string {
-  const draftReference = i18n.t('aiAssistant.recipeDraft.reference');
-  return text
-    .replace(
-      /\b(der|den|dieser|diesen)\s+obigen?\s+Entwurf\b/giu,
-      (_match, article: string) => `${article} ${draftReference}`,
-    )
-    .replace(
-      /\bthe\s+(?:draft\s+above|above\s+draft)\b/giu,
-      (match) => `${match.startsWith('The ') ? 'The' : 'the'} ${draftReference}`,
-    );
 }
 
 const ASSISTANT_TOOL_NAMES: AssistantToolName[] = [
@@ -321,7 +301,11 @@ function logProviderGatewayFailure(code: string, error: unknown): void {
   });
 }
 
-function parseAssistantReply(value: unknown): AssistantReply {
+function parseAssistantReply(
+  value: unknown,
+  language: AppLanguage,
+  recipeShoppingMode: RecipeShoppingMode | undefined,
+): AssistantReply {
   if (
     !isRecord(value) ||
     value.skill !== 'fam-assistant' ||
@@ -338,14 +322,23 @@ function parseAssistantReply(value: unknown): AssistantReply {
         !value.result.recipeReferences.every(isAssistantRecipeReference))) ||
     !Array.isArray(value.result.proposals) ||
     !value.result.proposals.every(
-      (proposal) => isAssistantProposal(proposal) || isAssistantRecipeDraft(proposal),
+      (proposal) =>
+        isAssistantProposal(proposal) ||
+        isAssistantRecipeDraft(proposal) ||
+        (isRecord(proposal) &&
+          proposal.kind === 'recipe_proposal.v1' &&
+          proposal.alternative === true),
     ) ||
     !Array.isArray(value.result.toolTrace) ||
     !value.result.toolTrace.every((tool) =>
       ASSISTANT_TOOL_NAMES.includes(tool as AssistantToolName),
     )
   ) {
-    throw new Error('Die Antwort des Assistant hatte ein ungültiges Format.');
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.invalidAssistantResponse'),
+      false,
+      'invalid_assistant_reply',
+    );
   }
 
   const usage = isRecord(value.usage) ? value.usage : undefined;
@@ -356,9 +349,23 @@ function parseAssistantReply(value: unknown): AssistantReply {
   const cost =
     typeof usage?.cost === 'number' && Number.isFinite(usage.cost) ? usage.cost : undefined;
   const recipeDrafts = value.result.proposals.filter(isAssistantRecipeDraft);
-  const assistantText =
-    recipeDrafts.length > 0 ? normalizeRecipeDraftReferences(value.result.text) : value.result.text;
-  const replyText = [assistantText, ...recipeDrafts.map(formatAssistantRecipeDraft)].join('\n\n');
+  const formattedRecipeDrafts = recipeDrafts.filter((draft) => !draft.alternative);
+  const recipeAlternative =
+    isAssistantRecipeDraft(value.result.recipeAlternative) &&
+    value.result.recipeAlternative.alternative === true
+      ? value.result.recipeAlternative
+      : recipeDrafts.find((draft) => draft.alternative);
+  const status = value.result.recipeReferenceStatus;
+  const savedRecipeStatus = status === 'linked' || status === 'food_rules_checked';
+  // The checked draft owns amount and availability claims; model prose may contradict it.
+  const replyText =
+    formattedRecipeDrafts.length > 0
+      ? formattedRecipeDrafts
+          .map((draft) => formatAssistantRecipeDraft(draft, language, recipeShoppingMode))
+          .join('\n\n')
+      : savedRecipeStatus
+        ? i18n.getFixedT(language)(`aiAssistant.recipeInventory.${status}`)
+        : value.result.text;
   return {
     requestId: value.requestId,
     skill: 'fam-assistant',
@@ -366,11 +373,18 @@ function parseAssistantReply(value: unknown): AssistantReply {
     result: {
       kind: 'assistant_reply.v1',
       text: replyText,
+      language,
+      ...(recipeShoppingMode ? { recipeShoppingMode } : {}),
       suggestions: value.result.suggestions,
       recipeReferences: Array.isArray(value.result.recipeReferences)
         ? value.result.recipeReferences
         : [],
-      proposals: value.result.proposals.filter(isAssistantProposal),
+      proposals: value.result.proposals.filter(
+        (proposal) =>
+          isAssistantProposal(proposal) &&
+          !(isRecord(proposal) && proposal.kind === 'recipe_proposal.v1'),
+      ),
+      ...(recipeAlternative ? { recipeAlternative } : {}),
       toolTrace: value.result.toolTrace as AssistantToolName[],
     },
     ...(totalTokens === undefined && cost === undefined
@@ -382,15 +396,18 @@ function parseAssistantReply(value: unknown): AssistantReply {
 export async function sendAssistantMessage(
   input: SendAssistantMessageInput,
 ): Promise<AssistantReply> {
+  const language = input.language ?? getCurrentAppLanguage();
   const modelSelection = getDevAiModelSelection();
   const supabase = getSupabase();
   const gatewayBody = {
     skill: 'fam-assistant',
     householdId: input.householdId,
+    language,
     ...(modelSelection ?? {}),
     message: input.message,
-    history: input.history.slice(-12),
+    history: limitAssistantHistory(input.history),
     includeHouseholdContext: input.includeHouseholdContext,
+    ...(input.recipeShoppingMode ? { recipeShoppingMode: input.recipeShoppingMode } : {}),
     ...(input.focusedInventoryLotIds !== undefined
       ? { focusedInventoryLotIds: input.focusedInventoryLotIds }
       : {}),
@@ -408,42 +425,59 @@ export async function sendAssistantMessage(
 
   if (error) {
     const code = await getGatewayErrorCode(error, data);
+    if (code === 'inventory_recipe_unavailable') {
+      throw gatewayError(i18n.t('aiAssistant.errors.inventoryRecipeUnavailable'), false, code);
+    }
+    if (code === 'recipe_not_found') {
+      throw gatewayError(i18n.t('aiAssistant.errors.recipeNotFound'), false, code);
+    }
+    if (code === 'recipe_name_ambiguous') {
+      throw gatewayError(i18n.t('aiAssistant.errors.recipeNameAmbiguous'), false, code);
+    }
+    if (code === 'recipe_lookup_incomplete') {
+      throw gatewayError(i18n.t('aiAssistant.errors.recipeLookupIncomplete'), false, code);
+    }
+    if (code === 'recipe_ingredients_unavailable') {
+      throw gatewayError(i18n.t('aiAssistant.errors.recipeIngredientsUnavailable'), false, code);
+    }
+    if (code === 'recipe_shopping_choice_required') {
+      throw Object.assign(
+        gatewayError(i18n.t('aiAssistant.errors.recipeShoppingChoiceRequired'), true, code),
+        {
+          requiresRecipeShoppingChoice: true,
+        },
+      );
+    }
     if (code === 'ai_subscription_required') {
-      throw gatewayError('Für den Assistant brauchst du das AI-Abo dieses Haushalts.');
+      throw gatewayError(i18n.t('aiAssistant.errors.aiSubscriptionRequired'), false, code);
     }
     if (code === 'ai_credit_limit_exceeded') {
-      throw gatewayError('Das monatliche AI-Credit-Limit ist erreicht.');
+      throw gatewayError(i18n.t('aiAssistant.errors.creditLimitExceeded'), false, code);
     }
-    if (code === 'food_rule_snapshot_incomplete' || code === 'food_rule_snapshot_unavailable') {
-      throw gatewayError(
-        'Die Lebensmittelregeln aller Mitessenden konnten nicht vollständig geprüft werden. Deshalb erstellt der Assistant gerade keinen Essensvorschlag.',
-      );
+    if (
+      code === 'recipe_food_rules_unavailable' ||
+      code === 'food_rule_snapshot_incomplete' ||
+      code === 'food_rule_snapshot_unavailable'
+    ) {
+      throw gatewayError(i18n.t('aiAssistant.errors.foodRuleSnapshotUnavailable'), false, code);
     }
     if (code === 'food_rule_snapshot_changed') {
-      throw gatewayError(
-        'Mitessende oder Lebensmittelregeln haben sich während der Anfrage geändert. Bitte sende sie erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.foodRuleSnapshotChanged'), true, code);
     }
     if (code === 'model_not_allowed') {
-      throw gatewayError('Dieses AI-Modell ist derzeit nicht verfügbar.');
+      throw gatewayError(i18n.t('aiAssistant.errors.modelNotAllowed'), false, code);
     }
     if (code === 'model_override_unavailable') {
-      throw gatewayError(
-        'Die Modellauswahl ist für den gehosteten Assistant nicht freigegeben. Deaktiviere den Modell-Override in den Entwicklerwerkzeugen.',
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.modelOverrideUnavailable'), false, code);
     }
     if (code === 'invalid_assistant_reply') {
-      throw gatewayError(
-        'Die KI hat gerade eine ungültige Antwort geliefert. Bitte versuche es erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.invalidReply'), true, code);
+    }
+    if (code === 'invalid_recipe_proposal') {
+      throw gatewayError(i18n.t('aiAssistant.errors.invalidRecipeProposal'), true, code);
     }
     if (code === 'provider_not_configured') {
-      throw gatewayError(
-        'Der ausgewählte KI-Anbieter ist serverseitig nicht konfiguriert. Bitte wähle ein anderes Modell.',
-        false,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerNotConfigured'), false, code);
     }
     if (code === 'provider_invalid_json') {
       debugWarn('[Assistant] ai-gateway could not parse provider output', {
@@ -451,7 +485,7 @@ export async function sendAssistantMessage(
         status: getGatewayErrorStatus(error),
         errorType: error instanceof Error ? error.name : typeof error,
       });
-      throw gatewayError('Die KI konnte gerade keine passende Antwort erstellen.', true);
+      throw gatewayError(i18n.t('aiAssistant.errors.providerInvalidJson'), true, code);
     }
     if (code === 'provider_invalid_response' || code === 'provider_empty_response') {
       debugWarn('[Assistant] ai-gateway returned an unusable provider response', {
@@ -459,27 +493,19 @@ export async function sendAssistantMessage(
         status: getGatewayErrorStatus(error),
         errorType: error instanceof Error ? error.name : typeof error,
       });
-      throw gatewayError('Die KI konnte gerade keine passende Antwort erstellen.', true);
+      throw gatewayError(i18n.t('aiAssistant.errors.providerInvalidJson'), true, code);
     }
     if (code === 'provider_unavailable') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die KI ist gerade nicht erreichbar. Bitte versuche es später erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerUnavailable'), true, code);
     }
     if (code === 'provider_rate_limited') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die KI ist gerade stark ausgelastet. Bitte versuche es später erneut.',
-        true,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerRateLimited'), true, code);
     }
     if (code === 'provider_request_failed') {
       logProviderGatewayFailure(code, error);
-      throw gatewayError(
-        'Die Anfrage konnte gerade nicht verarbeitet werden. Bitte versuche es später erneut.',
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.providerRequestFailed'), false, code);
     }
     debugWarn('[Assistant] ai-gateway request failed', {
       code: code ?? 'missing',
@@ -487,10 +513,12 @@ export async function sendAssistantMessage(
       errorType: error instanceof Error ? error.name : typeof error,
     });
     throw gatewayError(
-      'Der Assistant ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
+      i18n.t('aiAssistant.errors.assistantUnavailable'),
+      false,
+      code ?? 'assistant_unavailable',
     );
   }
-  return parseAssistantReply(data);
+  return parseAssistantReply(data, language, input.recipeShoppingMode);
 }
 
 export type AiModelTestResult = {
@@ -511,6 +539,7 @@ export async function testAiModel(input: {
     body: {
       skill: 'fam-ai-model-test',
       householdId: input.householdId,
+      language: getCurrentAppLanguage(),
       provider: input.provider,
       model: input.model,
       prompt: input.prompt,
@@ -520,19 +549,24 @@ export async function testAiModel(input: {
     const code = await getGatewayErrorCode(error, data);
     if (code === 'provider_not_configured') {
       throw gatewayError(
-        `Der ${input.provider === 'groq' ? 'Groq' : 'OpenRouter'}-API-Key fehlt in der lokalen Functions-Umgebung.`,
+        i18n.t('aiAssistant.errors.modelTestProviderNotConfigured', {
+          provider: input.provider === 'groq' ? 'Groq' : 'OpenRouter',
+        }),
         false,
+        code,
       );
     }
     if (code === 'model_testing_unavailable') {
-      throw new Error('Modelltests sind nur mit der lokalen Supabase-Instanz verfügbar.');
+      throw gatewayError(i18n.t('aiAssistant.errors.modelTestingUnavailable'), false, code);
     }
     if (code === 'model_not_allowed') {
-      throw new Error(
-        `Die Modell-ID ist nicht in der lokalen Allowlist für ${input.provider === 'groq' ? 'Groq' : 'OpenRouter'} freigegeben.`,
-      );
+      throw gatewayError(i18n.t('aiAssistant.errors.modelNotAllowed'), false, code);
     }
-    throw new Error(code ?? error.message);
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.modelTestFailed'),
+      false,
+      code ?? 'model_test_failed',
+    );
   }
   if (
     !isRecord(data) ||
@@ -542,7 +576,11 @@ export async function testAiModel(input: {
     typeof data.text !== 'string' ||
     typeof data.durationMs !== 'number'
   ) {
-    throw new Error('Die Modelltest-Antwort hatte ein ungültiges Format.');
+    throw gatewayError(
+      i18n.t('aiAssistant.errors.invalidModelTestResponse'),
+      false,
+      'invalid_model_test_response',
+    );
   }
   const usage = isRecord(data.usage) ? data.usage : undefined;
   return {
