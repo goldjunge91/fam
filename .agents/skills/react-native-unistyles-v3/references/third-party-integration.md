@@ -4,7 +4,9 @@ How to integrate Unistyles v3 with third-party libraries, custom components, and
 
 ## withUnistyles HOC
 
-For third-party components that need theme-derived **non-style props** (e.g., `color`, `size`, `tintColor`).
+For components that need theme-derived **non-style props** (e.g., `color`, `size`, `trackColor` — including RN components like `Button`/`Switch`), for `contentContainerStyle`, and for third-party views that don't expose a native ref (so Unistyles can't update them from C++).
+
+On iOS/Android a wrapped component is always subscribed to theme changes; other dependencies (insets, breakpoints, ...) re-render it only if the mappings or the passed styles use them.
 
 ### Basic wrapping
 
@@ -22,7 +24,7 @@ const UniButton = withUnistyles(Button, (theme, rt) => ({
 <UniButton title="Override" color="red" />  // overrides mapped color
 ```
 
-### Static mappings vs uniProps
+### Mappings vs uniProps
 
 The second argument to `withUnistyles` maps theme/runtime values to props. These are applied as **defaults** — the consumer can override them:
 
@@ -37,6 +39,31 @@ const UniIcon = withUnistyles(Icon, (theme) => ({
 
 // Consumer overrides color
 <UniIcon name="home" color="red" />
+```
+
+Mappings can't see component props/state. For that, pass `uniProps` per instance:
+
+```tsx
+const UniSwitch = withUnistyles(Switch)
+
+<UniSwitch
+  uniProps={(theme) => ({
+    trackColor: { true: isDisabled ? theme.colors.disabled : theme.colors.primary },
+  })}
+/>
+```
+
+Priority: mappings < `uniProps` < inline props.
+
+### Remounting with `key`
+
+Mappings and `uniProps` can return `key` — it's used as the React `key` (not passed down), so changing it remounts the component (`uniProps` wins if both set):
+
+```tsx
+const UniFlashList = withUnistyles(FlashList, (theme, rt) => ({
+  key: rt.isLandscape ? 'landscape' : 'portrait',
+  numColumns: rt.isLandscape ? 4 : 2,
+}))
 ```
 
 ### Ref forwarding
@@ -55,7 +82,7 @@ const inputRef = useRef<TextInput>(null)
 
 ### style and contentContainerStyle auto-processing
 
-`withUnistyles` automatically processes `style` and `contentContainerStyle` props. You can pass Unistyles styles directly:
+`withUnistyles` automatically processes `style` and `contentContainerStyle` props (they can't be returned from mappings/`uniProps`). You can pass Unistyles styles directly:
 
 ```tsx
 const UniScrollView = withUnistyles(ScrollView)
@@ -70,7 +97,9 @@ const UniScrollView = withUnistyles(ScrollView)
 
 ## Babel Plugin: autoProcessPaths
 
-By default, the Babel plugin only processes files inside the `root` directory. For files outside `root` (e.g., shared packages in a monorepo), add their paths:
+The Babel plugin options below apply only to the **deprecated** Babel plugin. With the [Metro integration](setup-guide.md#metro-integration) or `UnistylesPlugin` you don't need `autoProcessPaths` or `autoProcessImports` — they cover `node_modules` and files outside your app automatically. For `autoRemapImports`, check every rule before removing it: a rule is only safe to remove when the integration swaps the same import to the same component as its `mapTo` (a rule mapping `View` to `NativeView` isn't covered by the `View` swap); the integrations swap only the imports in the table of [repack.mdx "What happens to each import"](https://www.unistyl.es/v3/other/repack#what-happens-to-each-import) (`react-native`, `unstable_NativeView` / `unstable_NativeText`, `ViewNativeComponent`, only `NativeText` of `TextNativeComponent`, and the deep imports of the supported components), and they leave imports made inside `react-native`, `@react-native/*` and `react-native-web` untouched. A rule for anything else (other exports such as `NativeVirtualText`, `react-native/index.js`, a library's own primitive like `@vendor/primitive`) has **no counterpart**: wrap that component with `withUnistyles`; if the rule rewrote a private import inside a library (wrapping can't reach it), patch the library, or stay on the deprecated Babel plugin in 3.x and skip the migration (without the integration: having both throws). Prefer [migrating](setup-guide.md#migrating-from-the-babel-plugin) over adding these options in a Metro or Re.Pack app.
+
+The plugin processes every file under `root` and always ignores `node_modules`. `autoProcessPaths` opts 3rd party code in: inside these paths, `react-native` imports are replaced with Unistyles ref-borrowing factories, so the library's views update from C++:
 
 ```js
 // babel.config.js
@@ -79,21 +108,21 @@ module.exports = {
     ['react-native-unistyles/plugin', {
       root: 'src',
       autoProcessPaths: [
-        '../packages/shared-ui/src',
-        '../packages/design-system/src',
+        'external-library/components',
+        'my-ui-kit/src',
       ],
     }]
   ]
 }
 ```
 
-**Important:** Paths are relative to the project root (where babel.config.js lives).
+**Important:** each entry is matched as a **substring of the absolute file path** — use path fragments like `'some-lib/src'`, not relative paths like `'../packages/ui'` (those never match). `react-native-reanimated/src/component` and `react-native-reanimated/lib/module/component` are always included; your paths are added to them.
 
 ---
 
 ## Babel Plugin: autoProcessImports
 
-Process files that import from custom package names (useful for internal packages that re-export components):
+Force-process any file (outside `node_modules`) that imports one of these sources — the way to cover monorepo packages that live outside `root`:
 
 ```js
 // babel.config.js
@@ -101,19 +130,19 @@ module.exports = {
   plugins: [
     ['react-native-unistyles/plugin', {
       root: 'src',
-      autoProcessImports: ['@myorg/ui', '@myorg/shared-components'],
+      autoProcessImports: ['@my-org/styles', '@my-org/ui'],
     }]
   ]
 }
 ```
 
-This tells the plugin: "If a file imports from `@myorg/ui`, process the components in that file the same way as standard React Native components."
+This tells the plugin: "If a file imports exactly `@my-org/styles`, process it like a file under `root`" (stylesheets + react-native component factories).
 
 ---
 
 ## Babel Plugin: autoRemapImports
 
-Map exotic component imports to Unistyles component factories. Useful when a library exports components with non-standard names that the plugin can't detect:
+Advanced (rarely needed): for a `node_modules` library that doesn't import `react-native` components directly (e.g. imports raw native components from `react-native/Libraries/...`), remap those imports to Unistyles factories (names from `react-native-unistyles/components/native`, e.g. `NativeView`, `NativeText`):
 
 ```js
 // babel.config.js
@@ -121,20 +150,38 @@ module.exports = {
   plugins: [
     ['react-native-unistyles/plugin', {
       root: 'src',
-      autoRemapImports: {
-        '@expo/vector-icons': {
-          'MaterialIcons': 'Text',     // treat as Text factory
-          'FontAwesome': 'Text',
+      autoRemapImports: [
+        {
+          path: 'node_modules/custom-library/components',  // must be a path within node_modules
+          imports: [
+            {
+              isDefault: false,
+              name: 'NativeText',
+              path: 'react-native/Libraries/Text/TextNativeComponent',  // deep import, deprecated by RN
+              mapTo: 'NativeText',
+            },
+            {
+              isDefault: true,
+              path: 'react-native/Libraries/Components/View/ViewNativeComponent',
+              mapTo: 'NativeView',
+            },
+          ],
         },
-        'react-native-svg': {
-          'Svg': 'View',              // treat as View factory
-          'Circle': 'View',
-        },
-      },
+      ],
     }]
   ]
 }
 ```
+
+Unistyles itself also handles the React Native 0.83+ root exports `import { unstable_NativeText as NativeText, unstable_NativeView as NativeView } from 'react-native'` (use a capitalized alias — lowercase JSX tags are host components; on RN 0.85–0.86 TypeScript needs `"customConditions": ["react-native-strict-api"]` or `// @ts-expect-error`).
+
+It doesn't make non-RN views (e.g. SVG, icon fonts) reactive — use `withUnistyles` for those.
+
+---
+
+## Re.Pack
+
+Use the experimental `UnistylesPlugin` from `react-native-unistyles/repack-plugin` in your Rspack config (Re.Pack, Rspack or Rsbuild), without the Babel plugin. The Babel plugin and `RepackUnistylePlugin` are deprecated since 3.9.0 (they still work and warn) and will be removed in 4.0. See [setup-guide.md](setup-guide.md#repack-rspack-rsbuild).
 
 ---
 
@@ -142,7 +189,9 @@ module.exports = {
 
 ### Plugin ordering
 
-The Unistyles Babel plugin **MUST come BEFORE** React Compiler:
+With the Metro integration or `UnistylesPlugin`, there is no Unistyles Babel transform: add React Compiler as usual (Expo: `experiments.reactCompiler`, bare RN: `babel-plugin-react-compiler` in `babel.config.js`) and use the styles returned by `useVariants`.
+
+With the deprecated Babel plugin, the Unistyles Babel plugin **MUST come BEFORE** React Compiler (it has to process `useVariants` first):
 
 ```js
 // babel.config.js
@@ -154,11 +203,9 @@ module.exports = {
 }
 ```
 
-### useVariants incompatibility
+### useVariants
 
-`styles.useVariants()` may break with React Compiler's `panicThreshold: 'all_errors'` setting ([#1002](https://github.com/jpudysz/react-native-unistyles/issues/1002)). This is a known issue planned for fix in v4.
-
-**Workaround:** Use `panicThreshold: 'none'` (default) or `'critical_errors'` instead of `'all_errors'`.
+Fixed in **3.6.0**: components calling `styles.useVariants()` compile with React Compiler. Before, `panicThreshold: 'all_errors'` failed the build and with the default threshold the compiler silently skipped those components ([#1002](https://github.com/jpudysz/react-native-unistyles/issues/1002)). On older versions, upgrade or avoid `'all_errors'`.
 
 ---
 
@@ -168,21 +215,19 @@ module.exports = {
 
 - `react-native-reanimated` 3.17.3+ **or** 4.0.0-beta.3+
 
-### CSS transitions workaround
+### Theme in worklets
 
-When using Reanimated's CSS transitions, theme-dependent colors may become stale after theme changes. Force re-mount with `key`:
+Use `useAnimatedTheme()` from `react-native-unistyles/reanimated` (a `SharedValue`, no re-renders, follows `ScopedTheme`) instead of `UnistylesRuntime.getTheme()` (doesn't update worklets) or `useUnistyles()` (re-renders). Animate variant colors with `useAnimatedVariantColor(variantStyles.x, 'backgroundColor')` (`variantStyles` returned by `useVariants`), which returns a `SharedValue<string>` to use inside `useAnimatedStyle`.
 
-```tsx
-const { rt } = useUnistyles()
+### CSS transitions
 
-// key forces re-mount when theme changes, refreshing CSS transitions
-<Animated.View
-  key={rt.themeName}
-  style={[styles.card, { transition: [{ property: 'backgroundColor', duration: 300 }] }]}
-/>
-```
+Since **3.6.0**, Reanimated CSS transitions (`transitionProperty`) animate to the new theme's colors after a theme change — no workaround needed, also for frozen / `Suspense` / hidden `<Activity>` screens when revealed ([#1007](https://github.com/jpudysz/react-native-unistyles/issues/1007)). Before 3.6.0 they kept the previous theme's colors; the workaround there was remounting with `key={rt.themeName}` (from `useUnistyles()`).
 
-See [#1007](https://github.com/jpudysz/react-native-unistyles/issues/1007).
+3.6.0 also fixed views that didn't fully switch themes with Reanimated in the tree (nested `Text`, variant styles on `Animated.Text` after a breakpoint change).
+
+### Web
+
+Since **3.6.0**, `useAnimatedStyle` works on components wrapped with `createUnistylesElement` on web (before, the animated style was silently dropped, [#1199](https://github.com/jpudysz/react-native-unistyles/issues/1199)).
 
 ### Array syntax for combining styles
 
@@ -202,13 +247,9 @@ const animatedStyle = useAnimatedStyle(() => ({
 
 ---
 
-## react-native-edge-to-edge
+## Edge-to-edge (Android)
 
-Required for Android to get proper inset values. Install and use `rt.insets` in styles:
-
-```bash
-npm install react-native-edge-to-edge
-```
+Unistyles reads insets with `WindowInsetsCompat`, which needs an edge-to-edge layout — Unistyles enables it automatically. `react-native-edge-to-edge` is **deprecated** and not needed; set `edgeToEdgeEnabled=true` in `android/gradle.properties` instead (Expo SDK 54+ does this for you). To control the navigation bar style, use `@zoontek/react-native-navigation-bar`. Unistyles still works if `react-native-edge-to-edge` is installed, but recommend removing it. Then use `rt.insets` in styles:
 
 ```tsx
 const styles = StyleSheet.create((theme, rt) => ({
@@ -225,15 +266,15 @@ This replaces `react-native-safe-area-context` for most use cases. No `<SafeArea
 
 ---
 
-## FlatList Alternatives
+## Frozen / hidden screens
 
-`FlatList` has a known crash on orientation change ([#803](https://github.com/jpudysz/react-native-unistyles/issues/803)) — this is a React Native core issue, not Unistyles-specific.
+Screens hidden without unmounting keep their Unistyles bindings: `freezeOnBlur` (react-navigation / react-native-screens, via `react-freeze`), react-navigation `inactiveBehavior` (React `<Activity />`), and `Suspense` fallbacks. Theme/runtime changes made while hidden are applied when the screen becomes visible (Suspense/react-freeze since 3.2.0, `<Activity />` since 3.3.0, stale-style fixes in **3.4.0** — upgrade if frozen screens come back with outdated styles). Since **3.6.0**, views inside a `Suspense` fallback are refreshed on theme change too. Components using `useUnistyles`/`withUnistyles` re-render only after unfreezing.
 
-**Recommended alternatives:**
-- [FlashList](https://github.com/Shopify/flash-list) by Shopify
-- [Legend List](https://github.com/LegendApp/legend-list) by LegendApp
+---
 
-Both work correctly with Unistyles orientation changes.
+## FlatList `horizontal`
+
+Before **3.6.0**, flipping `horizontal` on a `FlatList` (e.g. `horizontal={rt.isLandscape}`) threw the "detected an unsupported FlatList with the horizontal prop" render error on Android, and flipping it back leaked a registry entry ([#803](https://github.com/jpudysz/react-native-unistyles/issues/803)). Both are fixed in 3.6.0 — upgrade. On older versions, remount the list with a `key` tied to `horizontal`, or use [FlashList](https://github.com/Shopify/flash-list) / [Legend List](https://github.com/LegendApp/legend-list).
 
 ---
 
@@ -273,7 +314,7 @@ For design system libraries (Paper, Tamagui, NativeBase, etc.) that have their o
 Keep the library's theme in sync with Unistyles:
 
 ```tsx
-import { UnistylesRuntime, StyleSheet } from 'react-native-unistyles'
+import { StyleSheet, UnistyleDependency, UnistylesRuntime } from 'react-native-unistyles'
 
 // Listen for Unistyles theme changes and sync
 StyleSheet.addChangeListener((deps) => {

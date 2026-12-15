@@ -809,6 +809,13 @@
       "source": "callstack/react-native-testing-library",
       "sourceType": "github"
     },
+    "react-native-unistyles-v3": {
+      "commit": "cc49183cbaab7fcc3766315e235283db2e059762",
+      "computedHash": "a48c611edd3524531c9e1152b4cde868168ad29431e613db1a285539221595bf",
+      "skillPath": "skills/react-native-unistyles-v3/SKILL.md",
+      "source": "jpudysz/react-native-unistyles",
+      "sourceType": "github"
+    },
     "research": {
       "computedHash": "5bd6a6b833227dd87ee023c2d4734f4c349f290140514bb80bdc041ead1e837e",
       "skillPath": "skills/engineering/research/SKILL.md",
@@ -1035,6 +1042,13 @@
       "computedHash": "18f720659e45fcd38024ed52d41b21464110f46635fe2bfd39a5b572f4597517",
       "skillPath": "skills/turnstile-spin/SKILL.md",
       "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "unistyles-v2-to-v3-migration": {
+      "commit": "cc49183cbaab7fcc3766315e235283db2e059762",
+      "computedHash": "a46e76e2aca5d432cbbe4645a326e7b9bb514eddaccac00e07cc2f0a0d82bc1c",
+      "skillPath": "skills/unistyles-v2-to-v3-migration/SKILL.md",
+      "source": "jpudysz/react-native-unistyles",
       "sourceType": "github"
     },
     "upgrading-react-native-storybook": {

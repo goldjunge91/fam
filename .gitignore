@@ -74,6 +74,7 @@ reports/
 .codex/sdd-cache/
 
 # Local test and Node runtime caches
+.cache/
 /jest_dx/
 /node-compile-cache/
 
