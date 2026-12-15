@@ -26,10 +26,12 @@ describe('Unistyles Expo entry convention', () => {
     expect(setupTheme).toContain("require('../src/components/theme/index');");
   });
 
-  it('enables Unistyles debug through Babel development mode', () => {
-    const source = fs.readFileSync(path.join(REPO_ROOT, 'babel.config.js'), 'utf8');
+  it('loads Unistyles through Metro only', () => {
+    const metro = fs.readFileSync(path.join(REPO_ROOT, 'metro.config.js'), 'utf8');
+    const babel = fs.readFileSync(path.join(REPO_ROOT, 'babel.config.js'), 'utf8');
 
-    expect(source).toContain("const isDevelopment = api.env('development');");
-    expect(source).toContain('debug: isDevelopment');
+    expect(metro).toContain('react-native-unistyles/metro');
+    expect(metro).toContain('withUnistylesConfig(await metroConfig())');
+    expect(babel).not.toContain('react-native-unistyles/plugin');
   });
 });

@@ -4,6 +4,7 @@ const {
   wrapWithReanimatedMetroConfig,
 } = require("react-native-reanimated/metro-config");
 const { withRozenite } = require('@rozenite/metro');
+const { withUnistylesConfig } = require('react-native-unistyles/metro');
 
 const config = getPostHogExpoConfig(__dirname, {
   getDefaultConfig: (projectRoot, options = {}) => {
@@ -54,6 +55,8 @@ config.transformer.getTransformOptions = async () => ({
   },
 });
 
-module.exports = withRozenite(wrapWithReanimatedMetroConfig(config), {
+const metroConfig = withRozenite(wrapWithReanimatedMetroConfig(config), {
   enabled: process.env.WITH_ROZENITE === 'true',
 });
+
+module.exports = async () => withUnistylesConfig(await metroConfig());

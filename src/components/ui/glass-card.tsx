@@ -12,7 +12,7 @@ import { withAlpha } from '@/components/theme';
 
 export type GlassCardShape = 'card' | 'control' | 'pill';
 
-const styles = StyleSheet.create((theme) => ({
+const stylesheet = StyleSheet.create((theme) => ({
   shape: {
     variants: {
       shape: {
@@ -106,7 +106,7 @@ export function GlassCard({
 }: GlassCardProps) {
   const canUseGlass = useGlassAvailable();
   const [fallbackPressed, setFallbackPressed] = useState(false);
-  styles.useVariants({ shape });
+  const styles = stylesheet.useVariants({ shape });
   if (!canUseGlass) {
     return (
       // Native interaction exception: keep Pressable at the GlassView boundary.
