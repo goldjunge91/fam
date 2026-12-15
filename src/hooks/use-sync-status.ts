@@ -7,7 +7,7 @@ import type { SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { computeSyncStatusView, type SyncStatusView } from '@/lib/sync/sync-status';
 
-const outboxCountsQueryKey = ['sync-status', 'outbox-counts'] as const;
+export const outboxCountsQueryKey = ['sync-status', 'outbox-counts'] as const;
 
 async function fetchOutboxCounts(db: SqlDatabase): Promise<{ pending: number; failed: number }> {
   const pending = await db.getFirstAsync<{ count: number }>(
@@ -38,7 +38,7 @@ export function useSyncStatus(
     let cancelled = false;
     // Sofortiges Nachladen der Zaehler bei jeder Outbox-Aenderung, statt auf
     // den 10s-Poll unten zu warten — betrifft nur pendingCount/failedCount
-    // (z. B. fuer den Offline-Banner), keine eigene "syncing"-Anzeige mehr.
+    // im Kopfbereich. Automatische Läufe bleiben unauffällig.
     const unsubscribe = onOutboxChanged(() => {
       void (async () => {
         const db = await getDb();

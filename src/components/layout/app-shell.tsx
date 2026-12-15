@@ -6,7 +6,7 @@ import { PlusIcon } from '@/components/icons/fam-icon';
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { FloatingActionButton } from '@/components/ui/floating-action-button';
-import { SyncBannerVisibilityProvider, SyncStatusBanner } from '@/components/ui/sync-status-banner';
+import { SyncStatusProvider } from '@/components/ui/sync-status-button';
 import { AdBanner } from '@/features/ads';
 import { useSession } from '@/features/auth/session-provider';
 import { DEFAULT_FAB_POSITION, useFabPosition } from '@/features/navigation/fab-position-settings';
@@ -58,8 +58,7 @@ export default function AppShell() {
 
   return (
     <View style={styles.root}>
-      <SyncBannerVisibilityProvider enabled={syncEnabled}>
-        <SyncStatusBanner />
+      <SyncStatusProvider enabled={syncEnabled}>
         <View testID="app-shell-navigator" style={styles.navigator}>
           <Stack screenOptions={{ headerShown: false }} />
         </View>
@@ -73,7 +72,7 @@ export default function AppShell() {
             <AdBanner placement="global_sticky" />
           </View>
         ) : null}
-      </SyncBannerVisibilityProvider>
+      </SyncStatusProvider>
     </View>
   );
 }

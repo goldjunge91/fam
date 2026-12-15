@@ -24,9 +24,8 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@/components/theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: { onAccent: '#FFFFFF' } }),
 }));
-jest.mock('@/components/ui/sync-status-banner', () => ({
-  SyncBannerVisibilityProvider: ({ children }: { children: ReactNode }) => children,
-  SyncStatusBanner: () => null,
+jest.mock('@/components/ui/sync-status-button', () => ({
+  SyncStatusProvider: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@/components/ui/floating-action-button', () => {
   const React = jest.requireActual<typeof import('react')>('react');

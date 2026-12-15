@@ -120,6 +120,8 @@ jest.mock('@/features/inventory/product-search-dropdown', () => {
               barcode: '4001234567890',
               name: 'Hafermilch Barista',
               brand: 'Oatly',
+              categoryTags: ['en:oat-milks'],
+              offLastModifiedAt: '2026-12-10T12:00:00.000Z',
               quantity: mockProductQuantity,
               unit: mockProductUnit,
               caloriesPer100g: 59,
@@ -213,13 +215,16 @@ it('persistiert einen OFF-Treffer in products, wenn er zum Bestand hinzugefuegt 
   await fireEvent(screen.getByTestId('name-field'), 'focus');
   await fireEvent.press(screen.getByText('Zum Vorrat hinzufügen'));
 
-  expect(mockGetFirstAsync).toHaveBeenCalledWith('select id from products where barcode = ?', [
-    '4001234567890',
-  ]);
+  expect(mockGetFirstAsync).toHaveBeenCalledWith(
+    'select id, _dirty from products where barcode = ?',
+    ['4001234567890'],
+  );
   expect(mockAddProductMutateAsync).toHaveBeenCalledWith(
     expect.objectContaining({
       barcode: '4001234567890',
       name: 'Hafermilch Barista',
+      off_category_tags: ['en:oat-milks'],
+      off_last_modified_at: '2026-12-10T12:00:00.000Z',
       source: 'off',
       created_by: 'user-1',
     }),
@@ -229,7 +234,7 @@ it('persistiert einen OFF-Treffer in products, wenn er zum Bestand hinzugefuegt 
 });
 
 it('legt kein Produkt an, wenn der Barcode lokal bereits existiert', async () => {
-  mockGetFirstAsync.mockResolvedValue({ id: 'existing-product' });
+  mockGetFirstAsync.mockResolvedValue({ id: 'existing-product', _dirty: 0 });
 
   await renderScreen();
 

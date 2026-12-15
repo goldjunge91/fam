@@ -39,7 +39,10 @@ const accentNoteGeometry = {
   opacity: 0.18,
 } as const;
 
-export const uiShadowStyles = StyleSheet.create((theme) => ({
+export const uiShadowStyles = StyleSheet.create((theme, rt) => ({
+  dashboardCard: {
+    boxShadow: `0px 0px 12px 3px ${withAlpha(rt.themeName === 'dark' ? theme.accent : theme.shadowCard, 0.25)}, 0px 4px 9px -4px ${withAlpha(theme.shadowSheet, 0.1)}`,
+  },
   cardBottom: {
     boxShadow: boxShadowValue(theme.shadowCard, shadow.sm),
   },

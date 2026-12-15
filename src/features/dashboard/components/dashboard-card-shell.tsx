@@ -9,6 +9,7 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { dashboardCardSizes, font } from '@/components/theme';
 import { GlassCard } from '@/components/ui/glass-card';
+import { uiShadowStyles } from '@/constants/ui-shadow';
 import type { CardSize } from '@/features/dashboard/registry';
 
 type DashboardCardShellProps = {
@@ -54,18 +55,17 @@ export function DashboardCardShell({
       tinted
       glassStyle={[styles.card, sizeStyle.content, style]}
       fallbackStyle={[styles.card, sizeStyle.outer, sizeStyle.content, style]}
-      outerStyle={[styles.outer, sizeStyle.outer]}>
+      outerStyle={[styles.outer, sizeStyle.outer, uiShadowStyles.dashboardCard]}>
       {children}
     </GlassCard>
   );
 }
 
-const styles = StyleSheet.create((theme) => ({
+const styles = StyleSheet.create({
   outer: {
     width: '100%',
     overflow: 'visible',
-    borderColor: theme.border,
-    borderWidth: theme.borderWidth.base,
+    borderWidth: 0,
   },
   card: {
     width: '100%',
@@ -95,4 +95,4 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: dashboardCardSizes.large.height,
     padding: dashboardCardSizes.large.padding,
   },
-}));
+});

@@ -18,6 +18,11 @@ Unterseite mit Rückweg und optionalem Fallback. ScreenHeader kann dieselben
 Elemente gezielt manuell komponieren. chrome und back werden nicht gleichzeitig
 verwendet. Navigationswege und Aktionen bleiben erhalten.
 
+Neben dem Profil zeigt eine Wolke mit Punkt fehlgeschlagene Änderungen an.
+Ein Tipp startet direkt die Synchronisierung. Nur während dieses Versuchs ersetzt
+ein Ladeindikator die Wolke. Ohne Verbindung zeigt die Kopfzeile eine durchgestrichene Wolke.
+Die Kopfzeile behält ihre Höhe. Ansichten ohne Profil reservieren keinen Platz dafür.
+
 Seitentitel und Inhaltsüberschriften erscheinen nicht als sichtbarer Text.
 Ein zugänglicher Heading-Knoten erhält ihren Namen für Screenreader.
 Auch der große Rezeptname auf Detailseiten ist eine solche Überschrift.
@@ -65,6 +70,6 @@ ist kein leerer Datenbestand; lokal vorhandene Daten bleiben offline nutzbar.
 ## Nachweis
 
 Gezielte Prüfungen bewerten Header, Scrollen, Insets und betroffene Aktionen.
-Native Prüfung umfasst Tastatur, Sheet, Sync-Banner, lange Listen, Aktionen und
+Native Prüfung umfasst Tastatur, Sheet, Sync-Wolke, lange Listen, Aktionen und
 große Schrift. Web-Resize und native Rotation sind getrennte Fälle. Ein
 Web-Screenshot belegt kein natives Verhalten.

@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import type { AccessibilityRole, StyleProp, ViewStyle } from 'react-native';
 import { Pressable } from 'react-native';
 
-import { borderWidth, colorsLight, dashboardCardSizes, font, withAlpha } from '@/components/theme';
+import { colorsLight, dashboardCardSizes, font, withAlpha } from '@/components/theme';
 
+import { uiShadowStyles } from '@/constants/ui-shadow';
 import { DashboardCardShell } from './dashboard-card-shell';
 
 let mockFontScale = 1;
@@ -88,8 +89,8 @@ describe('DashboardCardShell', () => {
       height,
       padding: dashboardCardSizes[size].padding,
       overflow: 'hidden',
-      borderWidth: borderWidth.base,
-      borderColor: colorsLight.border,
+      borderWidth: 0,
+      boxShadow: uiShadowStyles.dashboardCard.boxShadow,
       backgroundColor: withAlpha(colorsLight.accent, 0.08),
     });
   });
@@ -106,21 +107,6 @@ describe('DashboardCardShell', () => {
     const card = screen.getByTestId('dashboard-card-shell');
     expect(card).toHaveStyle({ minHeight: dashboardCardSizes.large.height });
     expect(card).not.toHaveStyle({ height: dashboardCardSizes.small.height });
-  });
-
-  it('behält Dashboard-Rahmen und Tönung ohne Schattenauswahl', async () => {
-    await render(
-      <DashboardCardShell size="small" accessibilityLabel="Widget">
-        <Pressable />
-      </DashboardCardShell>,
-    );
-
-    const card = screen.getByTestId('dashboard-card-shell');
-    expect(card).toHaveStyle({
-      borderColor: colorsLight.border,
-      borderWidth: borderWidth.base,
-      backgroundColor: withAlpha(colorsLight.accent, 0.08),
-    });
   });
 
   it('reicht die Interaktion an die gemeinsame Card-Basis weiter', async () => {

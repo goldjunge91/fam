@@ -1,3 +1,4 @@
+import { triggerOffEnrichment } from '@/features/inventory/trigger-off-enrichment';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import { type EntityMeta, metaOf } from '@/lib/db/entities';
 import {
@@ -251,9 +252,16 @@ async function attempt(
   };
 
   if (op === 'insert') {
+    // Auch ältere Outbox-Einträge dürfen die beiden Serverfelder nicht vorgeben.
+    const columns =
+      table === 'products'
+        ? meta.columns.filter(
+            (key) => key !== 'off_category_tags' && key !== 'off_last_modified_at',
+          )
+        : meta.columns;
     const insertPayload = buildInsertPayload(
       payload,
-      meta.columns,
+      columns,
       meta.normalizeQuantityUnits === true,
       meta.jsonObjectColumns,
     );
@@ -670,6 +678,16 @@ async function applyOnePush(
     },
     { signal },
   );
+
+  if (
+    entry.entity === 'products' &&
+    entry.op === 'insert' &&
+    returnedRow.source === 'off' &&
+    typeof returnedRow.barcode === 'string' &&
+    returnedRow.barcode
+  ) {
+    triggerOffEnrichment(returnedRow.barcode, () => supabase);
+  }
 
   return {
     outcome: {

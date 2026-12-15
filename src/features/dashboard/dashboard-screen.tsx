@@ -36,10 +36,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingBottom: space.sm,
   },
+  fullWidth: {
+    paddingHorizontal: 0,
+  },
   scroll: {
     flex: 1,
+    overflow: 'hidden',
   },
   scrollContent: {
+    paddingHorizontal: space.xl,
     paddingTop: space.sm,
   },
 });
@@ -118,6 +123,7 @@ export function DashboardScreen() {
         title={t('dashboard.title')}
         subtitle={heute}
         scroll={false}
+        contentStyle={isEditing ? undefined : styles.fullWidth}
         applyBottomPadding={false}
         chrome={{
           onMenuPress: openDrawer,
@@ -136,7 +142,7 @@ export function DashboardScreen() {
         ) : (
           <ScrollView
             testID="dashboard-scroll-view"
-            style={[styles.scroll, { overflow: 'visible' }]}
+            style={styles.scroll}
             scrollEnabled={!isDragging}
             contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPadding }]}
             showsVerticalScrollIndicator={false}

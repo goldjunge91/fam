@@ -70,7 +70,23 @@ export async function upsertMirrorRow(
   values.push(updatedAt, deletedAt, options.dirty);
 
   const placeholders = columns.map(() => '?').join(', ');
-  const updateAssignments = columns.map((column) => `${column} = excluded.${column}`).join(', ');
+  const offProduct = entity === 'products' && remoteRow.source === 'off';
+  const updateAssignments = columns
+    .map((column) => {
+      if (offProduct && column === 'off_category_tags') {
+        // Vor der Anreicherung enthält der Serverplatzhalter noch keine Kategorien.
+        return `off_category_tags = case when excluded.off_last_modified_at is null
+          then products.off_category_tags else excluded.off_category_tags end`;
+      }
+      if (offProduct && column === 'off_last_modified_at') {
+        // Die Rezeptprüfung vergleicht Versionsstrings. Z und +00:00 meinen denselben Zeitpunkt.
+        return `off_last_modified_at = case when excluded.off_last_modified_at is null
+          or julianday(excluded.off_last_modified_at) = julianday(products.off_last_modified_at)
+          then products.off_last_modified_at else excluded.off_last_modified_at end`;
+      }
+      return `${column} = excluded.${column}`;
+    })
+    .join(', ');
 
   await txn.runAsync(
     `insert into ${meta.table} (${columns.join(', ')})

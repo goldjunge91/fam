@@ -213,9 +213,7 @@ describe('SettingsScreen', () => {
     expect(queryByText('Kinder-Profile')).toBeNull();
     expect(queryByText('Haushalt beitreten')).toBeNull();
 
-    // Synchronisation ist keine eigene Settings-Zeile mehr: Status kommt vom
-    // app-weiten SyncStatusBanner, manuelles Anstossen ueber Dashboard-Pull-
-    // to-Refresh, die Detailseite bleibt nur ueber Entwickler-Werkzeuge erreichbar.
+    // Die Wolke neben dem Profil zeigt den Status und startet den erneuten Versuch.
     expect(queryByText('Synchronisation')).toBeNull();
 
     // Diese Bedienelemente lagen frueher direkt auf der Uebersicht und gehoeren

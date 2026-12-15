@@ -6,6 +6,7 @@ import { act, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { space } from '@/components/theme';
+import { uiShadowStyles } from '@/constants/ui-shadow';
 import { DashboardScreen } from '@/features/dashboard/dashboard-screen';
 import { getCards } from '@/features/dashboard/registry';
 import {
@@ -494,11 +495,12 @@ describe('DashboardScreen — Streak-Karte', () => {
     expect(screen.getByLabelText(/Streak:/)).toBeOnTheScreen();
   });
 
-  it('zeigt Dashboard-Karten ohne Schatten', async () => {
+  it('zeigt den umlaufenden Schatten ohne zusätzlichen Kartenrahmen', async () => {
     await renderScreen();
-
-    const streakCard = screen.getByLabelText(/Streak:/);
-    expect(StyleSheet.flatten(streakCard.props.style)).not.toHaveProperty('boxShadow');
+    expect(screen.getByLabelText(/Streak:/)).toHaveStyle({
+      boxShadow: uiShadowStyles.dashboardCard.boxShadow,
+      borderWidth: 0,
+    });
   });
 });
 
@@ -675,16 +677,15 @@ describe('DashboardScreen — iOS-Style Wackel-Modus & Plus-Button', () => {
 });
 
 describe('DashboardScreen — Pull-to-Refresh', () => {
-  it('lässt den Dashboard-ScrollView-Schatten seitlich und oben auslaufen', async () => {
+  it('begrenzt Karten unter der Kopfleiste und lässt seitlich Platz für Schatten', async () => {
     await renderScreen();
 
     const scrollView = screen.getByTestId('dashboard-scroll-view');
 
-    expect(StyleSheet.flatten(scrollView.props.style)).toEqual(
-      expect.objectContaining({ overflow: 'visible' }),
-    );
+    expect(scrollView).toHaveStyle({ overflow: 'hidden' });
+    expect(scrollView.parent).toHaveStyle({ paddingHorizontal: 0 });
     expect(StyleSheet.flatten(scrollView.props.contentContainerStyle)).toEqual(
-      expect.objectContaining({ paddingTop: space.sm }),
+      expect.objectContaining({ paddingTop: space.sm, paddingHorizontal: space.xl }),
     );
   });
 

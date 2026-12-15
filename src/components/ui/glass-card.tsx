@@ -120,8 +120,8 @@ export function GlassCard({
         onPressOut={() => setFallbackPressed(false)}
         style={[
           fallbackStyle,
-          outerStyle,
           styles.fallback,
+          outerStyle,
           tinted && styles.dashboardTint,
           styles.shape,
           fallbackPressed && styles.fallbackPressed,

@@ -1,4 +1,5 @@
 import type { CatalogProduct } from '@/features/product-search/types';
+import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { getDatabase } from '@/lib/db/local-client';
 import { triggerOffEnrichment } from './trigger-off-enrichment';
 import type { useAddProductMutation } from './use-product-mutations';
@@ -22,13 +23,15 @@ export async function persistOffProductIfNeeded(
   }
 
   if (!product.barcode) return null;
-  triggerOffEnrichment(product.barcode);
 
-  const existing = await db.getFirstAsync<{ id: string }>(
-    'select id from products where barcode = ?',
+  const existing = await db.getFirstAsync<{ id: string; _dirty: number }>(
+    'select id, _dirty from products where barcode = ?',
     [product.barcode],
   );
-  if (existing) return existing.id;
+  if (existing) {
+    if (existing._dirty === 0) triggerOffEnrichment(product.barcode, getSupabase);
+    return existing.id;
+  }
 
   const created = await addProductMutation.mutateAsync({
     barcode: product.barcode,
@@ -40,6 +43,7 @@ export async function persistOffProductIfNeeded(
     fat_g_per_100: product.fatPer100g ?? undefined,
     sugar_g_per_100: product.sugarsPer100g ?? undefined,
     salt_g_per_100: product.saltPer100g ?? undefined,
+    off_category_tags: product.categoryTags,
     off_last_modified_at: product.offLastModifiedAt ?? undefined,
     source: 'off',
     created_by: userId,

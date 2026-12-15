@@ -7,9 +7,10 @@ describe('uiShadowStyles', () => {
     expect(Object.keys(require('./ui-shadow'))).toEqual(['uiShadowStyles']);
   });
 
-  it('exposes the eleven agreed app-wide shadow styles', () => {
+  it('exposes the agreed app-wide shadow styles', () => {
     expect(uiShadowStyles).toEqual(
       expect.objectContaining({
+        dashboardCard: expect.any(Object),
         cardBottom: expect.any(Object),
         raisedCardBottom: expect.any(Object),
         modalBottom: expect.any(Object),
@@ -38,6 +39,12 @@ describe('uiShadowStyles', () => {
     );
     expect(uiShadowStyles.bottomSheetTop.boxShadow).toBe('0px -12px 24px rgba(42, 31, 44, 0.14)');
     expect(uiShadowStyles.leftDrawerRight.boxShadow).toBe('12px 0px 24px rgba(42, 31, 44, 0.14)');
+  });
+
+  it('combines the dashboard halo with a subtle lower shadow', () => {
+    expect(uiShadowStyles.dashboardCard.boxShadow).toBe(
+      '0px 0px 12px 3px rgba(89, 64, 89, 0.25), 0px 4px 9px -4px rgba(42, 31, 44, 0.1)',
+    );
   });
 
   it('keeps the documented hotspot and accent-note geometries and reset', () => {

@@ -62,8 +62,8 @@ mock('expo-image', () => ({
     createElement(Text, { accessibilityLabel }, 'Rezeptbild'),
 }));
 
-mock('@/components/ui/sync-status-banner', () => ({
-  useSyncBannerVisible: () => false,
+mock('@/components/ui/sync-status-button', () => ({
+  SyncStatusButton: () => null,
 }));
 
 mock('@/features/auth/session-provider', () => ({

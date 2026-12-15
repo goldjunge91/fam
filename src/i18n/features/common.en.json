@@ -125,9 +125,11 @@
   },
   "sync": {
     "offline": "Offline",
-    "offlinePending": "Offline, {{count}} changes pending",
-    "failed": "{{count}} changes could not be synced. Try again.",
-    "retryAccessibility": "Retry failed changes"
+    "offlinePending_one": "Offline, one change pending",
+    "offlinePending_other": "Offline, {{count}} changes pending",
+    "failed_one": "Retry syncing one change",
+    "failed_other": "Retry syncing {{count}} changes",
+    "retrying": "Syncing changes"
   },
   "errors": {
     "generic": "Error",

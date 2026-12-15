@@ -66,6 +66,7 @@ describe('useAddProductMutation', () => {
       sugar_g_per_100: null,
       salt_g_per_100: null,
       serving_size_g: null,
+      off_category_tags: [],
       off_last_modified_at: null,
       source: 'manual',
       created_by: 'actor-1',
@@ -121,6 +122,8 @@ describe('useAddProductMutation', () => {
       sugar_g_per_100: 3.4,
       salt_g_per_100: 0.1,
       serving_size_g: 250,
+      off_category_tags: ['en:plant-based-milks', 'en:oat-milks'],
+      off_last_modified_at: '2026-12-10T12:00:00.000Z',
       source: 'off',
       created_by: 'actor-1',
     };
@@ -137,6 +140,17 @@ describe('useAddProductMutation', () => {
       expect.objectContaining({
         payload: expect.objectContaining(product),
       }),
+    );
+    const input = jest.mocked(enqueueMutation).mock.calls[0]?.[1];
+    if (!input) throw new Error('Expected an enqueued product mutation.');
+    const transaction = {} as SqlDatabase;
+    await input.applyLocally(transaction);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      transaction,
+      'products',
+      'insert',
+      expect.objectContaining(product),
+      expect.any(Number),
     );
   });
 });

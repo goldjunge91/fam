@@ -21,6 +21,8 @@ gleich hoch. Reordering- und Animationswrapper setzen keine zweite Höhe.
   Eigene shadow- oder elevation-Varianten sind nicht vorgesehen. Ein benötigter
   Schatten kommt aus uiShadowStyles. Bei GlassCard liegt er auf outerStyle, nicht
   auf dem inneren Glasinhalt. tinted verändert nur die Flächentönung.
+- Dashboard-Karten nutzen `uiShadowStyles.dashboardCard` ohne zusätzlichen Rahmen.
+  Der Scrollbereich endet unter der Kopfzeile. Der innere Seitenabstand lässt Platz für den Schatten.
 - Gleiche Card-Varianten haben dieselbe Darstellung. Ein anderer Inhalt oder
   lokales Layout begründet keine neue Card-Variante.
 - Cards werden nicht pauschal auf Listenzeilen übertragen. Dekorative Card-in-

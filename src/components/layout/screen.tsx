@@ -10,7 +10,7 @@ import { CONTENT_MAX_WIDTH, space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MenuButton } from '@/components/ui/menu-button';
-import { useSyncBannerVisible } from '@/components/ui/sync-status-banner';
+import { SyncStatusButton } from '@/components/ui/sync-status-button';
 import { IconButton, Row, Surface } from '@/constants/ui';
 
 export type { BackTarget } from '@/components/layout/back-button';
@@ -155,16 +155,13 @@ export function Screen({
       {children}
     </View>
   );
-  // Der sichtbare Sync-Banner übernimmt die obere Safe Area selbst.
-  const bannerVisible = useSyncBannerVisible();
-  const edges = bannerVisible ? (['left', 'right'] as const) : (['top', 'left', 'right'] as const);
   const horizontalPadding = padded ? (chrome ? space.xl : space.lg) : 0;
   const bottomPadding = applyBottomPadding ? insets.bottom + SCREEN_BOTTOM_CLEARANCE : 0;
 
   return (
     <Surface tone="page" style={styles.surface}>
       <SafeAreaView
-        edges={edges}
+        edges={['top', 'left', 'right']}
         style={{
           flex: 1,
           width: '100%',
@@ -199,6 +196,7 @@ export function Screen({
               <View style={styles.chromeSpacer} />
               <View style={styles.chromeActions}>
                 {chrome.trailing}
+                <SyncStatusButton />
                 <ProfileButton
                   initials={chrome.initials}
                   avatarUrl={chrome.avatarUrl}

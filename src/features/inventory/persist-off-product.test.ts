@@ -1,4 +1,5 @@
 import type { CatalogProduct } from '@/features/product-search/types';
+import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { getDatabase } from '@/lib/db/local-client';
 import { persistOffProductIfNeeded } from './persist-off-product';
 import { triggerOffEnrichment } from './trigger-off-enrichment';
@@ -8,6 +9,10 @@ const mockGetFirstAsync = jest.fn();
 const mockGetDatabase = jest.mocked(getDatabase);
 const mockTriggerOffEnrichment = jest.mocked(triggerOffEnrichment);
 const mockMutateAsync = jest.fn();
+
+jest.mock('@/lib/backend/supabase/remote-client', () => ({
+  getSupabase: jest.fn(),
+}));
 
 jest.mock('@/lib/db/local-client', () => ({
   getDatabase: jest.fn(),
@@ -63,15 +68,25 @@ describe('persistOffProductIfNeeded', () => {
     ).resolves.toBeNull();
     expect(mockTriggerOffEnrichment).not.toHaveBeenCalled();
 
-    mockGetFirstAsync.mockResolvedValueOnce({ id: 'product-by-barcode' });
+    mockGetFirstAsync.mockResolvedValueOnce({ id: 'product-by-barcode', _dirty: 0 });
     await expect(persistOffProductIfNeeded(product(), 'user-1', mutation)).resolves.toBe(
       'product-by-barcode',
     );
-    expect(mockTriggerOffEnrichment).toHaveBeenCalledWith('4006381333931');
+    expect(mockTriggerOffEnrichment).toHaveBeenCalledWith('4006381333931', getSupabase);
     expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
-  test('persists an enriched catalog product when no local match exists', async () => {
+  test('reuses a pending barcode match without requesting enrichment', async () => {
+    mockGetFirstAsync.mockResolvedValueOnce({ id: 'product-pending', _dirty: 1 });
+
+    await expect(persistOffProductIfNeeded(product(), 'user-1', mutation)).resolves.toBe(
+      'product-pending',
+    );
+    expect(mockTriggerOffEnrichment).not.toHaveBeenCalled();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  test('persists OFF categories and timestamp without requesting enrichment before sync', async () => {
     const result = await persistOffProductIfNeeded(
       product({
         brand: 'Hafergut',
@@ -81,6 +96,8 @@ describe('persistOffProductIfNeeded', () => {
         fatPer100g: 2,
         sugarsPer100g: 3,
         saltPer100g: 0.1,
+        categoryTags: ['en:plant-based-milks', 'en:oat-milks'],
+        offLastModifiedAt: '2026-12-10T12:00:00.000Z',
       }),
       'user-1',
       mutation,
@@ -98,9 +115,12 @@ describe('persistOffProductIfNeeded', () => {
         fat_g_per_100: 2,
         sugar_g_per_100: 3,
         salt_g_per_100: 0.1,
+        off_category_tags: ['en:plant-based-milks', 'en:oat-milks'],
+        off_last_modified_at: '2026-12-10T12:00:00.000Z',
         source: 'off',
         created_by: 'user-1',
       }),
     );
+    expect(mockTriggerOffEnrichment).not.toHaveBeenCalled();
   });
 });

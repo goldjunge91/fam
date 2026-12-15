@@ -125,9 +125,11 @@
   },
   "sync": {
     "offline": "Offline",
-    "offlinePending": "Offline, {{count}} Änderungen ausstehend",
-    "failed": "{{count}} Änderungen konnten nicht synchronisiert werden. Erneut versuchen.",
-    "retryAccessibility": "Fehlgeschlagene Änderungen erneut versuchen"
+    "offlinePending_one": "Offline, eine Änderung ausstehend",
+    "offlinePending_other": "Offline, {{count}} Änderungen ausstehend",
+    "failed_one": "Eine Änderung erneut synchronisieren",
+    "failed_other": "{{count}} Änderungen erneut synchronisieren",
+    "retrying": "Synchronisierung läuft"
   },
   "errors": {
     "generic": "Fehler",

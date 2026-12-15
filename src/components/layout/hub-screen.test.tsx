@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { HubScreen } from '@/components/layout/hub-screen';
 
 const mockOpenProfile = jest.fn();
-let mockBannerVisible = false;
 
 jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
   useNavigationChrome: () => ({ openProfile: mockOpenProfile }),
@@ -12,13 +11,15 @@ jest.mock('@/features/navigation/navigation-chrome-provider', () => ({
 jest.mock('@/features/navigation/use-profile-initials', () => ({
   useProfileAvatar: () => ({ initials: 'MM', avatarUrl: null }),
 }));
-jest.mock('@/components/ui/sync-status-banner', () => ({
-  useSyncBannerVisible: () => mockBannerVisible,
+jest.mock('@/components/ui/sync-status-button', () => ({
+  SyncStatusButton: () => {
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    return <Text>Wolke</Text>;
+  },
 }));
 
 describe('HubScreen', () => {
   beforeEach(() => {
-    mockBannerVisible = false;
     mockOpenProfile.mockClear();
   });
 
@@ -40,6 +41,7 @@ describe('HubScreen', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Aktuelle Woche anzeigen' })).toBeOnTheScreen();
+    expect(screen.getByText('Wolke')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Profil öffnen' }));
 
@@ -81,18 +83,7 @@ describe('HubScreen', () => {
     );
 
     expect(screen.getByText('Import')).toBeOnTheScreen();
+    expect(screen.queryByText('Wolke')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Profil öffnen' })).toBeNull();
-  });
-
-  it('keeps the top safe area for the visible sync banner', async () => {
-    mockBannerVisible = true;
-
-    await render(
-      <HubScreen header={{ title: 'Essensplan' }}>
-        <Text>Planinhalt</Text>
-      </HubScreen>,
-    );
-
-    expect(screen.getByText('Planinhalt')).toBeOnTheScreen();
   });
 });

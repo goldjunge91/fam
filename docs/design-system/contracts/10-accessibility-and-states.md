@@ -41,7 +41,7 @@ Kontrast folgt [Vertrag 01](./01-theme-and-colors.md).
 | Suche oder Filter ohne Treffer | eigener Kein-Treffer-Zustand | Suche/Filter zurücksetzen |
 | Lesefehler ohne Daten | verständlicher Fehler, keine Leermeldung | gezielter Retry |
 | Aktualisierungsfehler | Daten bleiben sichtbar, Fehlerhinweis erreichbar | erneut lesen |
-| Offline mit lokalen Daten | lokale Inhalte und erlaubte Aktionen | Outbox und globaler Sync-Banner |
+| Offline mit lokalen Daten | lokale Inhalte und erlaubte Aktionen | Outbox und Wolke neben dem Profil |
 | Fehlender Haushalt/Berechtigung | bestehender Zugriffsstatus | zulässiger Beitritts-/Erstellungsweg |
 
 Loading, Error und Empty sind getrennt. Offline ist bei lokal vorhandenen Daten
