@@ -95,4 +95,4 @@ Prüfe beide Grenzen jedes Zeitfensters, Zeitumstellungen, unterschiedliche Ger�
 
 ## Open Questions
 
-Der Abgleich des bestehenden Testkontos bleibt bis zur [vollständigen Übernahme](SPEC-purchase-memory.md) offen.
+Das [Testkonto](CAPABILITY_MAP-restock.md) enthält zwei Einkäufe. Ein Rhythmus benötigt mindestens drei verschiedene Kauftage derselben Gruppe.

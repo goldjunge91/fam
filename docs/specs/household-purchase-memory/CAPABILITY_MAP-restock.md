@@ -3,10 +3,10 @@
 Der Haushalt sieht dieselben Einkäufe und Empfehlungen nach erfolgreichem Abgleich.
 Nur bestätigte Einkaufsabschlüsse bestimmen, wann und wie viel der Haushalt gewöhnlich kauft.
 
-**Stand 16.12.2026 · fam-2cib · Technische Umsetzung läuft**
+**Stand 16.12.2026 · fam-2cib · Testkonto erfolgreich übertragen**
 
 Marco hat Variante B mit den Bereichen Liste, Vorschläge und Verlauf gewählt.
-Der Abgleich des Testkontos zeigt eine Lücke im früheren Einkaufsverlauf. Die Übernahme bleibt gesperrt.
+Der Server und beide geprüften lokalen Datenstände enthalten dieselben zwei Einkäufe mit drei Positionen.
 
 ## Vier Verantwortlichkeiten
 
@@ -47,7 +47,7 @@ Keine Entscheidung trainiert die Prognose. Der Haushalt synchronisiert Quellen u
 | Fehler | Ursache | Änderung und Nachweis |
 | --- | --- | --- |
 | 1. Falsche Menge | Der Verlauf übernahm die Planmenge. | Der [Abschluss](../../../src/features/shopping-list/hooks/use-complete-shopping-run.ts) nutzt die bestätigte Menge. H1 prüft eine von zwei geplanten Packungen. |
-| 2. Unvollständige Übernahme | Altzeilen können ohne Einkaufs-ID vorliegen. Kontowechsel können lokale Daten entfernen. | Neue Abschlüsse synchronisieren Positionen und Status. Die [Quellenprüfung](../../../scripts/shopping-history/audit.ts) erkennt fehlende Belege. Der [Mengenabgleich](../../../src/features/shopping-list/domain-logik/legacy-purchases.ts) rekonstruiert eindeutige Zugänge nur für die Anzeige. Eine Serverbestätigung fehlt. |
+| 2. Unvollständige Übernahme | Altzeilen können ohne Einkaufs-ID vorliegen. Kontowechsel können lokale Daten entfernen. | Neue Abschlüsse synchronisieren Positionen und Status. Die [Quellenprüfung](../../../scripts/shopping-history/audit.ts) erkennt fehlende Belege. Der [Mengenabgleich](../../../src/features/shopping-list/domain-logik/legacy-purchases.ts) rekonstruiert eindeutige Zugänge nur für die Anzeige. Der [Import](../../../supabase/schemas/36b_shopping_history.sql) prüft vorhandene Buchungen und ergänzt den Verlauf ohne erneuten Zugang. |
 | 3. Falsche Produktgruppen | Gleiche Einkaufsbereiche belegen keine Austauschbarkeit. | [Produktgruppen](../../../src/features/shopping-list/domain-logik/restock-products.ts) trennen Produkt-IDs und Freitexte. Nur eindeutig belegte Vollmilchvarianten teilen eine Gruppe über Marken hinweg. |
 | 4. Unvollständige Rücknahme | Lokale Statuswechsel ließen Buchungen und Vorrat unverändert. | Der [Server](../../../supabase/schemas/36_gamification_shopping.sql) prüft alle Positionen. Folgeänderungen sperren die gesamte Gegenaktion. [Datenbanktest](../../../supabase/tests/shopping-run-counteraction.test.sql). |
 | 5. Doppelte Listenpositionen | Die übliche Zusammenführung überspringt abgehakte Artikel und addiert Mengen. | Die [Vorschlagsübernahme](../../../src/features/shopping-list/domain-logik/add-restock-items.ts) prüft auch abgehakte Zeilen und andere Märkte. Die Ansicht prüft die Auswahl erneut. Bei gleicher Gruppe und gleichem Ausgangsstand zählt die erste bestätigte Menge. |
@@ -65,18 +65,20 @@ Keine Entscheidung trainiert die Prognose. Der Haushalt synchronisiert Quellen u
 - **Testkonto auf dem iPhone 12 mini**. Die Prüfung las die verschlüsselte Datenbank und den Server mit demselben Konto.
   Lokal liegen zwei aktive Einkäufe mit drei Positionen vor. Jede Position hat einen eindeutigen Zugang.
   Der Server enthält drei Buchungen, drei Bestandslose und drei entfernte Listenpositionen.
-  Er kennt einen Abschluss mit zwei Positionen und keine Zeile in `shopping_history`.
-  Dem gehosteten Schema fehlen Spalten der neuen lokalen Version.
+  Vor dem Import kannte der Server einen Abschluss mit zwei Positionen und keine Zeile in `shopping_history`.
 - Der fehlende Auftrag endete nach fünf Versuchen mit dem Status `discarded`.
   Der Fremdschlüssel `gamification_household_evidence_source_definition_fk` verwies auf eine damals fehlende Quelldefinition.
   Der andere Auftrag erreichte den Server nach einer Abweichung beim Haushaltstag.
-- **Übernahme gesperrt**. Keinen weiteren Zugang buchen. Den verworfenen Auftrag nicht automatisch wiederholen.
-  Vor der Freigabe müssen beide Abschlüsse und alle drei Positionen auf einem leeren Zweitstand übereinstimmen.
+- **Übernahme des Testkontos**. Alle fünf Migrationen und die Rechteprüfung liefen erfolgreich.
+  Der Import verwendete die ursprünglichen IDs, Buchungen und belegten Haushaltstage.
+  Der Server enthält beide Abschlüsse und drei Positionen. Ein erneuter Import änderte keine Buchung und keinen Bestand.
+  Ein leerer SQLite-Speicher und eine Kopie des Altbestands lieferten nach dem Abgleich dieselben drei Positionen.
+  Das Gerät behielt die ursprüngliche Datenbank. Die Prüfung umfasst nur dieses Testkonto.
 - **Lokale Testdatenbank**. Zwei Mitglieder erhalten nach einem verspäteten Einkauf dieselbe Prognose.
   Die [Integrationstests](../../../src/lib/sync/pull.integration.test.ts) prüfen außerdem Wiederholung, Rücknahme, Wiederherstellung und verspätete Entscheidungen.
 - **Simulator mit isolierten Testdaten**. Die echte Einkaufsansicht nutzte eine getrennte SQLite-Datenbank.
   Elf Vorschläge ergaben elf Listenpositionen. Die Einzelübernahme und die gezielte Wiederholung aus dem Verlauf funktionierten.
-  Diese Prüfung ersetzt keine Übernahme des Testkontos.
+  Die Oberfläche und die Übernahme des Testkontos nutzten getrennte Prüfungen.
 
 ## Beads
 

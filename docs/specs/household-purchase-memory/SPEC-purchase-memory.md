@@ -133,6 +133,6 @@ Bei Ablehnung behalten beide Geräte nach Abgleich den wirksamen Einkauf, Restbe
 
 ## Open Questions
 
-- Das [Testkonto](CAPABILITY_MAP-restock.md) enthält einen verworfenen Abschluss. A5 bleibt bis zur geprüften Wiederherstellung offen.
+- A5 ist für das [Testkonto](CAPABILITY_MAP-restock.md) belegt. Andere Altbestände benötigen einen eigenen Quellenabgleich.
 - Welche weiteren Varianten und Aliase lassen sich mit den gemeinsamen Produktdaten belegen?
 - Wie lassen sich Teilverbrauch, geteilte Lose und konkurrierende Abschlüsse vollständig zurücknehmen? Der sichere Konfliktfall benötigt Abnahme.
