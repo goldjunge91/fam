@@ -55,6 +55,13 @@ export function getUnitLabel(rawUnit: string, t: TFunction): string {
   return normalized ? t(`common.units.${normalized}`) : trimmed || t('common.units.piece');
 }
 
+export function getShortUnitLabel(rawUnit: string, t: TFunction): string {
+  const unit = resolveKnownUnit(rawUnit);
+  return unit === 'g' || unit === 'kg' || unit === 'ml' || unit === 'l'
+    ? unit
+    : getUnitLabel(rawUnit, t);
+}
+
 export function normalizeUnit(rawUnit: string | undefined | null): UnitValue {
   return resolveKnownUnit(rawUnit) ?? 'piece';
 }

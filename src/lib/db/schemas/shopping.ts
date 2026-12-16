@@ -105,6 +105,24 @@ export const shoppingCategoryPreferences = sqliteTable(
   ],
 );
 
+export const restockFeedback = sqliteTable(
+  'restock_feedback',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id').notNull(),
+    groupKey: text('group_key').notNull(),
+    itemName: text('item_name').notNull(),
+    decision: text('decision').notNull(),
+    cycleId: text('cycle_id'),
+    untilDay: text('until_day'),
+    revision: integer('revision').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
+    dirty: integer('_dirty').notNull().default(0),
+  },
+  (table) => [uniqueIndex('restock_feedback_group_idx').on(table.householdId, table.groupKey)],
+);
+
 export const shoppingHistory = sqliteTable(
   'shopping_history',
   {
@@ -122,6 +140,20 @@ export const shoppingHistory = sqliteTable(
     locationKind: text('location_kind'),
     expiryDate: text('expiry_date'),
     shoppingRunId: text('shopping_run_id'),
+    shoppingItemId: text('shopping_item_id'),
+    inventoryItemId: text('inventory_item_id'),
+    transactionId: text('transaction_id'),
+    evidenceId: text('evidence_id'),
+    packageSize: real('package_size'),
+    packageSizeUnit: text('package_size_unit'),
+    runState: text('run_state'),
+    positionIndex: integer('position_index'),
+    domainDay: text('domain_day'),
+    timezoneRevision: integer('timezone_revision'),
+    syncSequence: integer('sync_sequence'),
+    updatedAt: integer('updated_at').notNull().default(0),
+    deletedAt: integer('deleted_at'),
+    dirty: integer('_dirty').notNull().default(0),
     createdAt: text('created_at').notNull(),
   },
   (table) => [

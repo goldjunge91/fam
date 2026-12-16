@@ -18,6 +18,7 @@ const ACTIVATING_ACTIONS = new Set(['complete', 'recomplete', 'restore']);
 const HOUSEHOLD_COMPLETION_RPCS = new Set([
   'complete_cooking_session',
   'apply_shopping_run',
+  'apply_shopping_run_with_history',
   'set_meal_plan_completion',
   'publish_recipe',
 ]);
@@ -64,6 +65,7 @@ export function completionFeedbackKeyForCommand(
         sourceCompletionId: sessionId,
       };
     }
+    case 'apply_shopping_run_with_history':
     case 'apply_shopping_run': {
       const runId = stringArg(payload.args, 'p_shopping_run_id');
       if (householdId === null || runId === null) return null;

@@ -9,7 +9,9 @@ import {
   type SourceCompletionId,
   stateAfterSourceAction,
 } from '@/features/gamification/domain';
+import { enqueueMutationsInExclusiveTransaction } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
+import { gamificationCommandMutation } from '@/lib/sync/gamification-outbox';
 
 export const SHOPPING_RUN_SOURCE_TYPE = 'shopping_run_completed' as const;
 
@@ -289,20 +291,6 @@ export type PersistedShoppingRun = {
   readonly updatedAt: string;
 };
 
-type PersistedShoppingRunEvidenceRow = {
-  id: string;
-  shopping_run_id: string;
-  household_id: string;
-  shopping_item_id: string;
-  transfer_leg_id: string;
-  inventory_item_id: string;
-  transaction_id: string;
-  quantity: number;
-  unit: string;
-  location_kind: string;
-  expiry_date: string | null;
-};
-
 export async function findShoppingRunForItems(
   txn: SqlDatabase,
   householdId: string,
@@ -335,21 +323,6 @@ export async function findShoppingRunForItems(
      order by run.updated_at desc, run.id desc
      limit 1`,
     [householdId, householdId, ...shoppingItemIds, shoppingItemIds.length],
-  );
-}
-
-export async function loadShoppingRunEvidence(
-  txn: SqlDatabase,
-  runId: string,
-): Promise<readonly PersistedShoppingRunEvidenceRow[]> {
-  return txn.getAllAsync<PersistedShoppingRunEvidenceRow>(
-    `select id, shopping_run_id, household_id, shopping_item_id,
-            transfer_leg_id, inventory_item_id, transaction_id, quantity,
-            unit, location_kind, expiry_date
-       from shopping_run_evidence
-      where shopping_run_id = ?
-      order by id`,
-    [runId],
   );
 }
 
@@ -458,121 +431,106 @@ export async function applyShoppingRunCounteraction(
 ): Promise<ShoppingRunSourceCommand> {
   let command: ShoppingRunSourceCommand | undefined;
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    const run = await txn.getFirstAsync<{
-      id: string;
-      household_id: string;
-      actor_user_id: string | null;
-      state: ShoppingRunState;
-      transfer_leg_count: number;
-      inventory_item_count: number;
-      occurred_at: string;
-      domain_day: string;
+  await enqueueMutationsInExclusiveTransaction(db, async (txn) => {
+    // Ein Zweitgerät kennt den Einkauf über die Historie. Deren Positionsindex
+    // erhält die Reihenfolge der ursprünglichen Belege auch nach Neuinstallation.
+    const rows = await txn.getAllAsync<{
+      shopping_item_id: string | null;
+      position_index: number | null;
+      evidence_id: string | null;
+      inventory_item_id: string | null;
+      transaction_id: string | null;
+      completed_at: string;
+      domain_day: string | null;
+      timezone_revision: number | null;
+      run_state: ShoppingRunState | null;
+      _dirty: number;
     }>(
-      `select id, household_id, actor_user_id, state, transfer_leg_count,
-              inventory_item_count, occurred_at, domain_day
-         from shopping_runs
-        where id = ? and household_id = ?`,
-      [input.shoppingRunId, input.householdId],
+      `select shopping_item_id, position_index, evidence_id, inventory_item_id, transaction_id,
+              completed_at, domain_day, timezone_revision, run_state, _dirty
+         from shopping_history
+        where household_id = ? and shopping_run_id = ?
+        order by position_index`,
+      [input.householdId, input.shoppingRunId],
     );
-    if (!run) throw new Error('Der Shopping Run für die Gegenaktion fehlt.');
 
-    const evidenceRows = await loadShoppingRunEvidence(txn, run.id);
-    const existingOperation = await txn.getFirstAsync<{
-      shopping_run_id: string;
-      household_id: string;
-      action: GamificationSourceAction;
-      evidence_ids: string;
-      transfer_leg_count: number;
-      inventory_item_count: number;
-      occurred_at: string;
-      created_at: string;
-    }>(
-      `select shopping_run_id, household_id, action, evidence_ids,
-              transfer_leg_count, inventory_item_count, occurred_at, created_at
-         from shopping_run_operations
-        where id = ?`,
-      [input.operationId],
-    );
-    if (existingOperation) {
-      if (
-        existingOperation.shopping_run_id !== run.id ||
-        existingOperation.household_id !== run.household_id ||
-        existingOperation.action !== input.action
-      ) {
-        throw new Error('Die Operation ID gehört zu einem anderen Shopping-Run-Befehl.');
-      }
-
-      const existingEvidenceIds = JSON.parse(existingOperation.evidence_ids) as unknown;
-      if (
-        !Array.isArray(existingEvidenceIds) ||
-        existingEvidenceIds.some((evidenceId) => typeof evidenceId !== 'string')
-      ) {
-        throw new Error('Die gespeicherte Shopping-Run-Operation ist ungültig.');
-      }
-      const existingState: GamificationSourceState =
-        input.action === 'reverse' ? 'active' : 'reversed';
-      command = createShoppingRunSourceCommand({
-        action: input.action,
-        currentState: existingState,
-        householdId: run.household_id,
-        shoppingRunId: run.id,
-        operationId: input.operationId,
-        occurredAt: existingOperation.occurred_at,
-        domainDay: run.domain_day,
-        evidenceIds: existingEvidenceIds,
-        transferLegIds: evidenceRows.map(({ transfer_leg_id: transferLegId }) => transferLegId),
-        inventoryItemIds: evidenceRows.map(
-          ({ inventory_item_id: inventoryItemId }) => inventoryItemId,
-        ),
-        actorAccountId: input.actorAccountId,
-        createdAt: existingOperation.created_at,
-      });
-      return;
+    const first = rows[0];
+    if (!first?.run_state || !first.domain_day || !first.timezone_revision) {
+      throw new Error('Der Einkaufsabschluss fehlt oder ist unvollständig.');
     }
 
-    const currentState: GamificationSourceState = run.state;
-    const evidenceIds = evidenceRows.map(({ id }) => id);
-    const transferLegIds = evidenceRows.map(({ transfer_leg_id: transferLegId }) => transferLegId);
-    const inventoryItemIds = evidenceRows.map(
-      ({ inventory_item_id: inventoryItemId }) => inventoryItemId,
-    );
+    const evidenceIds: string[] = [];
+    const transferLegIds: string[] = [];
+    const inventoryItemIds: string[] = [];
+    for (const [index, row] of rows.entries()) {
+      if (
+        row._dirty !== 0 ||
+        !row.shopping_item_id ||
+        row.position_index !== index ||
+        !row.evidence_id ||
+        !row.transaction_id ||
+        !row.inventory_item_id ||
+        row.completed_at !== first.completed_at ||
+        row.run_state !== first.run_state ||
+        row.domain_day !== first.domain_day ||
+        row.timezone_revision !== first.timezone_revision
+      ) {
+        throw new Error('Die Einkaufspositionen sind noch nicht vollständig abgeglichen.');
+      }
+      evidenceIds.push(row.evidence_id);
+      transferLegIds.push(row.transaction_id);
+      inventoryItemIds.push(row.inventory_item_id);
+    }
+
     command = createShoppingRunSourceCommand({
-      action: input.action,
-      currentState,
-      householdId: run.household_id,
-      shoppingRunId: run.id,
-      operationId: input.operationId,
-      occurredAt: run.occurred_at,
-      domainDay: run.domain_day,
+      ...input,
+      currentState: first.run_state,
+      occurredAt: new Date(first.completed_at).toISOString(),
+      domainDay: first.domain_day,
       evidenceIds,
       transferLegIds,
       inventoryItemIds,
-      actorAccountId: input.actorAccountId,
-      createdAt: input.createdAt,
     });
 
-    const resultingState = stateAfterShoppingRunAction(currentState, input.action);
-    const operation = createShoppingRunOperationRecord({
-      command,
-      evidenceIds,
-      transferLegCount: run.transfer_leg_count,
-      inventoryItemCount: run.inventory_item_count,
-    });
+    const pending = await txn.getFirstAsync<{ entity_id: string; action: string; run: string }>(
+      `select entity_id, json_extract(payload, '$.args.p_action') as action,
+              json_extract(payload, '$.args.p_shopping_run_id') as run
+         from outbox where op = 'gamification_command'
+          and (entity_id = ? or json_extract(payload, '$.args.p_shopping_run_id') = ?)
+        limit 1`,
+      [command.operationId, input.shoppingRunId],
+    );
+    if (pending) {
+      if (
+        pending.entity_id === command.operationId &&
+        pending.run === input.shoppingRunId &&
+        pending.action === input.action
+      )
+        return [];
+      throw new Error('Für diesen Einkauf steht noch eine Änderung aus.');
+    }
 
-    await txn.runAsync(
-      `update shopping_runs
-          set state = ?, last_operation_id = ?, updated_at = ?
-        where id = ? and household_id = ?`,
-      [resultingState, command.operationId, input.createdAt, run.id, run.household_id],
-    );
-    await txn.runAsync(
-      `update shopping_run_evidence
-          set state = ?, operation_id = ?, payload_digest = ?
-        where shopping_run_id = ? and household_id = ?`,
-      [resultingState, command.operationId, command.payloadDigest, run.id, run.household_id],
-    );
-    await persistShoppingRunOperation(txn, operation);
+    // Erst die Serverbestätigung darf Bestand, Historie und Belohnungen ändern.
+    return [
+      gamificationCommandMutation({
+        operationId: command.operationId,
+        entity: 'gamification_source_operations',
+        rpc: 'apply_shopping_run',
+        args: {
+          p_operation_id: command.operationId,
+          p_household_id: input.householdId,
+          p_shopping_run_id: input.shoppingRunId,
+          p_action: input.action,
+          p_occurred_at: command.occurredAt,
+          p_domain_day: command.domainDay,
+          p_timezone_revision: first.timezone_revision,
+          p_transfer_leg_ids: transferLegIds,
+          p_inventory_item_ids: inventoryItemIds,
+          p_payload: command.payload,
+        },
+        now: Date.parse(input.createdAt),
+      }),
+    ];
   });
 
   if (!command) throw new Error('Die Gegenaktion des Shopping Runs wurde nicht erzeugt.');

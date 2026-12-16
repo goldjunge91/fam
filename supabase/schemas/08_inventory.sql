@@ -1757,6 +1757,18 @@ create table if not exists public.shopping_history (
   completed_at timestamptz not null,
 
   item_name text not null,
+  shopping_run_id uuid,
+  shopping_item_id uuid,
+  inventory_item_id uuid,
+  transaction_id uuid,
+  evidence_id uuid,
+  package_size numeric(10,3),
+  package_size_unit text,
+  position_index integer,
+  run_state text check (run_state in ('active', 'reversed')),
+  domain_day date,
+  timezone_revision bigint,
+  sync_sequence bigint generated always as identity,
   quantity numeric(10, 3) not null,
   unit text not null,
   category_id text check (
@@ -1788,8 +1800,15 @@ create table if not exists public.shopping_history (
   created_at timestamptz not null default now()
 );
 
+revoke all on sequence public.shopping_history_sync_sequence_seq from public, anon, authenticated;
+
 comment on table public.shopping_history is
-  'Historie abgeschlossener Einkäufe. Append-only, kein Offline-Sync-Flag.';
+  'Bestätigte Mengen und aktueller Status abgeschlossener Einkäufe.';
+
+create unique index shopping_history_source_idx on public.shopping_history(household_id, shopping_item_id);
+create unique index shopping_history_transaction_idx on public.shopping_history(transaction_id);
+create unique index shopping_history_inventory_idx on public.shopping_history(inventory_item_id);
+create index shopping_history_sync_idx on public.shopping_history(household_id, sync_sequence);
 
 create index if not exists shopping_history_household_id_idx
   on public.shopping_history (household_id);
@@ -1833,7 +1852,9 @@ create policy shopping_history_select_member on public.shopping_history
 
 create policy shopping_history_insert_member on public.shopping_history
   for insert to authenticated
-  with check ((select private.is_household_member(household_id)));
+  with check ((select private.is_household_member(household_id))
+    and shopping_run_id is null and shopping_item_id is null and inventory_item_id is null
+    and transaction_id is null and evidence_id is null and run_state is null);
 
 create policy transactions_select_member on public.transactions
   for select to authenticated

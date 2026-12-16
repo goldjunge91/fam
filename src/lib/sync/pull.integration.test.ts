@@ -1,9 +1,17 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-
+import { addRestockItems } from '@/features/shopping-list/domain-logik/add-restock-items';
+import { readPurchaseMemory } from '@/features/shopping-list/domain-logik/purchase-memory';
 import { preferenceId } from '@/features/shopping-list/preferences/preference-identity.node';
+import {
+  readRestockFeedback,
+  setRestockFeedback,
+} from '@/features/shopping-list/preferences/restock-feedback';
 import type { Database } from '@/lib/database.types';
 import { toEpochMs } from '@/lib/sync/cursor';
 import { pullHousehold } from '@/lib/sync/pull';
+import { pushOutbox } from '@/lib/sync/push';
 import {
   applyLocalSchema,
   countingDatabase,
@@ -55,7 +63,7 @@ function uniqueEmail() {
   return `pull-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 }
 
-async function signUpAndCreateHousehold(client: SupabaseClient<Database>) {
+async function signUp(client: SupabaseClient<Database>) {
   const email = uniqueEmail();
   const password = 'langgenug1';
 
@@ -70,9 +78,13 @@ async function signUpAndCreateHousehold(client: SupabaseClient<Database>) {
   });
   if (createError) throw createError;
 
-  const { error: signInError } = await client.auth.signInWithPassword({ email, password });
+  const { data, error: signInError } = await client.auth.signInWithPassword({ email, password });
   if (signInError) throw signInError;
+  return { email, id: data.user.id };
+}
 
+async function signUpAndCreateHousehold(client: SupabaseClient<Database>) {
+  const { email } = await signUp(client);
   const { data: householdId, error: hhError } = await client.rpc('create_household', {
     household_name: `Pull-Test ${email}`,
   });
@@ -195,6 +207,288 @@ describe('pullHousehold gegen die lokale Supabase-Instanz', () => {
     );
     expect(rows).toEqual([{ id: ownTransactionId, household_id: householdId }]);
   }, 30_000);
+
+  it('belässt die erste Menge bei zwei offline angenommenen Nachkaufvorschlägen', async () => {
+    const second = createTestDatabase();
+    try {
+      await applyLocalSchema(second);
+      await addRestockItems(db, householdId, [{ name: 'Brot', quantity: 1, unit: 'piece' }]);
+      await addRestockItems(second, householdId, [{ name: 'Brot', quantity: 3, unit: 'piece' }]);
+      for (const mirror of [db, second]) {
+        await pushOutbox({ db: mirror, supabase: client });
+        expect(await mirror.getAllAsync('select id from outbox')).toEqual([]);
+      }
+      const { data } = await client
+        .from('shopping_list_items')
+        .select('quantity')
+        .eq('household_id', householdId)
+        .throwOnError();
+      expect(data).toEqual([{ quantity: 1 }]);
+      expect(await second.getAllAsync('select quantity from shopping_list_items')).toEqual([
+        { quantity: 1 },
+      ]);
+    } finally {
+      second.close();
+    }
+  });
+
+  it('erhält die Freigabe des zweiten Mitglieds nach verspäteter Offline-Wiederholung', async () => {
+    const member = makeClient();
+    const { id } = await signUp(member);
+    await adminClient()
+      .from('household_members')
+      .insert({ household_id: householdId, user_id: id, role: 'member' })
+      .throwOnError();
+    const group = { householdId, groupKey: 'text:brot', itemName: 'Brot' };
+    const dir = mkdtempSync(join(process.cwd(), 'build/tmp/feedback-'));
+    const snapshot = join(dir, 'offline.db');
+    const second = createTestDatabase();
+    try {
+      await applyLocalSchema(second);
+      await setRestockFeedback(db, { ...group, decision: 'hide' });
+      // Nach einem Antwortverlust startet das erste Gerät mit der offenen Outbox.
+      await db.runAsync('vacuum into ?', [snapshot]);
+      await pushOutbox({ db, supabase: client });
+      await pullHousehold({
+        db: second,
+        supabase: member,
+        householdIds: [householdId],
+        clockCeilingMs: Date.now(),
+        entities: ['restock_feedback'],
+      });
+      expect(await readRestockFeedback(second, householdId)).toMatchObject([
+        { decision: 'hide', revision: 1 },
+      ]);
+      await setRestockFeedback(second, { ...group, decision: 'clear' });
+      await pushOutbox({ db: second, supabase: member });
+      const released = await readRestockFeedback(second, householdId);
+      expect(released).toMatchObject([{ decision: 'clear', revision: 2 }]);
+
+      const reopened = createTestDatabase(snapshot);
+      try {
+        expect(await readRestockFeedback(reopened, householdId)).toMatchObject([
+          { decision: 'hide', revision: 0 },
+        ]);
+        await pushOutbox({ db: reopened, supabase: client });
+        expect(await reopened.getAllAsync('select id from outbox')).toEqual([]);
+        expect(await readRestockFeedback(reopened, householdId)).toEqual(released);
+        const { data } = await member
+          .from('restock_feedback')
+          .select('decision, revision')
+          .eq('household_id', householdId)
+          .throwOnError();
+        expect(data).toEqual([{ decision: 'clear', revision: 2 }]);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      second.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  async function completePack(purchased: string, userId: string) {
+    const item = crypto.randomUUID();
+    await client
+      .from('shopping_list_items')
+      .insert({
+        id: item,
+        household_id: householdId,
+        name: 'Mehl',
+        quantity: 2,
+        unit: 'package',
+        checked_at: purchased,
+        checked_by: userId,
+        package_size: 500,
+        package_size_unit: 'g',
+      })
+      .throwOnError();
+    const shoppingRunId = crypto.randomUUID();
+    const transferLegIds = [crypto.randomUUID()];
+    const inventoryItemIds = [crypto.randomUUID()];
+    const args = {
+      p_household_id: householdId,
+      p_shopping_run_id: shoppingRunId,
+      p_occurred_at: purchased,
+      p_domain_day: purchased.slice(0, 10),
+      p_timezone_revision: 1,
+      p_transfer_leg_ids: transferLegIds,
+      p_inventory_item_ids: inventoryItemIds,
+      p_payload: {
+        shoppingRunId,
+        transferLegIds,
+        inventoryItemIds,
+        evidenceIds: [crypto.randomUUID()],
+      },
+    };
+    const id = crypto.randomUUID();
+    await client
+      .rpc('apply_shopping_run_with_history', {
+        ...args,
+        p_operation_id: crypto.randomUUID(),
+        p_action: 'complete',
+        p_history: [
+          {
+            id,
+            shopping_item_id: item,
+            item_name: 'Mehl',
+            quantity: 1,
+            unit: 'package',
+            package_size: 500,
+            package_size_unit: 'g',
+          },
+        ],
+      })
+      .throwOnError();
+    return { id, args };
+  }
+
+  it('liefert nach verspätetem Kauf beiden Mitgliedern dieselbe Prognose', async () => {
+    const member = makeClient();
+    const { id } = await signUp(member);
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) throw new Error('Testkonto fehlt.');
+    await adminClient()
+      .from('household_members')
+      .insert({ household_id: householdId, user_id: id, role: 'member' })
+      .throwOnError();
+    const second = createTestDatabase();
+    try {
+      await applyLocalSchema(second);
+      const devices = [
+        { mirror: db, api: client, accountId: user.id },
+        { mirror: second, api: member, accountId: id },
+      ];
+      for (const { api, accountId } of devices) {
+        await api
+          .rpc('set_gamification_timezone', {
+            p_scope_type: 'account',
+            p_scope_id: accountId,
+            p_timezone_name: 'UTC',
+          })
+          .throwOnError();
+        if (api === client)
+          await api
+            .rpc('set_gamification_timezone', {
+              p_scope_type: 'household',
+              p_scope_id: householdId,
+              p_timezone_name: 'UTC',
+            })
+            .throwOnError();
+        for (const command of [
+          { kind: 'personal_participation.enable' },
+          { kind: 'household_participation.enable', householdId },
+        ]) {
+          await api
+            .rpc('apply_gamification_command', {
+              p_operation_id: crypto.randomUUID(),
+              p_command: command,
+            })
+            .throwOnError();
+        }
+      }
+      const now = Date.now();
+      const read = async ({ mirror, api, accountId }: (typeof devices)[number]) => {
+        const outcomes = await pullHousehold({
+          db: mirror,
+          supabase: api,
+          accountId,
+          householdIds: [householdId],
+          clockCeilingMs: Date.now(),
+          entities: [
+            'transactions',
+            'fridge_items',
+            'shopping_list_items',
+            'shopping_history',
+            'restock_feedback',
+            'gamification_household_timezone_versions',
+          ],
+        });
+        expect(outcomes.filter((o) => o.error)).toEqual([]);
+        return readPurchaseMemory(mirror, householdId, new Date(now + 10000).toISOString());
+      };
+      for (const daysAgo of [14, 7, 21]) {
+        const purchased = new Date(now - daysAgo * 86400000).toISOString();
+        await completePack(purchased, user.id);
+        await client
+          .from('fridge_items')
+          .update({ quantity: 0 })
+          .eq('household_id', householdId)
+          .throwOnError();
+        if (daysAgo === 7) expect((await read(devices[0])).count).toBe(0);
+      }
+      const first = await read(devices[0]);
+      const other = await read(devices[1]);
+      expect(first.runs).toHaveLength(3);
+      expect(first.needs).toMatchObject([
+        { name: 'Mehl', quantity: 500, unit: 'g', intervalDays: 7, kind: 'due' },
+      ]);
+      expect(other).toEqual(first);
+      expect(await read(devices[1])).toEqual(first);
+    } finally {
+      second.close();
+    }
+  });
+
+  it('gleicht Einkaufsverlauf, Rücknahme und Wiederherstellung mit einem leeren Zweitstand ab', async () => {
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) throw new Error('Testkonto fehlt.');
+    for (const scope of ['account', 'household']) {
+      await client
+        .rpc('set_gamification_timezone', {
+          p_scope_id: scope === 'account' ? user.id : householdId,
+          p_scope_type: scope,
+          p_timezone_name: 'UTC',
+        })
+        .throwOnError();
+    }
+    const purchased = new Date().toISOString();
+    const { id, args } = await completePack(purchased, user.id);
+    const second = createTestDatabase();
+    try {
+      await applyLocalSchema(second);
+      for (const action of ['complete', 'reverse', 'restore']) {
+        if (action !== 'complete') {
+          await client
+            .rpc('apply_shopping_run', {
+              ...args,
+              p_operation_id: crypto.randomUUID(),
+              p_action: action,
+            })
+            .throwOnError();
+        }
+        for (const mirror of [db, second]) {
+          await pullHousehold({
+            db: mirror,
+            supabase: client,
+            householdIds: [householdId],
+            clockCeilingMs: Date.now(),
+            entities: ['transactions', 'fridge_items', 'shopping_history'],
+          });
+          expect(
+            await mirror.getAllAsync(
+              'select id, quantity, package_size, run_state from shopping_history',
+            ),
+          ).toEqual([
+            {
+              id,
+              quantity: 1,
+              package_size: 500,
+              run_state: action === 'reverse' ? 'reversed' : 'active',
+            },
+          ]);
+          expect(
+            await mirror.getAllAsync('select quantity from fridge_items where deleted_at is null'),
+          ).toEqual(action === 'reverse' ? [] : [{ quantity: 1000 }]);
+          expect(await mirror.getAllAsync('select id from transactions')).toHaveLength(
+            action === 'complete' ? 1 : action === 'reverse' ? 2 : 3,
+          );
+        }
+      }
+    } finally {
+      second.close();
+    }
+  });
 
   it('verwendet bei transactions sync_sequence und erreicht verspätete Offline-Buchungen', async () => {
     const createdAt = '2026-09-07T10:00:00Z';

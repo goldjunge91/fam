@@ -11,7 +11,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { ContentCard } from '@/components/ui/content-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
-import { Button, Txt } from '@/constants/ui';
+import { Button, SegmentedControl, Txt } from '@/constants/ui';
 import { useAdsEnabled, useInterstitialAd } from '@/features/ads';
 import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
@@ -22,6 +22,7 @@ import { useProductBarcodeLookup } from '@/features/product-search/hooks/use-pro
 import type { CatalogProduct } from '@/features/product-search/types';
 import { debugLog, debugLogEvent } from '@/lib/observability/debug-log';
 import { categorySurfaceColors } from '../components/category-surface-colors';
+import { PurchaseMemoryPanel, type PurchaseTab } from '../components/purchase-memory-panel';
 import { ShoppingItemRow } from '../components/ui/shopping-item-row';
 import { shoppingListStyles } from '../components/ui/shopping-list-styles';
 import { ALL_FILTER, StorePickerMenu, UNASSIGNED_FILTER } from '../components/ui/store-picker-menu';
@@ -33,6 +34,7 @@ import {
   parseCategoryOrder,
 } from '../domain-logik/shopping-categories';
 import { useCompleteShoppingRun } from '../hooks/use-complete-shopping-run';
+import { usePurchaseMemory } from '../hooks/use-purchase-memory';
 import {
   groupByCategory,
   type LocalShoppingItem,
@@ -126,6 +128,7 @@ export function ShoppingListScreen() {
   const [editingItem, setEditingItem] = useState<LocalShoppingItem | null>(null);
   const [storeFilter, setStoreFilter] = useState<string>(ALL_FILTER);
   const [selectionMode, setSelectionMode] = useState(false);
+  const [tab, setTab] = useState<PurchaseTab>('list');
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(() => new Set());
   const [moveModalOpen, setMoveModalOpen] = useState(false);
   const pendingAdRef = useRef(false);
@@ -159,11 +162,15 @@ export function ShoppingListScreen() {
   // /shopping-list?action=add, bleibt der Screen gemountet — nur ein neuer
   // Parameter-Wert loest das Oeffnen dann zuverlaessig aus.
   useEffect(() => {
-    if (params.action === 'add') setAddModalOpen(true);
+    if (params.action === 'add') {
+      setTab('list');
+      setAddModalOpen(true);
+    }
   }, [params.action]);
 
   const { activeHouseholdId } = useActiveHousehold();
   const householdId = activeHouseholdId ?? undefined;
+  const memory = usePurchaseMemory(householdId);
 
   const { data: shoppingGroups, isLoading, isError, refetch } = useShoppingList(householdId);
   const groups = shoppingGroups ?? [];
@@ -363,6 +370,25 @@ export function ShoppingListScreen() {
 
   const listContentPadding = { paddingBottom: insets.bottom + space.xxxl };
 
+  const tabs = (
+    <SegmentedControl<PurchaseTab>
+      label={t('shoppingList.memory.title')}
+      appearance="surface"
+      selectionRole="tab"
+      selected={tab}
+      onSelect={setTab}
+      options={[
+        { value: 'list', label: t('shoppingList.memory.list') },
+        {
+          value: 'suggestions',
+          label:
+            t('shoppingList.memory.suggestions') +
+            (memory.data?.count ? ` (${memory.data.count})` : ''),
+        },
+        { value: 'history', label: t('shoppingList.memory.history') },
+      ]}
+    />
+  );
   const renderHeader = () => (
     <View style={styles.header}>
       <View style={styles.headerRow}>
@@ -427,6 +453,7 @@ export function ShoppingListScreen() {
           ) : null}
         </View>
       </View>
+      {!selectionMode && tabs}
       {selectionMode ? (
         <View style={styles.selection}>
           <Txt variant="body" weight="700" numberOfLines={1}>
@@ -520,7 +547,25 @@ export function ShoppingListScreen() {
 
   return (
     <Screen title={t('shoppingList.screen.title')} scroll={false} chrome={chrome}>
-      {isLoading ? null : isError && !hasLoadedShoppingList ? (
+      {tab !== 'list' && householdId ? (
+        <>
+          {tabs}
+          <PurchaseMemoryPanel
+            key={householdId + tab}
+            tab={tab}
+            householdId={householdId}
+            userId={userId}
+            memory={memory.data}
+            readError={memory.isError}
+            reload={() => void memory.refetch()}
+            bottom={listContentPadding.paddingBottom}
+            onAdded={() => {
+              handleFilterChange(ALL_FILTER);
+              setTab('list');
+            }}
+          />
+        </>
+      ) : isLoading ? null : isError && !hasLoadedShoppingList ? (
         <ContentCard>{shoppingListError}</ContentCard>
       ) : isAllFilter ? (
         /* Gesamtübersicht: Zusammenfassung aller Märkte & Gesamtschätzung */

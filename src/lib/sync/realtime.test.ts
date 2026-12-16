@@ -205,6 +205,18 @@ describe('subscribeHouseholdRealtime — Lifecycle und Resync', () => {
         {
           event: '*',
           schema: 'public',
+          table: 'shopping_history',
+          filter: 'household_id=eq.household-1',
+        },
+        {
+          event: '*',
+          schema: 'public',
+          table: 'restock_feedback',
+          filter: 'household_id=eq.household-1',
+        },
+        {
+          event: '*',
+          schema: 'public',
           table: 'shopping_category_preferences',
           filter: 'household_id=eq.household-1',
         },
@@ -232,6 +244,18 @@ describe('subscribeHouseholdRealtime — Lifecycle und Resync', () => {
           event: '*',
           schema: 'public',
           table: 'shopping_list_items',
+          filter: 'household_id=eq.household-2',
+        },
+        {
+          event: '*',
+          schema: 'public',
+          table: 'shopping_history',
+          filter: 'household_id=eq.household-2',
+        },
+        {
+          event: '*',
+          schema: 'public',
+          table: 'restock_feedback',
           filter: 'household_id=eq.household-2',
         },
         {

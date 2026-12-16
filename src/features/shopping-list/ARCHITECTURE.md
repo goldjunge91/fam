@@ -68,34 +68,15 @@ Die gezielte Nachprüfung vom 2026-12-10 folgt nach den historischen Befunden.
 
 ### Vertragsbewertung
 
-- **Atomarität:** Einzelne Shopping-List-Mutationen und der Multi-Move sind
-  lokal atomar. Der Shopping Run besitzt dagegen keine Gesamttransaktion:
-  `hooks/use-complete-shopping-run.ts:77-133` enqueued pro Transfer ein
-  `fridge_items`-/`transactions`-Bündel, `:140-162` schreibt
-  `shopping_history` pro geprüftem Artikel direkt, und `:165-201` enqueued pro
-  geprüftem Artikel das `shopping_list_items`-Soft-Delete separat. Diese drei
-  Schreibpfade sind daher nicht als ein atomarer Abschluss zu lesen.
-  `use-complete-shopping-run.test.tsx:58-198` prüft den positiven Pfad und die
-  Vorabvalidierung, mockt aber Outbox und DB und belegt keinen Rollback. Das ist
-  der bestehende Befund von `fam-ie54`, nicht Teil dieser Dokumentationskorrektur.
-
-- **Reverse Actions:** `use-shopping-list-mutations.ts:214-259` modelliert
-  Check und Uncheck über `checked_at: null` beziehungsweise Timestamp. Ein
-  eigener Restore-Owner für ein gelöschtes Shopping-List-Item oder ein
-  Rückgängigmachen des gesamten Shopping Runs ist im Feature-Hook nicht
-  vorhanden. Die generischen Restore-Funktionen in Mirror/Push ersetzen diesen
-  fehlenden fachlichen Feature-Owner nicht. Der vorhandene Mutationstest
-  `use-shopping-list-mutations.test.tsx:54-99` belegt Check und Delete, nicht
-  die vollständige Reverse-Parität.
-
-- **Offline-Parität:** `src/lib/db/schemas/shopping.ts:15-67` und die
-  lokale Nachziehmigration `src/lib/db/migrations.ts:634-739` spiegeln die
-  Shopping-List-Felder einschließlich Markt, Kategoriequelle, Rezeptnamen und
-  Packungsgröße. `lib/db/entities.ts:143-170` hält die Serverprojektion
-  synchron. `shopping_history` ist dagegen bewusst lokal: sie steht in
-  `migrations.ts:185-214`, fehlt in `entities.ts` und besitzt keinen Outbox-,
-  Push-, Pull- oder Realtime-Pfad. Das entspricht `CONTEXT.md` und ist keine
-  versehentlich fehlende Sync-Parität.
+- **Abschluss**. Der Hook speichert jede bestätigte Menge und die ursprüngliche Listen-ID in einer SQLite-Transaktion.
+  Die Outbox enthält genau einen Auftrag für den Abschluss.
+  `apply_shopping_run_with_history` prüft die Listenpositionen und aktualisiert den gesamten Einkauf gemeinsam.
+  Ein Konflikt verwirft alle serverseitigen Änderungen dieses Versuchs.
+- **Rücknahme**. `applyShoppingRunCounteraction` sendet die ursprünglichen Belege in Positionsreihenfolge.
+  Der Server prüft auch nachträglichen Verbrauch. Erst danach ändert er Bestand, Buchungen und Status.
+- **Abgleich**. Die App empfängt `shopping_history` über den Haushaltsabgleich und Realtime.
+  Die Abgleichsnummer schützt vor veralteten Statusmeldungen.
+  Für Altdaten gelten die [Freigabegrenzen](../../../docs/specs/household-purchase-memory/SPEC-purchase-memory.md).
 
 - **Fehlerbehandlung:** Outbox-Fehler werden in `lib/db/outbox.ts:98-105`
   gemeldet und erneut geworfen. Push unterscheidet transient/permanent und hält
@@ -151,7 +132,7 @@ Sie prüft Haushalt, Eindeutigkeit, Inhalt, Menge, Packungsdaten, Datum und Lage
 `outbox.ts:267-300` führt den Builder in einer exklusiven SQLite-Transaktion aus.
 Der Hook schreibt dort Inventory, Ledger, Run-Evidence, Verlauf und Quell-Tombstones.
 Die Outbox-Einträge entstehen im gleichen Transaktions-Handle.
-Die lokale `shopping_history` bleibt ohne Push-, Pull- oder Realtime-Pfad.
+Der Server verteilt die bestätigte Historie an alle Haushaltsmitglieder.
 
 `use-complete-shopping-run.sqlite.test.ts:225-352` nutzt echtes SQLite.
 Die Fehlerfälle rollen Inventory, Ledger, History, Run-Evidence, Tombstones und Outbox zurück.

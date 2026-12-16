@@ -141,6 +141,16 @@ function invalidateGamificationQueries(
 }
 
 function invalidateEntityQueries(queryClient: QueryClient, entity: Entity, householdId: string) {
+  if (
+    entity === 'restock_feedback' ||
+    entity === 'gamification_household_timezone_versions' ||
+    entity === 'transactions' ||
+    entity === 'shopping_list_items' ||
+    entity === 'fridge_items' ||
+    entity === 'products'
+  ) {
+    queryClient.invalidateQueries({ queryKey: ['shopping_history', householdId] });
+  }
   if (isGamificationEntity(entity)) {
     invalidateGamificationQueries(queryClient, entity, householdId);
     return;

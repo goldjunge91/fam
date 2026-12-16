@@ -1,3 +1,4 @@
+import { readLegacyProof } from '@/features/shopping-list/domain-logik/legacy-purchases';
 import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import type { Entity, SqlDatabase, SqlParam } from '@/lib/db/types';
 import { toEpochMs } from '@/lib/sync/cursor';
@@ -56,6 +57,19 @@ export async function upsertMirrorRow(
 ): Promise<void> {
   const meta = mirrorMetaOf(entity);
 
+  // Eine vor dem Abschluss versandte Änderung darf die Listenzeile nicht wieder einblenden.
+  if (
+    entity === 'shopping_list_items' &&
+    !remoteRow.deleted_at &&
+    typeof remoteRow.id === 'string'
+  ) {
+    const pending = await txn.getFirstAsync(
+      'select 1 from shopping_history where shopping_item_id = ? and _dirty = 1 limit 1',
+      [remoteRow.id],
+    );
+    if (pending) return;
+  }
+
   const updatedAt = toEpochMs(remoteUpdatedAt(meta, remoteRow));
 
   const deletedAtRaw = remoteRow.deleted_at;
@@ -103,7 +117,12 @@ export type RemoteRow = Record<string, unknown> & {
   deleted_at?: string | null;
 };
 
-type LocalRowMeta = { updated_at: number; deleted_at: number | null; _dirty: number };
+type LocalRowMeta = {
+  updated_at: number;
+  deleted_at: number | null;
+  _dirty: number;
+  revision?: number;
+};
 
 type PendingOutboxRow = { op: string; payload: string };
 
@@ -289,16 +308,80 @@ export async function applyRemoteRow(
 
   const meta = mirrorMetaOf(entity);
 
+  if (entity === 'shopping_history') {
+    const local = await txn.getFirstAsync<{
+      item_name: string;
+      quantity: number;
+      unit: string;
+      product_id: string | null;
+      completed_at: string;
+      completed_by: string | null;
+      shopping_run_id: string | null;
+      transaction_id: string | null;
+      sync_sequence: number | null;
+      household_id: string;
+    }>('select * from shopping_history where id = ?', [remoteRow.id]);
+    if (
+      local &&
+      (local.household_id !== remoteRow.household_id ||
+        local.shopping_run_id !== remoteRow.shopping_run_id ||
+        ((local.transaction_id !== null || local.sync_sequence !== null) &&
+          local.transaction_id !== remoteRow.transaction_id))
+    ) {
+      throw new Error('Die Einkaufsposition gehört zu einem anderen Einkauf.');
+    }
+    if (local && local.transaction_id === null && local.sync_sequence === null) {
+      // Nur eine unveränderte Altzeile darf ihre fehlenden Verweise vom Server erhalten.
+      const proof = (await readLegacyProof(txn, local.household_id)).find(
+        (p) => p.id === remoteRow.id,
+      );
+      if (
+        !proof ||
+        proof.transaction_id !== remoteRow.transaction_id ||
+        proof.inventory_item_id !== remoteRow.inventory_item_id ||
+        proof.shopping_item_id !== remoteRow.shopping_item_id ||
+        proof.evidence_id !== remoteRow.evidence_id ||
+        proof.position_index !== remoteRow.position_index ||
+        proof.quantity !== remoteRow.quantity ||
+        proof.package_size !== remoteRow.package_size ||
+        proof.package_size_unit !== remoteRow.package_size_unit ||
+        local.quantity !== remoteRow.quantity ||
+        local.item_name !== remoteRow.item_name ||
+        local.unit !== remoteRow.unit ||
+        local.product_id !== remoteRow.product_id ||
+        local.completed_by !== remoteRow.completed_by ||
+        Date.parse(local.completed_at) !== Date.parse(String(remoteRow.completed_at))
+      )
+        throw new Error('Der Einkaufsverlauf weicht vom ursprünglichen Beleg ab.');
+    }
+    if (local?.sync_sequence != null && local.sync_sequence >= Number(remoteRow.sync_sequence))
+      return 'local-wins';
+    await upsertMirrorRow(txn, entity, remoteRow, { dirty: 0 });
+    const runId = remoteRow.shopping_run_id;
+    const state = remoteRow.run_state;
+    if (typeof runId === 'string' && (state === 'active' || state === 'reversed')) {
+      await txn.runAsync('update shopping_runs set state = ? where id = ?', [state, runId]);
+      await txn.runAsync('update shopping_run_evidence set state = ? where shopping_run_id = ?', [
+        state,
+        runId,
+      ]);
+    }
+    return 'written';
+  }
+
+  const revisionColumn = entity === 'restock_feedback' ? ', revision' : '';
   const local = await txn.getFirstAsync<LocalRowMeta>(
-    `select updated_at, deleted_at, _dirty from ${meta.table} where id = ?`,
+    `select updated_at, deleted_at, _dirty${revisionColumn} from ${meta.table} where id = ?`,
     [remoteRow.id],
   );
 
-  const localUpdatedAt = local?.updated_at ?? Number.POSITIVE_INFINITY;
+  // Zwei Entscheidungen können denselben Millisekundenwert haben.
   if (
     local?._dirty === 0 &&
     !meta.appendOnly &&
-    toEpochMs(remoteUpdatedAt(meta, remoteRow)) < localUpdatedAt
+    (local.revision !== undefined
+      ? Number(remoteRow.revision) <= local.revision
+      : toEpochMs(remoteUpdatedAt(meta, remoteRow)) < local.updated_at)
   ) {
     return 'local-wins';
   }

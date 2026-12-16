@@ -161,18 +161,20 @@ neuer Inventory-Item-Datensatz; das Shopping List Item wird soft-gelöscht.
 
 ### Shopping History
 
-Protokoll abgeschlossener Shopping Runs in `shopping_history`. Der aktuelle
-App-Pfad schreibt diese Historie lokal ohne Outbox; das deklarative Backend-
-Schema besitzt ebenfalls eine Tabelle, wird durch diesen Pfad aber nicht
-synchronisiert. Deshalb darf Shopping History aktuell weder als
-geräteübergreifend vollständig noch als verlässliche Serverhistorie behandelt
-werden.
+Ein Shopping Run liefert die bestätigten Mengen für `shopping_history`.
+Ein gemeinsamer Serveraufruf speichert Vorrat, Buchungen und Verlauf und entfernt die abgeschlossenen Listenpositionen.
+Der Haushaltsabgleich verteilt bestätigte Positionen und Statusänderungen an alle Mitglieder.
+Altdaten ohne eindeutige Zuordnung bleiben erhalten. Ihre vollständige Übernahme ist noch offen.
 
-Fachlich soll die Historie append-only sein und unabhängig vom späteren Löschen
-der Quell- oder Zieleinträge fortbestehen. Die aktuelle Backend-Policy
-`shopping_history_all_member FOR ALL` erzwingt Append-only jedoch nicht. Diese
-Abweichung muss vor einer servergestützten Nutzung behoben und mit pgTAP-Tests
-belegt werden.
+Die Historie gehört dem Haushalt. Neue Zeilen ergänzen den Verlauf.
+Das spätere Löschen von Listen- oder Vorratseinträgen darf ihn nicht entfernen.
+Die [Zugriffsregeln](supabase/schemas/08_inventory.sql#L1830) erlauben Mitgliedern Lesen und Einfügen.
+Die [Datenbanktests](supabase/tests/07_inventory.test.sql#L166) prüfen auch versuchte Änderungen und Löschungen.
+Eine einzelne Historienzeile belegt noch keinen wirksamen Abschluss.
+
+Für den [geplanten Nachkauf](docs/specs/household-purchase-memory/CAPABILITY_MAP-restock.md) zählt nur ein bestätigter, wirksamer Shopping Run.
+Manuelle Zugänge verändern den Vorrat. Bons und persönliche Produktverwendung bleiben eigene Datenquellen außerhalb der Prognose.
+Entscheidungen über Vorschläge gehören dem Haushalt.
 
 ### Tracking
 

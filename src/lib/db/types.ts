@@ -33,6 +33,8 @@ export type Entity =
   | 'fridge_items'
   | 'transactions'
   | 'shopping_list_items'
+  | 'shopping_history'
+  | 'restock_feedback'
   | 'shopping_category_preferences'
   | 'shopping_category_feedback_events'
   | 'products'

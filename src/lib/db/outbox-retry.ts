@@ -41,7 +41,13 @@ async function repairShoppingRunDomainDayMismatch(
   const parsedEnvelope = objectRecord(envelope);
   const args = objectRecord(parsedEnvelope?.args);
   const sourcePayload = objectRecord(args?.p_payload);
-  if (parsedEnvelope?.rpc !== 'apply_shopping_run' || !args || !sourcePayload) return false;
+  if (
+    (parsedEnvelope?.rpc !== 'apply_shopping_run' &&
+      parsedEnvelope?.rpc !== 'apply_shopping_run_with_history') ||
+    !args ||
+    !sourcePayload
+  )
+    return false;
 
   const operationId = args.p_operation_id;
   const householdId = args.p_household_id;

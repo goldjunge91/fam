@@ -428,6 +428,16 @@ async function resolveDuplicateInsert(
     return { outcome: 'continue', response: { data: null, error: null, status: response.status } };
   }
 
+  if (entry.entity === 'shopping_list_items' && entry.payload._restock === true) {
+    // Ein anderes Gerät hat denselben Vorschlag bereits übernommen.
+    // Auch nachträglich bearbeitete Mengen und Häkchen bleiben erhalten.
+    const request = supabase.from('shopping_list_items').select().eq('id', entry.entityId);
+    if (signal) request.abortSignal(signal);
+    const existing = await request;
+    throwIfSyncAborted(signal);
+    return { outcome: 'continue', response: existing };
+  }
+
   const updated = await attempt(
     supabase,
     meta.table,
