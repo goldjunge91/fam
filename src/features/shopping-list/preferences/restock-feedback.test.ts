@@ -103,6 +103,69 @@ describe('Gemeinsame Nachkaufentscheidungen', () => {
     ]);
   });
 
+  it.each([0, 4])('erhält eine Freigabe während des Versands ab Revision %i', async (base) => {
+    if (base) await applyRemoteRow(db, 'restock_feedback', release, Date.now());
+    await setRestockFeedback(db, { ...group, decision: 'hide' });
+    const select = jest
+      .fn()
+      .mockImplementationOnce(async () => {
+        await setRestockFeedback(db, { ...group, decision: 'clear' });
+        return {
+          data: [{ ...release, decision: 'hide', revision: base + 1 }],
+          error: null,
+          status: 200,
+        };
+      })
+      .mockResolvedValueOnce({
+        data: [{ ...release, revision: base + 2 }],
+        error: null,
+        status: 200,
+      });
+    const eq = jest.fn().mockReturnThis();
+    const insert = jest.fn().mockReturnValue({ select });
+    const update = jest.fn().mockReturnValue({ eq, select });
+    const supabase = { from: () => ({ insert, update }) } as unknown as TypedSupabaseClient;
+    await pushOutbox({ db, supabase });
+    expect(await readRestockFeedback(db, group.householdId)).toMatchObject([
+      { decision: 'clear', revision: base + 1 },
+    ]);
+    await pushOutbox({ db, supabase });
+    expect(eq).toHaveBeenCalledWith('revision', base + 1);
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ decision: 'clear', revision: base + 1 }),
+    );
+    expect(await loadPendingOutboxEntries(db)).toEqual([]);
+    expect(await readRestockFeedback(db, group.householdId)).toMatchObject([
+      { decision: 'clear', revision: base + 2 },
+    ]);
+  });
+
+  it('überträgt die Revision einer fremden Sperre nicht auf eine ausstehende Freigabe', async () => {
+    await applyRemoteRow(db, 'restock_feedback', release, Date.now());
+    await setRestockFeedback(db, { ...group, decision: 'hide' });
+    const eq = jest.fn().mockReturnThis();
+    const update = jest.fn().mockReturnValue({
+      eq,
+      select: async () => {
+        await setRestockFeedback(db, { ...group, decision: 'clear' });
+        return { data: [], error: null, status: 200 };
+      },
+    });
+    const foreign = { ...release, decision: 'hide', revision: 5 };
+    const select = () => ({ eq: async () => ({ data: [foreign], error: null, status: 200 }) });
+    const supabase = { from: () => ({ update, select }) } as unknown as TypedSupabaseClient;
+    await pushOutbox({ db, supabase });
+    expect(eq).toHaveBeenCalledWith('revision', 4);
+    expect(coalesce(await loadPendingOutboxEntries(db)).pushes).toMatchObject([
+      { payload: { decision: 'clear', revision: 4 } },
+    ]);
+    await pushOutbox({ db, supabase });
+    expect(await readRestockFeedback(db, group.householdId)).toMatchObject([
+      { decision: 'hide', revision: 5 },
+    ]);
+    expect(await loadPendingOutboxEntries(db)).toEqual([]);
+  });
+
   it('übernimmt nach Wiederholung den bestätigten Stand und nutzt ihn bei der nächsten Entscheidung', async () => {
     await setRestockFeedback(db, { ...group, decision: 'hide' });
     const insert = jest.fn().mockReturnValue({
@@ -112,14 +175,14 @@ describe('Gemeinsame Nachkaufentscheidungen', () => {
         status: 409,
       }),
     });
-    const select = jest.fn().mockResolvedValue({ data: [release], error: null, status: 200 });
-    const update = jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) });
+    const eq = jest.fn().mockResolvedValue({ data: [release], error: null, status: 200 });
+    const select = jest.fn().mockReturnValue({ eq });
     const supabase = {
-      from: jest.fn().mockReturnValue({ insert, update }),
+      from: jest.fn().mockReturnValue({ insert, select }),
     } as unknown as TypedSupabaseClient;
     await pushOutbox({ db, supabase });
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ id: release.id, revision: 0 }));
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ decision: 'hide', revision: 0 }));
+    expect(eq).toHaveBeenCalledWith('id', release.id);
     expect(await loadPendingOutboxEntries(db)).toEqual([]);
     const fresh = createTestDatabase();
     try {

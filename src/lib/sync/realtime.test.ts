@@ -357,6 +357,41 @@ describe('subscribeHouseholdRealtime — Payload-Verarbeitung', () => {
     db?.close();
   });
 
+  it('lädt den ganzen Einkauf statt die erste Position einzeln freizugeben', async () => {
+    const supabase = fakeSupabase();
+    const onReconnectResyncNeeded = jest.fn().mockResolvedValue(undefined);
+    const unsubscribe = subscribeHouseholdRealtime({
+      db,
+      supabase: supabase.client,
+      householdIds: ['household-1'],
+      serverClock: serverClock(),
+      onReconnectResyncNeeded,
+    });
+    supabase.created[0]?.emitPayload(
+      realtimePayload(
+        'INSERT',
+        {
+          id: 'item-1',
+          household_id: 'household-1',
+          shopping_run_id: 'run',
+          position_index: 0,
+          completed_at: '2026-01-01T10:00:00Z',
+          created_at: '2026-01-01T10:00:00Z',
+          item_name: 'Brot',
+          unit: 'piece',
+          quantity: 1,
+          sync_sequence: 1,
+        },
+        {},
+      ),
+      'shopping_history',
+    );
+    await flushRealtimeWork();
+    expect(onReconnectResyncNeeded).toHaveBeenCalledTimes(1);
+    expect(await db.getAllAsync('select id from shopping_history')).toEqual([]);
+    await unsubscribe();
+  });
+
   it('schreibt INSERT und UPDATE in den Mirror und meldet die berechnete Latenz', async () => {
     const supabase = fakeSupabase();
     const onRowApplied = jest.fn();

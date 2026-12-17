@@ -168,6 +168,7 @@ async function pullEntity(
         ? initialCursor(cursorColumn)
         : (storedCursor ?? initialCursor(cursorColumn));
     let cursorWritten = false;
+    let pendingPurchase: RemoteRow[] = [];
 
     for (;;) {
       throwIfSyncAborted(signal);
@@ -218,10 +219,25 @@ async function pullEntity(
         break;
       }
 
-      const page = data ?? [];
+      const fetched = data ?? [];
+      const more = fetched.length === PAGE_SIZE;
+      const page = pendingPurchase.length ? pendingPurchase.concat(fetched) : fetched;
       outcome.pagesFetched += 1;
 
       if (page.length === 0) break;
+
+      const tail = page[page.length - 1];
+      cursor = { lastSyncedAt: cursorValue(tail, cursorColumn), lastSyncedId: tail.id };
+      // Der Server schreibt die Positionen eines Einkaufs in Folge. Die letzte
+      // Gruppe einer vollen Seite kann auf der nächsten Seite weitergehen.
+      if (entity === 'shopping_history' && more && tail.shopping_run_id) {
+        let start = page.length - 1;
+        while (start > 0 && page[start - 1].shopping_run_id === tail.shopping_run_id) start--;
+        pendingPurchase = page.splice(start);
+        if (!page.length) continue;
+      } else {
+        pendingPurchase = [];
+      }
 
       const last = page[page.length - 1];
 
@@ -268,12 +284,7 @@ async function pullEntity(
         throw error;
       }
 
-      cursor = {
-        lastSyncedAt: cursorValue(last, cursorColumn),
-        lastSyncedId: last.id,
-      };
-
-      if (page.length < PAGE_SIZE) break;
+      if (!more) break;
     }
 
     if (outcome.error) break;

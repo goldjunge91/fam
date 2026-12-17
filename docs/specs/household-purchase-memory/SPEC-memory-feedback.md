@@ -26,6 +26,9 @@ Nach jeder Freigabe prüft die Ansicht die aktuellen Regeln erneut. Kein abgelau
 - Nutze eine gemeinsame, synchronisierte Zustandszeile. Die vorhandenen Regalpräferenzen haben einen anderen Zweck.
 - Nutze das Muster von [Kategoriepräferenzen](../../../src/features/shopping-list/preferences/api.ts) mit getrenntem Zugriff, SQLite, Outbox und Serverprüfung.
 - Verteile auch Aufhebungen. Eine alte Offline-Wiederholung darf eine neuere Aufhebung nicht überschreiben.
+- Übernimm die bestätigte eigene Versionsnummer für bereits wartende Folgeentscheidungen.
+- Speichere dauerhafte Sperren für Katalogartikel unter der Produkt-ID. Ermittle ihre aktuelle Gruppe bei jedem Abgleich neu.
+- Berücksichtige ältere Variantensperren auch nach Änderungen allgemeiner Milch-Kategorien. Unterscheide weiterhin besondere Merkmale wie Laktosefreiheit.
 - Bei konkurrierenden Änderungen entscheide anhand des bestätigten Serverstands. Lade bei Konflikten nach und ermögliche erneute Auswahl.
 - Erlaube Änderungen nur aktuellen Haushaltsmitgliedern. Entferne beim Haushaltswechsel den vorherigen Zustand aus der aktiven Ansicht.
 - Die Verwaltung listet zurückgestellte, diesmal ignorierte und dauerhaft ausgeblendete Gruppen separat. Jede Zeile bietet die passende Aufhebung.

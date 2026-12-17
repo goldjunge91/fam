@@ -344,6 +344,45 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from outbox')).toEqual([]);
   });
 
+  it.each([-1000, 1000])(
+    'bewahrt eine bestätigte Löschung nach Verbindungsfehler und Konflikt (%i ms)',
+    async (offset) => {
+      await MutationCapture()(VALID_INPUT);
+      const rpc = jest
+        .fn()
+        .mockResolvedValueOnce({ data: null, status: 503, error: { message: 'offline' } })
+        .mockResolvedValueOnce({
+          data: null,
+          status: 409,
+          error: { code: '23505', message: 'shopping_history_source_conflict' },
+        });
+      const supabase = { rpc } as never;
+      const now = Date.now();
+      await pushOutbox({ db, supabase, now: () => now });
+      const confirmedAt = new Date(now + offset).toISOString();
+      await applyRemoteRow(
+        db,
+        'shopping_list_items',
+        {
+          ...SOURCE_ITEMS[0],
+          added_by: 'user-1',
+          updated_at: confirmedAt,
+          deleted_at: confirmedAt,
+        },
+        now,
+      );
+      await pushOutbox({ db, supabase, now: () => now + 2000 });
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(
+        await db.getAllAsync('select id, deleted_at, _dirty from shopping_list_items order by id'),
+      ).toEqual([
+        { id: 'item-1', deleted_at: now + offset, _dirty: 0 },
+        { id: 'item-2', deleted_at: null, _dirty: 0 },
+      ]);
+      expect(await db.getAllAsync('select id from shopping_history')).toEqual([]);
+    },
+  );
+
   it('entfernt bei einem konkurrierenden Abschluss nur vorläufige Zugänge und bewahrt den Fehler', async () => {
     await MutationCapture()(VALID_INPUT);
     const rpc = jest.fn().mockResolvedValue({

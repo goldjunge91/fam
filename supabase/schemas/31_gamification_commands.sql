@@ -690,7 +690,10 @@ begin
     ) then
       raise exception using errcode = '42501', message = 'gamification_membership_required';
     end if;
-    if not exists (
+    -- Die ursprüngliche Buchung bestimmt die Teilnahme. Bei Gegenaktionen
+    -- prüfen wir weiterhin Mitgliedschaft, Beleg, Urheber und Zustand.
+    if not (v_source_type = 'shopping_run_completed' and v_action in ('reverse', 'restore'))
+      and not exists (
       select 1
       from public.gamification_household_intervals as participation_interval
       where participation_interval.owner_account_id = p_actor_account_id

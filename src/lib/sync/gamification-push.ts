@@ -108,7 +108,8 @@ async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
   if (changed) return;
   await txn.runAsync(
     `update shopping_list_items set deleted_at = null, _dirty = 0, updated_at = 0
-     where id in (select shopping_item_id from shopping_history where shopping_run_id = ?)`,
+     where _dirty = 1 and deleted_at is not null
+       and id in (select shopping_item_id from shopping_history where shopping_run_id = ?)`,
     [runId],
   );
   await txn.runAsync(

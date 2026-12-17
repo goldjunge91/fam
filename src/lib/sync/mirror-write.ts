@@ -400,6 +400,12 @@ export async function applyRemoteRow(
     return reconcileDirtyRowWithPendingOps(txn, entity, meta, remoteRow, pendingOps);
   }
 
+  // Ein anderer Einkauf kann die vorläufige Löschung bereits früher bestätigt haben.
+  if (entity === 'shopping_list_items' && local.deleted_at !== null && remoteRow.deleted_at) {
+    await upsertMirrorRow(txn, entity, remoteRow, { dirty: 0 });
+    return 'written';
+  }
+
   const localSide: SyncSide = {
     id: remoteRow.id,
     updatedAt: local.updated_at,

@@ -5,7 +5,7 @@ import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { isRestockFeedbackActive, readRestockFeedback } from '../preferences/restock-feedback';
 import { readLegacyProof } from './legacy-purchases';
 import { calculateRestockNeeds, type RestockHistory, type RestockInput } from './restock-needs';
-import { type RestockProduct, restockProductKey } from './restock-products';
+import { type RestockProduct, restockHideKey, restockProductKey } from './restock-products';
 
 export type PurchasePosition = RestockHistory & {
   shopping_item_id: string | null;
@@ -162,6 +162,14 @@ export async function readPurchaseMemory(
       (today && isRestockFeedbackActive(row, cycles.get(row.groupKey) ?? null, today)),
   );
   const suppressed = new Set(active.map((row) => row.groupKey));
+  const hidden = new Set<string>();
+  for (const { decision, groupKey } of active) {
+    if (decision !== 'hide') continue;
+    const product = groupKey.startsWith('product:') ? products.get(groupKey.slice(8)) : undefined;
+    const current =
+      product && restockProductKey({ product_id: product.id, name: product.name }, product);
+    hidden.add(restockHideKey(current ?? groupKey));
+  }
   const ready = !!today && synced && !failed;
   const needs =
     ready && purchases.length >= 3
@@ -183,7 +191,7 @@ export async function readPurchaseMemory(
             'select household_id,product_id,name,deleted_at from shopping_list_items where household_id=? and deleted_at is null',
             [householdId],
           ),
-        }).filter((item) => !suppressed.has(item.key))
+        }).filter((item) => !suppressed.has(item.key) && !hidden.has(restockHideKey(item.key)))
       : [];
   return {
     runs,

@@ -37,6 +37,28 @@ export function comparablePurchaseAmount(
   }
 }
 
+// Diese Oberbegriffe ändern weder die Sorte noch die Verträglichkeit.
+const generalMilkTags = new Set([
+  'en:dairies',
+  'en:milks-liquid-and-powder',
+  'en:milks',
+  'en:foods',
+]);
+
+/** Auch frühere Variantensperren behalten bei neuen Oberbegriffen ihre Wirkung. */
+export function restockHideKey(key: string) {
+  const prefix = 'variant:milk:';
+  if (!key.startsWith(prefix)) return key;
+  try {
+    const parts: unknown = JSON.parse(key.slice(prefix.length));
+    if (!Array.isArray(parts) || !Array.isArray(parts[3])) return key;
+    parts[3] = parts[3].filter((tag: string) => !generalMilkTags.has(tag));
+    return prefix + JSON.stringify(parts);
+  } catch {
+    return key;
+  }
+}
+
 // Eine Regalgruppe wie „Milch“ unterscheidet weder Sorte noch Fettgehalt.
 // Nur explizite Merkmale aus dem gemeinsamen Produktspiegel verwenden.
 function milkVariant(product: RestockProduct): string | null {

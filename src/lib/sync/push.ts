@@ -319,9 +319,10 @@ async function attempt(
         meta.jsonObjectColumns,
       ),
     )
-    .eq('id', entityId)
-    .select();
-  return execute(request);
+    .eq('id', entityId);
+  // Auch eine identische fremde Entscheidung kann die nächste Revision belegen.
+  if (table === 'restock_feedback') request.eq('revision', payload.revision);
+  return execute(request.select());
 }
 
 /** Markiert einen Outbox-Eintrag als permanent gescheitert ohne weiteren Netzwerk-I/O. */
@@ -527,7 +528,16 @@ async function applyOnePush(
     signal,
   );
 
-  if (entry.op === 'insert' && response.error?.code === '23505') {
+  const duplicate = entry.op === 'insert' && response.error?.code === '23505';
+  const feedbackConflict =
+    entry.entity === 'restock_feedback' &&
+    (duplicate || (entry.op === 'update' && !response.error && !response.data?.length));
+  if (feedbackConflict) {
+    const request = supabase.from('restock_feedback').select().eq('id', entry.entityId);
+    if (signal) request.abortSignal(signal);
+    response = await request;
+    throwIfSyncAborted(signal);
+  } else if (duplicate) {
     const resolution = await resolveDuplicateInsert(
       db,
       supabase,
@@ -684,6 +694,20 @@ async function applyOnePush(
       if (!(await hasPendingMutation(txn, entry.entity, entry.entityId))) {
         throwIfSyncAborted(signal);
         await upsertMirrorRow(txn, entry.entity, returnedRow, { dirty: 0 });
+      } else if (entry.entity === 'restock_feedback' && !feedbackConflict) {
+        // Die Folgeaktion behält ihren Inhalt und übernimmt nur die eigene Bestätigung.
+        const base = entry.payload.revision;
+        if (typeof base !== 'number' || returnedRow.revision !== base + 1) return;
+        await txn.runAsync(
+          `update outbox set payload = json_set(payload, '$.revision', ?)
+           where entity = 'restock_feedback' and entity_id = ? and id > ?
+             and json_extract(payload, '$.revision') = ?`,
+          [base + 1, entry.entityId, Math.max(...entry.sourceIds), base],
+        );
+        await txn.runAsync(
+          'update restock_feedback set revision = ? where id = ? and revision = ? and _dirty = 1',
+          [base + 1, entry.entityId, base],
+        );
       }
     },
     { signal },

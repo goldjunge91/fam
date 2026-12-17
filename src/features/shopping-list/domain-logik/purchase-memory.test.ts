@@ -21,6 +21,31 @@ insert into shopping_history(id,household_id,completed_at,created_at,completed_b
 select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-11-25','user',name,1,'package',500,'g','run'||d,'item'||d||i,'lot'||d||i,'txn'||d||i,'e'||d||i,i,'active',d*100+i,date('2026-11-25','+'||(d-1)||' days') from days cross join items;`);
   });
   afterEach(() => db.close());
+  it('behält eine Produktsperre bei Anreicherung und löst sie für die ganze Variante', async () => {
+    await db.runAsync("update shopping_history set product_id='a' where item_name='Milch'");
+    const choice = { householdId: 'hh', groupKey: 'product:a', itemName: 'Milch' } as const;
+    await setRestockFeedback(db, { ...choice, decision: 'hide' });
+    const tags = JSON.stringify(['en:whole-milks', 'en:uht-milks', 'en:dairies']);
+    await db.runAsync(
+      `insert into products
+       (id, name, barcode, source, off_category_tags, off_last_modified_at, updated_at)
+       values ('a', 'Haltbare Vollmilch 3,5% Fett', '24894968', 'off', ?, '2026-03-25T19:05:53Z', 1),
+              ('b', 'Haltbare Vollmilch 3,5% Fett', '4250950100152', 'off', ?, '2026-07-17T17:12:43Z', 2)`,
+      [tags, tags],
+    );
+    await db.runAsync("update shopping_history set product_id='b' where id='15Milch'");
+    expect((await read()).needs.map((n) => n.name)).toEqual(['Brot']);
+    await setRestockFeedback(db, { ...choice, decision: 'clear' });
+    const key = (await read()).needs.find((n) => n.name === 'Milch')?.key;
+    if (!key?.startsWith('variant:')) throw new Error('Variante fehlt');
+    await setRestockFeedback(db, { ...choice, decision: 'hide', groupKey: key });
+    await db.runAsync('update products set off_category_tags=?', [
+      JSON.stringify(['en:whole-milks', 'en:uht-milks']),
+    ]);
+    expect((await read()).needs.map((n) => n.name)).toEqual(['Brot']);
+    await setRestockFeedback(db, { ...choice, decision: 'clear', groupKey: key });
+    expect((await read()).count).toBe(2);
+  });
   it('berechnet Vorschläge am Haushaltstag und berücksichtigt die gemeinsame Freigabe', async () => {
     const memory = await read();
     expect(memory).toMatchObject({ ready: true, today: '2026-12-16', count: 2 });

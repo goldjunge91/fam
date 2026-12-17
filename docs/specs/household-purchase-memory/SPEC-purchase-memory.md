@@ -55,6 +55,8 @@ Fehlt der Nachweis, bleibt die Übernahme offen. Datum, Reihenfolge, Produktname
 - Ergänze den vorhandenen Verlauf und den Vorgangsstatus im Haushaltsabgleich. Prüfe getrennte Feldnamen und fehlende lokale Abgleichsspalten.
 - Verwende einen serverseitigen Änderungsstand für verspätete Einträge. Ein altes Kaufdatum darf keinen späteren Import verdecken.
 - Lade auch bei neuer Mitgliedschaft und Wiederverbindung nach. Schütze offene Änderungen vor Bereinigung. Trenne Konten und Haushalte strikt.
+- Nutze einzelne Live-Meldungen als Anlass zum Abgleich. Halte den letzten Einkauf einer vollen Seite bis zur Folgeseite zurück.
+- Behalte bestätigte Listenlöschungen bei konkurrierenden Einkaufsabschlüssen bei.
 - Prüfe serverseitig Mitgliedschaft, Haushalt, Quellpositionen, Originalbuchungen und Vollständigkeit. Ein direkter Historieneintrag zählt niemals allein.
 - Zwei Geräte können dieselbe Position unter verschiedenen Vorgangs-IDs abschließen. Bestätige sie nur einmal und löse konkurrierende Bestandszugänge auf.
 - Halte unvollständige Übertragungen bis zum Abgleich aus der gemeinsamen Prognose heraus. Erhalte Fehlermeldung und Wiederholbarkeit.
@@ -64,6 +66,8 @@ Fehlt der Nachweis, bleibt die Übernahme offen. Datum, Reihenfolge, Produktname
 - Beende diesen Auftrag ohne erneuten Versand. Die übrigen Einkäufe und Vorschläge bleiben verfügbar.
 - Der [Server](../../../supabase/schemas/36_gamification_shopping.sql) prüft die Belege und bewahrt ursprüngliche Zeit, Mitglied und Reihenfolge.
 - Ohne Teilnahme am Belohnungssystem bleibt der Einkauf wirksam. Spätere Gegenaktionen erzeugen dafür keine Belohnung.
+- Alle aktuellen Mitglieder lesen die Haushaltszeitzone. Persönliche Belohnungsdaten bleiben geschützt.
+- Auch später beigetretene Mitglieder dürfen Einkäufe zurücknehmen und wiederherstellen. Der ursprüngliche Abschluss bestimmt die Belohnungswirkung.
 - Verwende die ursprüngliche Reihenfolge der Abschlussoperation. Sortiere niemals nach zufälligen Positions-IDs.
 - Der [Wiederholungsweg](../../../src/lib/db/outbox-retry.ts#L142) zeigt die Zuordnung über die gespeicherten Nachweis-IDs.
 - Wiederherstellung zählt denselben Einkauf einmal am ursprünglichen Tag. Alte Historie vergibt keine rückwirkenden Belohnungen.

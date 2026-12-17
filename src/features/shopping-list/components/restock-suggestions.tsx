@@ -78,7 +78,11 @@ export function RestockSuggestions({ memory, householdId, action, onAdded }: Pro
       kind: 'feedback',
       input:
         choice === 'hide'
-          ? { ...base, decision: 'hide' }
+          ? {
+              ...base,
+              decision: 'hide',
+              groupKey: n.product_id ? `product:${n.product_id}` : n.key,
+            }
           : choice === 'ignore'
             ? { ...base, decision: 'ignore', cycleId: n.lastRunId }
             : {

@@ -11,9 +11,15 @@ import type { TransferItem } from '../sheets/complete-run-sheet';
 import { ShoppingListScreen } from './shopping-list-screen';
 
 const mockPurchaseAction = jest.fn();
+const mockReloadHistory = jest.fn();
+let mockHistoryReadError = false;
 let mockMemory: PurchaseMemory | undefined;
 jest.mock('../hooks/use-purchase-memory', () => ({
-  usePurchaseMemory: () => ({ data: mockMemory, isError: false, refetch: jest.fn() }),
+  usePurchaseMemory: () => ({
+    data: mockMemory,
+    isError: mockHistoryReadError,
+    refetch: mockReloadHistory,
+  }),
   usePurchaseAction: () => ({ mutate: mockPurchaseAction, isPending: false }),
 }));
 jest.mock('@/features/household/api', () => ({
@@ -376,6 +382,7 @@ describe('ShoppingListScreen', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
     mockMemory = undefined;
+    mockHistoryReadError = false;
     mockParams = {};
     mockShoppingListEmpty = false;
     mockShoppingListChecked = false;
@@ -471,6 +478,26 @@ describe('ShoppingListScreen', () => {
     );
   });
 
+  it('bindet die dauerhafte Sperre an das Produkt der vorgeschlagenen Variante', async () => {
+    mockMemory = purchaseFixture();
+    mockMemory.needs[0].product_id = 'milk';
+    mockMemory.needs[0].key = 'variant:milk:fixture';
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen();
+    await user.press(screen.getByText('Vorschläge (11)'));
+    await user.press(screen.getByLabelText('Details zu Artikel 0'));
+    await user.press(screen.getByRole('button', { name: 'Nicht mehr vorschlagen' }));
+    expect(mockPurchaseAction).toHaveBeenCalledWith({
+      kind: 'feedback',
+      input: {
+        decision: 'hide',
+        householdId: 'hh-1',
+        groupKey: 'product:milk',
+        itemName: 'Artikel 0',
+      },
+    });
+  });
+
   it('Nachkauf lässt Entscheidungen für den Haushalt aufheben', async () => {
     mockMemory = purchaseFixture();
     await renderScreen();
@@ -484,6 +511,60 @@ describe('ShoppingListScreen', () => {
       input: { decision: 'clear', householdId: 'hh-1', groupKey: 'text:reis', itemName: 'Reis' },
     });
   });
+
+  it('lädt den Verlauf bei Lesefehlern lokal neu und zeigt den laufenden Abgleich', async () => {
+    mockHistoryReadError = true;
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const { rerenderScreen } = await renderScreen();
+    await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+    expect(screen.getByText('Einkaufsdaten konnten nicht geladen werden.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockReloadHistory).toHaveBeenCalledTimes(1);
+    expect(mockPurchaseAction).not.toHaveBeenCalled();
+    mockHistoryReadError = false;
+    await rerenderScreen();
+    expect(screen.getByText('Abgleich läuft …')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeOnTheScreen();
+  });
+
+  it('trennt einen fehlgeschlagenen Abgleich vom leeren Verlauf und bietet einen erneuten Abgleich an', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    mockMemory = { ...purchaseFixture(), runs: [], ready: false, failed: true };
+    const { rerenderScreen } = await renderScreen();
+    await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+    expect(screen.getByText('Der Abgleich ist fehlgeschlagen.')).toBeOnTheScreen();
+    expect(screen.queryByText('Noch keine abgeschlossenen Einkäufe.')).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      { kind: 'retry' },
+      { onSettled: expect.any(Function) },
+    );
+    mockMemory = { ...mockMemory, ready: true, failed: false };
+    await rerenderScreen();
+    expect(screen.getByText('Noch keine abgeschlossenen Einkäufe.')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['active', 'Abgeschlossen', 'Einkauf zurücknehmen', 'reverse'],
+    ['reversed', 'Zurückgenommen', 'Einkauf wiederherstellen', 'restore'],
+  ] as const)(
+    'ändert einen Einkauf mit Status %s erst nach Bestätigung',
+    async (state, label, title, kind) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      mockMemory = purchaseFixture();
+      mockMemory.runs[0].state = state;
+      await renderScreen();
+      await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+      await user.press(screen.getByRole('button', { name: new RegExp(label) }));
+      await user.press(screen.getByRole('button', { name: title }));
+      expect(mockPurchaseAction).not.toHaveBeenCalled();
+      const buttons = alert.mock.calls[0]?.[2];
+      expect(buttons).toContainEqual({ text: 'Abbrechen', style: 'cancel' });
+      buttons?.find((button) => button.text === title)?.onPress?.();
+      expect(mockPurchaseAction).toHaveBeenCalledWith({ kind, runId: 'run' });
+    },
+  );
 
   it('erklärt den Bestandskonflikt nur am betroffenen Einkauf', async () => {
     mockMemory = purchaseFixture();

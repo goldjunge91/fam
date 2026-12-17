@@ -1,6 +1,6 @@
 begin;
 \ir helpers.sql
-select plan(14);
+select plan(16);
 
 select tests.create_user('a1210000-0000-4000-8000-000000000001', 'run-owner@example.invalid') as actor \gset
 select tests.create_user('a1210000-0000-4000-8000-000000000002', 'run-outsider@example.invalid') as outsider \gset
@@ -53,7 +53,11 @@ select throws_ok($$ select tests.purchase_action('reverse', gen_random_uuid()) $
 select tests.authenticate_as(:'actor');
 select throws_ok($$ select tests.purchase_action('reverse', gen_random_uuid(), true) $$,
   '22023','shopping_run_evidence_mismatch','Geänderte Belegreihenfolge bleibt gesperrt');
-select tests.purchase_action('reverse','d1210000-0000-4000-8000-000000000001');
+select tests.as_postgres();
+insert into public.household_members (household_id, user_id, role) values (:'hh', :'outsider', 'member');
+select tests.authenticate_as(:'outsider');
+select lives_ok($$ select tests.purchase_action('reverse','d1210000-0000-4000-8000-000000000001') $$,
+  'Neues Mitglied darf einen älteren Einkauf zurücknehmen');
 select tests.purchase_action('reverse','d1210000-0000-4000-8000-000000000001');
 select is((select count(*) from public.fridge_items where household_id = :'hh'
   and quantity = 0 and deleted_at is not null), 2::bigint,'Beide Lose sind leer und ausgeblendet');
@@ -64,7 +68,8 @@ select is((select count(*) from public.shopping_history where household_id = :'h
 select throws_ok($$ select tests.purchase_action('reverse', gen_random_uuid()) $$,
   '22023','shopping_run_invalid_transition','Zweiter Storno mit neuer ID scheitert');
 
-select tests.purchase_action('restore','d1210000-0000-4000-8000-000000000002');
+select lives_ok($$ select tests.purchase_action('restore','d1210000-0000-4000-8000-000000000002') $$,
+  'Neues Mitglied darf einen älteren Einkauf wiederherstellen');
 select tests.purchase_action('restore','d1210000-0000-4000-8000-000000000002');
 select is((select sum(quantity) from public.fridge_items where household_id = :'hh'
   and deleted_at is null), 3000::numeric,'Wiederherstellung erhält die ursprünglichen Mengen');

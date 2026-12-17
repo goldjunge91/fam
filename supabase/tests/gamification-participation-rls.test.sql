@@ -285,12 +285,12 @@ select is(
   'Admin-Rechte erweitern fremde personal intervals nicht'
 );
 
--- 7. Member without participation: no household timezone read
+-- 7. Die Einkaufsprognose verwendet die gemeinsame Zeitzone auch ohne Teilnahme.
 select tests.authenticate_as('a2000000-0000-4000-8000-000000000005');
 select is(
   (select count(*)::integer from public.gamification_household_timezone_versions where household_id = 'c2000000-0000-4000-8000-000000000001'),
-  0,
-  'Mitglied ohne Participation liest keine household timezone versions'
+  1,
+  'Mitglied ohne Teilnahme liest die Haushaltszeitzone'
 );
 
 -- 8. Former member after membership loss
@@ -319,8 +319,8 @@ select is(
 );
 select is(
   (select count(*)::integer from public.gamification_household_timezone_versions where household_id = 'c2000000-0000-4000-8000-000000000001'),
-  0,
-  'Opt-out-Mitglied liest keine household timezone versions (disabled)'
+  1,
+  'Opt-out-Mitglied behält die Haushaltszeitzone'
 );
 select tests.as_postgres();
 select ok(

@@ -344,20 +344,14 @@ create table if not exists public.gamification_household_timezone_versions (
 alter table public.gamification_household_timezone_versions enable row level security;
 revoke all on table public.gamification_household_timezone_versions
   from public, anon, authenticated, service_role;
-create policy gamification_household_timezone_participant_read
+-- Die Zeitzone gilt auch für Einkäufe ohne Teilnahme an Belohnungen.
+create policy gamification_household_timezone_member_read
   on public.gamification_household_timezone_versions
   for select to authenticated
   using (
     (select private.is_household_member(
       gamification_household_timezone_versions.household_id
     ))
-    and exists (
-      select 1
-      from public.gamification_household_participation as participation
-      where participation.owner_account_id = (select auth.uid())
-        and participation.household_id = gamification_household_timezone_versions.household_id
-        and participation.state = 'enabled'
-    )
   );
 grant select on table public.gamification_household_timezone_versions to authenticated;
 grant delete, insert, maintain, references, select, trigger, truncate, update

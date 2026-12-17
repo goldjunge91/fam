@@ -858,6 +858,45 @@ describe('pullHousehold – isolierte Haushalt-Cursor', () => {
     ]);
   });
 
+  it('hält den letzten Einkauf bei abgebrochener Folgeseite zurück', async () => {
+    const rows = Array.from({ length: 500 }, (_, i) => ({
+      id: String(i),
+      household_id: 'household-a',
+      shopping_run_id: i === 499 ? 'next' : 'first',
+      position_index: i === 499 ? 0 : i,
+      sync_sequence: i + 1,
+      item_name: 'Milch',
+      completed_at: '2026-01-01T10:00:00Z',
+      created_at: '2026-01-01T10:00:00Z',
+      unit: 'piece',
+      quantity: 1,
+    }));
+    const remote = fakeSupabase([
+      responseQuery({ data: rows, error: null }),
+      responseQuery({ data: null, error: { message: 'Offline' } }),
+      responseQuery({
+        data: [rows[499], { ...rows[499], id: '500', position_index: 1, sync_sequence: 501 }],
+        error: null,
+      }),
+    ]);
+    const sync = () =>
+      pullHousehold({
+        db,
+        supabase: remote.client,
+        householdIds: ['household-a'],
+        clockCeilingMs: 10_000,
+        entities: ['shopping_history'],
+      });
+    expect(await sync()).toMatchObject([{ error: 'Offline', rowsWritten: 499 }]);
+    expect(
+      await db.getAllAsync("select id from shopping_history where shopping_run_id='next'"),
+    ).toEqual([]);
+    expect(await sync()).toMatchObject([{ rowsWritten: 2 }]);
+    expect(
+      await db.getAllAsync("select id from shopping_history where shopping_run_id='next'"),
+    ).toHaveLength(2);
+  });
+
   it('verarbeitet gleiche Cursorwerte mit ID-Tiebreaker über mehrere Seiten', async () => {
     const remote = evaluatingRemoteSource(
       Array.from({ length: 501 }, (_, index) =>
