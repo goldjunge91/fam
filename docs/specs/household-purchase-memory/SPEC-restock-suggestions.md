@@ -48,6 +48,8 @@ Zeige die Anzahl der Nachkaufvorschläge. Trenne laufende Synchronisation, fehlg
 - Sortiere bei Gleichstand alphabetisch und dann nach stabilem Gruppenschlüssel. Nutze dieselbe Sortierregel auf allen Geräten.
 - Zeige die ersten zehn Nachkaufvorschläge über die Gruppen hinweg. „Alle anzeigen“ öffnet den Rest. Leere Bereiche entfallen.
 - „Erst verwenden“ zählt separat. Zeige pro Zeile eine kurze Begründung und die editierbare Einkaufsmenge bei Nachkauf.
+- Zeige ganze Milliliter ab 1.000 ml im Mengenfeld und in den Details als Liter. Aus 1.750 ml werden 1,75 l.
+- Übernimm die angezeigte Einheit und die eingegebene Menge gemeinsam in die Einkaufsliste.
 - Antippen öffnet Details mit letztem Kauf, Rhythmus, üblicher Menge, erfasstem Bestand und Fälligkeit. Fehlende Werte bleiben erkennbar.
 - Plus übernimmt direkt. „Auswählen“ ermöglicht Mehrfachauswahl, „Alle auswählen“ und Abbrechen. Keine weiteren Bestätigungsdialoge.
 - Prüfe vor jedem Eintrag die ganze aktuelle Liste erneut. Überspringe zwischenzeitlich geplante Artikel ohne Mengenänderung.

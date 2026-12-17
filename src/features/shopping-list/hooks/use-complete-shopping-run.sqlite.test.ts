@@ -640,6 +640,24 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     `);
   }
 
+  it('schließt eine abgelehnte Rücknahme nach Teilverbrauch ohne Abgleichfehler ab', async () => {
+    await seedSyncedRun();
+    await db.runAsync('update shopping_history set sync_sequence = position_index + 1');
+    await applyShoppingRunCounteraction(db, reversal);
+    const rpc = jest.fn().mockResolvedValue({
+      data: null,
+      status: 400,
+      error: { code: '22023', message: 'shopping_run_inventory_conflict' },
+    });
+    const supabase = { rpc } as never;
+    await pushOutbox({ db, supabase });
+    const memory = await readPurchaseMemory(db, 'hh-1');
+    expect(memory).toMatchObject({ failed: false, pending: false });
+    expect(memory.runs[0]).toMatchObject({ state: 'active', inventoryConflict: true });
+    await pushOutbox({ db, supabase });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('sendet Rücknahme und Wiederherstellung vom Zweitgerät ohne lokale Vorwegnahme', async () => {
     await seedSyncedRun();
     const before = await snapshotDatabase(db);

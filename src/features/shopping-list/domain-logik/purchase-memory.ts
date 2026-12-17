@@ -23,6 +23,7 @@ export type Purchase = {
   actor: string | null;
   state: 'active' | 'reversed' | 'unverified';
   pending: boolean;
+  inventoryConflict?: boolean;
   positions: PurchasePosition[];
 };
 
@@ -46,7 +47,7 @@ export function groupPurchases(history: PurchasePosition[], zones: Zone[]) {
         : 'unverified';
     const zone = zones.find((z) => Date.parse(z.effective_at) <= Date.parse(row.completed_at));
     const day = zone
-      ? calculateDomainDayAtTimezone(row.completed_at, zone.timezone_name)
+      ? calculateDomainDayAtTimezone(new Date(row.completed_at).toISOString(), zone.timezone_name)
       : row.domain_day;
     const run: Purchase = runs.get(id) ?? {
       id,
@@ -105,6 +106,16 @@ export async function readPurchaseMemory(
   );
   const today = zones.length ? calculateDomainDayAtTimezone(now, zones[0].timezone_name) : null;
   const runs = groupPurchases(history, zones);
+  const conflicts = await db.getAllAsync<{ run_id: string }>(
+    `select json_extract(payload,'$.args.p_shopping_run_id') as run_id
+       from outbox_history
+      where entity='gamification_source_operations' and status='discarded'
+        and last_error='22023: shopping_run_inventory_conflict'
+        and json_extract(payload,'$.args.p_household_id')=?`,
+    [householdId],
+  );
+  const blocked = new Set(conflicts.map((row) => row.run_id));
+  for (const run of runs) run.inventoryConflict = blocked.has(run.id);
   const scope = `household:${householdId}`;
   const cursor = await db.getFirstAsync<{ completed: number; failed: number }>(
     `select count(last_run_at) as completed,count(last_error) as failed from sync_state where scope=? and

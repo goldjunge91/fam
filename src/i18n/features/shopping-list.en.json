@@ -1,5 +1,6 @@
 {
   "memory": {
+    "inventoryConflict": "Stock has changed since this purchase. The purchase remains unchanged.",
     "choose": "Select",
     "list": "List",
     "suggestions": "Suggestions",

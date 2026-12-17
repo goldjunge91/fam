@@ -40,6 +40,15 @@ select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-1
     await setRestockFeedback(db, { ...choice, decision: 'clear' });
     expect((await read()).count).toBe(2);
   });
+  it('ordnet Serverzeit mit UTC-Offset dem lokalen Einkaufstag zu', async () => {
+    const timestamp = '2026-12-09T23:15:00.123+00:00';
+    await db.runAsync("update shopping_history set completed_at=? where shopping_run_id='run15'", [
+      timestamp,
+    ]);
+    const { runs } = await read();
+    expect(runs[0].day).toBe('2026-12-10');
+    expect(runs[0].positions[0].completed_at).toBe(timestamp);
+  });
   it('zeigt ungeklärte und stornierte Einkäufe ohne Prognose und trennt Haushalte', async () => {
     await db.runAsync("update shopping_history set evidence_id=null where id='1Milch'");
     expect((await read()).count).toBe(0);

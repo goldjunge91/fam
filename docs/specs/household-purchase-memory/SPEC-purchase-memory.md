@@ -60,6 +60,8 @@ Fehlt der Nachweis, bleibt die Übernahme offen. Datum, Reihenfolge, Produktname
 - Halte unvollständige Übertragungen bis zum Abgleich aus der gemeinsamen Prognose heraus. Erhalte Fehlermeldung und Wiederholbarkeit.
 - Die [Gegenaktion](../../../src/features/shopping-list/domain-logik/shopping-run.ts) sendet einen Auftrag. Die App wartet auf den bestätigten Serverstand.
 - Prüfe bei Rücknahme und Wiederherstellung alle Positionen gemeinsam. Sichere Status, Bestand, Gegenbuchungen und Belohnungswirkung gegen Teilfehler.
+- Lehnt der Server die Gegenaktion wegen eines geänderten Bestands ab, zeige den Hinweis beim betroffenen Einkauf.
+- Beende diesen Auftrag ohne erneuten Versand. Die übrigen Einkäufe und Vorschläge bleiben verfügbar.
 - Der [Server](../../../supabase/schemas/36_gamification_shopping.sql) prüft die Belege und bewahrt ursprüngliche Zeit, Mitglied und Reihenfolge.
 - Ohne Teilnahme am Belohnungssystem bleibt der Einkauf wirksam. Spätere Gegenaktionen erzeugen dafür keine Belohnung.
 - Verwende die ursprüngliche Reihenfolge der Abschlussoperation. Sortiere niemals nach zufälligen Positions-IDs.

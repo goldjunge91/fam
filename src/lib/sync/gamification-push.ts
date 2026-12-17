@@ -414,6 +414,28 @@ export async function applyGamificationPush(
     }
     if (error instanceof GamificationRejectedError) {
       throwIfSyncAborted(signal);
+      if (
+        payload.rpc === 'apply_shopping_run' &&
+        (payload.args.p_action === 'reverse' || payload.args.p_action === 'restore') &&
+        error.message === '22023: shopping_run_inventory_conflict'
+      ) {
+        // Der Server hat keine Position verändert. Der abgelehnte Auftrag ist abgeschlossen.
+        await db.withExclusiveTransactionAsync(
+          async (txn) => {
+            await txn.runAsync(
+              `update outbox_history set last_error = ?, last_error_kind = 'permanent'
+               where entity = ? and entity_id = ? and completed_at is null`,
+              [error.message, entry.entity, entry.entityId],
+            );
+            await deleteOutboxEntries(txn, entry.sourceIds, 'discarded');
+          },
+          { signal },
+        );
+        return {
+          outcome: { kind: 'discarded', entity: entry.entity, sourceIds: entry.sourceIds },
+          stop: false,
+        };
+      }
       // Erst die Provisional-Zeile entfernen, dann das Outbox-Ergebnis
       // aufzeichnen (recordOutboxOutcome oeffnet seine eigene Transaktion).
       // Beide Schritte sind einzeln idempotent.

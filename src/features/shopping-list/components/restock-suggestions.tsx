@@ -16,6 +16,14 @@ type Props = {
 };
 const idOf = (n: RestockNeed) => JSON.stringify([n.key, n.lastRunId]);
 
+function displayAmount(quantity: number, unit: RestockNeed['unit']) {
+  // Das Eingabefeld erlaubt drei Nachkommastellen. Bruchteile eines Milliliters bleiben in ml.
+  if (unit === 'ml' && quantity >= 1000 && Number.isInteger(quantity)) {
+    return { quantity: quantity / 1000, unit: 'l' };
+  }
+  return { quantity, unit };
+}
+
 export function RestockSuggestions({ memory, householdId, action, onAdded }: Props) {
   const { t, i18n } = useTranslation();
   const [details, setDetails] = useState<string>();
@@ -29,11 +37,18 @@ export function RestockSuggestions({ memory, householdId, action, onAdded }: Pro
     timeZone: 'UTC',
   });
   const date = (day: string) => formatter.format(new Date(day));
-  const value = (n: RestockNeed) => amounts[idOf(n)] ?? String(n.quantity);
-  const valid = (n: RestockNeed) =>
-    /^\d+(?:[.,]\d{1,3})?$/.test(value(n)) &&
-    Number(value(n).replace(',', '.')) > 0 &&
-    Number(value(n).replace(',', '.')) < 10000000;
+  const number = new Intl.NumberFormat(i18n.language, {
+    useGrouping: false,
+    maximumFractionDigits: 6,
+  });
+  const value = (n: RestockNeed) =>
+    amounts[idOf(n)] ?? number.format(displayAmount(n.quantity, n.unit).quantity);
+  const unit = (n: RestockNeed) => units[idOf(n)] ?? displayAmount(n.quantity, n.unit).unit;
+  const valid = (n: RestockNeed) => {
+    const text = value(n);
+    const amount = Number(text.replace(',', '.'));
+    return /^\d+(?:[.,]\d{1,3})?$/.test(text) && amount > 0 && amount < 10000000;
+  };
   const eligible = memory.needs.filter((n) => n.kind !== 'useFirst');
   const chosen = eligible.filter((n) => selection?.includes(idOf(n)));
   const add = (rows: RestockNeed[]) => {
@@ -46,7 +61,7 @@ export function RestockSuggestions({ memory, householdId, action, onAdded }: Pro
           name: n.name,
           product_id: n.product_id,
           quantity: Number(value(n).replace(',', '.')),
-          unit: units[idOf(n)] ?? n.unit,
+          unit: unit(n),
         })),
       },
       {
@@ -133,11 +148,12 @@ export function RestockSuggestions({ memory, householdId, action, onAdded }: Pro
               const id = idOf(n);
               const open = id === details;
               const checked = selection?.includes(id);
-              const label = getShortUnitLabel(units[id] ?? n.unit, t);
-              const quantity = (v: number | null) =>
-                v === null
-                  ? '?'
-                  : `${v.toLocaleString(i18n.language)} ${getShortUnitLabel(n.unit, t)}`;
+              const label = getShortUnitLabel(unit(n), t);
+              const quantity = (v: number | null) => {
+                if (v === null) return '?';
+                const display = displayAmount(v, n.unit);
+                return `${number.format(display.quantity)} ${getShortUnitLabel(display.unit, t)}`;
+              };
               return (
                 <View key={id} style={styles.section}>
                   <View style={styles.row}>
@@ -167,6 +183,7 @@ export function RestockSuggestions({ memory, householdId, action, onAdded }: Pro
                         <View style={styles.amount}>
                           <TextField
                             accessibilityLabel={t('shoppingList.memory.amount', { name: n.name })}
+                            style={styles.amountInput}
                             keyboardType="decimal-pad"
                             selectTextOnFocus
                             value={value(n)}
@@ -335,7 +352,8 @@ const styles = StyleSheet.create((theme) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.xs, flexWrap: 'wrap' },
   grow: { flexGrow: 1, flexBasis: 120, minWidth: 0 },
   summary: { justifyContent: 'center', minHeight: theme.controlSizes.touchTarget },
-  amount: { minWidth: 72, flexBasis: 76 },
+  amount: { flexBasis: 92 },
+  amountInput: { paddingHorizontal: theme.space.sm, textAlign: 'center' },
   check: {
     alignItems: 'center',
     justifyContent: 'center',

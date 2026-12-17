@@ -437,6 +437,40 @@ describe('ShoppingListScreen', () => {
     );
   });
 
+  it('Nachkauf zeigt Liter ab 1000 ml und übernimmt die bearbeitete Literangabe', async () => {
+    mockMemory = purchaseFixture();
+    const { needs } = mockMemory;
+    mockMemory.needs = [2000, 1750, 1000, 999].map((quantity, i) => ({
+      ...needs[i],
+      unit: 'ml',
+      quantity,
+      usualQuantity: quantity,
+      stock: 500,
+    }));
+    mockMemory.count = 4;
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Vorschläge (4)'));
+    const field = screen.getByLabelText('Menge für Artikel 0');
+    expect(field).toHaveDisplayValue('2');
+    expect(screen.getByLabelText('Menge für Artikel 1')).toHaveDisplayValue('1,75');
+    expect(screen.getByLabelText('Menge für Artikel 2')).toHaveDisplayValue('1');
+    expect(screen.getByLabelText('Menge für Artikel 3')).toHaveDisplayValue('999');
+    expect(screen.getAllByText('l')).toHaveLength(3);
+    expect(screen.getByText('ml')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Details zu Artikel 1'));
+    expect(screen.getByText('Übliche Menge 1,75 l')).toBeOnTheScreen();
+    expect(screen.getByText('Vorrat 500 ml')).toBeOnTheScreen();
+    await fireEvent.changeText(field, '1,75');
+    await fireEvent.press(screen.getByLabelText('Artikel 0 hinzufügen'));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      {
+        kind: 'add',
+        items: [expect.objectContaining({ name: 'Artikel 0', quantity: 1.75, unit: 'l' })],
+      },
+      expect.anything(),
+    );
+  });
+
   it('Nachkauf lässt Entscheidungen für den Haushalt aufheben', async () => {
     mockMemory = purchaseFixture();
     await renderScreen();
@@ -449,6 +483,17 @@ describe('ShoppingListScreen', () => {
       kind: 'feedback',
       input: { decision: 'clear', householdId: 'hh-1', groupKey: 'text:reis', itemName: 'Reis' },
     });
+  });
+
+  it('erklärt den Bestandskonflikt nur am betroffenen Einkauf', async () => {
+    mockMemory = purchaseFixture();
+    mockMemory.runs[0].inventoryConflict = true;
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Verlauf'));
+    await fireEvent.press(screen.getByText('Zurückgenommen'));
+    expect(screen.getByText(/Der Vorrat hat sich seit dem Einkauf geändert/)).toBeOnTheScreen();
+    expect(screen.queryByText('Einkauf wiederherstellen')).toBeNull();
+    expect(screen.getByText('Vorschläge (11)')).toBeOnTheScreen();
   });
 
   it('Verlauf zeigt stornierte Einkäufe und wiederholt nur ausgewählte Positionen', async () => {

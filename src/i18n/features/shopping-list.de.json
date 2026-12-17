@@ -10,6 +10,7 @@
     "collect": "Nach drei regelmäßigen Kauftagen können wir den nächsten Einkauf vorschlagen.",
     "pending": "Abgleich läuft …",
     "error": "Der Abgleich ist fehlgeschlagen.",
+    "inventoryConflict": "Der Vorrat hat sich seit dem Einkauf geändert. Der Einkauf bleibt unverändert.",
     "retry": "Erneut versuchen",
     "unavailable": "Der Haushalt lädt noch die Einkaufsdaten.",
     "readError": "Einkaufsdaten konnten nicht geladen werden.",

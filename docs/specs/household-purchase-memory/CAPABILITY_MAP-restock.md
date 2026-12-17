@@ -80,6 +80,26 @@ Keine Entscheidung trainiert die Prognose. Der Haushalt synchronisiert Quellen u
   Elf Vorschläge ergaben elf Listenpositionen. Die Einzelübernahme und die gezielte Wiederholung aus dem Verlauf funktionierten.
   Die Oberfläche und die Übernahme des Testkontos nutzten getrennte Prüfungen.
 
+### Reguläre App im iPhone-12-mini-Simulator
+
+- Der separate Testhaushalt enthält drei Wocheneinkäufe mit jeweils fünf Positionen. Vier Produkte waren fällig. Reis hatte genug Vorrat.
+- Ein temporäres Mitglied sah vor dem Beitritt keine Position. Danach las es alle 15 Positionen über die Supabase-API.
+- Die App übernahm die Freigabe des zweiten Mitglieds. Eine ältere Änderung hob diese Freigabe nicht auf.
+- Ignorieren, Ausblenden, Zurückstellen für einen, drei und sieben Tage sowie Aufheben funktionierten. Der Neustart erhielt die Fristen.
+- Auswahlabbruch, Mehrfachübernahme, Wiederholung aus dem Verlauf und Marktwechsel funktionierten. Die Liste übernahm die bearbeitete Menge von 1,75 l.
+- Von zwei geplanten Packungen bestätigte der Einkauf eine mit 500 g. Verlauf und Vorrat stimmten überein.
+- Rücknahme und Wiederherstellung änderten alle drei Positionen gemeinsam. Eine erneute Rücknahme stellte die vier Vorschläge wieder her.
+- Der Abbruch eines Einkaufs mit zwei gleichnamigen Artikeln erzeugte keinen Zugang. Der Abschluss trennte 500 g und 100 g.
+- Nach Verbrauch der 100 g blieb der Einkauf aktiv. Die Rücknahme ließ die übrigen 500 g unverändert.
+- Der Hinweis blieb nach dem Neustart beim betroffenen Einkauf. Alle vier Vorschläge blieben verfügbar.
+- Drei zusätzliche Testkäufe ergaben elf Vorschläge. „Alle anzeigen“ zeigte auch den elften Artikel.
+- „Alle“ wählte elf Artikel. Frischkäse und Quark standen nur unter „Erst verwenden“. Der Abbruch ließ die Liste leer.
+- Am 16.12. blieben Rücknahme und Wiederherstellung aller neun Positionen dem Einkauf vom 11.12. zugeordnet.
+- Nach erneuter Rücknahme zeigte die App wieder vier Vorschläge. Die Testhistorie enthält 47 Positionen einschließlich der Rücknahmen.
+- Der genaue Folgetag, VoiceOver und parallele Offline-Aktionen auf zwei Geräten bleiben ungeprüft.
+- Das zweite Konto nutzte einen API-Client. Die Prüfung umfasst keine zwei gleichzeitig offline bedienten App-Installationen.
+- Der Test endete mit leerer Einkaufsliste. Das temporäre Mitglied und sein Testkonto sind entfernt.
+
 ## Beads
 
 Alle Folgeaufgaben tragen das Label `fam-2cib`. Beads verwaltet Status, Abhängigkeiten und Abnahmekriterien.

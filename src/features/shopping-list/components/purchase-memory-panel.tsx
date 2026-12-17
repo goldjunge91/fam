@@ -202,7 +202,10 @@ function History({
                     )
                   }
                 />
-                {item.state !== 'unverified' && !item.pending && (
+                {item.inventoryConflict && (
+                  <Txt accessibilityRole="alert">{t('shoppingList.memory.inventoryConflict')}</Txt>
+                )}
+                {item.state !== 'unverified' && !item.pending && !item.inventoryConflict && (
                   <Button
                     variant="link"
                     disabled={action.isPending}
