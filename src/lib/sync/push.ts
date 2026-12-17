@@ -103,13 +103,17 @@ export type AttemptResult = {
   status: number;
 };
 
-/** Alle Artikel mit noch offenem `insert`, in einer Abfrage statt einer pro Artikel. */
+/** Auch der gemeinsame Einkaufsauftrag legt die zugehörigen Bestände erst auf dem Server an. */
 async function loadPendingFridgeItemInsertIds(db: SqlDatabase): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ entity_id: string }>(
     `select distinct entity_id
        from outbox
       where entity = 'fridge_items'
-        and op = 'insert'`,
+        and op = 'insert'
+      union
+     select e.inventory_item_id from shopping_run_evidence e
+       join outbox o on o.entity_id = e.operation_id
+      where o.entity = 'gamification_source_operations'`,
   );
   return new Set(rows.map((row) => row.entity_id));
 }
@@ -319,9 +323,10 @@ async function attempt(
         meta.jsonObjectColumns,
       ),
     )
-    .eq('id', entityId)
-    .select();
-  return execute(request);
+    .eq('id', entityId);
+  // Auch eine identische fremde Entscheidung kann die nächste Revision belegen.
+  if (table === 'restock_feedback') request.eq('revision', payload.revision);
+  return execute(request.select());
 }
 
 /** Markiert einen Outbox-Eintrag als permanent gescheitert ohne weiteren Netzwerk-I/O. */
@@ -428,6 +433,16 @@ async function resolveDuplicateInsert(
     return { outcome: 'continue', response: { data: null, error: null, status: response.status } };
   }
 
+  if (entry.entity === 'shopping_list_items' && entry.payload._restock === true) {
+    // Ein anderes Gerät hat denselben Vorschlag bereits übernommen.
+    // Auch nachträglich bearbeitete Mengen und Häkchen bleiben erhalten.
+    const request = supabase.from('shopping_list_items').select().eq('id', entry.entityId);
+    if (signal) request.abortSignal(signal);
+    const existing = await request;
+    throwIfSyncAborted(signal);
+    return { outcome: 'continue', response: existing };
+  }
+
   const updated = await attempt(
     supabase,
     meta.table,
@@ -517,7 +532,16 @@ async function applyOnePush(
     signal,
   );
 
-  if (entry.op === 'insert' && response.error?.code === '23505') {
+  const duplicate = entry.op === 'insert' && response.error?.code === '23505';
+  const feedbackConflict =
+    entry.entity === 'restock_feedback' &&
+    (duplicate || (entry.op === 'update' && !response.error && !response.data?.length));
+  if (feedbackConflict) {
+    const request = supabase.from('restock_feedback').select().eq('id', entry.entityId);
+    if (signal) request.abortSignal(signal);
+    response = await request;
+    throwIfSyncAborted(signal);
+  } else if (duplicate) {
     const resolution = await resolveDuplicateInsert(
       db,
       supabase,
@@ -674,6 +698,20 @@ async function applyOnePush(
       if (!(await hasPendingMutation(txn, entry.entity, entry.entityId))) {
         throwIfSyncAborted(signal);
         await upsertMirrorRow(txn, entry.entity, returnedRow, { dirty: 0 });
+      } else if (entry.entity === 'restock_feedback' && !feedbackConflict) {
+        // Die Folgeaktion behält ihren Inhalt und übernimmt nur die eigene Bestätigung.
+        const base = entry.payload.revision;
+        if (typeof base !== 'number' || returnedRow.revision !== base + 1) return;
+        await txn.runAsync(
+          `update outbox set payload = json_set(payload, '$.revision', ?)
+           where entity = 'restock_feedback' and entity_id = ? and id > ?
+             and json_extract(payload, '$.revision') = ?`,
+          [base + 1, entry.entityId, Math.max(...entry.sourceIds), base],
+        );
+        await txn.runAsync(
+          'update restock_feedback set revision = ? where id = ? and revision = ? and _dirty = 1',
+          [base + 1, entry.entityId, base],
+        );
       }
     },
     { signal },
@@ -844,10 +882,22 @@ export async function pushOutbox(deps: {
     const itemIds = fridgeItemIdsReferencedBy(push);
     if (itemIds.some((itemId) => blockedItemIds.has(itemId))) continue;
 
+    const createsPurchase =
+      push.op === 'gamification_command' && push.payload.rpc === 'apply_shopping_run_with_history';
+    // Ein noch nicht bestätigter Haken kann im selben Lauf oder in einer Wartezeit liegen.
     if (
-      (push.entity === 'transactions' || push.op === 'gamification_command') &&
-      itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))
-    ) {
+      createsPurchase &&
+      (await db.getFirstAsync(
+        `select 1 from shopping_run_evidence e
+       join outbox o on o.entity = 'shopping_list_items' and o.entity_id = e.shopping_item_id
+       where e.operation_id = ? limit 1`,
+        [push.entityId],
+      ))
+    )
+      continue;
+    const createsStock =
+      createsPurchase || (push.entity === 'fridge_items' && push.op === 'insert');
+    if (!createsStock && itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))) {
       continue;
     }
 
@@ -867,6 +917,10 @@ export async function pushOutbox(deps: {
     );
     throwIfSyncAborted(deps.signal);
     outcomes.push(outcome);
+
+    if (outcome.kind === 'pushed' && createsPurchase) {
+      for (const id of itemIds) pendingFridgeItemInsertIds.delete(id);
+    }
 
     if (outcome.kind === 'pushed' && push.entity === 'purchase_receipts') {
       blockedReceiptIds.delete(push.entityId);

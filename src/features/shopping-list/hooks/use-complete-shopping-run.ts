@@ -14,10 +14,7 @@ import {
 } from '@/features/shopping-list/domain-logik/shopping-run';
 import type { Database } from '@/lib/database.types';
 import { getDatabase } from '@/lib/db/local-client';
-import {
-  type EnqueueMutationInput,
-  enqueueMutationStepsInExclusiveTransaction,
-} from '@/lib/db/outbox';
+import { enqueueMutationStepsInExclusiveTransaction } from '@/lib/db/outbox';
 import { isPositiveIntegerThousandths, toInventoryQuantityUnits } from '@/lib/inventory-quantity';
 import {
   gamificationCommandMutation,
@@ -44,10 +41,6 @@ type TransactionPayload = Omit<
   origin_item_id?: string | null;
   origin_quantity?: number | null;
 };
-type TransactionDraft = Omit<TransactionPayload, 'operation_id' | 'reversal_of'> & {
-  operation_id?: string | null;
-  reversal_of?: string | null;
-};
 
 type ShoppingRunSource = Pick<
   LocalShoppingItem,
@@ -66,26 +59,6 @@ type ShoppingRunSource = Pick<
 > & { deleted_at: string | null };
 
 const STORAGE_KINDS = new Set(['fridge', 'freezer', 'pantry']);
-
-function transactionMutation(payload: TransactionDraft, nowMs: number): EnqueueMutationInput {
-  if (!isPositiveIntegerThousandths(payload.quantity)) {
-    throw new Error('Ledger-Buchungen benötigen eine positive Menge.');
-  }
-
-  const normalizedPayload: TransactionPayload = {
-    operation_id: null,
-    reversal_of: null,
-    ...payload,
-  };
-  return {
-    entity: 'transactions',
-    entityId: normalizedPayload.id,
-    op: 'insert',
-    payload: normalizedPayload,
-    applyLocally: (txn) =>
-      applyLocalMirrorWrite(txn, 'transactions', 'insert', normalizedPayload, nowMs),
-  };
-}
 
 function assertIsoDate(value: string | null): void {
   if (value === null) return;
@@ -229,15 +202,8 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
         }
 
         const identity = createShoppingRunIdentity(() => Crypto.randomUUID());
-        const historyRows: Array<{
-          id: string;
-          item: ShoppingRunSource;
-          transfer: TransferItem;
-          shoppingRunId: string;
-        }> = [];
+        const historyRows: Array<Record<string, string | number | null>> = [];
         const evidenceInputs: ShoppingRunEvidenceInput[] = [];
-        const transferMutations: EnqueueMutationInput[] = [];
-        const sourceMutations: EnqueueMutationInput[] = [];
 
         const sourcesById = new Map(sources.map((item) => [item.id, item]));
         for (const sourceId of sourceIds) {
@@ -297,45 +263,46 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
             created_at: now,
           };
 
-          transferMutations.push(
-            {
-              entity: 'fridge_items',
-              entityId: id,
-              op: 'insert',
-              payload: { ...fridgeItem, updated_at: now },
-              applyLocally: (handle) =>
-                applyLocalMirrorWrite(handle, 'fridge_items', 'insert', fridgeItem, nowMs),
-            },
-            transactionMutation(
-              {
-                id: transactionId,
-                household_id: input.householdId,
-                fridge_item_id: id,
-                product_id: item.product_id,
-                actor: input.userId,
-                type: 'in',
-                quantity: quantityUnits,
-                location_id: locationId,
-                reason: null,
-                previous_expiry_date: null,
-                consume_expiry_date: null,
-                notes: null,
-                consume_action: null,
-                consume_operation_id: null,
-                undone: false,
-                created_at: now,
-              },
-              nowMs,
-            ),
-          );
+          await applyLocalMirrorWrite(txn, 'fridge_items', 'insert', fridgeItem, nowMs);
+          const transaction: TransactionPayload = {
+            id: transactionId,
+            operation_id: null,
+            reversal_of: null,
+            household_id: input.householdId,
+            fridge_item_id: id,
+            product_id: item.product_id,
+            actor: input.userId,
+            type: 'in',
+            quantity: quantityUnits,
+            location_id: locationId,
+            reason: null,
+            previous_expiry_date: null,
+            consume_expiry_date: null,
+            notes: null,
+            consume_action: null,
+            consume_operation_id: null,
+            undone: false,
+            created_at: now,
+          };
+          await applyLocalMirrorWrite(txn, 'transactions', 'insert', transaction, nowMs);
 
           const historyId = Crypto.randomUUID();
           const evidenceId = Crypto.randomUUID();
           historyRows.push({
             id: historyId,
-            item,
-            transfer,
-            shoppingRunId: identity.shoppingRunId,
+            shopping_item_id: item.id,
+            item_name: item.name,
+            product_id: item.product_id,
+            quantity: quantityUnits / 1000,
+            unit: normUnit,
+            package_size: item.package_size,
+            package_size_unit: item.package_size_unit,
+            category_id: item.category_id,
+            category_source: item.category_source,
+            category_classifier_version: item.category_classifier_version,
+            location_id: locationId,
+            location_kind: transfer.locationKind,
+            expiry_date: transfer.expiryDate,
           });
           evidenceInputs.push({
             evidenceId,
@@ -349,35 +316,7 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
             expiryDate: transfer.expiryDate,
           });
 
-          sourceMutations.push({
-            entity: 'shopping_list_items',
-            entityId: item.id,
-            op: 'delete',
-            payload: {
-              id: item.id,
-              household_id: input.householdId,
-              checked_at: now,
-              checked_by: input.userId,
-              deleted_at: now,
-              updated_at: now,
-            },
-            applyLocally: async (handle) => {
-              await applyLocalMirrorWrite(
-                handle,
-                'shopping_list_items',
-                'update',
-                { id: item.id, checked_at: now, checked_by: input.userId },
-                nowMs,
-              );
-              await applyLocalMirrorWrite(
-                handle,
-                'shopping_list_items',
-                'delete',
-                { id: item.id },
-                nowMs,
-              );
-            },
-          });
+          await applyLocalMirrorWrite(txn, 'shopping_list_items', 'delete', { id: item.id }, nowMs);
         }
 
         const timezone = await loadHouseholdTimezoneVersionAt(txn, input.householdId, now);
@@ -417,9 +356,6 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           transferLegCount: evidence.length,
           inventoryItemCount: evidence.length,
         });
-        // Source Evidence is written only after every Inventory Item and ledger leg
-        // exists in this transaction. A later failure still rolls back the whole run.
-        for (const mutation of transferMutations) await append(mutation);
 
         await persistShoppingRunCompletion(txn, {
           record,
@@ -428,13 +364,11 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           operation,
         });
 
-        // Gamification-Transport (Requirement 19.2/19.4): der Source Command
-        // liegt mit Evidence und Inventory-Mutationen in derselben atomaren
-        // Transaktion; der Push-Dispatcher ruft die registrierte RPC-Grenze.
+        // Der Server übernimmt Vorrat, Buchungen, Verlauf und Listenabschluss gemeinsam.
         await append(
           gamificationCommandMutation({
             operationId: sourceCommand.operationId,
-            rpc: 'apply_shopping_run',
+            rpc: 'apply_shopping_run_with_history',
             args: {
               p_operation_id: sourceCommand.operationId,
               p_household_id: input.householdId,
@@ -446,6 +380,7 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
               p_transfer_leg_ids: evidenceInputs.map(({ transferLegId }) => transferLegId),
               p_inventory_item_ids: evidenceInputs.map(({ inventoryItemId }) => inventoryItemId),
               p_payload: sourceCommand.payload,
+              p_history: historyRows,
             },
             entity: 'gamification_source_operations',
             entityId: sourceCommand.operationId,
@@ -453,38 +388,35 @@ export function useCompleteShoppingRun(householdId: string | undefined) {
           }),
         );
 
-        for (const { id, item, transfer, shoppingRunId } of historyRows) {
-          await txn.runAsync(
-            `insert into shopping_history
-               (id, household_id, completed_by, completed_at, item_name, quantity, unit,
-                category_id, category_source, category_classifier_version,
-                product_id, location_kind, expiry_date, shopping_run_id, created_at)
-             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              id,
-              input.householdId,
-              input.userId,
-              now,
-              item.name,
-              item.quantity,
-              normalizeUnit(item.unit),
-              item.category_id,
-              item.category_source,
-              item.category_classifier_version,
-              item.product_id,
-              transfer.locationKind,
-              transfer.expiryDate,
-              shoppingRunId,
-              now,
-            ],
+        for (const [index, row] of historyRows.entries()) {
+          const leg = evidenceInputs[index];
+          await applyLocalMirrorWrite(
+            txn,
+            'shopping_history',
+            'insert',
+            {
+              ...row,
+              household_id: input.householdId,
+              completed_by: input.userId,
+              completed_at: now,
+              created_at: now,
+              shopping_run_id: identity.shoppingRunId,
+              inventory_item_id: leg.inventoryItemId,
+              transaction_id: leg.transactionId,
+              evidence_id: leg.evidenceId,
+              position_index: index,
+              run_state: 'active',
+              domain_day: domainDay,
+              timezone_revision: timezoneRevision,
+            },
+            nowMs,
           );
         }
-
-        for (const mutation of sourceMutations) await append(mutation);
       });
     },
 
     onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['shopping_history', variables.householdId] });
       queryClient.invalidateQueries({ queryKey: ['shopping_list_items', variables.householdId] });
       queryClient.invalidateQueries({ queryKey: ['fridge_items', variables.householdId] });
       queryClient.invalidateQueries({ queryKey: ['fridge_items_grouped', variables.householdId] });

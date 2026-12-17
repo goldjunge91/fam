@@ -5,10 +5,96 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colorsLight } from '@/components/theme';
 import { i18n } from '@/i18n';
 import { categorySurfaceColors } from '../components/category-surface-colors';
+import type { PurchaseMemory } from '../domain-logik/purchase-memory';
 import type { GroupedShoppingItems, LocalShoppingItem } from '../hooks/use-shopping-list';
 import type { TransferItem } from '../sheets/complete-run-sheet';
-
 import { ShoppingListScreen } from './shopping-list-screen';
+
+const mockPurchaseAction = jest.fn();
+const mockReloadHistory = jest.fn();
+let mockHistoryReadError = false;
+let mockMemory: PurchaseMemory | undefined;
+jest.mock('../hooks/use-purchase-memory', () => ({
+  usePurchaseMemory: () => ({
+    data: mockMemory,
+    isError: mockHistoryReadError,
+    refetch: mockReloadHistory,
+  }),
+  usePurchaseAction: () => ({ mutate: mockPurchaseAction, isPending: false }),
+}));
+jest.mock('@/features/household/api', () => ({
+  useHouseholdMembers: () => ({ data: [{ user_id: 'user-1', display_name: 'Lena' }] }),
+}));
+
+function purchaseFixture(): PurchaseMemory {
+  const day = '2026-12-09';
+  return {
+    today: '2026-12-16',
+    ready: true,
+    failed: false,
+    pending: false,
+    count: 11,
+    active: [
+      {
+        groupKey: 'text:reis',
+        itemName: 'Reis',
+        decision: 'hide',
+        revision: 1,
+        cycleId: null,
+        untilDay: null,
+      },
+    ],
+    needs: Array.from({ length: 11 }, (_, i) => ({
+      key: `text:artikel${i}`,
+      name: `Artikel ${i}`,
+      kind: 'due',
+      product_id: null,
+      lastRunId: 'run',
+      lastDay: day,
+      intervalDays: 7,
+      dueDay: '2026-12-16',
+      quantity: 500,
+      unit: 'g',
+      usualQuantity: 500,
+      stock: 0,
+      expiryDay: null,
+      wasteWarning: false,
+      consumedAt: null,
+    })),
+    runs: [
+      {
+        id: 'run',
+        day,
+        actor: 'user-1',
+        state: 'reversed',
+        pending: false,
+        positions: ['Milch', 'Brot'].map((name, i) => ({
+          id: `id${i}`,
+          household_id: 'hh-1',
+          item_name: name,
+          product_id: null,
+          completed_at: `${day}T10:00:00Z`,
+          domain_day: day,
+          shopping_run_id: 'run',
+          run_state: 'reversed',
+          inventory_item_id: `lot${i}`,
+          quantity: 1,
+          unit: 'package',
+          package_size: 500,
+          package_size_unit: 'g',
+          deleted_at: null,
+          shopping_item_id: `item${i}`,
+          transaction_id: `t${i}`,
+          evidence_id: `e${i}`,
+          completed_by: 'user-1',
+          position_index: i,
+          _dirty: 0,
+          sync_sequence: i + 1,
+        })),
+      },
+    ],
+  };
+}
 
 let mockParams: { action?: string } = {};
 let mockShoppingListEmpty = false;
@@ -295,6 +381,8 @@ describe('ShoppingListScreen', () => {
 
   beforeEach(async () => {
     jest.useFakeTimers();
+    mockMemory = undefined;
+    mockHistoryReadError = false;
     mockParams = {};
     mockShoppingListEmpty = false;
     mockShoppingListChecked = false;
@@ -331,6 +419,191 @@ describe('ShoppingListScreen', () => {
     const rendered = await render(tree());
     return { ...rendered, rerenderScreen: () => rendered.rerender(tree()) };
   }
+
+  it('Nachkauf zeigt zehn Vorschläge und übernimmt ausschließlich die Auswahl mit angepasster Menge', async () => {
+    mockMemory = purchaseFixture();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Vorschläge (11)'));
+    expect(screen.queryByText('Artikel 10')).toBeNull();
+    expect(screen.getAllByText('g')).toHaveLength(10);
+    await fireEvent.press(screen.getByText('Alle anzeigen'));
+    expect(screen.getByText('Artikel 10')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Auswählen'));
+    await fireEvent.press(screen.getByLabelText('Artikel 10 auswählen'));
+    const field = screen.getByLabelText('Menge für Artikel 10');
+    await fireEvent.changeText(field, '0');
+    expect(screen.getByRole('button', { name: 'Auswahl übernehmen (1)' })).toBeDisabled();
+    await fireEvent.changeText(field, '250,5');
+    await fireEvent.press(screen.getByText('Auswahl übernehmen (1)'));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      {
+        kind: 'add',
+        items: [expect.objectContaining({ name: 'Artikel 10', quantity: 250.5, unit: 'g' })],
+      },
+      expect.anything(),
+    );
+  });
+
+  it('Nachkauf zeigt Liter ab 1000 ml und übernimmt die bearbeitete Literangabe', async () => {
+    mockMemory = purchaseFixture();
+    const { needs } = mockMemory;
+    mockMemory.needs = [2000, 1750, 1000, 999].map((quantity, i) => ({
+      ...needs[i],
+      unit: 'ml',
+      quantity,
+      usualQuantity: quantity,
+      stock: 500,
+    }));
+    mockMemory.count = 4;
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Vorschläge (4)'));
+    const field = screen.getByLabelText('Menge für Artikel 0');
+    expect(field).toHaveDisplayValue('2');
+    expect(screen.getByLabelText('Menge für Artikel 1')).toHaveDisplayValue('1,75');
+    expect(screen.getByLabelText('Menge für Artikel 2')).toHaveDisplayValue('1');
+    expect(screen.getByLabelText('Menge für Artikel 3')).toHaveDisplayValue('999');
+    expect(screen.getAllByText('l')).toHaveLength(3);
+    expect(screen.getByText('ml')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Details zu Artikel 1'));
+    expect(screen.getByText('Übliche Menge 1,75 l')).toBeOnTheScreen();
+    expect(screen.getByText('Vorrat 500 ml')).toBeOnTheScreen();
+    await fireEvent.changeText(field, '1,75');
+    await fireEvent.press(screen.getByLabelText('Artikel 0 hinzufügen'));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      {
+        kind: 'add',
+        items: [expect.objectContaining({ name: 'Artikel 0', quantity: 1.75, unit: 'l' })],
+      },
+      expect.anything(),
+    );
+  });
+
+  it('bindet die dauerhafte Sperre an das Produkt der vorgeschlagenen Variante', async () => {
+    mockMemory = purchaseFixture();
+    mockMemory.needs[0].product_id = 'milk';
+    mockMemory.needs[0].key = 'variant:milk:fixture';
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen();
+    await user.press(screen.getByText('Vorschläge (11)'));
+    await user.press(screen.getByLabelText('Details zu Artikel 0'));
+    await user.press(screen.getByRole('button', { name: 'Nicht mehr vorschlagen' }));
+    expect(mockPurchaseAction).toHaveBeenCalledWith({
+      kind: 'feedback',
+      input: {
+        decision: 'hide',
+        householdId: 'hh-1',
+        groupKey: 'product:milk',
+        itemName: 'Artikel 0',
+      },
+    });
+  });
+
+  it('Nachkauf lässt Entscheidungen für den Haushalt aufheben', async () => {
+    mockMemory = purchaseFixture();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Vorschläge (11)'));
+    await fireEvent.press(screen.getByLabelText('Details zu Artikel 0'));
+    expect(screen.getByText('Üblicher Abstand 7 Tage')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Vorschläge verwalten (1)'));
+    await fireEvent.press(screen.getByText('Wieder anzeigen'));
+    expect(mockPurchaseAction).toHaveBeenCalledWith({
+      kind: 'feedback',
+      input: { decision: 'clear', householdId: 'hh-1', groupKey: 'text:reis', itemName: 'Reis' },
+    });
+  });
+
+  it('lädt den Verlauf bei Lesefehlern lokal neu und zeigt den laufenden Abgleich', async () => {
+    mockHistoryReadError = true;
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const { rerenderScreen } = await renderScreen();
+    await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+    expect(screen.getByText('Einkaufsdaten konnten nicht geladen werden.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockReloadHistory).toHaveBeenCalledTimes(1);
+    expect(mockPurchaseAction).not.toHaveBeenCalled();
+    mockHistoryReadError = false;
+    await rerenderScreen();
+    expect(screen.getByText('Abgleich läuft …')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeOnTheScreen();
+  });
+
+  it('trennt einen fehlgeschlagenen Abgleich vom leeren Verlauf und bietet einen erneuten Abgleich an', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    mockMemory = { ...purchaseFixture(), runs: [], ready: false, failed: true };
+    const { rerenderScreen } = await renderScreen();
+    await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+    expect(screen.getByText('Der Abgleich ist fehlgeschlagen.')).toBeOnTheScreen();
+    expect(screen.queryByText('Noch keine abgeschlossenen Einkäufe.')).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      { kind: 'retry' },
+      { onSettled: expect.any(Function) },
+    );
+    mockMemory = { ...mockMemory, ready: true, failed: false };
+    await rerenderScreen();
+    expect(screen.getByText('Noch keine abgeschlossenen Einkäufe.')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['active', 'Abgeschlossen', 'Einkauf zurücknehmen', 'reverse'],
+    ['reversed', 'Zurückgenommen', 'Einkauf wiederherstellen', 'restore'],
+  ] as const)(
+    'ändert einen Einkauf mit Status %s erst nach Bestätigung',
+    async (state, label, title, kind) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      mockMemory = purchaseFixture();
+      mockMemory.runs[0].state = state;
+      await renderScreen();
+      await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+      await user.press(screen.getByRole('button', { name: new RegExp(label) }));
+      await user.press(screen.getByRole('button', { name: title }));
+      expect(mockPurchaseAction).not.toHaveBeenCalled();
+      const buttons = alert.mock.calls[0]?.[2];
+      expect(buttons).toContainEqual({ text: 'Abbrechen', style: 'cancel' });
+      buttons?.find((button) => button.text === title)?.onPress?.();
+      expect(mockPurchaseAction).toHaveBeenCalledWith({ kind, runId: 'run' });
+    },
+  );
+
+  it('erklärt den Bestandskonflikt nur am betroffenen Einkauf', async () => {
+    mockMemory = purchaseFixture();
+    mockMemory.runs[0].inventoryConflict = true;
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Verlauf'));
+    await fireEvent.press(screen.getByText('Zurückgenommen'));
+    expect(screen.getByText(/Der Vorrat hat sich seit dem Einkauf geändert/)).toBeOnTheScreen();
+    expect(screen.queryByText('Einkauf wiederherstellen')).toBeNull();
+    expect(screen.getByText('Vorschläge (11)')).toBeOnTheScreen();
+  });
+
+  it('Verlauf zeigt stornierte Einkäufe und wiederholt nur ausgewählte Positionen', async () => {
+    mockMemory = purchaseFixture();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Verlauf'));
+    expect(screen.getByText(/Lena/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Zurückgenommen'));
+    expect(screen.getByText('Einkauf wiederherstellen')).toBeOnTheScreen();
+    expect(screen.getAllByText('1 × 500 g')).toHaveLength(2);
+    await fireEvent.press(screen.getByText('Milch'));
+    await fireEvent.press(screen.getByText('Erneut auf die Liste'));
+    expect(mockPurchaseAction).toHaveBeenCalledWith(
+      {
+        kind: 'repeat',
+        items: [
+          {
+            name: 'Milch',
+            quantity: 1,
+            unit: 'package',
+            product_id: null,
+            package_size: 500,
+            package_size_unit: 'g',
+          },
+        ],
+      },
+      expect.anything(),
+    );
+  });
 
   it('zeigt bei einem Lesefehler statt des Leerzustands einen Retry', async () => {
     mockShoppingListDataUnavailable = true;

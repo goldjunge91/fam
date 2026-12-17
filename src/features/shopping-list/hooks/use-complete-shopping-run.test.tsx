@@ -253,41 +253,42 @@ describe('useCompleteShoppingRun', () => {
     // Die Mutation ist erst nach dem veroeffentlichten Hook-Status vollstaendig sichtbar.
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockQueuedMutations).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          entity: 'fridge_items',
-          op: 'insert',
-          payload: expect.objectContaining({
-            quantity: 2000,
-            opened_at: null,
-            vacuum_sealed: false,
-            expiry_user_set: false,
-          }),
-        }),
-        expect.objectContaining({
-          entity: 'transactions',
-          op: 'insert',
-          payload: expect.objectContaining({
-            type: 'in',
-            quantity: 2000,
-            fridge_item_id: expect.any(String),
-          }),
-        }),
-      ]),
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockLocalTxn,
+      'fridge_items',
+      'insert',
+      expect.objectContaining({
+        quantity: 2000,
+        opened_at: null,
+        vacuum_sealed: false,
+        expiry_user_set: false,
+      }),
+      expect.any(Number),
     );
-    const transferMutations = mockQueuedMutations.filter(
-      ({ entity }) => entity === 'fridge_items' || entity === 'transactions',
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockLocalTxn,
+      'transactions',
+      'insert',
+      expect.objectContaining({ type: 'in', quantity: 2000, fridge_item_id: expect.any(String) }),
+      expect.any(Number),
     );
-    await Promise.all(transferMutations.map((mutation) => mutation.applyLocally(mockLocalTxn)));
 
-    const checkedMutation = mockQueuedMutations.find(
-      ({ entity }) => entity === 'shopping_list_items',
+    expect(mockQueuedMutations).toHaveLength(1);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockLocalTxn,
+      'shopping_list_items',
+      'delete',
+      { id: 'item-1' },
+      expect.any(Number),
     );
-    if (!checkedMutation) throw new Error('Die Mutation für den abgehakten Artikel fehlt.');
-    await checkedMutation.applyLocally(mockLocalTxn);
 
-    expect(applyLocalMirrorWrite).toHaveBeenCalledTimes(4);
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockLocalTxn,
+      'shopping_history',
+      'insert',
+      expect.objectContaining({ quantity: 2, run_state: 'active' }),
+      expect.any(Number),
+    );
     expect(recordActivity).not.toHaveBeenCalled();
   });
 
@@ -308,7 +309,8 @@ describe('useCompleteShoppingRun', () => {
       });
 
       const completion = mockQueuedMutations.find(
-        ({ op, payload }) => op === 'gamification_command' && payload.rpc === 'apply_shopping_run',
+        ({ op, payload }) =>
+          op === 'gamification_command' && payload.rpc === 'apply_shopping_run_with_history',
       );
       expect(completion?.payload).toMatchObject({
         args: {
@@ -545,17 +547,16 @@ describe('useCompleteShoppingRun', () => {
       transfers: [transfer],
     });
 
-    expect(mockQueuedMutations).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          entity: 'fridge_items',
-          payload: expect.objectContaining({
-            package_size: 250_000,
-            location_id: null,
-            expiry_date: '2026-11-04',
-          }),
-        }),
-      ]),
+    expect(applyLocalMirrorWrite).toHaveBeenCalledWith(
+      mockLocalTxn,
+      'fridge_items',
+      'insert',
+      expect.objectContaining({
+        package_size: 250_000,
+        location_id: null,
+        expiry_date: '2026-11-04',
+      }),
+      expect.any(Number),
     );
   });
 });

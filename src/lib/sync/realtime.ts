@@ -18,6 +18,8 @@ import { reportError, reportWarning } from '@/lib/telemetry';
 const REALTIME_TABLES: readonly Entity[] = [
   'fridge_items',
   'shopping_list_items',
+  'shopping_history',
+  'restock_feedback',
   'shopping_category_preferences',
   'purchase_receipts',
   'purchase_receipt_items',
@@ -221,6 +223,11 @@ async function handlePayload(
   entity: Entity,
   payload: RealtimePostgresChangesPayload<Record<string, unknown>>,
 ): Promise<void> {
+  // Ein Ereignis enthält nur eine Position. Erst der Pull sieht den ganzen Einkauf.
+  if (entity === 'shopping_history') {
+    await deps.onReconnectResyncNeeded();
+    return;
+  }
   // Kann bei replica identity full eigentlich nicht vorkommen, aber ein
   // Payload mit errors ist nicht vertrauenswuerdig — lieber vollstaendig
   // nachziehen als eine kaputte Teilzeile anzuwenden.

@@ -1,78 +1,75 @@
-# Restock Fixture Catalog
+# Prüffälle für Nachkauf und Verlauf
 
-**Status:** Entwurf, wertgenauer Portierungsvertrag
-**Bezug:** [`CAPABILITY_MAP-restock.md`](./CAPABILITY_MAP-restock.md)
-**Bead:** `fam-2cib`
-**Quelle:** lokale Referenz unter `/Volumes/Programme/ocr-reference`
+Diese Beispiele prüfen die [vier Module](CAPABILITY_MAP-restock.md) von `fam-2cib`.
+Sie beschreiben erwartetes Verhalten. Ein erfolgreicher Testlauf steht noch aus.
 
-Dieses Dokument hält die Datenwerte und erwarteten Ergebnisse der relevanten
-Referenztests fest. Spätere TypeScript-/Jest-Fixtures müssen diese Fälle mit
-denselben Werten und Erwartungen abbilden. Eine Abweichung ist nur zulässig,
-wenn sie in der jeweiligen Spec begründet und ausdrücklich entschieden wird.
+Alle Beispiele verwenden erfundene Daten. Soweit nicht anders angegeben, gelten ein Haushalt, eine Gruppe und aktive Abschlüsse.
+Die Buchstaben kennzeichnen Testreihen. Sie sind unabhängig von der Nummerierung der Produktentscheidungen.
 
-Es wird kein Dart-Testcode portiert. Dieses Dokument portiert die fachlichen
-Testvektoren, Eingabewerte und beobachtbaren Ergebnisse.
+## Verlauf und Produktgruppen
 
-## Referenz-zu-Haushaltsapp-Mapping
+| Fall | Eingabe oder Aktion | Erwartung |
+| --- | --- | --- |
+| H1 | Geplant 2 × 500 g, bestätigt 1 × 500 g | Verlauf und Zugang belegen 500 g. Historischer Planwert allein genügt nicht. |
+| H2 | Zwei gleichnamige Positionen, dann Wiederholung und Abbruch | Eindeutige Bezüge bleiben erhalten. Kein Teilabschluss, kein Abgleich über Namen. |
+| H3 | Alte Zeile ohne Einkaufs-ID, unbekanntes Altgerät oder widersprüchliche Mengen | Original bewahren. Keine erfundene Zuordnung. Vollständigkeit bleibt offen. |
+| H4 | Verspäteter alter Einkauf, zweiter Import, leerer Zweitstand und neues Mitglied | Gleiche IDs, Originalwerte und Status. Keine Doppelung, kein Zugriff durch fremden Haushalt. |
+| H5 | Zwei Geräte schließen dieselbe Listenposition offline ab | Nach Abgleich genau ein Kauf und ein Zugang. Konflikt und Wiederanlauf nachvollziehbar. |
+| H6 | Mehrere Positionen in anderer ID-Sortierung, Rücknahme, Wiederherstellung am Folgetag | Originaltag und Mitglied bleiben. Keine doppelte Wirkung. Bei unlösbarem Teilverbrauch ändert sich keine Position. |
+| D1 | „ Milch “, „MILCH“, „Milch“, „Vollmilch“ | Drei gleiche Freitexte, eine andere Gruppe. Identischer Name allein verbindet keine Katalog-ID. |
+| D2 | Zwei Marken belegter Vollmilch 3,5 %, dazu 1,5 %, laktosefrei und Variante unbekannt | Erste zwei gemeinsam. Alle übrigen getrennt, auch bei gleicher Regalzuordnung. |
+| D3 | 2 × 500 g, 1 kg, 4 × 250 g, 1 l und Packung unbekannter Größe | Erste drei ergeben je 1.000 g. Keine Mischung mit Volumen oder unbekannter Packung. |
 
-| Referenz | Haushaltsapp-Fixture |
-| --- | --- |
-| `groupId` | `householdId` |
-| `canonicalItemId` | bestätigte `productId` oder explizit bestätigte Produktidentität |
-| `purchaseHistoryTable` | normalisierte Beobachtung aus `shopping_history`, später optional Receipt-Observation |
-| `purchasedAt` | `completed_at` der Shopping-Historie oder Kaufdatum des bestätigten Receipts |
-| `currentItemNames` | aktive Einkaufslisten-Artikel des Haushalts |
-| `itemCooccurrenceTable` | Fixture-only-Kontextsignal, keine implizite neue Produktions-Tabelle |
-| Referenz-`RestockReason` `due` | Prognosestatus „wahrscheinlich fällig“ |
-| Referenz-`RestockReason` `usual` | Prognosestatus „wiederkehrender Haushaltsartikel“ |
-| Referenz-`RestockReason` `goesWith` | kompatibler Referenzfall „passt dazu“, für den ersten UI-Slice noch nicht freigegeben |
+## Kaufabstand und Zeitfenster
 
-Die Zeitsemantik des jeweiligen Referenztests bleibt erhalten. Fixture A nutzt
-explizite UTC-Werte (`DateTime.utc`). Die Referenztests für B, C und D erzeugen
-lokale Dart-`DateTime`-Werte und verwenden für Wochentage die lokale Zeit. Der
-Port legt diese Fälle in einer festen `Europe/Berlin`-Testzeitzone an, damit
-kein Testhost die Ergebnisse verändert. B und D verwenden im August bzw. Juni
-`+02:00`; C verwendet im Januar `+01:00`. Das ist der vorläufige Fixture-
-Baseline-Wert und bleibt bis zur Beantwortung von Map-Frage 5 eine explizite
-Portierungsentscheidung, keine implizite Produktzeitzone. Date-only-Werte
-dürfen nicht von der lokalen Zeitzone des Testhosts abhängen.
+| Fall | Eingabe oder Aktion | Erwartung |
+| --- | --- | --- |
+| B1 | 1. und 8. Dezember, zweimal am 8., manueller Zugang am 10., Bon am 12. | Zwei Kauftage. Kein Vorschlag. Abhaken allein ändert nichts. |
+| B2 | Zusätzlich Kauf am 15. Dezember | Rhythmus 7 Tage. Beginn 21., fällig 22., letzter Tag 28., ab 29. kein Vorschlag. Storno des dritten Kaufs hebt Prognose auf. |
+| B3 | Abstände 40, 7, 7, 28, 7, 7 | Letzte fünf zählen. Median 7, vier Treffer. Bei 3, 28, 5, 45, 12 kein regelmäßiger Rhythmus. |
+| B4 | Abstände 5, 10, 15 sowie 5, 10, 16 | Einschließlich 5 und 15 bei Median 10. Im zweiten Beispiel genügen zwei von drei. Bei 4, 10, 16 scheitert die Regel. |
+| B5 | Käufe am 1., 2. und 3. Januar | Frühestens 4. Januar regulär. Am 3. nur nach vollständigem Verbrauch. Ab 5. Januar entfällt der Vorschlag. |
+| B6 | Rhythmus 60 Tage, letzter Kauf an Tag 0 | Vorlauf 7, Beginn 53, Fälligkeit 60, Ende exklusiv 90. |
+| B7 | Haushalt Europe/Berlin, 28.–30.03.2026 und 24.–26.10.2026, Geräte in verschiedenen Zonen | Je zwei Abstände von einem Tag. 15.12.2026 um 23.30 UTC zählt zum 16. Dezember. |
 
-Die IDs `g1`, `g2`, `g-one`, `group-1` und ähnliche Werte sind synthetische
-Fixture-Labels zur Rückverfolgbarkeit. Sie sind keine Produktions- oder
-Benutzer-IDs.
+## Bestand, Liste und Bedienung
 
-## Normalisierte Beobachtung und Quellenautorität
+| Fall | Eingabe oder Aktion | Erwartung |
+| --- | --- | --- |
+| C1 | Kaufmengen 2, 2, 6, 2, 3 l, fällig. Vorrat 1 l oder 1,001 l | Median 2 l. Bei 1 l Vorschlag für 2 l. Oberhalb der Grenze kein Nachkauf. |
+| C2 | 1 l geöffnet plus 1 l ungeöffnet. Danach manueller Zugang | Beide Restmengen zählen vollständig. Zugang ändert weder Kaufabstand noch übliche Menge. |
+| C3 | MHD morgen und ausreichend Vorrat, danach geringe Restmenge | Zuerst „Erst verwenden“. Dann ein Nachkauf mit Hinweis. Kein doppelter Artikel. |
+| C4 | Tag 2 von 7, üblich 2 l. Bestand durch Verbrauch, Rücknahme und erneuten Verbrauch von 2 auf 0, 2 und 0 l | Sofort sichtbar, entfällt, erneut sichtbar. Löschen, Entsorgung, Umlagerung und Korrektur lösen keinen Frühstart aus. |
+| C5 | Drei Käufe à 500 g, davon 125, 250 und 0 g entsorgt | Zwei Käufe und 375 von 1.500 g genügen. Bei 374 g, nur einem betroffenen Kauf oder wirksamer Rücknahme entfällt der Hinweis. |
+| C6 | Aufgeteiltes Los mit eindeutiger Herkunft, anschließend fehlende Herkunft | Zuerst korrekt einmal zuordnen. Ohne Nachweis keine Verlustbehauptung. |
+| C7 | Eine vorhandene Packung ohne belegte Größe | Kein Leerbestand. Keine Umdeutung in Gramm oder Stück. |
+| C8 | Zwei Abschlüsse zur gleichen Zeit, Geräte empfangen sie in umgekehrter Folge | Ein Kauftag, zwei Einkäufe. Einkaufs-ID bestimmt dieselbe Reihenfolge für Mengen, Verluste und Entscheidungen. |
+| E1 | Elf Nachkäufe und zwei Hinweise zum Erstverbrauch | Zehn Nachkäufe plus zwei separate Hinweise. Alle elf abrufbar. Gruppenfolge und Gleichstände prüfen. |
+| E2 | Offener oder abgehakter Artikel in anderem Markt, anschließend entfernt | Unterdrücken, auch vor Mehrfachübernahme. Nach Entfernung neu prüfen. Kein automatisches Erhöhen. |
+| E3 | Zwei Mitglieder wählen denselben Vorschlag aus. Eine Teilübernahme scheitert. | Kein Doppeleintrag. Fehlende Positionen erneut auswählbar. Keine Übernahme von „Erst verwenden“. |
+| E3a | Zwei Geräte übernehmen denselben Vorschlag offline mit einer und drei Packungen. | Nach dem Abgleich bleibt die zuerst bestätigte Menge auf beiden Geräten erhalten. |
+| E4 | Details öffnen, Plus, Auswahl, Abbruch, Verlauf erneut übernehmen | Details und Abbruch ändern nichts. Mengen editierbar. Übernahme ändert nur die Einkaufsliste. |
 
-Vor dem Forecast werden Referenzzeilen in ein quellenneutrales Beobachtungs-
-format übersetzt. Jede Zeile enthält mindestens:
+## Gemeinsame Entscheidungen
 
-| Feld | Vertrag |
-| --- | --- |
-| `sourceKind` | z. B. `shoppingHistory` oder `receipt` |
-| `sourceRecordId` | stabile ID des Quellrecords, niemals nur der Anzeigename |
-| `householdId` | Haushalt aus der autoritativen Zuordnung |
-| `productId` | bestätigte Identität oder `null`; `null` wird vom Identity-Forecast ausgeschlossen |
-| `identityStatus` | `confirmed` oder ein explizit dokumentierter Mapping-Status |
-| `itemName` | Anzeige-/Fallbackname, nicht der Identitätsschlüssel |
-| `quantity`, `unit` | Menge und Einheit, sofern die Quelle sie liefert |
-| `storeId` | Markt/Quelle, sofern vorhanden |
-| `purchasedOn` | bestätigtes lokales Kalenderdatum, für alle Quellen Pflicht |
-| `purchasedAt` | bestätigter Zeitpunkt, wenn die Quelle eine Uhrzeit liefert; bei date-only-Receipts `null` |
+| Fall | Eingabe oder Aktion | Erwartung |
+| --- | --- | --- |
+| F1 | Ignorieren, manuell auffüllen, erneut einkaufen | Erst ein neuer gültiger Kauf beendet die Ignorierung automatisch. Aufheben jederzeit möglich. |
+| F2 | Am 16.12. für 1, 3 oder 7 Tage zurückstellen | Erneute Prüfung am 17., 19. oder 23. Dezember. Kein Hinweis nach Ende des Zeitfensters. Ein neuer Kauf beendet die Frist, auch wenn die alte Zurückstellung erst danach eintrifft. |
+| F3 | Gruppe ausblenden, andere Marke kaufen, Gruppe wiederherstellen | Sperre bleibt bis zum Aufheben. Danach Bedarf erneut prüfen. Suche und Verlauf bleiben verfügbar. |
+| F4 | Zweites Mitglied hebt Sperre auf. Erstes Gerät sendet alte Änderung erneut. | Sperre kehrt nicht zurück. Neues Mitglied sieht denselben Zustand. Andere Haushalte sehen nichts. |
 
-Receipt-Observations dürfen nur aus einem nicht gelöschten Receipt mit
-`processing_status = confirmed` und einem nicht gelöschten Item mit
-`review_status = confirmed` stammen. Parent-Join, Haushaltszugehörigkeit und
-`purchase_date` sind Pflicht. `shopping_history` liefert `purchasedAt` aus
-`completed_at` und `purchasedOn` aus dieser Zeit in der festgelegten
-Fixture-/Haushaltszone. Ein Receipt liefert `purchasedOn` aus `purchase_date`, aber
-keinen erfundenen Mitternachtszeitpunkt. Ein fehlendes Receipt-Datum ist daher
-nicht prognosefähig. `shopping_history` bleibt bis zur Sync-Entscheidung eine
-separat verfügbare Quelle. Ohne explizite Quellverknüpfung wird nicht
-automatisch dedupliziert oder quellenübergreifend gezählt.
+## Historische Referenz
 
-Die Zeit- und Wochentagsberechnung verwendet ausschließlich diese explizit
-festgelegte Haushaltszone. Jest-Fixtures dürfen weder die Host-Zeitzone noch
-unqualifizierte lokale `Date`-Getter als versteckte Eingabe verwenden.
+Die [Recherche](../../research/ocr-handwriting-reference-review-2026-09-22.md) lieferte Vergleichswerte aus einem anderen Produkt.
+Die obigen Fälle ersetzen den früheren Portierungsauftrag. Die alten Werte bleiben zur Einordnung erhalten.
+Haushaltsmittel, Wochentagsgewichtung, Paarvorschläge und Bonquellen gehören nicht zur Abnahme.
+Für Freitext, abgehakte Artikel, Kalender und Mengen gelten die vier aktuellen Spezifikationen.
+
+<details>
+<summary>Frühere Referenzwerte aus dem externen Projekt, ausschließlich Archiv</summary>
+
+Alle folgenden Quellpfade beziehen sich auf die frühere Referenz. Deren Regeln gelten nur innerhalb dieses Archivs.
 
 ## Referenzparameter
 
@@ -175,9 +172,8 @@ Erwartete Reihenfolge:
 Gleiche Counts werden durch `lastSeenAt` und anschließend deterministisch durch
 die gespeicherte `itemAId`-/`itemBId`-Reihenfolge stabilisiert. Der Referenz-
 Query sortiert `count DESC`, `lastSeenAt DESC`, `itemAId ASC`, `itemBId ASC`
-und kanonisiert die beiden Endpunkte nicht. `c:d` und der fremde Haushalt
-erscheinen nicht. Die symmetrische Paar-Kanonisierung ist ein separater
-Prior-Lookup-Vertrag aus B5.
+und behält die Reihenfolge der beiden Endpunkte bei. `c:d` und der fremde Haushalt fehlen.
+B5 der Referenz behandelt symmetrische Paare getrennt.
 
 ### A4. Listen-Typ-Lookup
 
@@ -414,7 +410,7 @@ Dies ist der genaue Referenzfall für die damalige Name-only-Filterung, nicht
 die aktuelle Haushaltsapp-Identitätsregel. Er bleibt als Kompatibilitätsfall
 markiert, damit die Abweichung später bewusst entschieden wird.
 
-Für `milk` wird ein kanonischer Katalogeintrag angelegt:
+Für `milk` wird ein eindeutiger Katalogeintrag angelegt:
 
 ```text
 id = milk
@@ -489,7 +485,7 @@ Mit `limit = 2` gilt:
 [a, b]
 ```
 
-Die gleiche Rangstufe wird lexikografisch über die kanonische ID stabilisiert.
+Die gleiche Rangstufe wird lexikografisch über die eindeutige ID stabilisiert.
 
 ## Fixture E: Suggestion-Engine
 
@@ -504,7 +500,7 @@ category = dairy
 unit = l
 ```
 
-### E1. Gleiche kanonische Identität aus zwei Quellen
+### E1. Gleiche Produktidentität aus zwei Quellen
 
 `milk` wird einmal aus `bundled` und einmal aus `catalog` geliefert.
 
@@ -638,3 +634,5 @@ durch eine eigene Prefix-Sortierung ersetzen.
 Wenn ein großer Katalog für einen späteren Identitäts-Benchmark benötigt wird,
 wird ein kleiner, selbst erzeugter, lizenzklarer Auszug mit denselben
 semantischen Fällen angelegt.
+
+</details>

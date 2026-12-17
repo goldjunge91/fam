@@ -1,7 +1,6 @@
 -- Shopping Source contract for shopping_run_completed.
--- The local transfer transaction owns inventory and list writes. This boundary
--- stores the durable household Run and delegates the Source outcome to the
--- shared Gamification command handler.
+-- Neue Abschlüsse verwenden apply_shopping_run_with_history.
+-- Rücknahmen und Wiederherstellungen verwenden die ursprünglichen Belege.
 
 create table if not exists public.shopping_runs (
   id uuid primary key,
@@ -9,6 +8,7 @@ create table if not exists public.shopping_runs (
   actor_account_id uuid references public.profiles(id) on delete set null,
   source_type text not null default 'shopping_run_completed',
   completion_operation_id uuid not null,
+  history_digest text,
   last_operation_id uuid not null,
   state text not null,
   transfer_leg_ids uuid[] not null,
@@ -87,11 +87,9 @@ declare
   v_stored_digest text;
   v_stored_result_code text;
   v_stored_response jsonb;
-  v_existing_state text;
-  v_existing_revision bigint;
-  v_existing_transfer_leg_ids uuid[];
-  v_existing_inventory_item_ids uuid[];
-  v_next_revision bigint;
+  v_run public.shopping_runs%rowtype;
+  v_leg record;
+  v_count integer := 0;
   v_result jsonb;
 begin
   if v_actor_account_id is null then
@@ -155,6 +153,10 @@ begin
     )
   );
 
+  -- Abgleichsnummern eines Haushalts müssen in derselben Reihenfolge sichtbar werden.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('shopping_history:' || p_household_id::text, 701)
+  );
   select result.payload_digest, result.result_code, result.result_payload
     into v_stored_digest, v_stored_result_code, v_stored_response
   from public.gamification_command_results as result
@@ -173,41 +175,19 @@ begin
     );
   end if;
 
-  select run.state,
-         run.source_revision,
-         run.transfer_leg_ids,
-         run.inventory_item_ids
-    into v_existing_state,
-         v_existing_revision,
-         v_existing_transfer_leg_ids,
-         v_existing_inventory_item_ids
+  select run.* into v_run
   from public.shopping_runs as run
   where run.id = p_shopping_run_id
     and run.household_id = p_household_id
   for update;
 
+  if (p_action = 'complete' and v_run.id is not null)
+     or (p_action = 'reverse' and v_run.state is distinct from 'active')
+     or (p_action = 'restore' and v_run.state is distinct from 'reversed') then
+    raise exception using errcode = '22023', message = 'shopping_run_invalid_transition';
+  end if;
+
   if p_action = 'complete' then
-    if v_existing_state is not null then
-      raise exception using errcode = '22023', message = 'shopping_run_invalid_transition';
-    end if;
-  elsif p_action = 'reverse' then
-    if v_existing_state is distinct from 'active' then
-      raise exception using errcode = '22023', message = 'shopping_run_invalid_transition';
-    end if;
-  elsif p_action = 'restore' then
-    if v_existing_state is distinct from 'reversed' then
-      raise exception using errcode = '22023', message = 'shopping_run_invalid_transition';
-    end if;
-  end if;
-
-  if v_existing_state is not null
-     and (v_existing_transfer_leg_ids is distinct from p_transfer_leg_ids
-       or v_existing_inventory_item_ids is distinct from p_inventory_item_ids) then
-    raise exception using errcode = '22023', message = 'shopping_run_evidence_mismatch';
-  end if;
-
-  v_next_revision := coalesce(v_existing_revision, 0) + 1;
-  if v_existing_state is null then
     insert into public.shopping_runs (
       id, household_id, actor_account_id, source_type,
       completion_operation_id, last_operation_id, state,
@@ -217,18 +197,92 @@ begin
       p_shopping_run_id, p_household_id, v_actor_account_id, 'shopping_run_completed',
       p_operation_id, p_operation_id, 'active',
       p_transfer_leg_ids, p_inventory_item_ids, cardinality(p_transfer_leg_ids),
-      cardinality(p_inventory_item_ids), v_next_revision, p_occurred_at, p_domain_day
+      cardinality(p_inventory_item_ids), 1, p_occurred_at, p_domain_day
     );
   else
+    if v_run.transfer_leg_ids is distinct from p_transfer_leg_ids
+       or v_run.inventory_item_ids is distinct from p_inventory_item_ids
+       or v_run.occurred_at is distinct from p_occurred_at
+       or v_run.domain_day is distinct from p_domain_day
+       or not exists (
+         select 1 from public.gamification_household_evidence e
+         where e.household_id = p_household_id and e.operation_id = v_run.completion_operation_id
+           and e.source_completion_id = v_run.id and e.action = 'complete'
+           and e.timezone_revision = p_timezone_revision and e.payload = p_payload
+       ) then
+      raise exception using errcode = '22023', message = 'shopping_run_evidence_mismatch';
+    end if;
+
+    -- Die Abschlussreihenfolge bleibt bindend. Die Sperrreihenfolge folgt der Los-ID.
+    perform 1 from public.fridge_items
+     where household_id = p_household_id and id = any(v_run.inventory_item_ids)
+     order by id for update;
+
+    for v_leg in
+      select item.id, item.product_id, item.location_id, original.quantity, latest.id as previous_id
+      from unnest(v_run.transfer_leg_ids, v_run.inventory_item_ids) with ordinality as leg(tx, lot, pos)
+      join public.shopping_history h
+        on h.household_id = p_household_id and h.shopping_run_id = v_run.id
+       and h.transaction_id = leg.tx and h.inventory_item_id = leg.lot
+       and h.evidence_id::text = p_payload -> 'evidenceIds' ->> (leg.pos::int - 1)
+       and h.shopping_item_id is not null and h.run_state = v_run.state
+       and h.completed_by is not distinct from v_run.actor_account_id and h.completed_at = v_run.occurred_at
+      join public.transactions original
+        on original.household_id = h.household_id and original.id = leg.tx
+       and original.fridge_item_id = leg.lot and original.actor is not distinct from v_run.actor_account_id
+       and original.type = 'in' and original.reason is null and original.operation_id is null
+       and original.reversal_of is null and not original.undone
+       and original.quantity = h.quantity * 1000 and original.product_id is not distinct from h.product_id
+      join public.fridge_items item
+        on item.household_id = h.household_id and item.id = leg.lot
+       and item.added_by is not distinct from original.actor and item.product_id is not distinct from original.product_id
+       and item.location_id is not distinct from original.location_id
+       and item.name = h.item_name and item.unit = h.unit and item.expiry_date is not distinct from h.expiry_date
+       and item.package_size is not distinct from h.package_size * 1000
+       and item.package_size_unit is not distinct from h.package_size_unit
+       -- Beide Fremdschlüssel setzen bei Profillöschung denselben Transaktionszeitpunkt.
+       and item.opened_at is null and not item.vacuum_sealed and item.updated_at <= v_run.updated_at
+      join lateral (
+        select t.id, t.type, t.quantity, count(*) over () as leg_count
+        from public.transactions t
+        where t.household_id = h.household_id and t.fridge_item_id = item.id
+        order by t.sync_sequence desc limit 1
+      ) latest on latest.leg_count = v_run.source_revision and latest.quantity = original.quantity
+      where not exists (
+        select 1 from public.transactions split
+        where split.household_id = p_household_id and split.origin_item_id = item.id
+      ) and (
+        (p_action = 'reverse' and latest.type = 'in' and item.deleted_at is null and item.quantity = original.quantity)
+        or (p_action = 'restore' and latest.type = 'out' and item.deleted_at is not null and item.quantity = 0)
+      )
+    loop
+      -- Jede Gegenbuchung bezieht sich auf die unmittelbar vorherige Buchung dieses Loses.
+      insert into public.transactions (household_id, fridge_item_id, product_id, actor, type, quantity, location_id, reversal_of)
+      values (p_household_id, v_leg.id, v_leg.product_id, v_actor_account_id,
+              case when p_action = 'reverse' then 'out' else 'in' end,
+              v_leg.quantity, v_leg.location_id, v_leg.previous_id);
+      update public.fridge_items
+         set quantity = case when p_action = 'reverse' then 0 else v_leg.quantity end,
+             deleted_at = case when p_action = 'reverse' then now() else null end
+       where household_id = p_household_id and id = v_leg.id;
+      v_count := v_count + 1;
+    end loop;
+
+    if v_count <> v_run.transfer_leg_count then
+      raise exception using errcode = '22023', message = 'shopping_run_inventory_conflict';
+    end if;
+
     update public.shopping_runs
-       set actor_account_id = v_actor_account_id,
-           last_operation_id = p_operation_id,
+       set last_operation_id = p_operation_id,
            state = case when p_action = 'reverse' then 'reversed' else 'active' end,
-           source_revision = v_next_revision,
-           occurred_at = p_occurred_at,
-           domain_day = p_domain_day
+           source_revision = v_run.source_revision + 1
      where id = p_shopping_run_id
        and household_id = p_household_id;
+
+    update public.shopping_history
+       set run_state = case when p_action = 'reverse' then 'reversed' else 'active' end,
+           sync_sequence = default
+     where shopping_run_id = p_shopping_run_id and household_id = p_household_id;
   end if;
 
   -- Source Evidence is durable before the generic projection fold. The shared
@@ -243,6 +297,30 @@ begin
     p_occurred_at, p_domain_day, p_payload, p_timezone_revision
   );
 
+  -- Ein Haushalt kann auch ohne Teilnahme einkaufen. Der ursprüngliche
+  -- Abschluss bestimmt, ob spätere Gegenaktionen Belohnungen betreffen.
+  if (p_action = 'complete' and not exists (
+    select 1 from public.gamification_household_intervals i
+     where i.household_id = p_household_id and i.owner_account_id = v_actor_account_id
+       and i.started_at <= p_occurred_at and (i.ended_at is null or i.ended_at > p_occurred_at)
+  )) or (p_action <> 'complete' and not exists (
+    select 1 from public.gamification_source_outcomes o
+     where o.scope_type = 'household' and o.scope_id = p_household_id
+       and o.source_type = 'shopping_run_completed' and o.source_completion_id = v_run.id
+  )) then
+    update public.gamification_household_evidence
+       set projection_state = 'projection_confirmed', source_revision = coalesce(v_run.source_revision,0) + 1
+     where household_id = p_household_id and operation_id = p_operation_id;
+    v_stored_response := jsonb_build_object('participation', 'inactive');
+    insert into public.gamification_command_results (
+      actor_account_id, operation_id, command_kind, payload_digest, normalized_command, result_payload, result_code
+    ) values (
+      v_actor_account_id, p_operation_id, v_normalized_command ->> 'kind', v_payload_digest,
+      v_normalized_command, v_stored_response, 'noop'
+    );
+    return jsonb_build_object('operationId', p_operation_id, 'payloadDigest', v_payload_digest,
+      'resultCode', 'noop', 'response', v_stored_response);
+  end if;
   v_result := public.apply_gamification_command(p_operation_id, v_command);
   return v_result;
 end;

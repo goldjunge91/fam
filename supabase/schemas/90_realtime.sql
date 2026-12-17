@@ -30,6 +30,8 @@ create policy brochure_scan_broadcast_receive
 alter table public.fridge_items replica identity full;
 alter table public.transactions replica identity full;
 alter table public.shopping_list_items replica identity full;
+alter table public.shopping_history replica identity full;
+alter table public.restock_feedback replica identity full;
 alter table public.household_members replica identity full;
 alter table public.shopping_category_preferences replica identity full;
 alter table public.feedback_tickets replica identity full;
@@ -102,6 +104,19 @@ begin
       and tablename = 'shopping_list_items'
   ) then
     alter publication supabase_realtime add table public.shopping_list_items;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'shopping_history'
+  ) then
+    alter publication supabase_realtime add table public.shopping_history;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'restock_feedback'
+  ) then
+    alter publication supabase_realtime add table public.restock_feedback;
   end if;
 
   if not exists (

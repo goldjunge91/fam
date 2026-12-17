@@ -5303,6 +5303,51 @@ export type Database = {
           },
         ];
       };
+      restock_feedback: {
+        Row: {
+          cycle_id: string | null;
+          decision: string;
+          group_key: string;
+          household_id: string;
+          id: string;
+          item_name: string;
+          revision: number;
+          until_day: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cycle_id?: string | null;
+          decision: string;
+          group_key: string;
+          household_id: string;
+          id: string;
+          item_name: string;
+          revision?: number;
+          until_day?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          cycle_id?: string | null;
+          decision?: string;
+          group_key?: string;
+          household_id?: string;
+          id?: string;
+          item_name?: string;
+          revision?: number;
+          until_day?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "restock_feedback_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       revenuecat_ai_assignments: {
         Row: {
           active: boolean;
@@ -5593,13 +5638,25 @@ export type Database = {
           completed_at: string;
           completed_by: string | null;
           created_at: string;
+          domain_day: string | null;
+          evidence_id: string | null;
           expiry_date: string | null;
           household_id: string;
           id: string;
+          inventory_item_id: string | null;
           item_name: string;
           location_kind: string | null;
+          package_size: number | null;
+          package_size_unit: string | null;
+          position_index: number | null;
           product_id: string | null;
           quantity: number;
+          run_state: string | null;
+          shopping_item_id: string | null;
+          shopping_run_id: string | null;
+          sync_sequence: number;
+          timezone_revision: number | null;
+          transaction_id: string | null;
           unit: string;
         };
         ComputedFields: never;
@@ -5610,13 +5667,25 @@ export type Database = {
           completed_at: string;
           completed_by?: string | null;
           created_at?: string;
+          domain_day?: string | null;
+          evidence_id?: string | null;
           expiry_date?: string | null;
           household_id: string;
           id?: string;
+          inventory_item_id?: string | null;
           item_name: string;
           location_kind?: string | null;
+          package_size?: number | null;
+          package_size_unit?: string | null;
+          position_index?: number | null;
           product_id?: string | null;
           quantity: number;
+          run_state?: string | null;
+          shopping_item_id?: string | null;
+          shopping_run_id?: string | null;
+          sync_sequence?: never;
+          timezone_revision?: number | null;
+          transaction_id?: string | null;
           unit: string;
         };
         Update: {
@@ -5626,13 +5695,25 @@ export type Database = {
           completed_at?: string;
           completed_by?: string | null;
           created_at?: string;
+          domain_day?: string | null;
+          evidence_id?: string | null;
           expiry_date?: string | null;
           household_id?: string;
           id?: string;
+          inventory_item_id?: string | null;
           item_name?: string;
           location_kind?: string | null;
+          package_size?: number | null;
+          package_size_unit?: string | null;
+          position_index?: number | null;
           product_id?: string | null;
           quantity?: number;
+          run_state?: string | null;
+          shopping_item_id?: string | null;
+          shopping_run_id?: string | null;
+          sync_sequence?: never;
+          timezone_revision?: number | null;
+          transaction_id?: string | null;
           unit?: string;
         };
         Relationships: [
@@ -5774,6 +5855,7 @@ export type Database = {
           completion_operation_id: string;
           created_at: string;
           domain_day: string;
+          history_digest: string | null;
           household_id: string;
           id: string;
           inventory_item_count: number;
@@ -5794,6 +5876,7 @@ export type Database = {
           completion_operation_id: string;
           created_at?: string;
           domain_day: string;
+          history_digest?: string | null;
           household_id: string;
           id: string;
           inventory_item_count: number;
@@ -5813,6 +5896,7 @@ export type Database = {
           completion_operation_id?: string;
           created_at?: string;
           domain_day?: string;
+          history_digest?: string | null;
           household_id?: string;
           id?: string;
           inventory_item_count?: number;
@@ -6789,6 +6873,22 @@ export type Database = {
         Args: {
           p_action: string;
           p_domain_day: string;
+          p_household_id: string;
+          p_inventory_item_ids: string[];
+          p_occurred_at: string;
+          p_operation_id: string;
+          p_payload: Json;
+          p_shopping_run_id: string;
+          p_timezone_revision: number;
+          p_transfer_leg_ids: string[];
+        };
+        Returns: Json;
+      };
+      apply_shopping_run_with_history: {
+        Args: {
+          p_action: string;
+          p_domain_day: string;
+          p_history: Json;
           p_household_id: string;
           p_inventory_item_ids: string[];
           p_occurred_at: string;

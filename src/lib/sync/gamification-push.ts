@@ -26,6 +26,7 @@ export type GamificationRpcName =
   | 'apply_gamification_command'
   | 'complete_cooking_session'
   | 'apply_shopping_run'
+  | 'apply_shopping_run_with_history'
   | 'set_meal_plan_completion'
   | 'publish_recipe'
   | 'save_private_meal_log'
@@ -86,6 +87,53 @@ function assertConfirmedResult(data: unknown): void {
   }
 }
 
+/** Ein konkurrierender Abschluss hat die Listenposition verändert.
+ * Nur unbestätigte Zugänge ohne Folgeänderungen zurücknehmen. Der fehlgeschlagene
+ * Auftrag bewahrt den gesamten Entwurf für die Konfliktanzeige.
+ */
+async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
+  const draft = await txn.getFirstAsync<{ household_id: string }>(
+    'select household_id from shopping_history where shopping_run_id = ? and _dirty = 1 limit 1',
+    [runId],
+  );
+  if (!draft) return;
+  const changed = await txn.getFirstAsync(
+    `select 1 from shopping_history h where h.shopping_run_id = ? and (
+       h._dirty = 0 or h.sync_sequence is not null
+       or exists (select 1 from transactions t where t.fridge_item_id = h.inventory_item_id and t.id <> h.transaction_id)
+       or exists (select 1 from outbox o where o.entity_id in (h.inventory_item_id, h.shopping_item_id))
+     ) limit 1`,
+    [runId],
+  );
+  if (changed) return;
+  const restored = await txn.runAsync(
+    `update shopping_list_items set deleted_at = null, _dirty = 0, updated_at = 0
+     where _dirty = 1 and deleted_at is not null
+       and id in (select shopping_item_id from shopping_history where shopping_run_id = ?)`,
+    [runId],
+  );
+  if (restored.changes > 0) {
+    // Der letzte Abruf konnte fremde Änderungen hinter der vorläufigen Löschung überspringen.
+    await txn.runAsync(
+      `update sync_state set last_synced_at = null, last_synced_id = null, last_run_at = null
+       where entity = 'shopping_list_items' and scope = ?`,
+      [`household:${draft.household_id}`],
+    );
+  }
+  await txn.runAsync(
+    'delete from transactions where _dirty = 1 and id in (select transaction_id from shopping_history where shopping_run_id = ?)',
+    [runId],
+  );
+  await txn.runAsync(
+    'delete from fridge_items where _dirty = 1 and id in (select inventory_item_id from shopping_history where shopping_run_id = ?)',
+    [runId],
+  );
+  await txn.runAsync('delete from shopping_history where shopping_run_id = ?', [runId]);
+  await txn.runAsync('delete from shopping_run_operations where shopping_run_id = ?', [runId]);
+  await txn.runAsync('delete from shopping_run_evidence where shopping_run_id = ?', [runId]);
+  await txn.runAsync('delete from shopping_runs where id = ?', [runId]);
+}
+
 /** Fachlich abgelehnter Command — Provisional entfernen, Source-Ergebnis bleibt. */
 export class GamificationRejectedError extends Error {
   constructor(message: string) {
@@ -118,6 +166,33 @@ export async function executeGamificationRpc(
     const message = `${code ?? 'gamification_command_failed'}: ${response.error.message}`;
     if (kind === 'transient') {
       throw new GamificationTransientError(message);
+    }
+    const {
+      p_action: action,
+      p_shopping_run_id: runId,
+      p_household_id: householdId,
+    } = payload.args;
+    if (
+      message === '22023: shopping_run_invalid_transition' &&
+      payload.rpc === 'apply_shopping_run' &&
+      (action === 'reverse' || action === 'restore') &&
+      typeof runId === 'string' &&
+      typeof householdId === 'string'
+    ) {
+      // Ein anderes Mitglied kann denselben Zielzustand bereits bestätigt haben.
+      const request = supabase
+        .from('shopping_runs')
+        .select('state')
+        .eq('household_id', householdId)
+        .eq('id', runId);
+      if (signal) request.abortSignal(signal);
+      const result = await request.maybeSingle();
+      throwIfSyncAborted(signal);
+      if (result.error && classifyError(result.status || null) === 'transient') {
+        throw new GamificationTransientError(result.error.message);
+      }
+      if (result.data?.state === (action === 'reverse' ? 'reversed' : 'active'))
+        return { resultCode: 'noop' };
     }
     throw new GamificationRejectedError(message);
   }
@@ -375,6 +450,28 @@ export async function applyGamificationPush(
     }
     if (error instanceof GamificationRejectedError) {
       throwIfSyncAborted(signal);
+      if (
+        payload.rpc === 'apply_shopping_run' &&
+        (payload.args.p_action === 'reverse' || payload.args.p_action === 'restore') &&
+        error.message === '22023: shopping_run_inventory_conflict'
+      ) {
+        // Der Server hat keine Position verändert. Der abgelehnte Auftrag ist abgeschlossen.
+        await db.withExclusiveTransactionAsync(
+          async (txn) => {
+            await txn.runAsync(
+              `update outbox_history set last_error = ?, last_error_kind = 'permanent'
+               where entity = ? and entity_id = ? and completed_at is null`,
+              [error.message, entry.entity, entry.entityId],
+            );
+            await deleteOutboxEntries(txn, entry.sourceIds, 'discarded');
+          },
+          { signal },
+        );
+        return {
+          outcome: { kind: 'discarded', entity: entry.entity, sourceIds: entry.sourceIds },
+          stop: false,
+        };
+      }
       // Erst die Provisional-Zeile entfernen, dann das Outbox-Ergebnis
       // aufzeichnen (recordOutboxOutcome oeffnet seine eigene Transaktion).
       // Beide Schritte sind einzeln idempotent.
@@ -384,6 +481,13 @@ export async function applyGamificationPush(
           await restoreConfirmedParticipationState(txn, entry.entity, entry.entityId, payload);
           await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
           await revertMealPlanCompletionProvisional(txn, payload, nowMs);
+          if (
+            payload.rpc === 'apply_shopping_run_with_history' &&
+            typeof payload.args.p_shopping_run_id === 'string' &&
+            error.message === '23505: shopping_history_source_conflict'
+          ) {
+            await undoUnconfirmedPurchase(txn, payload.args.p_shopping_run_id);
+          }
         },
         { signal },
       );
@@ -422,6 +526,30 @@ export async function applyGamificationPush(
     async (txn) => {
       throwIfSyncAborted(signal);
       await applyGamificationPushConfirm(txn, payload.confirm, data, nowMs, () => undefined);
+      if (payload.rpc === 'apply_shopping_run_with_history') {
+        const runId = payload.args.p_shopping_run_id;
+        if (typeof runId !== 'string') throw new Error('Einkaufs-ID fehlt.');
+        await txn.runAsync('update shopping_history set _dirty = 0 where shopping_run_id = ?', [
+          runId,
+        ]);
+        await txn.runAsync(
+          `update shopping_list_items set _dirty = 0 where id in
+           (select shopping_item_id from shopping_history where shopping_run_id = ?)
+           and not exists (select 1 from outbox where entity = 'shopping_list_items' and entity_id = shopping_list_items.id)`,
+          [runId],
+        );
+        await txn.runAsync(
+          `update transactions set _dirty = 0 where id in
+           (select transaction_id from shopping_history where shopping_run_id = ?)`,
+          [runId],
+        );
+        await txn.runAsync(
+          `update fridge_items set _dirty = 0 where id in
+           (select inventory_item_id from shopping_history where shopping_run_id = ?)
+           and not exists (select 1 from outbox where entity = 'fridge_items' and entity_id = fridge_items.id)`,
+          [runId],
+        );
+      }
       throwIfSyncAborted(signal);
       await deleteOutboxEntries(txn, entry.sourceIds, 'pushed');
     },

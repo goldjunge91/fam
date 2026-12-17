@@ -44,6 +44,8 @@ import m0040 from './20261130063722_vengeful_sprite/migration.sql';
 import m0041 from './20261130074307_nifty_mojo/migration.sql';
 import m0042 from './20261202040128_hesitant_grandmaster/migration.sql';
 import m0043 from './20261202104204_lying_xavin/migration.sql';
+import m0044 from './20261216120742_loving_drax/migration.sql';
+import m0045 from './20261216125653_fine_mongu/migration.sql';
 
   export default {
     migrations: {
@@ -90,6 +92,8 @@ import m0043 from './20261202104204_lying_xavin/migration.sql';
 "20261130063722_vengeful_sprite": m0040,
 "20261130074307_nifty_mojo": m0041,
 "20261202040128_hesitant_grandmaster": m0042,
-"20261202104204_lying_xavin": m0043
+"20261202104204_lying_xavin": m0043,
+"20261216120742_loving_drax": m0044,
+"20261216125653_fine_mongu": m0045
 }
   }

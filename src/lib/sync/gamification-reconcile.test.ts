@@ -206,11 +206,18 @@ describe('purgeDisabledHouseholdMirrors', () => {
     ]);
   }
 
-  it('disable entfernt Spiegel und Cursor und behaelt Contribution, Grant und Participation', async () => {
+  it('entfernt bei Ausstieg Belohnungen des Haushalts und behält die gemeinsame Zeitzone', async () => {
+    await db.runAsync(
+      `insert into gamification_household_outcome_events
+      (id,household_id,event_id,source_type,occurred_at,domain_day,state)
+      values ('ev',?,'event','shopping_run_completed',?,'2026-11-28','active')`,
+      [HOUSEHOLD_ID, NOW],
+    );
     await purgeDisabledHouseholdMirrors(db);
 
-    expect(await mirrorCount()).toBe(0);
-    expect(await cursor()).toBeNull();
+    expect(await count(db, 'gamification_household_outcome_events')).toBe(0);
+    expect(await mirrorCount()).toBe(1);
+    expect(await cursor()).not.toBeNull();
     expect(await count(db, 'gamification_personal_contributions')).toBe(1);
     expect(await count(db, 'gamification_xp_grants')).toBe(1);
     expect(await count(db, 'gamification_household_participation')).toBe(1);
@@ -268,8 +275,8 @@ describe('purgeDisabledHouseholdMirrors', () => {
     await purgeDisabledHouseholdMirrors(db);
     await purgeDisabledHouseholdMirrors(db);
 
-    expect(await mirrorCount()).toBe(0);
-    expect(await cursor()).toBeNull();
+    expect(await mirrorCount()).toBe(1);
+    expect(await cursor()).not.toBeNull();
     expect(await count(db, 'gamification_personal_contributions')).toBe(1);
     expect(await count(db, 'gamification_xp_grants')).toBe(1);
     expect(await count(db, 'gamification_household_participation')).toBe(1);

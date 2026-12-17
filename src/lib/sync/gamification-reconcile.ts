@@ -138,10 +138,14 @@ export async function resetGamificationPersonalMirror(
 async function deleteHouseholdScopeMirrors(
   txn: SqlDatabase,
   householdIds: readonly string[],
+  reason: 'membership' | 'participation',
 ): Promise<void> {
   if (householdIds.length === 0) return;
   const placeholders = householdIds.map(() => '?').join(', ');
   for (const entity of GAMIFICATION_HOUSEHOLD_SCOPED_ENTITIES) {
+    // Die Einkaufsprognose benötigt die Zeitzone bis zum Austritt aus dem Haushalt.
+    if (reason === 'participation' && entity === 'gamification_household_timezone_versions')
+      continue;
     const meta = metaOf(entity);
     await txn.runAsync(`delete from ${meta.table} where household_id in (${placeholders})`, [
       ...householdIds,
@@ -197,7 +201,7 @@ export async function purgeDisabledHouseholdMirrors(
   throwIfSyncAborted(signal);
   await db.withExclusiveTransactionAsync(
     async (txn) => {
-      await deleteHouseholdScopeMirrors(txn, householdIds);
+      await deleteHouseholdScopeMirrors(txn, householdIds, 'participation');
     },
     { signal },
   );
@@ -239,7 +243,7 @@ export async function purgeGamificationHouseholdScopes(
           [...deletedHouseholdIds],
         );
       }
-      await deleteHouseholdScopeMirrors(txn, removedHouseholdIds);
+      await deleteHouseholdScopeMirrors(txn, removedHouseholdIds, 'membership');
 
       const pending = await txn.getAllAsync<{ id: number; entity: string; payload: string }>(
         `select id, entity, payload from outbox
