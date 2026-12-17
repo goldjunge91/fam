@@ -21,6 +21,17 @@ insert into shopping_history(id,household_id,completed_at,created_at,completed_b
 select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-11-25','user',name,1,'package',500,'g','run'||d,'item'||d||i,'lot'||d||i,'txn'||d||i,'e'||d||i,i,'active',d*100+i,date('2026-11-25','+'||(d-1)||' days') from days cross join items;`);
   });
   afterEach(() => db.close());
+  it('nutzt nach leerem Zeitzonenabgleich UTC bis der Haushalt eine Zone festlegt', async () => {
+    await db.runAsync('delete from gamification_household_timezone_versions');
+    expect((await read()).ready).toBe(false);
+    await db.runAsync(`insert into sync_state(entity,scope,last_run_at)
+      values ('gamification_household_timezone_versions','household:hh',1)`);
+    expect(await read()).toMatchObject({ ready: true, today: '2026-12-15', count: 2 });
+    await db.runAsync(
+      "update sync_state set last_error='offline' where entity='gamification_household_timezone_versions'",
+    );
+    expect((await read()).ready).toBe(false);
+  });
   it('behält eine Produktsperre bei Anreicherung und löst sie für die ganze Variante', async () => {
     await db.runAsync("update shopping_history set product_id='a' where item_name='Milch'");
     const choice = { householdId: 'hh', groupKey: 'product:a', itemName: 'Milch' } as const;

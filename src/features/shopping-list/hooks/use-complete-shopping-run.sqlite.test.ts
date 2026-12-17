@@ -371,6 +371,39 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from outbox')).toEqual([]);
   });
 
+  it('sendet das neue MHD erst nach dem erfolgreichen Einkaufsabschluss', async () => {
+    await MutationCapture()(VALID_INPUT);
+    const now = Date.now();
+    const [item] = await db.getAllAsync<{ id: string }>('select * from fridge_items');
+    const { supabase, query, rpc } = purchaseServer(
+      [{ ...item, updated_at: new Date(now).toISOString(), expiry_date: '2027-01-01' }],
+      false,
+    );
+    const update = jest.fn().mockReturnValue(query);
+    Object.assign(query, { update, eq: jest.fn().mockReturnValue(query) });
+    await pushOutbox({ db, supabase, now: () => now });
+    await db.runAsync(
+      `insert into outbox (entity,entity_id,op,payload,created_at)
+      values ('fridge_items',?,'update',?,?)`,
+      [
+        item.id,
+        JSON.stringify({ id: item.id, household_id: 'hh-1', expiry_date: '2027-01-01' }),
+        now,
+      ],
+    );
+    await pushOutbox({ db, supabase, now: () => now + 1 });
+    expect(update).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await pushOutbox({ db, supabase, now: () => now + 2000 });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.invocationCallOrder[1]).toBeLessThan(update.mock.invocationCallOrder[0]);
+    expect(await db.getAllAsync('select id from outbox')).toEqual([]);
+    expect(
+      await db.getFirstAsync('select expiry_date from fridge_items where id=?', [item.id]),
+    ).toEqual({ expiry_date: '2027-01-01' });
+  });
+
   it('bewahrt Zugänge eines wartenden Einkaufs beim Abgleich mit leerem Serverbestand', async () => {
     await MutationCapture()(VALID_INPUT);
     const stock = await db.getAllAsync('select id from fridge_items order by id');

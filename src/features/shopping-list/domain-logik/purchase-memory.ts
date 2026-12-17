@@ -104,7 +104,18 @@ export async function readPurchaseMemory(
     'select timezone_name,effective_at from gamification_household_timezone_versions where household_id=? and julianday(effective_at)<=julianday(?) order by julianday(effective_at) desc, timezone_revision desc',
     [householdId, now],
   );
-  const today = zones.length ? calculateDomainDayAtTimezone(now, zones[0].timezone_name) : null;
+  // Ohne eingerichtete Zone verwenden alle Geräte denselben UTC-Tag wie beim Abschluss.
+  // Erst ein erfolgreicher Abgleich belegt, dass tatsächlich keine Zeitversion vorliegt.
+  const scope = `household:${householdId}`;
+  const zone = zones[0]?.timezone_name;
+  const zoneSynced =
+    zone ||
+    (await db.getFirstAsync(
+      `select 1 from sync_state where scope=? and entity='gamification_household_timezone_versions'
+     and last_run_at is not null and last_error is null`,
+      [scope],
+    ));
+  const today = zoneSynced ? calculateDomainDayAtTimezone(now, zone ?? 'UTC') : null;
   const runs = groupPurchases(history, zones);
   const conflicts = await db.getAllAsync<{ run_id: string }>(
     `select json_extract(payload,'$.args.p_shopping_run_id') as run_id
@@ -116,7 +127,6 @@ export async function readPurchaseMemory(
   );
   const blocked = new Set(conflicts.map((row) => row.run_id));
   for (const run of runs) run.inventoryConflict = blocked.has(run.id);
-  const scope = `household:${householdId}`;
   const cursor = await db.getFirstAsync<{ completed: number; failed: number }>(
     `select count(last_run_at) as completed,count(last_error) as failed from sync_state where scope=? and
      entity in ('shopping_history','transactions','fridge_items','shopping_list_items','restock_feedback')`,

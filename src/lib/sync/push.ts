@@ -103,13 +103,17 @@ export type AttemptResult = {
   status: number;
 };
 
-/** Alle Artikel mit noch offenem `insert`, in einer Abfrage statt einer pro Artikel. */
+/** Auch der gemeinsame Einkaufsauftrag legt die zugehörigen Bestände erst auf dem Server an. */
 async function loadPendingFridgeItemInsertIds(db: SqlDatabase): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ entity_id: string }>(
     `select distinct entity_id
        from outbox
       where entity = 'fridge_items'
-        and op = 'insert'`,
+        and op = 'insert'
+      union
+     select e.inventory_item_id from shopping_run_evidence e
+       join outbox o on o.entity_id = e.operation_id
+      where o.entity = 'gamification_source_operations'`,
   );
   return new Set(rows.map((row) => row.entity_id));
 }
@@ -878,10 +882,11 @@ export async function pushOutbox(deps: {
     const itemIds = fridgeItemIdsReferencedBy(push);
     if (itemIds.some((itemId) => blockedItemIds.has(itemId))) continue;
 
-    if (
-      (push.entity === 'transactions' || push.op === 'gamification_command') &&
-      itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))
-    ) {
+    const createsPurchase =
+      push.op === 'gamification_command' && push.payload.rpc === 'apply_shopping_run_with_history';
+    const createsStock =
+      createsPurchase || (push.entity === 'fridge_items' && push.op === 'insert');
+    if (!createsStock && itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))) {
       continue;
     }
 
@@ -901,6 +906,10 @@ export async function pushOutbox(deps: {
     );
     throwIfSyncAborted(deps.signal);
     outcomes.push(outcome);
+
+    if (outcome.kind === 'pushed' && createsPurchase) {
+      for (const id of itemIds) pendingFridgeItemInsertIds.delete(id);
+    }
 
     if (outcome.kind === 'pushed' && push.entity === 'purchase_receipts') {
       blockedReceiptIds.delete(push.entityId);

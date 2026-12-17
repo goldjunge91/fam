@@ -33,7 +33,8 @@ Ein belegter vollständiger Verbrauch darf den Beginn vorziehen, auch am Kauftag
 Ein neuer Kauf startet die Berechnung erneut. Eine Rücknahme entfernt genau diesen Kauf aus der Berechnung.
 
 Der [Abschluss](../../../src/features/shopping-list/hooks/use-complete-shopping-run.ts#L383) nutzt bei fehlender Zeitversion vorläufig UTC.
-Dieser Ersatz belegt keinen endgültigen Haushaltstag. Lade die Zeitversion nach und berechne betroffene Tage erneut.
+Erst nach erfolgreichem, leerem Zeitzonenabgleich gilt UTC für die gemeinsame Prognose.
+Sobald eine Zeitversion vorliegt, berechnen alle Geräte den Haushaltstag mit dieser Version.
 Zeitumstellungen zählen als Kalendertag, unabhängig von der Anzahl verstrichener Stunden.
 
 ### Mengen
