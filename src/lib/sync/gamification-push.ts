@@ -167,6 +167,33 @@ export async function executeGamificationRpc(
     if (kind === 'transient') {
       throw new GamificationTransientError(message);
     }
+    const {
+      p_action: action,
+      p_shopping_run_id: runId,
+      p_household_id: householdId,
+    } = payload.args;
+    if (
+      message === '22023: shopping_run_invalid_transition' &&
+      payload.rpc === 'apply_shopping_run' &&
+      (action === 'reverse' || action === 'restore') &&
+      typeof runId === 'string' &&
+      typeof householdId === 'string'
+    ) {
+      // Ein anderes Mitglied kann denselben Zielzustand bereits bestätigt haben.
+      const request = supabase
+        .from('shopping_runs')
+        .select('state')
+        .eq('household_id', householdId)
+        .eq('id', runId);
+      if (signal) request.abortSignal(signal);
+      const result = await request.maybeSingle();
+      throwIfSyncAborted(signal);
+      if (result.error && classifyError(result.status || null) === 'transient') {
+        throw new GamificationTransientError(result.error.message);
+      }
+      if (result.data?.state === (action === 'reverse' ? 'reversed' : 'active'))
+        return { resultCode: 'noop' };
+    }
     throw new GamificationRejectedError(message);
   }
 

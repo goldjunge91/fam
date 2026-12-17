@@ -884,6 +884,17 @@ export async function pushOutbox(deps: {
 
     const createsPurchase =
       push.op === 'gamification_command' && push.payload.rpc === 'apply_shopping_run_with_history';
+    // Ein noch nicht bestätigter Haken kann im selben Lauf oder in einer Wartezeit liegen.
+    if (
+      createsPurchase &&
+      (await db.getFirstAsync(
+        `select 1 from shopping_run_evidence e
+       join outbox o on o.entity = 'shopping_list_items' and o.entity_id = e.shopping_item_id
+       where e.operation_id = ? limit 1`,
+        [push.entityId],
+      ))
+    )
+      continue;
     const createsStock =
       createsPurchase || (push.entity === 'fridge_items' && push.op === 'insert');
     if (!createsStock && itemIds.some((itemId) => pendingFridgeItemInsertIds.has(itemId))) {

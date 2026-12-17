@@ -371,6 +371,25 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from outbox')).toEqual([]);
   });
 
+  it('wartet mit dem Abschluss auf die Bestätigung der abgehakten Quellposition', async () => {
+    const now = Date.now();
+    await db.runAsync(
+      `insert into outbox (entity,entity_id,op,payload,created_at,next_attempt_at)
+      values ('shopping_list_items','item-1','update','{"id":"item-1"}',?,?)`,
+      [now, now + 1000],
+    );
+    await MutationCapture()(VALID_INPUT);
+    const rpc = jest
+      .fn()
+      .mockResolvedValue({ data: { resultCode: 'accepted' }, status: 200, error: null });
+    const supabase = { rpc } as never;
+    await pushOutbox({ db, supabase, now: () => now + 5 });
+    expect(rpc).not.toHaveBeenCalled();
+    await db.runAsync("delete from outbox where entity='shopping_list_items'");
+    await pushOutbox({ db, supabase, now: () => now + 6 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('sendet das neue MHD erst nach dem erfolgreichen Einkaufsabschluss', async () => {
     await MutationCapture()(VALID_INPUT);
     const now = Date.now();
@@ -824,6 +843,43 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     await pushOutbox({ db, supabase });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['reversed', 'active', null] as const)(
+    'prüft den Serverstand %s nach gleichzeitiger Rücknahme',
+    async (state) => {
+      await seedSyncedRun();
+      await applyShoppingRunCounteraction(db, reversal);
+      const rpc = jest.fn().mockResolvedValue({
+        data: null,
+        status: 400,
+        error: { code: '22023', message: 'shopping_run_invalid_transition' },
+      });
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        maybeSingle: jest
+          .fn()
+          .mockResolvedValue({ data: state ? { state } : null, error: null, status: 200 }),
+      };
+      const from = jest.fn(() => query);
+      await pushOutbox({ db, supabase: { rpc, from } as never });
+      expect(from).toHaveBeenCalledWith('shopping_runs');
+      expect(query.eq).toHaveBeenCalledWith('id', 'run-1');
+      expect(query.eq).toHaveBeenCalledWith('household_id', 'hh-1');
+      expect(await db.getAllAsync('select id from outbox')).toHaveLength(
+        state === 'reversed' ? 0 : 1,
+      );
+      if (state === 'reversed') {
+        await db.execAsync("update shopping_history set run_state='reversed'");
+        expect((await readPurchaseMemory(db, 'hh-1')).failed).toBe(false);
+        await applyShoppingRunCounteraction(db, {
+          ...reversal,
+          action: 'restore',
+          operationId: 'restore-after-sync',
+        });
+      }
+    },
+  );
 
   it('sendet Rücknahme und Wiederherstellung vom Zweitgerät ohne lokale Vorwegnahme', async () => {
     await seedSyncedRun();
