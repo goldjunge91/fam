@@ -433,8 +433,17 @@ async function reconcileOrphans(
 
   if (orphanIds.length > 0) {
     throwIfSyncAborted(signal);
+    // Ein offener Einkaufsabschluss versendet alle Zugänge unter einer gemeinsamen Auftrags-ID.
+    const pendingPurchases =
+      entity === 'fridge_items'
+        ? `and id not in (
+           select e.inventory_item_id from shopping_run_evidence e
+           join outbox o on o.entity_id = e.operation_id
+           where o.entity = 'gamification_source_operations'
+         )`
+        : '';
     await db.runAsync(
-      `delete from ${meta.table} where id in (${orphanIds.map(() => '?').join(',')})`,
+      `delete from ${meta.table} where id in (${orphanIds.map(() => '?').join(',')}) ${pendingPurchases}`,
       orphanIds,
     );
   }

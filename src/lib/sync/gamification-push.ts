@@ -92,8 +92,8 @@ function assertConfirmedResult(data: unknown): void {
  * Auftrag bewahrt den gesamten Entwurf für die Konfliktanzeige.
  */
 async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
-  const draft = await txn.getFirstAsync(
-    'select 1 from shopping_history where shopping_run_id = ? and _dirty = 1 limit 1',
+  const draft = await txn.getFirstAsync<{ household_id: string }>(
+    'select household_id from shopping_history where shopping_run_id = ? and _dirty = 1 limit 1',
     [runId],
   );
   if (!draft) return;
@@ -106,12 +106,20 @@ async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
     [runId],
   );
   if (changed) return;
-  await txn.runAsync(
+  const restored = await txn.runAsync(
     `update shopping_list_items set deleted_at = null, _dirty = 0, updated_at = 0
      where _dirty = 1 and deleted_at is not null
        and id in (select shopping_item_id from shopping_history where shopping_run_id = ?)`,
     [runId],
   );
+  if (restored.changes > 0) {
+    // Der letzte Abruf konnte fremde Änderungen hinter der vorläufigen Löschung überspringen.
+    await txn.runAsync(
+      `update sync_state set last_synced_at = null, last_synced_id = null, last_run_at = null
+       where entity = 'shopping_list_items' and scope = ?`,
+      [`household:${draft.household_id}`],
+    );
+  }
   await txn.runAsync(
     'delete from transactions where _dirty = 1 and id in (select transaction_id from shopping_history where shopping_run_id = ?)',
     [runId],

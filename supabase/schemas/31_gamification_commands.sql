@@ -173,6 +173,16 @@ begin
       message = 'Gamification Evidence ist append-only';
   end if;
 
+  -- Beim Löschen eines Profils entfernt der Fremdschlüssel ausschließlich
+  -- dessen Verweis. Der gemeinsame Beleg bleibt unverändert erhalten.
+  if tg_table_name = 'gamification_household_evidence' and pg_catalog.pg_trigger_depth() > 1 then
+    if old.actor_account_id is not null and new.actor_account_id is null
+       and not exists (select 1 from public.profiles where id = old.actor_account_id)
+       and (pg_catalog.to_jsonb(new) - 'actor_account_id') = (pg_catalog.to_jsonb(old) - 'actor_account_id') then
+      return new;
+    end if;
+  end if;
+
   if (pg_catalog.to_jsonb(new) - array['projection_state', 'source_revision'])
      is distinct from (pg_catalog.to_jsonb(old) - array['projection_state', 'source_revision']) then
     raise exception using

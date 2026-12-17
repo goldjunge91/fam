@@ -57,6 +57,7 @@ Fehlt der Nachweis, bleibt die Übernahme offen. Datum, Reihenfolge, Produktname
 - Lade auch bei neuer Mitgliedschaft und Wiederverbindung nach. Schütze offene Änderungen vor Bereinigung. Trenne Konten und Haushalte strikt.
 - Nutze einzelne Live-Meldungen als Anlass zum Abgleich. Halte den letzten Einkauf einer vollen Seite bis zur Folgeseite zurück.
 - Behalte bestätigte Listenlöschungen bei konkurrierenden Einkaufsabschlüssen bei.
+- Schütze lokale Vorratszugänge bis zur Antwort auf den Einkaufsabschluss. Lade bei einer abgelehnten Löschung die aktuellen Listendaten nach.
 - Prüfe serverseitig Mitgliedschaft, Haushalt, Quellpositionen, Originalbuchungen und Vollständigkeit. Ein direkter Historieneintrag zählt niemals allein.
 - Zwei Geräte können dieselbe Position unter verschiedenen Vorgangs-IDs abschließen. Bestätige sie nur einmal und löse konkurrierende Bestandszugänge auf.
 - Halte unvollständige Übertragungen bis zum Abgleich aus der gemeinsamen Prognose heraus. Erhalte Fehlermeldung und Wiederholbarkeit.
@@ -68,6 +69,8 @@ Fehlt der Nachweis, bleibt die Übernahme offen. Datum, Reihenfolge, Produktname
 - Ohne Teilnahme am Belohnungssystem bleibt der Einkauf wirksam. Spätere Gegenaktionen erzeugen dafür keine Belohnung.
 - Alle aktuellen Mitglieder lesen die Haushaltszeitzone. Persönliche Belohnungsdaten bleiben geschützt.
 - Auch später beigetretene Mitglieder dürfen Einkäufe zurücknehmen und wiederherstellen. Der ursprüngliche Abschluss bestimmt die Belohnungswirkung.
+- Persönliche Punkte gehören dem ursprünglichen Käufer. Bei einer Rücknahme neutralisiert der Server dessen Punkte.
+- Eine Profillöschung entfernt die Personenzuordnung. Erhalte den gemeinsamen Einkauf und übertrage keine Punkte auf andere Mitglieder.
 - Verwende die ursprüngliche Reihenfolge der Abschlussoperation. Sortiere niemals nach zufälligen Positions-IDs.
 - Der [Wiederholungsweg](../../../src/lib/db/outbox-retry.ts#L142) zeigt die Zuordnung über die gespeicherten Nachweis-IDs.
 - Wiederherstellung zählt denselben Einkauf einmal am ursprünglichen Tag. Alte Historie vergibt keine rückwirkenden Belohnungen.

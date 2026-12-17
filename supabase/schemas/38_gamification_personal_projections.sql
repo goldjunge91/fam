@@ -198,6 +198,15 @@ begin
 
   if p_scope_type = 'account' then
     v_actor := p_scope_id;
+  elsif p_source_type = 'shopping_run_completed' then
+    -- Der Beleg nennt das ausführende Mitglied. Punkte gehören dem ursprünglichen Einkauf.
+    select evidence.actor_account_id into v_actor
+    from public.gamification_household_evidence as evidence
+    where evidence.household_id = p_scope_id and evidence.source_type = p_source_type
+      and evidence.source_completion_id = p_source_completion_id and evidence.action = 'complete';
+    if found and v_actor is null then
+      return;
+    end if;
   else
     select evidence.actor_account_id into v_actor
     from public.gamification_household_evidence as evidence

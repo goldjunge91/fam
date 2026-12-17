@@ -1,6 +1,6 @@
 begin;
 \ir helpers.sql
-select plan(16);
+select plan(23);
 
 select tests.create_user('a1210000-0000-4000-8000-000000000001', 'run-owner@example.invalid') as actor \gset
 select tests.create_user('a1210000-0000-4000-8000-000000000002', 'run-outsider@example.invalid') as outsider \gset
@@ -59,6 +59,12 @@ select tests.authenticate_as(:'outsider');
 select lives_ok($$ select tests.purchase_action('reverse','d1210000-0000-4000-8000-000000000001') $$,
   'Neues Mitglied darf einen älteren Einkauf zurücknehmen');
 select tests.purchase_action('reverse','d1210000-0000-4000-8000-000000000001');
+select tests.as_postgres();
+select is((select count(*) from public.gamification_personal_contributions c
+  join public.gamification_xp_grants g on g.contribution_id = c.id
+  where c.owner_account_id = :'actor' and c.state = 'reversed' and g.state = 'neutralized'),
+  1::bigint, 'Rücknahme neutralisiert die Punkte des ursprünglichen Mitglieds');
+select tests.authenticate_as(:'outsider');
 select is((select count(*) from public.fridge_items where household_id = :'hh'
   and quantity = 0 and deleted_at is not null), 2::bigint,'Beide Lose sind leer und ausgeblendet');
 select is((select count(*) from public.transactions where household_id = :'hh'
@@ -83,7 +89,12 @@ select tests.as_postgres();
 select is((select count(*) from public.gamification_source_outcomes o join purchase p
   on o.source_completion_id = p.run where o.state = 'active' and o.source_revision = 3), 1::bigint,
   'Eine aktive Belohnungsquelle trotz Wiederholung');
+select is((select array_agg(g.owner_account_id) from public.gamification_xp_grants g
+  join public.gamification_personal_contributions c on g.contribution_id = c.id
+  where c.household_id = :'hh' and g.state = 'active' and c.state = 'active'),
+  array[:'actor'::uuid], 'Wiederherstellung vergibt nur die ursprünglichen Punkte');
 
+savepoint before_consumption;
 update public.fridge_items set quantity = 1500 where id = (select lots[2] from purchase);
 select tests.authenticate_as(:'actor');
 select throws_ok($$ select tests.purchase_action('reverse', gen_random_uuid()) $$,
@@ -92,5 +103,25 @@ select is((select sum(quantity) from public.fridge_items where household_id = :'
   'Kein Teilstorno und keine Überschreibung des Verbrauchs');
 select is((select count(*) from public.transactions where household_id = :'hh'), 6::bigint,
   'Keine zusätzliche Buchung nach Konflikt');
+rollback to before_consumption;
+update public.household_members set role = 'admin' where user_id = :'outsider';
+select tests.authenticate_as(:'actor');
+select public.prepare_account_deletion();
+select tests.as_postgres();
+delete from auth.users where id = :'actor';
+select is((select actor_account_id from public.shopping_runs where household_id = :'hh'),
+  null::uuid, 'Profilverweis des Einkaufs ist entfernt');
+select tests.authenticate_as(:'outsider');
+select lives_ok($$ select tests.purchase_action('reverse', gen_random_uuid()) $$,
+  'Übriges Mitglied kann anonymisierten Einkauf zurücknehmen');
+select lives_ok($$ select tests.purchase_action('restore', gen_random_uuid()) $$,
+  'Übriges Mitglied kann anonymisierten Einkauf wiederherstellen');
+select tests.as_postgres();
+select is((select count(*) from public.gamification_personal_contributions where household_id = :'hh'),
+  0::bigint, 'Gelöschte persönliche Beiträge wechseln nicht zum ausführenden Mitglied');
+update public.fridge_items set name = 'Anderes Brot' where id = (select lots[1] from purchase);
+select tests.authenticate_as(:'outsider');
+select throws_ok($$ select tests.purchase_action('reverse', gen_random_uuid()) $$,
+  '22023','shopping_run_inventory_conflict','Auch nach Löschung sperren echte Bestandsänderungen den Einkauf');
 select * from finish();
 rollback;

@@ -226,20 +226,21 @@ begin
        and h.transaction_id = leg.tx and h.inventory_item_id = leg.lot
        and h.evidence_id::text = p_payload -> 'evidenceIds' ->> (leg.pos::int - 1)
        and h.shopping_item_id is not null and h.run_state = v_run.state
-       and h.completed_by = v_run.actor_account_id and h.completed_at = v_run.occurred_at
+       and h.completed_by is not distinct from v_run.actor_account_id and h.completed_at = v_run.occurred_at
       join public.transactions original
         on original.household_id = h.household_id and original.id = leg.tx
-       and original.fridge_item_id = leg.lot and original.actor = v_run.actor_account_id
+       and original.fridge_item_id = leg.lot and original.actor is not distinct from v_run.actor_account_id
        and original.type = 'in' and original.reason is null and original.operation_id is null
        and original.reversal_of is null and not original.undone
        and original.quantity = h.quantity * 1000 and original.product_id is not distinct from h.product_id
       join public.fridge_items item
         on item.household_id = h.household_id and item.id = leg.lot
-       and item.added_by = original.actor and item.product_id is not distinct from original.product_id
+       and item.added_by is not distinct from original.actor and item.product_id is not distinct from original.product_id
        and item.location_id is not distinct from original.location_id
        and item.name = h.item_name and item.unit = h.unit and item.expiry_date is not distinct from h.expiry_date
        and item.package_size is not distinct from h.package_size * 1000
        and item.package_size_unit is not distinct from h.package_size_unit
+       -- Beide Fremdschlüssel setzen bei Profillöschung denselben Transaktionszeitpunkt.
        and item.opened_at is null and not item.vacuum_sealed and item.updated_at <= v_run.updated_at
       join lateral (
         select t.id, t.type, t.quantity, count(*) over () as leg_count
@@ -302,10 +303,10 @@ begin
     select 1 from public.gamification_household_intervals i
      where i.household_id = p_household_id and i.owner_account_id = v_actor_account_id
        and i.started_at <= p_occurred_at and (i.ended_at is null or i.ended_at > p_occurred_at)
-  )) or (p_action <> 'complete' and exists (
-    select 1 from public.gamification_command_results r
-     where r.actor_account_id = v_run.actor_account_id and r.operation_id = v_run.completion_operation_id
-       and r.result_payload ->> 'participation' = 'inactive'
+  )) or (p_action <> 'complete' and not exists (
+    select 1 from public.gamification_source_outcomes o
+     where o.scope_type = 'household' and o.scope_id = p_household_id
+       and o.source_type = 'shopping_run_completed' and o.source_completion_id = v_run.id
   )) then
     update public.gamification_household_evidence
        set projection_state = 'projection_confirmed', source_revision = coalesce(v_run.source_revision,0) + 1

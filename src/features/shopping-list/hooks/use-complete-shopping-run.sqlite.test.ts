@@ -6,7 +6,9 @@ import { useCompleteShoppingRun } from '@/features/shopping-list/hooks/use-compl
 import type { LocalShoppingItem } from '@/features/shopping-list/hooks/use-shopping-list';
 import type { TransferItem } from '@/features/shopping-list/sheets/complete-run-sheet';
 import { getDatabase } from '@/lib/db/local-client';
+import { readSyncState, writeSyncCursor } from '@/lib/db/sync-state';
 import { applyRemoteRow, upsertMirrorRow } from '@/lib/sync/mirror-write';
+import { pullHousehold } from '@/lib/sync/pull';
 import { pushOutbox } from '@/lib/sync/push';
 import {
   applyLocalSchema,
@@ -165,6 +167,31 @@ function MutationCapture(): CompleteMutation {
   useCompleteShoppingRun('hh-1');
   if (!mockMutationFn) throw new Error('useMutation hat keine mutationFn erhalten.');
   return mockMutationFn;
+}
+
+function purchaseServer(rows: unknown[], conflict: boolean) {
+  const rpc = jest
+    .fn()
+    .mockResolvedValueOnce({ data: null, status: 503, error: { message: 'offline' } })
+    .mockResolvedValueOnce(
+      conflict
+        ? {
+            data: null,
+            status: 409,
+            error: { code: '23505', message: 'shopping_history_source_conflict' },
+          }
+        : { data: { resultCode: 'accepted' }, status: 200, error: null },
+    );
+  const query = {
+    data: rows,
+    error: null,
+    select: jest.fn().mockReturnThis(),
+    in: jest.fn().mockReturnThis(),
+    or: jest.fn().mockReturnThis(),
+    order: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+  };
+  return { supabase: { rpc, from: () => query } as never, query, rpc };
 }
 
 describe('useCompleteShoppingRun with real SQLite persistence', () => {
@@ -344,19 +371,87 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(await db.getAllAsync('select id from outbox')).toEqual([]);
   });
 
+  it('bewahrt Zugänge eines wartenden Einkaufs beim Abgleich mit leerem Serverbestand', async () => {
+    await MutationCapture()(VALID_INPUT);
+    const stock = await db.getAllAsync('select id from fridge_items order by id');
+    expect(stock).toHaveLength(2);
+    await db.runAsync(`insert into fridge_items (id,household_id,name,quantity,unit,updated_at)
+      values ('orphan','hh-1','Altbestand',1,'piece',1)`);
+    const { supabase } = purchaseServer([], false);
+    const now = Date.now();
+    const pull = () =>
+      pullHousehold({
+        db,
+        supabase,
+        householdIds: ['hh-1'],
+        accountId: 'user-1',
+        clockCeilingMs: now,
+        entities: ['fridge_items'],
+      });
+    await pushOutbox({ db, supabase, now: () => now });
+    await pull();
+    expect(await db.getAllAsync('select id from fridge_items order by id')).toEqual(stock);
+    await pushOutbox({ db, supabase, now: () => now + 2000 });
+    expect(
+      await db.getAllAsync('select id from fridge_items where _dirty = 0 order by id'),
+    ).toEqual(stock);
+    await pull();
+    expect(await db.getAllAsync('select id from fridge_items')).toEqual([]);
+  });
+
+  it('lädt eine verdeckte Umbenennung nach einem Abschlusskonflikt nur im betroffenen Haushalt erneut', async () => {
+    await MutationCapture()(VALID_INPUT);
+    const now = Date.now();
+    const remoteTime = new Date(now + 100).toISOString();
+    const other = { lastSyncedAt: remoteTime, lastSyncedId: 'other' };
+    await writeSyncCursor(db, 'shopping_list_items', other, now, 'household:hh-2');
+    await writeSyncCursor(db, 'fridge_items', other, now, 'household:hh-1');
+    const { supabase, query } = purchaseServer(
+      SOURCE_ITEMS.map((row, i) => ({
+        ...row,
+        name: i === 0 ? 'Dinkelbrot' : row.name,
+        added_by: 'user-1',
+        updated_at: remoteTime,
+        deleted_at: null,
+      })),
+      true,
+    );
+    const pull = () =>
+      pullHousehold({
+        db,
+        supabase,
+        householdIds: ['hh-1'],
+        accountId: 'user-1',
+        clockCeilingMs: now,
+        entities: ['shopping_list_items'],
+      });
+    await pushOutbox({ db, supabase, now: () => now });
+    await pull();
+    expect(
+      (await readSyncState(db, 'shopping_list_items', 'household:hh-1')).cursor?.lastSyncedAt,
+    ).toBe(remoteTime);
+    expect(
+      await db.getAllAsync('select id from shopping_list_items where deleted_at is null'),
+    ).toEqual([]);
+    await pushOutbox({ db, supabase, now: () => now + 2000 });
+    expect((await readSyncState(db, 'shopping_list_items', 'household:hh-2')).cursor).toEqual(
+      other,
+    );
+    expect((await readSyncState(db, 'fridge_items', 'household:hh-1')).cursor).toEqual(other);
+    await pull();
+    expect(query.or.mock.calls[1]).toEqual(query.or.mock.calls[0]);
+    expect(
+      await db.getFirstAsync(
+        "select name, deleted_at from shopping_list_items where id = 'item-1'",
+      ),
+    ).toEqual({ name: 'Dinkelbrot', deleted_at: null });
+  });
+
   it.each([-1000, 1000])(
     'bewahrt eine bestätigte Löschung nach Verbindungsfehler und Konflikt (%i ms)',
     async (offset) => {
       await MutationCapture()(VALID_INPUT);
-      const rpc = jest
-        .fn()
-        .mockResolvedValueOnce({ data: null, status: 503, error: { message: 'offline' } })
-        .mockResolvedValueOnce({
-          data: null,
-          status: 409,
-          error: { code: '23505', message: 'shopping_history_source_conflict' },
-        });
-      const supabase = { rpc } as never;
+      const { supabase, rpc } = purchaseServer([], true);
       const now = Date.now();
       await pushOutbox({ db, supabase, now: () => now });
       const confirmedAt = new Date(now + offset).toISOString();
