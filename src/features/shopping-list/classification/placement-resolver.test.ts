@@ -39,6 +39,19 @@ describe('resolvePlacement', () => {
     ).toBe(globalClassification.placementZoneId);
   });
 
+  it('keeps an existing household preference above a changed global classification', () => {
+    const globalClassification = classifyPlacement({
+      name: 'Salvus ACE Orangen-Karotten-Zitronen-Vitamingetränk',
+    });
+
+    expect(
+      resolvePlacement({
+        globalClassification,
+        householdPreference: 'fresh_produce',
+      }).placementZoneId,
+    ).toBe('fresh_produce');
+  });
+
   it('uses a legacy category snapshot and keeps the global version when absent', () => {
     expect(
       resolvePlacement({

@@ -571,6 +571,14 @@ export const OFF_DESCRIPTOR_RULES: readonly OffDescriptorRule[] = [
 type NameDescriptorRule = ProductDescriptor & { values: readonly string[] };
 
 export const NAME_DESCRIPTOR_RULES: readonly NameDescriptorRule[] = [
+  // Expliziter Produkttyp schlägt Zutaten im Produktnamen.
+  {
+    values: ['vitamingetränk'],
+    family: 'water_soft_drinks',
+    form: 'ambient',
+    evidence: { kind: 'name_rule', value: 'vitamingetränk' },
+  },
+
   // 1. Fertiggerichte & Suppen (Komposita-Determinatoren wie suppe schlagen z.B. Tomate)
   {
     values: [

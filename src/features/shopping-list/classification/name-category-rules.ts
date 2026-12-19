@@ -755,6 +755,7 @@ export const NAME_CATEGORY_RULES: readonly NameCategoryRule[] = [
     'ginger ale',
     'softdrink',
     'smoothie',
+    'vitamingetränk',
     'shot',
     'ingwershot',
     'sirup',
