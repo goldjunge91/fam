@@ -140,6 +140,17 @@ export function formatExpiryDate(
   return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** Adds the MHD label to real dates, while a missing date stays "ohne MHD". */
+export function formatExpiryDateLabel(
+  value: string | null | undefined,
+  locale = 'de-DE',
+  t?: TFunction,
+): string {
+  const date = formatExpiryDate(value, locale, t);
+  if (!value) return date;
+  return `${t?.('inventory.actions.mhd') ?? 'MHD'} ${date}`;
+}
+
 function localizedExpiryStatus(expiry: ExpiryInfo, t: TFunction): string {
   if (expiry.daysLeft === null) return t('inventory.expiry.withoutDate');
   if (expiry.daysLeft < 0) {
@@ -157,6 +168,11 @@ export function formatExpiryInfoStatus(expiry: ExpiryInfo, t?: TFunction): strin
   if (expiry.daysLeft === null) return 'ohne MHD';
   if (expiry.daysLeft < 0) return expiry.label;
   return expiry.daysLeft === 0 ? 'heute' : expiry.label;
+}
+
+/** Omits the no-date status when the date label already says "ohne MHD". */
+export function formatExpiryDetailStatus(expiry: ExpiryInfo, t?: TFunction): string | null {
+  return expiry.daysLeft === null ? null : formatExpiryInfoStatus(expiry, t);
 }
 
 function localizedExpiryRowStatus(expiry: ExpiryInfo, t: TFunction): string {

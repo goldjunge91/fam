@@ -71,7 +71,7 @@ describe('InventoryItemGroupSheet', () => {
   const originalPlatform = Platform.OS;
 
   afterEach(async () => {
-    await i18n.changeLanguage('de');
+    if (i18n.language !== 'de') await i18n.changeLanguage('de');
   });
 
   afterAll(() => {
@@ -109,6 +109,34 @@ describe('InventoryItemGroupSheet', () => {
     expect(onSelectLot).toHaveBeenCalledWith(first);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['ios', 'android'] as const)(
+    'zeigt fehlendes MHD im Gruppenlos auf %s nur einmal',
+    async (platform) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+      await renderSheet(
+        <InventoryItemGroupSheet
+          visible
+          group={testGroup([lot('missing-date', { expiry_date: null })])}
+          onClose={jest.fn()}
+          onSelectLot={jest.fn()}
+          onHistory={jest.fn()}
+        />,
+      );
+
+      expect(screen.getByText('ohne MHD')).toBeOnTheScreen();
+      if (platform === 'ios') {
+        expect(screen.getByText(/Tippe auf eine Karte oder einen Eintrag/)).toBeOnTheScreen();
+      }
+      expect(screen.getByText(/versiegelt · Vorrat/)).toBeOnTheScreen();
+      expect(screen.queryByText(/versiegelt · ohne MHD/)).not.toBeOnTheScreen();
+      expect(
+        screen.getByRole('button', {
+          name: 'Hafermilch, 1 L, ohne MHD, Vorrat',
+        }),
+      ).toBeOnTheScreen();
+    },
+  );
 
   it.each(['ios', 'android'] as const)(
     'hält Header-Aktionen neben langem Titel auf %s erreichbar',

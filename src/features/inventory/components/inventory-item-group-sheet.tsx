@@ -8,7 +8,7 @@ import { Button, IconButton, Press, Txt } from '@/constants/ui';
 import { useSheetShadowStyle } from '@/hooks/use-sheet-shadow-style';
 import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
 import { debugLog } from '@/lib/observability/debug-log';
-import { formatExpiryDate, formatExpiryStatus, getExpiryInfo } from '../expiry';
+import { formatExpiryDateLabel, formatExpiryDetailStatus, getExpiryInfo } from '../expiry';
 import { formatStateSubtitle, type InventoryItemGroup, sumLotQuantities } from '../grouped-items';
 import { conflictStyles, InventoryConflictPanel } from './inventory-item-group-conflict-panel';
 import { InventoryItemGroupIosView } from './inventory-item-group-ios-view';
@@ -270,8 +270,7 @@ export function InventoryItemGroupSheet({
                     <View style={[androidStyles.lotStatus, { backgroundColor: colors.danger }]} />
                     <View style={androidStyles.lotCopy}>
                       <Txt variant="body" weight="700">
-                        {t('inventory.actions.mhd')}{' '}
-                        {formatExpiryDate(lot.expiry_date, i18n.language, t)}
+                        {formatExpiryDateLabel(lot.expiry_date, i18n.language, t)}
                       </Txt>
                       <Txt variant="caption" tone="danger" weight="700" numberOfLines={1}>
                         {t('inventory.group.conflict')}
@@ -302,8 +301,9 @@ export function InventoryItemGroupSheet({
               );
               const location = lot.location_name ?? t('inventory.actions.noLocation');
               const amount = formatAmount(lot.quantity, lot.unit, t, i18n.language);
-              const expiryDate = formatExpiryDate(lot.expiry_date, i18n.language, t);
+              const expiryDate = formatExpiryDateLabel(lot.expiry_date, i18n.language, t);
               const expiry = getExpiryInfo(lot.expiry_date, new Date(), t);
+              const expiryStatus = formatExpiryDetailStatus(expiry, t);
               const statusColor =
                 expiry.themeColor === 'danger'
                   ? colors.danger
@@ -315,18 +315,18 @@ export function InventoryItemGroupSheet({
                   key={lot.id}
                   onPress={() => onSelectLot(lot)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${displayGroup.name}, ${amount}, ${t('inventory.actions.mhd')} ${expiryDate}, ${location}`}
+                  accessibilityLabel={`${displayGroup.name}, ${amount}, ${expiryDate}, ${location}`}
                   style={androidStyles.lotRow}>
                   <View style={[androidStyles.lotStatus, { backgroundColor: statusColor }]} />
                   <View style={androidStyles.lotCopy}>
                     <Txt variant="body" weight="700">
-                      {t('inventory.actions.mhd')} {expiryDate}
+                      {expiryDate}
                     </Txt>
                     <Txt variant="caption" tone="secondary" numberOfLines={1}>
                       {lot.opened_at
                         ? t('inventory.actions.opened')
-                        : t('inventory.actions.sealed')}{' '}
-                      · {formatExpiryStatus(lot, new Date(), t)} · {location}
+                        : t('inventory.actions.sealed')}
+                      {expiryStatus ? ` · ${expiryStatus}` : ''} · {location}
                       {packageHint ? ` · ${packageHint}` : ''}
                     </Txt>
                   </View>
