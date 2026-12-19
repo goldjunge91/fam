@@ -157,18 +157,23 @@ export function ReceiptReviewModal({
       has_store: Boolean(state.storeId),
     });
     try {
-      const reviewed = applyReceiptReviewState(draft, state);
+      const selectedStore = stores.find(({ id }) => id === state.storeId);
+      const reviewedState =
+        state.market.trim().length === 0 && selectedStore
+          ? { ...state, market: selectedStore.name }
+          : state;
+      const reviewed = applyReceiptReviewState(draft, reviewedState);
       const errors = getReceiptReviewValidationErrors(
         reviewed,
-        state.storeId,
+        reviewedState.storeId,
         stores.map(({ id }) => id),
       );
       const firstError = errors[0];
       if (firstError) {
         throw new Error(validationMessage(firstError.code, t));
       }
-      if (!state.storeId) throw new Error(t('ocr.review.validation.store_required'));
-      onConfirm(reviewed, state.storeId, state);
+      if (!reviewedState.storeId) throw new Error(t('ocr.review.validation.store_required'));
+      onConfirm(reviewed, reviewedState.storeId, reviewedState);
       setError(null);
     } catch (nextError: unknown) {
       debugLogEvent('receipt.capture.save.validation_failed', {
