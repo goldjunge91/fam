@@ -153,6 +153,7 @@ describe('ProductInformation Styling- und Integrationsvertrag', () => {
       'src/components/theme/index.ts',
       'src/components/theme/ThemeProvider.tsx',
       'src/constants/ui.tsx',
+      'src/constants/ui-display.tsx',
     ]) {
       const source = fs.readFileSync(path.join(REPO_ROOT, ownerPath), 'utf8');
       expect(source).not.toMatch(/NUTRI_BADGE_COLORS|Open Food Facts/iu);
