@@ -30,32 +30,18 @@ export type LifecycleItem = {
   updatedAt?: string | number | null;
 };
 
+export type { InventoryUndoMode } from './inventory-lifecycle-undo';
+export {
+  canUndoTransaction,
+  inventoryUndoMode,
+  inverseTransactionType,
+  undoTransactionNotes,
+} from './inventory-lifecycle-undo';
+
 export type OpenInventoryPlan = {
   originalPatch: Partial<LifecycleItem>;
   openedItem: LifecycleItem | null;
 };
-
-const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-export type InventoryUndoMode = 'undo' | 'manual-correction';
-
-export function inventoryUndoMode(createdAt: string | Date, now: Date): InventoryUndoMode {
-  const createdAtDate = createdAt instanceof Date ? createdAt : new Date(createdAt);
-  if (Number.isNaN(createdAtDate.getTime()))
-    throw new Error('Die Buchung hat kein gültiges Datum.');
-  if (createdAtDate.getTime() > now.getTime()) {
-    throw new Error('Buchungen aus der Zukunft können nicht rückgängig gemacht werden.');
-  }
-  return canUndoTransaction(createdAtDate, now) ? 'undo' : 'manual-correction';
-}
-
-export function undoTransactionNotes(
-  mode: InventoryUndoMode,
-  _type?: InventoryTransactionType,
-): string {
-  if (mode === 'manual-correction') return '[Manual correction]';
-  return '[Undone] Gegenbuchung';
-}
 
 function toIsoTimestamp(value: Date): string {
   return value.toISOString();
@@ -124,16 +110,6 @@ export function planOpenInventoryItem(
     originalPatch: { quantity: fromInventoryQuantityUnits(itemUnits - quantityUnits) },
     openedItem,
   };
-}
-
-export function canUndoTransaction(createdAt: Date, now: Date): boolean {
-  const age = now.getTime() - createdAt.getTime();
-  return age >= 0 && age <= UNDO_WINDOW_MS;
-}
-
-export function inverseTransactionType(type: InventoryTransactionType): InventoryTransactionType {
-  if (type === 'in') return 'out';
-  return 'in';
 }
 
 // --- v1-Operationsvertrag (contract.md) ---

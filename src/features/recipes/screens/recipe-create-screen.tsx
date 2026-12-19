@@ -52,6 +52,7 @@ import {
   type RecipePublicationIdentity,
   type RecipePublicationSnapshotInput,
 } from '../domain/recipe-publication';
+import { useRecipeComponentEditor } from '../hooks/use-recipe-component-editor';
 import {
   useAddComponentMutation,
   useAddItemMutation,
@@ -84,7 +85,6 @@ import { RecipeWizardStepSteps } from '../wizard/recipe-wizard-step-steps';
 import {
   type IngredientComponentGroup,
   MAX_RECIPE_STEP_IMAGES,
-  newIngredient,
   newWizardStep,
   type WizardStepItem,
 } from '../wizard/types';
@@ -137,21 +137,6 @@ function mappingForRecipeItem(
   return { ...UNKNOWN_INGREDIENT_MAPPING };
 }
 
-function productLabelSource(product: CatalogProduct): IngredientMappingSourceContext | null {
-  const sourceVersion = product.offLastModifiedAt ?? product.recordUpdatedAt;
-  const sourceId = product.barcode || product.productId;
-  if (!sourceVersion || !sourceId) return null;
-  return {
-    source: 'product_label',
-    sourceId,
-    sourceUrl: product.barcode
-      ? `https://world.openfoodfacts.org/product/${encodeURIComponent(product.barcode)}`
-      : null,
-    sourceVersion,
-    license: product.offLastModifiedAt ? 'ODbL' : null,
-  };
-}
-
 function storedProductLabelSource(product: ProductRow): IngredientMappingSourceContext | null {
   const sourceVersion =
     product.off_last_modified_at ??
@@ -166,16 +151,6 @@ function storedProductLabelSource(product: ProductRow): IngredientMappingSourceC
       : null,
     sourceVersion,
     license: product.source === 'off' ? 'ODbL' : null,
-  };
-}
-
-function importSourceContext(draft: RecipeImportDraftRecord): IngredientMappingSourceContext {
-  return {
-    source: 'import_source',
-    sourceId: draft.sourceUrl ?? draft.id,
-    sourceUrl: draft.sourceUrl,
-    sourceVersion: draft.createdAt,
-    license: null,
   };
 }
 
@@ -285,18 +260,28 @@ export function RecipeCreateScreen() {
   const [localCoverUri, setLocalCoverUri] = useState<string | null>(null);
   const [existingCoverPath, setExistingCoverPath] = useState<string | null>(null);
   const { data: existingCoverUrl } = useRecipeCoverUrl(existingCoverPath);
-
-  const [components, setComponents] = useState<IngredientComponentGroup[]>([
-    {
-      id: 'comp-1',
-      title: t('recipes.wizard.ingredientsTab'),
-      items: [newIngredient()],
-      existingComponentId: null,
-    },
-  ]);
-
   const [wizardSteps, setWizardSteps] = useState<WizardStepItem[]>([newWizardStep()]);
   const [importedDraft, setImportedDraft] = useState<RecipeImportDraftRecord | null>(null);
+  const {
+    components,
+    setComponents,
+    setImportedDraftComponents,
+    handleAddIngredient,
+    handleRemoveIngredient,
+    handleSelectProduct,
+    handleUpdateIngredientQuery,
+    handleIngredientMappingChange,
+    handleIngredientEvidenceChange,
+    handleUpdateQuantity,
+    handleUpdateUnit,
+    handleAddComponentGroup,
+    handleUpdateComponentTitle,
+    handleRemoveComponentGroup,
+  } = useRecipeComponentEditor({
+    initialGroupTitle: t('recipes.wizard.ingredientsTab'),
+    getGroupTitle: (count) => t('recipes.wizard.groupDefault', { count }),
+    importedDraft,
+  });
   const [showOriginalText, setShowOriginalText] = useState(false);
   const publicationIdentityRef = useRef<RecipePublicationIdentity | null>(null);
   const newRecipeIdRef = useRef<string | null>(null);
@@ -386,7 +371,7 @@ export function RecipeCreateScreen() {
         ingredientIds: step.ingredientIds,
       }));
     if (hydratedSteps.length > 0) setWizardSteps(hydratedSteps);
-  }, [data, reset]);
+  }, [data, reset, setComponents]);
 
   useEffect(() => {
     if (!importDraftId || !userId || data) return;
@@ -414,24 +399,7 @@ export function RecipeCreateScreen() {
           hashtagsInput: (imported.draft.hashtags ?? []).map((tag) => `#${tag}`).join(' '),
         });
         setLocalCoverUri(imported.draft.coverImageUri ?? null);
-        setComponents([
-          {
-            id: 'imported-ingredients',
-            title: t('recipes.wizard.ingredientsTab'),
-            existingComponentId: null,
-            items: imported.draft.ingredients.map((ingredient) => ({
-              ...newIngredient(),
-              productQuery: ingredient.name,
-              quantity: ingredient.quantity === null ? '' : String(ingredient.quantity),
-              unit: ingredient.unit ?? '',
-              sourceText: ingredient.name,
-              ingredientExtractionConfidence: ingredient.confidence,
-              ingredientMapping: { ...UNKNOWN_INGREDIENT_MAPPING },
-              mappingEvidenceSnapshot: imported.originalText ?? '',
-              mappingSource: importSourceContext(imported),
-            })),
-          },
-        ]);
+        setImportedDraftComponents(imported, t('recipes.wizard.ingredientsTab'));
         setWizardSteps(
           imported.draft.steps.map((text) => ({
             ...newWizardStep(),
@@ -450,173 +418,11 @@ export function RecipeCreateScreen() {
     return () => {
       current = false;
     };
-  }, [data, importDraftId, reset, userId, t]);
+  }, [data, importDraftId, reset, userId, t, setImportedDraftComponents]);
 
   async function handlePickCover() {
     const uri = await pickRecipeImage();
     if (uri) setLocalCoverUri(uri);
-  }
-
-  function handleAddIngredient(componentId: string) {
-    setComponents((prev) =>
-      prev.map((comp) =>
-        comp.id === componentId ? { ...comp, items: [...comp.items, newIngredient()] } : comp,
-      ),
-    );
-  }
-
-  function handleRemoveIngredient(componentId: string, ingredientId: string) {
-    setComponents((prev) =>
-      prev.map((comp) =>
-        comp.id === componentId
-          ? { ...comp, items: comp.items.filter((item) => item.id !== ingredientId) }
-          : comp,
-      ),
-    );
-  }
-
-  function handleSelectProduct(componentId: string, ingredientId: string, product: CatalogProduct) {
-    setComponents((prev) =>
-      prev.map((comp) => {
-        if (comp.id !== componentId) return comp;
-        return {
-          ...comp,
-          items: comp.items.map((item) =>
-            item.id === ingredientId
-              ? {
-                  ...item,
-                  product,
-                  productQuery: product.name,
-                  existingProductId: null,
-                  ingredientMapping: { ...UNKNOWN_INGREDIENT_MAPPING },
-                  mappingEvidenceSnapshot: product.ingredients ?? '',
-                  mappingSource: productLabelSource(product),
-                }
-              : item,
-          ),
-        };
-      }),
-    );
-  }
-
-  function handleUpdateIngredientQuery(componentId: string, ingredientId: string, query: string) {
-    setComponents((prev) =>
-      prev.map((comp) => {
-        if (comp.id !== componentId) return comp;
-        return {
-          ...comp,
-          items: comp.items.map((item) =>
-            item.id === ingredientId
-              ? {
-                  ...item,
-                  productQuery: query,
-                  product: null,
-                  existingProductId: null,
-                  ingredientMapping: { ...UNKNOWN_INGREDIENT_MAPPING },
-                  mappingEvidenceSnapshot:
-                    item.mappingSource?.source === 'import_source'
-                      ? item.mappingEvidenceSnapshot
-                      : '',
-                  mappingSource:
-                    item.mappingSource?.source === 'import_source'
-                      ? item.mappingSource
-                      : importedDraft
-                        ? importSourceContext(importedDraft)
-                        : null,
-                }
-              : item,
-          ),
-        };
-      }),
-    );
-  }
-
-  function handleIngredientMappingChange(
-    componentId: string,
-    ingredientId: string,
-    ingredientMapping: IngredientMappingReview,
-  ) {
-    setComponents((prev) =>
-      prev.map((comp) =>
-        comp.id !== componentId
-          ? comp
-          : {
-              ...comp,
-              items: comp.items.map((item) =>
-                item.id === ingredientId ? { ...item, ingredientMapping } : item,
-              ),
-            },
-      ),
-    );
-  }
-
-  function handleIngredientEvidenceChange(
-    componentId: string,
-    ingredientId: string,
-    mappingEvidenceSnapshot: string,
-  ) {
-    setComponents((prev) =>
-      prev.map((comp) =>
-        comp.id !== componentId
-          ? comp
-          : {
-              ...comp,
-              items: comp.items.map((item) =>
-                item.id === ingredientId ? { ...item, mappingEvidenceSnapshot } : item,
-              ),
-            },
-      ),
-    );
-  }
-
-  function handleUpdateQuantity(componentId: string, ingredientId: string, quantity: string) {
-    setComponents((prev) =>
-      prev.map((comp) => {
-        if (comp.id !== componentId) return comp;
-        return {
-          ...comp,
-          items: comp.items.map((item) =>
-            item.id === ingredientId ? { ...item, quantity } : item,
-          ),
-        };
-      }),
-    );
-  }
-
-  function handleUpdateUnit(componentId: string, ingredientId: string, unit: string) {
-    setComponents((prev) =>
-      prev.map((comp) => {
-        if (comp.id !== componentId) return comp;
-        return {
-          ...comp,
-          items: comp.items.map((item) => (item.id === ingredientId ? { ...item, unit } : item)),
-        };
-      }),
-    );
-  }
-
-  function handleAddComponentGroup() {
-    setComponents((prev) => [
-      ...prev,
-      {
-        id: `comp-${Date.now()}`,
-        title: t('recipes.wizard.groupDefault', { count: prev.length + 1 }),
-        items: [newIngredient()],
-        existingComponentId: null,
-      },
-    ]);
-  }
-
-  function handleUpdateComponentTitle(componentId: string, componentTitle: string) {
-    setComponents((prev) =>
-      prev.map((comp) => (comp.id === componentId ? { ...comp, title: componentTitle } : comp)),
-    );
-  }
-
-  function handleRemoveComponentGroup(componentId: string) {
-    setComponents((prev) =>
-      prev.length <= 1 ? prev : prev.filter((comp) => comp.id !== componentId),
-    );
   }
 
   function handleCancel() {
