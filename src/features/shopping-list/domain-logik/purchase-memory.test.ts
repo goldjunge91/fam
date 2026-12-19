@@ -32,7 +32,7 @@ select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-1
     );
     expect((await read()).ready).toBe(false);
   });
-  it('behält eine Produktsperre bei Anreicherung und löst sie für die ganze Variante', async () => {
+  async function hideMilkBeforeEnrichment() {
     await db.runAsync("update shopping_history set product_id='a' where item_name='Milch'");
     const choice = { householdId: 'hh', groupKey: 'product:a', itemName: 'Milch' } as const;
     await setRestockFeedback(db, { ...choice, decision: 'hide' });
@@ -44,6 +44,29 @@ select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-1
               ('b', 'Haltbare Vollmilch 3,5% Fett', '4250950100152', 'off', ?, '2026-07-17T17:12:43Z', 2)`,
       [tags, tags],
     );
+    return choice;
+  }
+
+  it('F3: behält die Sperre nach Markenwechsel und zeigt nach Freigabe den letzten Kauf', async () => {
+    const choice = await hideMilkBeforeEnrichment();
+    await db.runAsync(`insert into shopping_history
+      (id,household_id,completed_at,created_at,completed_by,item_name,product_id,quantity,unit,
+       shopping_run_id,shopping_item_id,inventory_item_id,transaction_id,evidence_id,
+       position_index,run_state,sync_sequence,domain_day)
+      values ('neu','hh','2026-12-16T10:00:00Z','2026-12-16','mitglied','Milch','b',500,'g',
+              'run22','item22','lot22','txn22','e22',0,'active',2200,'2026-12-16')`);
+    const nextWeek = () => readPurchaseMemory(db, 'hh', '2026-12-23T12:00:00Z');
+    const hidden = await nextWeek();
+    expect(hidden.runs[0]).toMatchObject({ actor: 'mitglied', positions: [{ product_id: 'b' }] });
+    expect(hidden.needs).toEqual([]);
+    await setRestockFeedback(db, { ...choice, decision: 'clear' });
+    expect((await nextWeek()).needs).toMatchObject([
+      { product_id: 'b', lastRunId: 'run22', intervalDays: 7, dueDay: '2026-12-23' },
+    ]);
+  });
+
+  it('behält eine Produktsperre bei Anreicherung und löst sie für die ganze Variante', async () => {
+    const choice = await hideMilkBeforeEnrichment();
     await db.runAsync("update shopping_history set product_id='b' where id='15Milch'");
     expect((await read()).needs.map((n) => n.name)).toEqual(['Brot']);
     await setRestockFeedback(db, { ...choice, decision: 'clear' });
@@ -57,6 +80,32 @@ select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-1
     await setRestockFeedback(db, { ...choice, decision: 'clear', groupKey: key });
     expect((await read()).count).toBe(2);
   });
+  it.each([1, 3, 7] as const)(
+    'F2: prüft nach %i Tagen ab Mitternacht im Haushalt neu',
+    async (days) => {
+      const item = (await read()).needs[0];
+      await setRestockFeedback(db, {
+        householdId: 'hh',
+        groupKey: item.key,
+        itemName: item.name,
+        decision: 'later',
+        cycleId: item.lastRunId,
+        today: '2026-12-16',
+        days,
+      });
+      // Berliner Mitternacht liegt im Dezember am Vorabend um 23 Uhr UTC.
+      const midnight = Date.UTC(2026, 11, 15 + days, 23);
+      const before = await readPurchaseMemory(db, 'hh', new Date(midnight - 1).toISOString());
+      expect(before.active).toMatchObject([
+        { groupKey: item.key, untilDay: `2026-12-${16 + days}` },
+      ]);
+      expect(before.needs.map((n) => n.key)).not.toContain(item.key);
+      const after = await readPurchaseMemory(db, 'hh', new Date(midnight).toISOString());
+      expect(after.active).toEqual([]);
+      // Am 23.12. endet auch das Vorschlagsfenster.
+      expect(after.needs.some((n) => n.key === item.key)).toBe(days !== 7);
+    },
+  );
   it('berechnet Vorschläge am Haushaltstag und berücksichtigt die gemeinsame Freigabe', async () => {
     const memory = await read();
     expect(memory).toMatchObject({ ready: true, today: '2026-12-16', count: 2 });

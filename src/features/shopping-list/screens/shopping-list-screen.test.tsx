@@ -420,6 +420,46 @@ describe('ShoppingListScreen', () => {
     return { ...rendered, rerenderScreen: () => rendered.rerender(tree()) };
   }
 
+  it('macht Details, Auswahl und Mengenfehler über die Bedienhilfen erkennbar', async () => {
+    mockMemory = purchaseFixture();
+    mockMemory.needs.push({
+      ...mockMemory.needs[0],
+      key: 'text:quark',
+      name: 'Quark',
+      kind: 'useFirst',
+    });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen();
+    await user.press(screen.getByRole('tab', { name: 'Vorschläge (11)' }));
+    expect(screen.getByRole('tab', { name: 'Vorschläge (11)' })).toBeSelected();
+    const details = screen.getByRole('button', { name: 'Details zu Artikel 0' });
+    expect(details).not.toBeExpanded();
+    await user.press(details);
+    expect(details).toBeExpanded();
+    await user.press(details);
+    expect(details).not.toBeExpanded();
+    expect(screen.getByRole('button', { name: 'Details zu Quark' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Quark hinzufügen' })).not.toBeOnTheScreen();
+
+    const add = screen.getByRole('button', { name: 'Artikel 0 hinzufügen' });
+    const amount = screen.getByLabelText('Menge für Artikel 0');
+    await user.clear(amount);
+    expect(add).toBeDisabled();
+    await user.type(amount, '250');
+    expect(add).toBeEnabled();
+    await user.press(screen.getByRole('button', { name: 'Auswählen' }));
+    const box = screen.getByRole('checkbox', { name: 'Artikel 0 auswählen' });
+    expect(box).not.toBeChecked();
+    await user.press(box);
+    expect(box).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Auswahl übernehmen (1)' })).toBeEnabled();
+    expect(screen.queryByRole('checkbox', { name: 'Quark auswählen' })).not.toBeOnTheScreen();
+    await user.press(box);
+    expect(box).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Auswahl übernehmen (0)' })).toBeDisabled();
+    expect(mockPurchaseAction).not.toHaveBeenCalled();
+  });
+
   it('Nachkauf zeigt zehn Vorschläge und übernimmt ausschließlich die Auswahl mit angepasster Menge', async () => {
     mockMemory = purchaseFixture();
     await renderScreen();
@@ -572,7 +612,9 @@ describe('ShoppingListScreen', () => {
     await renderScreen();
     await fireEvent.press(screen.getByText('Verlauf'));
     await fireEvent.press(screen.getByText('Zurückgenommen'));
-    expect(screen.getByText(/Der Vorrat hat sich seit dem Einkauf geändert/)).toBeOnTheScreen();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Der Vorrat hat sich seit dem Einkauf geändert/,
+    );
     expect(screen.queryByText('Einkauf wiederherstellen')).toBeNull();
     expect(screen.getByText('Vorschläge (11)')).toBeOnTheScreen();
   });
@@ -585,8 +627,14 @@ describe('ShoppingListScreen', () => {
     await fireEvent.press(screen.getByText('Zurückgenommen'));
     expect(screen.getByText('Einkauf wiederherstellen')).toBeOnTheScreen();
     expect(screen.getAllByText('1 × 500 g')).toHaveLength(2);
-    await fireEvent.press(screen.getByText('Milch'));
-    await fireEvent.press(screen.getByText('Erneut auf die Liste'));
+    const repeat = screen.getByRole('button', { name: 'Erneut auf die Liste' });
+    expect(repeat).toBeDisabled();
+    const milk = screen.getByRole('checkbox', { name: /Milch.*500 g/ });
+    await fireEvent.press(milk);
+    expect(milk).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Brot/ })).not.toBeChecked();
+    expect(repeat).toBeEnabled();
+    await fireEvent.press(repeat);
     expect(mockPurchaseAction).toHaveBeenCalledWith(
       {
         kind: 'repeat',

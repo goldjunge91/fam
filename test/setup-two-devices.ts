@@ -4,10 +4,8 @@ import type { Database } from '@/lib/database.types';
 import { applyLocalSchema, createTestDatabase, type TestDatabase } from './node-sqlite-adapter';
 
 /**
- * Baut zwei "Geraete" derselben Nutzerin fuer Zwei-Geraete-Tests: eigene
- * lokale DB, eigene Session, gemeinsamer Haushalt. Gemeinsam genutzt von
- * `engine.integration.test.ts` (#47) und `realtime.integration.test.ts`
- * (#48) — kein Mock, echte lokale Supabase-Instanz, echte node:sqlite-DBs.
+ * Zwei Geräte teilen einen Haushalt. Jedes nutzt eine eigene SQLite-Datenbank
+ * und eine eigene Sitzung an der lokalen Supabase-Instanz.
  */
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -108,7 +106,10 @@ export type TwoDeviceSetup = {
   teardown: () => Promise<void>;
 };
 
-export async function setupTwoDevices(prefix = 'device'): Promise<TwoDeviceSetup> {
+export async function setupTwoDevices(
+  prefix = 'device',
+  secondAccount: 'same' | 'member' = 'same',
+): Promise<TwoDeviceSetup> {
   const email = uniqueEmail(prefix);
   const password = 'langgenug1';
 
@@ -118,21 +119,28 @@ export async function setupTwoDevices(prefix = 'device'): Promise<TwoDeviceSetup
   // solange die Adresse nicht per Klick auf den Bestaetigungslink bestaetigt
   // wurde. Diese Suite prueft Sync-Konvergenz, nicht den
   // Bestaetigungs-Flow — der hat eigene Tests (EmailVerificationPanel).
-  const { data: createData, error: createError } = await adminClient().auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-  if (createError) throw createError;
-  const userId = createData.user.id;
-
+  async function createAccount(address: string) {
+    const { error } = await adminClient().auth.admin.createUser({
+      email: address,
+      password,
+      email_confirm: true,
+    });
+    if (error) throw error;
+  }
+  await createAccount(email);
+  const secondEmail = secondAccount === 'member' ? uniqueEmail(prefix) : email;
+  if (secondAccount === 'member') await createAccount(secondEmail);
   const clientA = makeClient();
-  const { error: signInAError } = await clientA.auth.signInWithPassword({ email, password });
+  const { data: loginA, error: signInAError } = await clientA.auth.signInWithPassword({ email, password });
   if (signInAError) throw signInAError;
-
+  const userId = loginA.user.id;
   const clientB = makeClient();
-  const { error: signInBError } = await clientB.auth.signInWithPassword({ email, password });
+  const { data: loginB, error: signInBError } = await clientB.auth.signInWithPassword({
+    email: secondEmail,
+    password,
+  });
   if (signInBError) throw signInBError;
+  const secondId = loginB.user.id;
 
   // GoTrue stellt beide Tokens aus, bevor PostgREST sie verwendet. Leichte
   // Clock-Drifts zwischen den lokalen Containern koennen ein ganz frisches
@@ -144,6 +152,12 @@ export async function setupTwoDevices(prefix = 'device'): Promise<TwoDeviceSetup
   });
   if (hhError) throw hhError;
   if (!householdId) throw new Error('create_household lieferte keine id');
+  if (secondAccount === 'member') {
+    await adminClient()
+      .from('household_members')
+      .insert({ household_id: householdId, user_id: secondId, role: 'member' })
+      .throwOnError();
+  }
 
   const dbA = createTestDatabase();
   const dbB = createTestDatabase();
@@ -165,6 +179,7 @@ export async function setupTwoDevices(prefix = 'device'): Promise<TwoDeviceSetup
       await admin.from('households').delete().eq('id', householdId);
       // Jetzt ist der User kein Admin mehr → deleteUser greift.
       await admin.auth.admin.deleteUser(userId);
+      if (secondAccount === 'member') await admin.auth.admin.deleteUser(secondId);
     } finally {
       // `removeAllChannels()` wartet auf einen Socket-Close-Callback, der mit
       // node:ws offen bleiben kann. Fuer Tests werden die privaten Timer und
