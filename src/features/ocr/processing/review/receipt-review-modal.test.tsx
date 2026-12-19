@@ -2,6 +2,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { i18n } from '@/i18n';
 import { REWE_RECEIPT_LINES } from '../domain/fixtures/german-receipts';
 import { parseGermanReceipt } from '../domain/parser';
+import type { ReceiptDraft } from '../domain/types';
 import { ReceiptReviewModal } from './receipt-review-modal';
 
 jest.mock('@/lib/observability/debug-log', () => ({
@@ -11,6 +12,11 @@ jest.mock('@/lib/observability/debug-log', () => ({
 const { debugLogEvent: mockDebugLogEvent } = jest.requireMock('@/lib/observability/debug-log') as {
   debugLogEvent: jest.Mock;
 };
+
+function draftWithEmptyMarket(): ReceiptDraft {
+  const source = parseGermanReceipt(REWE_RECEIPT_LINES);
+  return { ...source, market: { ...source.market, value: null } };
+}
 
 describe('ReceiptReviewModal', () => {
   beforeEach(async () => {
@@ -105,6 +111,60 @@ describe('ReceiptReviewModal', () => {
       item_count: expect.any(Number),
       has_store: true,
     });
+  });
+
+  it('uses the currently selected store name when the receipt market is empty', async () => {
+    const onConfirm = jest.fn();
+    await render(
+      <ReceiptReviewModal
+        visible
+        draft={draftWithEmptyMarket()}
+        stores={[
+          { id: 'store-rewe', name: 'REWE' },
+          { id: 'store-edeka', name: 'EDEKA' },
+        ]}
+        onCancel={jest.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('radio', { name: 'REWE' }));
+    await user.press(screen.getByRole('radio', { name: 'EDEKA' }));
+    await user.press(screen.getByRole('button', { name: 'Kassenbon speichern' }));
+
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        market: expect.objectContaining({ value: 'EDEKA', evidence: 'manual' }),
+      }),
+      'store-edeka',
+      expect.objectContaining({ market: 'EDEKA', storeId: 'store-edeka' }),
+    );
+  });
+
+  it('keeps a manually entered market name when a store is selected', async () => {
+    const onConfirm = jest.fn();
+    await render(
+      <ReceiptReviewModal
+        visible
+        draft={draftWithEmptyMarket()}
+        stores={[{ id: 'store-rewe', name: 'REWE' }]}
+        onCancel={jest.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('radio', { name: 'REWE' }));
+    const marketInput = screen.getByLabelText('Markt');
+    await user.type(marketInput, 'REWE City');
+    await user.press(screen.getByRole('button', { name: 'Kassenbon speichern' }));
+
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ market: expect.objectContaining({ value: 'REWE City' }) }),
+      'store-rewe',
+      expect.objectContaining({ market: 'REWE City', storeId: 'store-rewe' }),
+    );
   });
 
   it('normalizes a German purchase date before confirmation', async () => {
