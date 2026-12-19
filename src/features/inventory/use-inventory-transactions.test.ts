@@ -8,6 +8,7 @@ import {
   transactionLabel,
   transactionReasonLabel,
   transactionUndoLabel,
+  visibleTransactionNotes,
 } from './use-inventory-transactions';
 
 function transaction(
@@ -154,13 +155,13 @@ describe('inventory transaction presentation helpers', () => {
         translationKey: 'spoiled',
       },
       {
-        overrides: { type: 'waste', consume_action: 'undo' },
+        overrides: { type: 'in', consume_action: 'undo', notes: '[Undone] Gegenbuchung' },
         unnamed: 'Verbrauch rückgängig',
         named: 'Paprika Verbrauch rückgängig',
         translationKey: 'consumeUndo',
       },
       {
-        overrides: { type: 'waste', consume_action: 'redo' },
+        overrides: { type: 'out', consume_action: 'redo', notes: '[Redo] Erneuter Verbrauch' },
         unnamed: 'Erneuter Verbrauch',
         named: 'Paprika erneut verbraucht',
         translationKey: 'consumeRedo',
@@ -214,6 +215,14 @@ describe('inventory transaction presentation helpers', () => {
       expect(transactionReasonLabel(reason)).not.toBeNull();
     }
     expect(transactionReasonLabel(null, t)).toBeNull();
+  });
+
+  it('hides internal transaction markers and preserves user notes', () => {
+    expect(visibleTransactionNotes('[Undone] Gegenbuchung')).toBeNull();
+    expect(visibleTransactionNotes('[Redo] Erneuter Verbrauch')).toBeNull();
+    expect(visibleTransactionNotes('[Manual correction]')).toBeNull();
+    expect(visibleTransactionNotes('[Split] Teilbuchung')).toBeNull();
+    expect(visibleTransactionNotes('Für den Kuchen aufgehoben')).toBe('Für den Kuchen aufgehoben');
   });
 
   it('localizes every transaction undo action', () => {
