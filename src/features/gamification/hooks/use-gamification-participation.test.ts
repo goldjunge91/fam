@@ -149,6 +149,7 @@ describe('Grok-Review #7: spaetes Opt-out wird als provisional erkannt', () => {
         state: 'disabled',
         provisional: false,
         membershipKnown: true,
+        timezoneName: null,
       });
     });
 
@@ -166,6 +167,7 @@ describe('Grok-Review #7: spaetes Opt-out wird als provisional erkannt', () => {
         state: 'enabled',
         provisional: true,
         membershipKnown: true,
+        timezoneName: null,
       });
     });
   });

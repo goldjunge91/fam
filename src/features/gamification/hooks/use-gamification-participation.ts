@@ -29,6 +29,7 @@ export type HouseholdParticipationView = {
   readonly state: ParticipationState;
   readonly provisional: boolean;
   readonly membershipKnown: boolean;
+  readonly timezoneName: string | null;
   readonly isLoading: boolean;
   readonly isUnavailable: boolean;
 };
@@ -128,6 +129,12 @@ export function useHouseholdParticipation(
         `select id from households where id = ?`,
         [householdId as string],
       );
+      const timezone = await db.getFirstAsync<{ timezone_name: string }>(
+        `select timezone_name from gamification_household_timezone_versions
+          where household_id = ?
+          order by effective_at desc, timezone_revision desc limit 1`,
+        [householdId as string],
+      );
       const participation = await db.getFirstAsync<{
         id: string;
         state: string;
@@ -145,6 +152,7 @@ export function useHouseholdParticipation(
           state: 'disabled',
           provisional: false,
           membershipKnown,
+          timezoneName: timezone?.timezone_name ?? null,
         };
       }
       const provisional =
@@ -154,6 +162,7 @@ export function useHouseholdParticipation(
         state: participation.state === 'enabled' ? 'enabled' : 'disabled',
         provisional,
         membershipKnown,
+        timezoneName: timezone?.timezone_name ?? null,
       };
     },
   });

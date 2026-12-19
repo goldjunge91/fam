@@ -1,5 +1,5 @@
 import { GAMIFICATION_ENTITIES, metaOf } from '@/lib/db/entities';
-import { recordOutboxOutcome } from '@/lib/db/outbox';
+import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
@@ -53,6 +53,22 @@ export async function reconcileGamificationProvisional(
           ]);
         }
       }
+
+      const rejectedTimezoneRows = await txn.getAllAsync<{ id: number }>(
+        `select id from outbox
+          where entity = 'gamification_household_timezone_versions'
+            and op = 'gamification_command'
+            and attempts >= ?
+            and last_error_kind = 'permanent'
+            and last_error = '42501: gamification_household_admin_required'
+            and json_valid(payload)
+            and json_extract(payload, '$.rpc') = 'set_gamification_timezone'
+            and json_extract(payload, '$.args.p_scope_type') = 'household'
+            and json_extract(payload, '$.args.p_scope_id') = entity_id`,
+        [MAX_ATTEMPTS],
+      );
+      const rejectedTimezoneIds = rejectedTimezoneRows.map((row) => row.id);
+      await deleteOutboxEntries(txn, rejectedTimezoneIds, 'discarded');
     },
     { signal },
   );

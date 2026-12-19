@@ -78,7 +78,14 @@ describe('gamificationInvalidationQueryKeys', () => {
         // Keine Mitgliedzuordnung: Household-Projektionen enthalten keine Account-ID.
         for (const key of keys) {
           expect(key).toContain(HOUSEHOLD_ID);
-          expect(key).not.toContain(ACCOUNT_ID);
+          if (
+            entity === 'gamification_household_timezone_versions' &&
+            key[1] === 'household-participation'
+          ) {
+            expect(key).toContain(ACCOUNT_ID);
+          } else {
+            expect(key).not.toContain(ACCOUNT_ID);
+          }
         }
       }
       if (scope === 'account-household') {
@@ -135,6 +142,7 @@ describe('gamificationInvalidationQueryKeys', () => {
     expect(
       gamificationInvalidationQueryKeys('gamification_household_timezone_versions', SCOPE),
     ).toEqual([
+      ['gamification', 'household-participation', ACCOUNT_ID, HOUSEHOLD_ID],
       ['gamification', 'household-progress', HOUSEHOLD_ID],
       ['gamification', 'household-challenges', HOUSEHOLD_ID],
     ]);

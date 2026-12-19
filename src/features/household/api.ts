@@ -80,7 +80,7 @@ export function useCreateHouseholdMutation() {
   });
 }
 
-export function useHouseholdMembers(householdId: string) {
+export function useHouseholdMembers(householdId: string, enabled = true) {
   return useQuery({
     queryKey: ['households', householdId, 'members'],
     queryFn: async () => {
@@ -91,7 +91,7 @@ export function useHouseholdMembers(householdId: string) {
       if (error) throw new Error(error.message);
       return data ?? [];
     },
-    enabled: !!householdId,
+    enabled: !!householdId && enabled,
   });
 }
 

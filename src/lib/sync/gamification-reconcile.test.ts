@@ -3,10 +3,16 @@
  * Eine Household-Loeschung raeumt sie mit ab.
  * Die Participation-Zeile folgt nur der Server-Loeschung.
  */
+import { loadOutboxHistory, recordOutboxOutcome } from '@/lib/db/outbox';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
+import {
+  enqueueGamificationParticipation,
+  enqueueGamificationTimezoneIfNeeded,
+} from '@/lib/sync/gamification-outbox';
 import {
   purgeDisabledHouseholdMirrors,
   purgeGamificationHouseholdScopes,
+  reconcileGamificationProvisional,
 } from '@/lib/sync/gamification-reconcile';
 import {
   applyLocalSchema,
@@ -282,5 +288,88 @@ describe('purgeDisabledHouseholdMirrors', () => {
     expect(await count(db, 'gamification_household_participation')).toBe(1);
     expect(await count(db, 'gamification_household_intervals')).toBe(1);
     expect(await count(db, 'outbox')).toBe(1);
+  });
+});
+
+describe('reconcileGamificationProvisional rejected household timezone', () => {
+  let db: TestDatabase;
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    await applyLocalSchema(db);
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('discards the denied timezone request and keeps participation plus unrelated failures', async () => {
+    await enqueueGamificationTimezoneIfNeeded(db, {
+      scopeType: 'household',
+      scopeId: HOUSEHOLD_ID,
+      timezoneName: 'Europe/Berlin',
+      operationId: 'timezone-member',
+    });
+    const deniedRow = await db.getFirstAsync<{ id: number }>(
+      'select id from outbox where entity_id = ? limit 1',
+      [HOUSEHOLD_ID],
+    );
+    if (!deniedRow) throw new Error('Der Zeitzonenauftrag fehlt.');
+    await recordOutboxOutcome(db, [deniedRow.id], {
+      attempts: MAX_ATTEMPTS,
+      lastError: '42501: gamification_household_admin_required',
+      kind: 'permanent',
+      nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+    });
+
+    await enqueueGamificationParticipation(db, {
+      accountId: 'account-1',
+      scope: { householdId: HOUSEHOLD_ID },
+      action: 'enable',
+      operationId: 'participation-enable',
+      occurredAt: NOW,
+      idFactory: () => 'participation-row',
+    });
+    await enqueueGamificationTimezoneIfNeeded(db, {
+      scopeType: 'household',
+      scopeId: 'household-other',
+      timezoneName: 'Europe/Berlin',
+      operationId: 'timezone-invalid',
+    });
+    const invalidRow = await db.getFirstAsync<{ id: number }>(
+      'select id from outbox where entity_id = ? limit 1',
+      ['household-other'],
+    );
+    if (!invalidRow) throw new Error('Der zweite Zeitzonenauftrag fehlt.');
+    await recordOutboxOutcome(db, [invalidRow.id], {
+      attempts: MAX_ATTEMPTS,
+      lastError: '22023: gamification_timezone_invalid',
+      kind: 'permanent',
+      nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+    });
+
+    await reconcileGamificationProvisional(db);
+
+    const pending = await db.getAllAsync<{ entity: string; entity_id: string }>(
+      'select entity, entity_id from outbox order by id',
+    );
+    expect(pending).toEqual([
+      { entity: 'gamification_household_participation', entity_id: 'participation-row' },
+      { entity: 'gamification_household_timezone_versions', entity_id: 'household-other' },
+    ]);
+    expect(
+      await db.getFirstAsync<{ state: string }>(
+        'select state from gamification_household_participation where id = ?',
+        ['participation-row'],
+      ),
+    ).toEqual({ state: 'enabled' });
+    expect(
+      await loadOutboxHistory(db).then((history) =>
+        history.find((entry) => entry.outbox_id === deniedRow.id),
+      ),
+    ).toMatchObject({
+      status: 'discarded',
+      last_error: '42501: gamification_household_admin_required',
+    });
   });
 });
