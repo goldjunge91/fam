@@ -178,7 +178,7 @@
     "updating": "Updating …",
     "noEntries": "No entries",
     "unlimited": "keeps indefinitely",
-    "helper": "Tap a state card or best-before lot to edit or consume exactly these jars."
+    "helper": "Tap a card or entry to edit or use this stock."
   },
   "row": {
     "actionAccessibility": "{{name}} {{action}}",

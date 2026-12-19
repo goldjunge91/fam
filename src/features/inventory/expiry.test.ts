@@ -1,6 +1,8 @@
 import {
   compareByExpiry,
   formatExpiryDate,
+  formatExpiryDateLabel,
+  formatExpiryDetailStatus,
   formatExpiryRowStatus,
   formatExpiryStatus,
   getExpiryInfo,
@@ -106,6 +108,13 @@ describe('formatExpiryDate', () => {
   });
 });
 
+describe('formatExpiryDateLabel', () => {
+  it('omits the MHD prefix for a missing date and keeps it for real dates', () => {
+    expect(formatExpiryDateLabel(null)).toBe('ohne MHD');
+    expect(formatExpiryDateLabel('2026-08-05')).toBe('MHD 05.08.2026');
+  });
+});
+
 describe('formatExpiryStatus', () => {
   it('liefert heute fuer am selben Tag ablaufende Artikel', () => {
     expect(formatExpiryStatus('2026-08-05', HEUTE)).toBe('heute');
@@ -128,6 +137,17 @@ describe('formatExpiryStatus', () => {
     expect(getExpiryInfo(null, HEUTE, t).label).toBe('no best-before date');
     expect(getExpiryInfo('2026-08-04', HEUTE, t).label).toBe('expired yesterday');
     expect(formatExpiryStatus('2026-08-08', HEUTE, t)).toBe('3 days left');
+  });
+});
+
+describe('formatExpiryDetailStatus', () => {
+  it('omits a missing-date status after the date label already shows it', () => {
+    expect(formatExpiryDetailStatus(getExpiryInfo(null, HEUTE))).toBeNull();
+  });
+
+  it('keeps the relative status for a real date in the selected language', () => {
+    const t = i18n.getFixedT('en');
+    expect(formatExpiryDetailStatus(getExpiryInfo('2026-08-08', HEUTE, t), t)).toBe('3 days left');
   });
 });
 

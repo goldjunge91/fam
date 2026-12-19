@@ -639,6 +639,18 @@ describe('core theme UI primitives', () => {
     expect(selected).toHaveStyle({ backgroundColor: mockColorsLight.backgroundElement });
   });
 
+  it('uses the theme label color for solid and tinted badges with icons', async () => {
+    await render(
+      <>
+        <Badge label="Vorrat" icon="archive" solid />
+        <Badge label="Liste" icon="list" />
+      </>,
+    );
+
+    expect(screen.getByText('Vorrat')).toHaveStyle({ color: mockAccent.pantry.on });
+    expect(screen.getByText('Liste')).toHaveStyle({ color: mockColorsLight.text });
+  });
+
   it('keeps status primitives selectable and renders optional section actions', async () => {
     const onPillPress = jest.fn();
     const onAction = jest.fn();

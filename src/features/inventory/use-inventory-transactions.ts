@@ -252,17 +252,17 @@ export function transactionLabel(
     if (transaction.notes?.includes('[Manual correction]')) {
       return name ? `Manuelle Korrektur: ${name}` : 'Manuelle Korrektur';
     }
-    if (transaction.type === 'in') return name ? `${name} eingekauft` : 'Eingekauft';
-    if (transaction.type === 'out') return name ? `${name} verbraucht` : 'Verbraucht';
-    if (transaction.type === 'open') return name ? `${name} geöffnet` : 'Geöffnet';
-    if (transaction.reason === 'expired') return name ? `${name} weggeworfen` : 'Abgelaufen';
-    if (transaction.reason === 'spoiled') return name ? `${name} weggeworfen` : 'Schlecht geworden';
     if (transaction.consume_action === 'undo') {
       return name ? `${name} Verbrauch rückgängig` : 'Verbrauch rückgängig';
     }
     if (transaction.consume_action === 'redo') {
       return name ? `${name} erneut verbraucht` : 'Erneuter Verbrauch';
     }
+    if (transaction.type === 'in') return name ? `${name} eingekauft` : 'Eingekauft';
+    if (transaction.type === 'out') return name ? `${name} verbraucht` : 'Verbraucht';
+    if (transaction.type === 'open') return name ? `${name} geöffnet` : 'Geöffnet';
+    if (transaction.reason === 'expired') return name ? `${name} weggeworfen` : 'Abgelaufen';
+    if (transaction.reason === 'spoiled') return name ? `${name} weggeworfen` : 'Schlecht geworden';
     if (transaction.reason === 'delete') return name ? `${name} entfernt` : 'Bestand entfernt';
     if (transaction.reason === 'correction')
       return name ? `Korrigiert: ${name}` : 'Manuelle Korrektur';
@@ -272,6 +272,16 @@ export function transactionLabel(
     return name
       ? t('inventory.transactions.manualCorrectionNamed', { name })
       : t('inventory.transactions.manualCorrection');
+  }
+  if (transaction.consume_action === 'undo') {
+    return name
+      ? t('inventory.transactions.consumeUndoNamed', { name })
+      : t('inventory.transactions.consumeUndo');
+  }
+  if (transaction.consume_action === 'redo') {
+    return name
+      ? t('inventory.transactions.consumeRedoNamed', { name })
+      : t('inventory.transactions.consumeRedo');
   }
   if (transaction.type === 'in') {
     return name ? t('inventory.transactions.inNamed', { name }) : t('inventory.transactions.in');
@@ -294,16 +304,6 @@ export function transactionLabel(
       ? t('inventory.transactions.spoiledNamed', { name })
       : t('inventory.transactions.spoiled');
   }
-  if (transaction.consume_action === 'undo') {
-    return name
-      ? t('inventory.transactions.consumeUndoNamed', { name })
-      : t('inventory.transactions.consumeUndo');
-  }
-  if (transaction.consume_action === 'redo') {
-    return name
-      ? t('inventory.transactions.consumeRedoNamed', { name })
-      : t('inventory.transactions.consumeRedo');
-  }
   if (transaction.reason === 'delete') {
     return name
       ? t('inventory.transactions.deleteNamed', { name })
@@ -317,6 +317,18 @@ export function transactionLabel(
   return name
     ? t('inventory.transactions.wasteNamed', { name })
     : t('inventory.transactions.waste');
+}
+
+const INTERNAL_TRANSACTION_NOTES = [
+  '[Split]',
+  '[Undone]',
+  '[Redo]',
+  '[Manual correction]',
+] as const;
+
+export function visibleTransactionNotes(notes: string | null): string | null {
+  if (!notes || INTERNAL_TRANSACTION_NOTES.some((marker) => notes.startsWith(marker))) return null;
+  return notes;
 }
 
 export function transactionReasonLabel(

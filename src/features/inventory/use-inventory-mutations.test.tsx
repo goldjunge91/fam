@@ -96,6 +96,27 @@ function transactionPayloads(): Record<string, unknown>[] {
     .map((mutation) => mutation.payload);
 }
 
+function makeInventoryTransaction(
+  overrides: Partial<LocalInventoryTransaction> = {},
+): LocalInventoryTransaction {
+  return {
+    id: 'transaction-1',
+    household_id: 'hh-1',
+    fridge_item_id: 'item-1',
+    product_id: 'product-1',
+    actor: 'actor-1',
+    type: 'out',
+    quantity: 1_000,
+    location_id: 'loc-1',
+    reason: null,
+    previous_expiry_date: null,
+    notes: null,
+    undone: false,
+    created_at: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
 describe('inventory mutation hooks', () => {
   beforeAll(() => {
     notifyManager.setScheduler((notify) => notify());
@@ -398,6 +419,102 @@ describe('inventory mutation hooks', () => {
         payload: expect.objectContaining({ delta: -3_000, item_id: 'item-1' }),
       }),
     ]);
+  });
+
+  it('blockt Undo für Gegenbuchungen und bereits rückgängig gemachte Buchungen', async () => {
+    for (const [transaction, message] of [
+      [makeInventoryTransaction({ reversal_of: 'source-1' }), 'Gegenbuchung kann nicht'],
+      [makeInventoryTransaction({ undone: true }), 'bereits rückgängig gemacht'],
+    ] as const) {
+      const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+      await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(message);
+    }
+
+    expect(mockGetFirstAsync).not.toHaveBeenCalled();
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('verweigert Consume-Undo ohne lokale Bestands-ID', async () => {
+    const transaction = makeInventoryTransaction({
+      fridge_item_id: null,
+      consume_action: 'consume',
+      reason: 'consume',
+    });
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(
+      'Die Consume-Provenienz ist unvollständig.',
+    );
+    expect(mockGetFirstAsync).not.toHaveBeenCalled();
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('stellt eine vollständig verbrauchte, gelöschte Mengenbuchung wieder her', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({ ...ITEM, quantity: 0, deleted_at: 1 })
+      .mockResolvedValueOnce(null);
+    const transaction = makeInventoryTransaction({
+      operation_id: 'quantity-operation-1',
+      operation_legs: 1,
+      quantity: 3_000,
+    });
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await result.current.mutateAsync({ transaction });
+
+    expect(lastMutations()[0]).toMatchObject({
+      entity: 'fridge_items',
+      op: 'reverse_quantity',
+      payload: {
+        item_id: 'item-1',
+        reversal_of: 'transaction-1',
+      },
+    });
+    await lastMutations()[0].applyLocally?.({} as never);
+    expect(applyLocalMirrorWrite).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      'fridge_items',
+      'update',
+      { id: 'item-1', quantity: 3_000 },
+      expect.any(Number),
+    );
+    expect(applyLocalMirrorWrite).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      'fridge_items',
+      'restore',
+      { id: 'item-1' },
+      expect.any(Number),
+    );
+  });
+
+  it.each([
+    {
+      label: 'gelöschte Bestände mit einer Zugangs-Buchung',
+      item: { ...ITEM, quantity: 1, deleted_at: 1 },
+      transaction: makeInventoryTransaction({ type: 'in', operation_legs: 1 }),
+      message: 'zwischenzeitlich verändert',
+    },
+    {
+      label: 'gelöschte Bestände ohne Operations-ID',
+      item: { ...ITEM, quantity: 0, deleted_at: 1 },
+      transaction: makeInventoryTransaction({ quantity: 1_000 }),
+      message: 'zwischenzeitlich verändert',
+    },
+    {
+      label: 'Gegenbuchungen mit negativer Zielmenge',
+      item: { ...ITEM, quantity: 0, deleted_at: null },
+      transaction: makeInventoryTransaction({ type: 'in', operation_legs: 1 }),
+      message: 'negative Bestandsmenge',
+    },
+  ])('verweigert Mengen-Undo bei $label', async ({ item, transaction, message }) => {
+    mockGetFirstAsync.mockResolvedValueOnce(item).mockResolvedValueOnce(null);
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(message);
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
   });
 
   it('behandelt eine Mengenbuchung mit operation_id beim Undo nicht als Move', async () => {
@@ -899,6 +1016,116 @@ describe('inventory mutation hooks', () => {
         reversal_of: 'move-operation-1',
       },
     });
+  });
+
+  const moveOut = {
+    id: 'move-out',
+    type: 'out',
+    quantity: 3_000,
+    location_id: 'loc-1',
+    fridge_item_id: 'item-1',
+    reversal_of: null,
+  };
+  const moveIn = { ...moveOut, id: 'move-in', type: 'in', location_id: 'loc-2' };
+
+  it.each([
+    {
+      label: 'unvollständigen Ledger-Legs',
+      legs: [],
+      reads: [],
+      message: 'Move-Provenienz ist unvollständig',
+    },
+    {
+      label: 'Ledger-Legs für verschiedene Bestände',
+      legs: [moveOut, { ...moveIn, fridge_item_id: 'item-2' }],
+      reads: [],
+      message: 'gehören nicht zum selben Bestand',
+    },
+    {
+      label: 'bereits rückgängig gemachte Moves',
+      legs: [moveOut, moveIn],
+      reads: [{ id: 'reversal-1' }],
+      message: 'bereits rückgängig gemacht',
+    },
+    {
+      label: 'nicht mehr vorhandene Bestände',
+      legs: [moveOut, moveIn],
+      reads: [null, null],
+      message: 'zwischenzeitlich verändert',
+    },
+    {
+      label: 'gelöschte Bestände',
+      legs: [moveOut, moveIn],
+      reads: [null, { ...ITEM, quantity: 3_000, deleted_at: 1 }],
+      message: 'zwischenzeitlich verändert',
+    },
+    {
+      label: 'Bestände mit geändertem Lagerort',
+      legs: [moveOut, moveIn],
+      reads: [null, { ...ITEM, quantity: 3_000, location_id: 'loc-3', deleted_at: null }],
+      message: 'zwischenzeitlich verändert',
+    },
+    {
+      label: 'Bestände mit geänderter Menge',
+      legs: [moveOut, moveIn],
+      reads: [null, { ...ITEM, quantity: 4_000, location_id: 'loc-2', deleted_at: null }],
+      message: 'zwischenzeitlich verändert',
+    },
+  ])('verweigert Move-Undo bei $label', async ({ legs, reads, message }) => {
+    mockGetAllAsync.mockResolvedValueOnce(legs);
+    for (const read of reads) mockGetFirstAsync.mockResolvedValueOnce(read);
+    const transaction = makeInventoryTransaction({
+      id: 'move-in-source',
+      operation_id: 'move-operation-1',
+      operation_legs: 2,
+      type: 'in',
+      quantity: 3_000,
+      location_id: 'loc-2',
+    });
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(message);
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
+  });
+
+  it('erkennt eine ältere Mengenbuchung anhand ihrer einzelnen Buchungszeile', async () => {
+    mockGetFirstAsync
+      .mockResolvedValueOnce({ legs: 1 })
+      .mockResolvedValueOnce({ ...ITEM, quantity: 3_000, deleted_at: null })
+      .mockResolvedValueOnce(null);
+    const transaction = makeInventoryTransaction({ operation_id: 'legacy-operation-1' });
+    const { result } = await renderHook(() => useUndoInventoryTransactionMutation(), { wrapper });
+
+    await result.current.mutateAsync({ transaction });
+
+    expect(lastMutations()[0]).toMatchObject({
+      entity: 'fridge_items',
+      op: 'reverse_quantity',
+    });
+  });
+
+  it.each([
+    {
+      label: 'keinen Consume-Undo',
+      transaction: makeInventoryTransaction({ consume_action: 'consume' }),
+      message: 'Nur ein Consume-Undo',
+    },
+    {
+      label: 'booleanes Reversal',
+      transaction: makeInventoryTransaction({ consume_action: 'undo', has_reversal: true }),
+      message: 'bereits erneut ausgeführt',
+    },
+    {
+      label: 'numerisches Reversal',
+      transaction: makeInventoryTransaction({ consume_action: 'undo', has_reversal: 1 }),
+      message: 'bereits erneut ausgeführt',
+    },
+  ])('verweigert Consume-Redo bei $label', async ({ transaction, message }) => {
+    const { result } = await renderHook(() => useRedoInventoryTransactionMutation(), { wrapper });
+
+    await expect(result.current.mutateAsync({ transaction })).rejects.toThrow(message);
+    expect(mockGetFirstAsync).not.toHaveBeenCalled();
+    expect(Outbox.enqueueMutations).not.toHaveBeenCalled();
   });
 
   it('erzeugt bei einer No-op-Mengenänderung keine Ledger-Buchung', async () => {

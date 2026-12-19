@@ -67,6 +67,23 @@ describe('classifyPlacement', () => {
     });
   });
 
+  it('priorisiert Vitamingetränke vor den enthaltenen Frucht- und Gemüsewörtern', () => {
+    const result = classifyPlacement({
+      name: 'Salvus ACE Orangen-Karotten-Zitronen-Vitamingetränk',
+    });
+
+    expect(result).toMatchObject({
+      productFamilyId: 'water_soft_drinks',
+      productFormId: 'ambient',
+      placementZoneId: 'cold_drinks',
+    });
+    expect(result.trace.categoryTrace.winner.categoryId).toBe('cold_drinks');
+
+    for (const name of ['Orange', 'Karotte', 'Zitrone']) {
+      expect(classifyPlacement({ name }).placementZoneId).toBe('fresh_produce');
+    }
+  });
+
   it('verwendet bei unbekanntem Signal die gültige Sonstiges-Zone', () => {
     const result = classifyPlacement({ name: 'Restposten XY' });
     expect(result.placementZoneId).toBe('other');

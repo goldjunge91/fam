@@ -91,6 +91,9 @@ export AGENT_DEVICE_SWIFT_CACHE_DIR="$runtime_root/swift-cache"
 printf '{\n  "platform": "ios",\n  "stateDir": "%s"\n}\n' "$state_dir" > "$config_file"
 
 run_agent() {
+  if [[ -n "${FAM_IOS_XCTESTRUN_FILE:-}" ]]; then
+    set -- "$@" --ios-xctestrun-file "$FAM_IOS_XCTESTRUN_FILE"
+  fi
   agent-device "$@" --platform ios --udid "$simulator_udid"
 }
 
@@ -250,6 +253,30 @@ done
 }
 printf 'Metro meldet packager-status:running.\n'
 
+preload_ios_bundle() {
+  local manifest_url="http://127.0.0.1:$metro_port/manifest?platform=ios&dev=true&minify=false"
+  local bundle_path
+  local preload_log="$run_dir/metro-bundle-preload.log"
+  if ! bundle_path="$(
+    curl --noproxy '*' -fsS --connect-timeout 2 --max-time 30 "$manifest_url" | bun -e '
+      const url = new URL((await Bun.stdin.json()).launchAsset.url);
+      if (!url.pathname.endsWith(".bundle")) throw new Error("Keine Bundle-URL im Manifest.");
+      console.log(url.pathname + url.search);
+    '
+  )" 2> "$run_dir/metro-manifest.log"; then
+    fail 'Expo konnte das iOS-Startmanifest nicht liefern. Prüfe metro-manifest.log.'
+  fi
+
+  if ! curl --noproxy '*' -fsS --connect-timeout 2 --max-time 600 \
+    --output /dev/null --write-out 'HTTP %{http_code} %{size_download} Bytes %{time_total} Sekunden\n' \
+    "http://127.0.0.1:$metro_port$bundle_path" > "$preload_log" 2>&1 \
+    || ! rg -q '^HTTP 200 [1-9][0-9]* Bytes ' "$preload_log"; then
+    cat "$preload_log" >&2
+    fail 'Metro konnte das iOS-Bundle vor dem App-Start nicht vollständig laden.'
+  fi
+  printf 'Das iOS-Bundle wurde vor dem App-Start geladen.\n'
+}
+
 boot_log="$run_dir/simulator-boot.log"
 if ! run_agent boot --timeout 600000 > "$boot_log" 2>&1; then
   if rg -q 'CoreSimulatorService|Operation not permitted|Connection invalid' "$boot_log"; then
@@ -272,9 +299,17 @@ else
     > "$run_dir/simulator-window.log"
 fi
 
+if (( metro_started )); then
+  preload_ios_bundle
+else
+  printf 'Metro läuft bereits. Der zusätzliche Bundle-Abruf entfällt.\n'
+fi
+
 launch_log="$run_dir/app-launch.log"
 session_open=1
-if ! run_agent open "$bundle_id" --session "$session" --metro-host localhost \
+if ! run_agent open "$bundle_id" --session "$session" --metro-host 127.0.0.1 \
+  --relaunch --launch-args=-EXDevLauncherTryToLaunchLastBundle --launch-args NO \
+  --launch-url "exp+fam://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$metro_port" \
   --metro-port "$metro_port" --timeout 600000 --foreground \
   --launch-console "$run_dir/native-launch-console.log" > "$launch_log" 2>&1; then
   cat "$launch_log" >&2

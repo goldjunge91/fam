@@ -22,6 +22,7 @@ import {
   transactionLabel,
   transactionReasonLabel,
   transactionUndoLabel,
+  visibleTransactionNotes,
 } from '../use-inventory-transactions';
 
 type InventoryHistorySheetProps = {
@@ -560,8 +561,7 @@ function HistoryTransactionRow({
     minute: '2-digit',
   });
   const undoAvailable = isInventoryTransactionUndoable(transaction);
-  const userVisibleNotes =
-    transaction.notes && !transaction.notes.startsWith('[Split]') ? transaction.notes : null;
+  const userVisibleNotes = visibleTransactionNotes(transaction.notes);
   const quantityPrefix =
     transaction.type === 'waste' || transaction.type === 'out'
       ? '−'

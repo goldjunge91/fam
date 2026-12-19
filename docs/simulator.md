@@ -1,6 +1,6 @@
 # iOS Simulator
 
-Ein Befehl startet die App und sammelt überprüfbare Belege. Der Ablauf wartet auf Metro, Simulator, App-Oberfläche und Aufnahme.
+Ein Befehl startet die App und sammelt überprüfbare Belege. Er wartet auf Metro, Simulator, App-Oberfläche und Aufnahme.
 
 ## Lokaler Start mit Aufnahme
 
@@ -44,13 +44,17 @@ Wenn der Ablauf den Simulator verlässt, stoppe und frage nach einer gesonderten
 flowchart TD
   A[Watchman beobachten lassen] --> B[Metro Status prüfen]
   B --> C[Simulator bis zu zehn Minuten booten]
-  C --> D[Development-App mit Metro verbinden]
-  D --> E[Text prüfen oder Oberfläche stabilisieren]
-  E --> F[Screenshot und UI-Snapshot sichern]
-  F --> G[Menü öffnen, halten und schließen]
-  G --> H[MP4-Dauer prüfen und Kontaktblatt decodieren]
-  H --> I[Agent-Device-Sitzung schließen, App zurückstarten]
-  I --> J[Artefakte und Prüfergebnis schreiben]
+  C --> D{Metro neu gestartet?}
+  D -- Ja --> E[Startmanifest lesen und iOS-Bundle vorab laden]
+  D -- Nein --> F[Laufenden Metro-Server verwenden]
+  E --> G[Development-App mit Metro verbinden]
+  F --> G
+  G --> H[Text prüfen oder Oberfläche stabilisieren]
+  H --> I[Screenshot und UI-Snapshot sichern]
+  I --> J[Menü öffnen, halten und schließen]
+  J --> K[MP4-Dauer prüfen und Kontaktblatt decodieren]
+  K --> L[Agent-Device-Sitzung schließen, App zurückstarten]
+  L --> M[Artefakte und Prüfergebnis schreiben]
 ```
 
 ### Bereitschafts- und Fehlerprüfungen
@@ -61,6 +65,7 @@ flowchart TD
 | Watchman | sofort | `watchman watch-project` beobachtet das Projekt vor Metro | `watchman.json` und `watchman.log` |
 | Metro | 180 Sekunden | `/status` liefert `packager-status:running` | `metro.log` |
 | Simulatorstart | 600 Sekunden | Agent Device bestätigt den ausgewählten Simulator | `simulator-boot.log` |
+| iOS-Bundle | höchstens 600 Sekunden bei neuem Metro | Expo-Manifest liefert eine iOS-Bundle-URL; Metro antwortet mit HTTP 200 und Inhalt | `metro-manifest.log` und `metro-bundle-preload.log` |
 | App-Start | 600 Sekunden | Agent Device öffnet das App-Bundle und liefert den Start-Snapshot | `app-launch.log` und `native-launch-console.log` |
 | Sichtbarer Text | 120 Sekunden | `Übersicht` oder `--expect-text` erscheint in der Oberfläche | `app-text-check.log` |
 | Stabile Oberfläche | 60 Sekunden | Agent Device meldet 1,5 Sekunden Ruhe | `app-ready.log` |
@@ -82,9 +87,34 @@ Agent-Device-Konfiguration, CLI-Protokolle, Simulator-Runner, Swift-Helfer, Watc
 Runner-Dateien liegen in `.tmp/local-ios-workflow/`. Belege liegen in `build/tmp/local-ios-workflow/runs/`.
 Ein vorhandener Metro-Server aus diesem Projekt bleibt aktiv. Der nächste Lauf erkennt ihn und verwendet denselben Port.
 
+Ein neuer Metro-Server kann schon antworten, während er das erste iOS-Bundle noch erstellt.
+Deshalb lädt der Ablauf dieses Paket vor dem App-Start über die Adresse aus dem Expo-Manifest.
+
+- Der Vorabruf wartet bis zu zehn Minuten und verlangt HTTP 200 mit Inhalt.
+- Bei einem laufenden Projekt-Server entfällt dieser Abruf.
+- Der Client öffnet direkt den gewählten Port. Für diesen Start ignoriert er die letzte Serveradresse.
+- Für einen vorhandenen XCTest-Runner kannst du `FAM_IOS_XCTESTRUN_FILE` auf dessen absolute `.xctestrun`-Datei setzen.
+
 ### Wenn der iOS-Entwicklungsclient beim Neuladen hängen bleibt
 
 Prüfe zuerst, ob Metro eine neue iOS-Anfrage erhält. Ein blockierter App-Start und eine fehlerhafte Serverantwort erfordern unterschiedliche Prüfungen.
+
+Die Aufnahmen aus fam-r4tn zeigen einen Deadlock im React-Native-Modulstart.
+Der Modul-Thread sendet `RCTDidInitializeModule` synchron.
+Der Expo-Beobachter legte diese Meldung bisher auf die Main-Queue.
+Dann wartet der Modul-Thread auf die Main-Queue. Der Main-Thread wartet zugleich auf die Modulregistrierung.
+Der Patch `patches/expo-dev-menu@57.0.22.patch` führt den Beobachter direkt aus und plant den Menü-Refresh asynchron.
+So kehrt die Meldung zurück, bevor der Modul-Thread weiter wartet.
+Expo PR [#47638](https://github.com/expo/expo/pull/47638) entfernt diesen Beobachter im späteren Umbau des iOS-Entwicklermenüs.
+Der Patch hier ändert nur die Übergabe der Meldung.
+Nach dem Patch braucht der iOS-Entwicklungsclient einen neuen Build.
+
+```mermaid
+flowchart LR
+  A[Modul-Thread sendet Meldung] --> B[Beobachter legt Refresh asynchron ab]
+  B --> C[Meldung kehrt sofort zurück]
+  C --> D[Main-Queue führt Refresh nach Modulstart aus]
+```
 
 - Ohne neue Anfrage sichere zwei Prozessaufnahmen. Prüfe, ob `RCTInstance` und `RCTNativeAnimatedTurboModule` gleichzeitig auf die Modulinitialisierung warten.
 - Starte bei diesem Befund den Entwicklungsclient versuchsweise ohne die Tastenkürzel des Expo-Entwicklermenüs.

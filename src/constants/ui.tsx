@@ -58,6 +58,7 @@ import {
   success as hapticSuccess,
 } from '@/lib/platform/haptics';
 
+export { Badge, Card, Divider, Surface } from './ui-display';
 export { inputTextStyles, Txt, type TxtProps, type TxtTone, type TxtVariant };
 
 // Springs tuned for a satisfying, Duolingo-ish "pop" on press/release.
@@ -259,29 +260,6 @@ export const onboardingStyles = StyleSheet.create((theme) => ({
   },
 }));
 
-const surfaceStyles = StyleSheet.create((theme) => ({
-  page: { backgroundColor: theme.background },
-  surface: { backgroundColor: theme.backgroundElement },
-  soft: { backgroundColor: theme.backgroundSoft },
-  accent: { backgroundColor: theme.accent },
-}));
-
-const dividerStyles = StyleSheet.create((theme) => ({
-  root: { height: 1, backgroundColor: theme.border },
-}));
-
-const cardStyles = StyleSheet.create((theme) => ({
-  base: {
-    backgroundColor: theme.backgroundElement,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: theme.borderWidth.base,
-    borderColor: theme.border,
-  },
-  soft: { backgroundColor: theme.backgroundSoft },
-  padded: { padding: space.lg },
-}));
-
 const pressSelectionStyles = StyleSheet.create((theme) => ({
   idle: {
     backgroundColor: theme.backgroundElement,
@@ -357,52 +335,8 @@ export function Row({
   );
 }
 
-type SurfaceTone = 'page' | 'surface' | 'soft' | 'accent';
-
-/** A semantic themed container. */
-export function Surface({
-  tone = 'page',
-  style,
-  children,
-  ...rest
-}: ViewProps & {
-  tone?: SurfaceTone;
-}) {
-  return (
-    <View {...rest} style={[surfaceStyles[tone], style]}>
-      {children}
-    </View>
-  );
-}
-
 export function Spacer({ h = space.md }: { h?: number }) {
   return <View style={{ height: h }} />;
-}
-
-export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
-  return <View style={[dividerStyles.root, style]} />;
-}
-
-// ─── Card ────────────────────────────────────────────────────────────────────
-
-export function Card({
-  style,
-  padded = true,
-  soft = false,
-  children,
-  ...rest
-}: Omit<ViewProps, 'style'> & {
-  padded?: boolean;
-  soft?: boolean;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <View
-      {...rest}
-      style={[cardStyles.base, soft && cardStyles.soft, padded && cardStyles.padded, style]}>
-      {children}
-    </View>
-  );
 }
 
 // ─── Pressable with scale + haptic ───────────────────────────────────────────
@@ -749,39 +683,7 @@ export function IconButton({
   );
 }
 
-// ─── Badge / Pill / Chip ─────────────────────────────────────────────────────
-
-export function Badge({
-  label,
-  tone = 'pantry',
-  icon,
-  solid = false,
-}: {
-  label: string;
-  tone?: AccentKey;
-  icon?: FeatherName;
-  solid?: boolean;
-}) {
-  const { accent, colors } = useTheme();
-  const a = accent[tone];
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-        backgroundColor: solid ? a.main : a.tint,
-        paddingHorizontal: space.md,
-        paddingVertical: space.md,
-        borderRadius: radius.pill,
-      }}>
-      {icon ? <Feather name={icon} size={12} color={solid ? a.on : colors.text} /> : null}
-      <Txt variant="caption" color={solid ? a.on : colors.text} weight="700">
-        {label}
-      </Txt>
-    </View>
-  );
-}
+// ─── Pill ────────────────────────────────────────────────────────────────────
 
 export function Pill({
   label,
