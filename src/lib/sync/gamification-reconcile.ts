@@ -69,6 +69,25 @@ export async function reconcileGamificationProvisional(
       );
       const rejectedTimezoneIds = rejectedTimezoneRows.map((row) => row.id);
       await deleteOutboxEntries(txn, rejectedTimezoneIds, 'discarded');
+
+      const duplicateLegacyDecisionRows = await txn.getAllAsync<{ id: number }>(
+        `select id from outbox
+          where entity = 'gamification_legacy_migrations'
+            and op = 'gamification_command'
+            and attempts >= ?
+            and last_error_kind = 'permanent'
+            and last_error = '22023: gamification_legacy_decision_exists'
+            and json_valid(payload)
+            and json_extract(payload, '$.rpc') = 'apply_gamification_command'
+            and json_extract(payload, '$.confirm.type') = 'legacy_migration'
+            and json_extract(payload, '$.args.p_command.kind') in ('legacy.import', 'legacy.restart')`,
+        [MAX_ATTEMPTS],
+      );
+      await deleteOutboxEntries(
+        txn,
+        duplicateLegacyDecisionRows.map((row) => row.id),
+        'discarded',
+      );
     },
     { signal },
   );

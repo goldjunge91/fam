@@ -6,6 +6,7 @@
 import { loadOutboxHistory, recordOutboxOutcome } from '@/lib/db/outbox';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import {
+  enqueueGamificationCommand,
   enqueueGamificationParticipation,
   enqueueGamificationTimezoneIfNeeded,
 } from '@/lib/sync/gamification-outbox';
@@ -371,5 +372,78 @@ describe('reconcileGamificationProvisional rejected household timezone', () => {
       status: 'discarded',
       last_error: '42501: gamification_household_admin_required',
     });
+  });
+});
+
+describe('reconcileGamificationProvisional rejected legacy decision', () => {
+  let db: TestDatabase;
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    await applyLocalSchema(db);
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('discards the known duplicate while retaining the legacy snapshot error and other failures', async () => {
+    for (const [operationId, count, best] of [
+      ['legacy-duplicate', 4, 7],
+      ['legacy-invalid', 8, 7],
+    ] as const) {
+      await enqueueGamificationCommand(db, {
+        operationId,
+        rpc: 'apply_gamification_command',
+        args: {
+          p_operation_id: operationId,
+          p_command: { kind: 'legacy.import', payload: { count, best } },
+        },
+        entity: 'gamification_legacy_migrations',
+        entityId: operationId,
+        confirm: { type: 'legacy_migration' },
+      });
+    }
+    const duplicate = await db.getFirstAsync<{ id: number }>(
+      'select id from outbox where entity_id = ?',
+      ['legacy-duplicate'],
+    );
+    const invalid = await db.getFirstAsync<{ id: number }>(
+      'select id from outbox where entity_id = ?',
+      ['legacy-invalid'],
+    );
+    if (!duplicate || !invalid) throw new Error('Die Legacy-Aufträge fehlen.');
+    await recordOutboxOutcome(db, [duplicate.id], {
+      attempts: MAX_ATTEMPTS,
+      lastError: '22023: gamification_legacy_decision_exists',
+      kind: 'permanent',
+      nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+    });
+    await recordOutboxOutcome(db, [invalid.id], {
+      attempts: MAX_ATTEMPTS,
+      lastError: '22023: gamification_legacy_inconsistent',
+      kind: 'permanent',
+      nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+    });
+
+    await reconcileGamificationProvisional(db);
+
+    expect(await db.getAllAsync<{ entity_id: string }>('select entity_id from outbox')).toEqual([
+      { entity_id: 'legacy-invalid' },
+    ]);
+    expect(await loadOutboxHistory(db)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          entity_id: 'legacy-duplicate',
+          status: 'discarded',
+          last_error: '22023: gamification_legacy_decision_exists',
+        }),
+        expect.objectContaining({
+          entity_id: 'legacy-invalid',
+          status: 'failed',
+          last_error: '22023: gamification_legacy_inconsistent',
+        }),
+      ]),
+    );
   });
 });

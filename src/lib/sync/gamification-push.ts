@@ -450,12 +450,23 @@ export async function applyGamificationPush(
     }
     if (error instanceof GamificationRejectedError) {
       throwIfSyncAborted(signal);
-      if (
+      const command = payload.args.p_command;
+      const commandKind =
+        command !== null && typeof command === 'object' && 'kind' in command
+          ? command.kind
+          : undefined;
+      const duplicateLegacyDecision =
+        error.message === '22023: gamification_legacy_decision_exists' &&
+        payload.rpc === 'apply_gamification_command' &&
+        entry.entity === 'gamification_legacy_migrations' &&
+        payload.confirm?.type === 'legacy_migration' &&
+        (commandKind === 'legacy.import' || commandKind === 'legacy.restart');
+      const shoppingRunConflict =
         payload.rpc === 'apply_shopping_run' &&
         (payload.args.p_action === 'reverse' || payload.args.p_action === 'restore') &&
-        error.message === '22023: shopping_run_inventory_conflict'
-      ) {
-        // Der Server hat keine Position verändert. Der abgelehnte Auftrag ist abgeschlossen.
+        error.message === '22023: shopping_run_inventory_conflict';
+      if (duplicateLegacyDecision || shoppingRunConflict) {
+        // Beide Konflikte verwerfen nur den Auftrag; bestätigte Fachdaten bleiben erhalten.
         await db.withExclusiveTransactionAsync(
           async (txn) => {
             await txn.runAsync(

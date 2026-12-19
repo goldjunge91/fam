@@ -7,6 +7,7 @@
 
 import { challengeCompletionFeedbackKeysForCommand } from '@/features/gamification/api/completion-feedback';
 import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
+import { deleteOutboxEntries } from '@/lib/db/outbox';
 import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import {
@@ -86,10 +87,11 @@ function cookingPayload(action = 'complete'): GamificationCommandPayload {
 function makeEntry(
   payload: GamificationCommandPayload,
   op: CoalescedEntry['op'] = 'gamification_command',
+  entity: CoalescedEntry['entity'] = 'gamification_personal_participation',
 ): CoalescedEntry {
   return {
     op,
-    entity: 'gamification_personal_participation',
+    entity,
     entityId: 'row-1',
     sourceIds: [1],
     payload: payload as unknown as Record<string, unknown>,
@@ -456,6 +458,80 @@ describe('applyGamificationPush', () => {
       0,
     );
     expect(clearLegacyStreakMarker).toHaveBeenCalled();
+  });
+
+  it('verwirft eine redundante Legacy-Entscheidung ohne lokale Fachdaten zu löschen', async () => {
+    jest.mocked(clearLegacyStreakMarker).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '22023', message: 'gamification_legacy_decision_exists' },
+        status: 400,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(
+        {
+          operationId: 'legacy-duplicate',
+          rpc: 'apply_gamification_command',
+          args: { p_command: { kind: 'legacy.restart' } },
+          confirm: { type: 'legacy_migration' },
+        },
+        'gamification_command',
+        'gamification_legacy_migrations',
+      ),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('discarded');
+    expect(clearLegacyStreakMarker).not.toHaveBeenCalled();
+    expect(deleteOutboxEntries).toHaveBeenCalledWith(expect.anything(), [1], 'discarded');
+    expect(db.runAsync).toHaveBeenCalledTimes(1);
+    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('update outbox_history'), [
+      '22023: gamification_legacy_decision_exists',
+      'gamification_legacy_migrations',
+      'row-1',
+    ]);
+  });
+
+  it('behält andere Ablehnungen einer Legacy-Entscheidung als Fehler bei', async () => {
+    jest.mocked(clearLegacyStreakMarker).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '22023', message: 'gamification_legacy_inconsistent' },
+        status: 400,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(
+        {
+          operationId: 'legacy-invalid',
+          rpc: 'apply_gamification_command',
+          args: { p_command: { kind: 'legacy.import' } },
+          confirm: { type: 'legacy_migration' },
+        },
+        'gamification_command',
+        'gamification_legacy_migrations',
+      ),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('failed-permanent');
+    expect(clearLegacyStreakMarker).not.toHaveBeenCalled();
+    expect(deleteOutboxEntries).not.toHaveBeenCalled();
   });
 
   it('stellt Participation nach permanenter Ablehnung wieder her und löscht Provisional-Zeile', async () => {
