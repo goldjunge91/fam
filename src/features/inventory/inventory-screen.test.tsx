@@ -191,7 +191,7 @@ async function renderScreen() {
 async function openLotActions(
   user: ReturnType<typeof userEvent.setup>,
   groupLabel = 'Milch, 2 L',
-  lotLabel = 'Milch, 2 L, MHD ohne MHD, Kein Lagerort',
+  lotLabel = 'Milch, 2 L, ohne MHD, Kein Lagerort',
 ) {
   await user.press(screen.getByRole('button', { name: groupLabel }));
   const groupModal = screen.container.queryAll(
@@ -529,7 +529,7 @@ it('öffnet unter Android die Losaktionen und direkt danach die Artikelbearbeitu
 
   await renderScreen();
   await user.press(screen.getByRole('button', { name: 'Milch, 2 L' }));
-  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, MHD ohne MHD, Kein Lagerort' }));
+  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, ohne MHD, Kein Lagerort' }));
 
   expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Bearbeiten' }));
@@ -615,7 +615,7 @@ it('fragt vor dem Entfernen aus dem Aktions-Sheet nach Bestaetigung', async () =
 
   await renderScreen();
   await user.press(screen.getByRole('button', { name: 'Milch, 2 L' }));
-  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, MHD ohne MHD, Kein Lagerort' }));
+  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, ohne MHD, Kein Lagerort' }));
   await user.press(screen.getByRole('button', { name: 'Milch entfernen' }));
 
   expect(alertSpy).toHaveBeenCalledWith(
@@ -675,7 +675,7 @@ it('bearbeitet einen Vorratsartikel im eigenen Bottom Sheet', async () => {
   )[0];
   expect(groupModal).toBeDefined();
   expect(groupModal?.props.onDismiss).toEqual(expect.any(Function));
-  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, MHD ohne MHD, Kein Lagerort' }));
+  await user.press(screen.getByRole('button', { name: 'Milch, 2 L, ohne MHD, Kein Lagerort' }));
   expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeOnTheScreen();
   await act(() => groupModal?.props.onDismiss());
   expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeOnTheScreen();

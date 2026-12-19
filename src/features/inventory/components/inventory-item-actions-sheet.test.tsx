@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/i18n';
@@ -36,8 +37,11 @@ const CALLBACKS = {
   onExpiryChange: jest.fn(),
 };
 
+const originalPlatform = Platform.OS;
+
 afterEach(async () => {
-  await i18n.changeLanguage('de');
+  if (i18n.language !== 'de') await i18n.changeLanguage('de');
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
 });
 
 it('meldet das Ende der nativen Schließanimation des Los-Aktions-Sheets', async () => {
@@ -83,6 +87,30 @@ it('zeigt die Aktion „Öffnen“ für bereits geöffnete Artikel nicht an', as
 
   expect(screen.queryByRole('button', { name: 'Öffnen' })).not.toBeOnTheScreen();
 });
+
+it.each(['ios', 'android'] as const)(
+  'zeigt fehlendes MHD im Los-Aktions-Sheet auf %s nur einmal',
+  async (platform) => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 47, left: 0, right: 0, bottom: 34 },
+        }}>
+        <InventoryItemActionsSheet visible item={ITEM} {...CALLBACKS} />
+      </SafeAreaProvider>,
+    );
+
+    if (platform === 'ios') {
+      expect(screen.getByText('ohne MHD')).toBeOnTheScreen();
+      expect(screen.queryByText(/ohne MHD · Kein Lagerort/)).not.toBeOnTheScreen();
+      expect(screen.getByLabelText('ohne MHD, Kein Lagerort, 2 L')).toBeOnTheScreen();
+    } else {
+      expect(screen.getAllByText('ohne MHD')).toHaveLength(1);
+    }
+  },
+);
 
 it('zeigt bei versiegeltem Artikel die Aktionen und meldet Auswahl weiter', async () => {
   await render(

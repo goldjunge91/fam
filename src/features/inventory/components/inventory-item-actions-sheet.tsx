@@ -17,8 +17,8 @@ import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
 import { debugLog } from '@/lib/observability/debug-log';
 import {
   type ExpiryThemeColor,
-  formatExpiryDate,
-  formatExpiryStatus,
+  formatExpiryDateLabel,
+  formatExpiryDetailStatus,
   getExpiryInfo,
 } from '../expiry';
 import type { LocalInventoryItem } from '../use-inventory-items';
@@ -295,6 +295,9 @@ function IosInventoryItemActionsView({
   const expiry = getExpiryInfo(item?.expiry_date ?? null, new Date(), t);
   const expiryPair = expiryColors(expiry.themeColor, colors, !!item?.opened_at);
   const amount = item ? formatAmount(item.quantity, item.unit, t, i18n.language) : '';
+  const expiryLabel = item ? formatExpiryDateLabel(item.expiry_date, i18n.language, t) : '';
+  const expiryStatus = formatExpiryDetailStatus(expiry, t);
+  const location = item?.location_name ?? t('inventory.actions.noLocation');
   const packageHint = item
     ? formatPackageHint(item.package_size, item.package_size_unit, t, i18n.language)
     : null;
@@ -348,7 +351,13 @@ function IosInventoryItemActionsView({
               </Txt>
             </View>
 
-            <Card padded={false} style={styles.lotHero}>
+            <Card
+              accessible
+              accessibilityLabel={[expiryLabel, expiryStatus, location, amount]
+                .filter(Boolean)
+                .join(', ')}
+              padded={false}
+              style={styles.lotHero}>
               <View
                 style={[
                   styles.heroStatus,
@@ -359,12 +368,11 @@ function IosInventoryItemActionsView({
               />
               <View style={styles.heroCopy}>
                 <Txt variant="body" weight="800">
-                  {t('inventory.actions.mhd')}{' '}
-                  {formatExpiryDate(item.expiry_date, i18n.language, t)}
+                  {expiryLabel}
                 </Txt>
                 <Txt variant="caption" tone="secondary" style={styles.heroHint}>
-                  {formatExpiryStatus(item, new Date(), t)} ·{' '}
-                  {item.location_name ?? t('inventory.actions.noLocation')}
+                  {expiryStatus ? `${expiryStatus} · ` : ''}
+                  {location}
                 </Txt>
               </View>
               <Txt variant="body" weight="800" style={styles.heroAmount}>

@@ -178,7 +178,7 @@
     "updating": "Wird aktualisiert …",
     "noEntries": "Keine Einträge",
     "unlimited": "unbegrenzt haltbar",
-    "helper": "Tippe auf eine Zustandskarte oder ein MHD-Los, um genau diese Gläser zu bearbeiten oder zu verbrauchen."
+    "helper": "Tippe auf eine Karte oder einen Eintrag, um den Bestand zu bearbeiten oder zu verbrauchen."
   },
   "row": {
     "actionAccessibility": "{{name}} {{action}}",

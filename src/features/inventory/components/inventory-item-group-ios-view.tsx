@@ -10,7 +10,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { Button, Card, IconButton, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import type { FridgeItemConflict } from '@/lib/db/outbox-conflicts';
 import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
-import { formatExpiryDate, formatExpiryStatus, getExpiryInfo } from '../expiry';
+import { formatExpiryDateLabel, formatExpiryDetailStatus, getExpiryInfo } from '../expiry';
 import { formatStateSubtitle, type InventoryItemGroup, sumLotQuantities } from '../grouped-items';
 import type { LocalInventoryItem } from '../use-inventory-items';
 import { InventoryConflictPanel } from './inventory-item-group-conflict-panel';
@@ -337,7 +337,7 @@ function IosLotRow({
         <View style={styles.lotCopy}>
           <View style={styles.lotTitleLine}>
             <Txt variant="body" weight="800" numberOfLines={1} style={styles.lotTitle}>
-              {t('inventory.actions.mhd')} {formatExpiryDate(lot.expiry_date, i18n.language, t)}
+              {formatExpiryDateLabel(lot.expiry_date, i18n.language, t)}
             </Txt>
             <Txt
               variant="body"
@@ -358,8 +358,9 @@ function IosLotRow({
   const packageHint = formatPackageHint(lot.package_size, lot.package_size_unit, t, i18n.language);
   const location = lot.location_name ?? t('inventory.actions.noLocation');
   const amount = formatAmount(lot.quantity, lot.unit, t, i18n.language);
-  const expiryDate = formatExpiryDate(lot.expiry_date, i18n.language, t);
+  const expiryDate = formatExpiryDateLabel(lot.expiry_date, i18n.language, t);
   const expiry = getExpiryInfo(lot.expiry_date, new Date(), t);
+  const expiryStatus = formatExpiryDetailStatus(expiry, t);
   const statusColor =
     expiry.themeColor === 'danger'
       ? colors.danger
@@ -371,21 +372,21 @@ function IosLotRow({
     <Press
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${group.name}, ${amount}, ${t('inventory.actions.mhd')} ${expiryDate}, ${location}`}
+      accessibilityLabel={`${group.name}, ${amount}, ${expiryDate}, ${location}`}
       style={styles.lotRow}>
       <View style={[styles.lotStatus, { backgroundColor: statusColor }]} />
       <View style={styles.lotCopy}>
         <View style={styles.lotTitleLine}>
           <Txt variant="body" weight="800" numberOfLines={1} style={styles.lotTitle}>
-            {t('inventory.actions.mhd')} {expiryDate}
+            {expiryDate}
           </Txt>
           <Txt variant="body" weight="800" style={styles.lotAmount}>
             {amount}
           </Txt>
         </View>
         <Txt variant="caption" tone="secondary" numberOfLines={1}>
-          {lot.opened_at ? t('inventory.actions.opened') : t('inventory.actions.sealed')} ·{' '}
-          {formatExpiryStatus(lot, new Date(), t)} · {location}
+          {lot.opened_at ? t('inventory.actions.opened') : t('inventory.actions.sealed')}
+          {expiryStatus ? ` · ${expiryStatus}` : ''} · {location}
           {packageHint ? ` · ${packageHint}` : ''}
         </Txt>
       </View>
@@ -408,7 +409,6 @@ const groupStyles = StyleSheet.create((theme) => ({
     justifyContent: 'space-between',
   },
   headerSide: {
-    flex: 1,
     minWidth: MIN_TOUCH_SIZE,
     minHeight: MIN_TOUCH_SIZE,
     flexShrink: 0,
