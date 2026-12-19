@@ -86,6 +86,23 @@ Ein vorhandener Metro-Server aus diesem Projekt bleibt aktiv. Der nächste Lauf 
 
 Prüfe zuerst, ob Metro eine neue iOS-Anfrage erhält. Ein blockierter App-Start und eine fehlerhafte Serverantwort erfordern unterschiedliche Prüfungen.
 
+Die Aufnahmen aus fam-r4tn zeigen einen Deadlock im React-Native-Modulstart.
+Der Modul-Thread sendet `RCTDidInitializeModule` synchron.
+Der Expo-Beobachter legte diese Meldung bisher auf die Main-Queue.
+Dann wartet der Modul-Thread auf die Main-Queue. Der Main-Thread wartet zugleich auf die Modulregistrierung.
+Der Patch `patches/expo-dev-menu@57.0.22.patch` führt den Beobachter direkt aus und plant den Menü-Refresh asynchron.
+So kehrt die Meldung zurück, bevor der Modul-Thread weiter wartet.
+Expo PR [#47638](https://github.com/expo/expo/pull/47638) entfernt diesen Beobachter im späteren Umbau des iOS-Entwicklermenüs.
+Der Patch hier ändert nur die Übergabe der Meldung.
+Nach dem Patch braucht der iOS-Entwicklungsclient einen neuen Build.
+
+```mermaid
+flowchart LR
+  A[Modul-Thread sendet Meldung] --> B[Beobachter legt Refresh asynchron ab]
+  B --> C[Meldung kehrt sofort zurück]
+  C --> D[Main-Queue führt Refresh nach Modulstart aus]
+```
+
 - Ohne neue Anfrage sichere zwei Prozessaufnahmen. Prüfe, ob `RCTInstance` und `RCTNativeAnimatedTurboModule` gleichzeitig auf die Modulinitialisierung warten.
 - Starte bei diesem Befund den Entwicklungsclient versuchsweise ohne die Tastenkürzel des Expo-Entwicklermenüs.
   Ergänze beim Öffnen mit Agent Device die Optionen `--relaunch --launch-args=-EXDevMenuKeyCommandsEnabled --launch-args NO`.

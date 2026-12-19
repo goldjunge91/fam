@@ -213,6 +213,7 @@
     "expo-ai-kit@0.17.0": "patches/expo-ai-kit@0.17.0.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons-apple-targets@5.0.0.patch",
     "expo-mlkit-ocr@0.2.7": "patches/expo-mlkit-ocr@0.2.7.patch",
-    "expo-sqlite@57.0.7": "patches/expo-sqlite@57.0.7.patch"
+    "expo-sqlite@57.0.7": "patches/expo-sqlite@57.0.7.patch",
+    "expo-dev-menu@57.0.22": "patches/expo-dev-menu@57.0.22.patch"
   }
 }
