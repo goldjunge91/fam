@@ -450,14 +450,24 @@ export async function applyGamificationPush(
     }
     if (error instanceof GamificationRejectedError) {
       throwIfSyncAborted(signal);
-      if (
+      const inventoryConflict =
         payload.rpc === 'apply_shopping_run' &&
         (payload.args.p_action === 'reverse' || payload.args.p_action === 'restore') &&
-        error.message === '22023: shopping_run_inventory_conflict'
-      ) {
-        // Der Server hat keine Position verändert. Der abgelehnte Auftrag ist abgeschlossen.
+        error.message === '22023: shopping_run_inventory_conflict';
+      const conflictedShoppingRunId =
+        typeof payload.args.p_shopping_run_id === 'string' ? payload.args.p_shopping_run_id : null;
+      const duplicateRun =
+        payload.rpc === 'apply_shopping_run_with_history' &&
+        payload.args.p_action === 'complete' &&
+        conflictedShoppingRunId !== null &&
+        error.message === '23505: shopping_history_source_conflict';
+      if (inventoryConflict || duplicateRun) {
+        // Der Sync schließt beide Konflikte ohne Wiederholung ab.
         await db.withExclusiveTransactionAsync(
           async (txn) => {
+            if (duplicateRun && conflictedShoppingRunId !== null) {
+              await undoUnconfirmedPurchase(txn, conflictedShoppingRunId);
+            }
             await txn.runAsync(
               `update outbox_history set last_error = ?, last_error_kind = 'permanent'
                where entity = ? and entity_id = ? and completed_at is null`,
@@ -468,7 +478,12 @@ export async function applyGamificationPush(
           { signal },
         );
         return {
-          outcome: { kind: 'discarded', entity: entry.entity, sourceIds: entry.sourceIds },
+          outcome: {
+            kind: 'discarded',
+            entity: entry.entity,
+            entityId: entry.entityId,
+            sourceIds: entry.sourceIds,
+          },
           stop: false,
         };
       }
@@ -481,13 +496,6 @@ export async function applyGamificationPush(
           await restoreConfirmedParticipationState(txn, entry.entity, entry.entityId, payload);
           await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
           await revertMealPlanCompletionProvisional(txn, payload, nowMs);
-          if (
-            payload.rpc === 'apply_shopping_run_with_history' &&
-            typeof payload.args.p_shopping_run_id === 'string' &&
-            error.message === '23505: shopping_history_source_conflict'
-          ) {
-            await undoUnconfirmedPurchase(txn, payload.args.p_shopping_run_id);
-          }
         },
         { signal },
       );

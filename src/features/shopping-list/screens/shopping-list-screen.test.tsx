@@ -619,6 +619,26 @@ describe('ShoppingListScreen', () => {
     expect(screen.getByText('Vorschläge (11)')).toBeOnTheScreen();
   });
 
+  it('erklärt einen bestätigten Offline-Konflikt im Verlauf und lässt Wiederholen zu', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    mockMemory = purchaseFixture();
+    mockMemory.runs[0].competingDeviceConfirmed = true;
+    await renderScreen();
+    expect(
+      screen.queryByText('Ein anderes Gerät hat diesen Einkauf bereits bestätigt.'),
+    ).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('tab', { name: 'Verlauf' }));
+    await user.press(screen.getByText('Zurückgenommen'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ein anderes Gerät hat diesen Einkauf bereits bestätigt.',
+    );
+
+    const repeat = screen.getByRole('button', { name: 'Erneut auf die Liste' });
+    await user.press(screen.getByRole('checkbox', { name: /Milch.*500 g/ }));
+    expect(repeat).toBeEnabled();
+  });
+
   it('Verlauf zeigt stornierte Einkäufe und wiederholt nur ausgewählte Positionen', async () => {
     mockMemory = purchaseFixture();
     await renderScreen();

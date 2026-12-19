@@ -7,6 +7,7 @@
 
 import { challengeCompletionFeedbackKeysForCommand } from '@/features/gamification/api/completion-feedback';
 import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
+import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import {
@@ -239,6 +240,8 @@ describe('applyGamificationPush', () => {
   beforeEach(() => {
     jest.mocked(challengeCompletionFeedbackKeysForCommand).mockReturnValue([]);
     jest.mocked(rememberCompletionFeedbackCandidate).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    jest.mocked(recordOutboxOutcome).mockClear();
   });
 
   it('liefert pushed-Outcome bei Erfolg', async () => {
@@ -337,6 +340,61 @@ describe('applyGamificationPush', () => {
     );
     expect(result.outcome.kind).toBe('failed-permanent');
     expect(result.stop).toBe(false);
+  });
+
+  it('schließt einen bestätigten konkurrierenden Einkauf als erledigten Konflikt ab', async () => {
+    const db = makeDb();
+    const payload: GamificationCommandPayload = {
+      operationId: 'purchase-operation-1',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_action: 'complete',
+        p_household_id: 'hh-1',
+        p_shopping_run_id: 'run-1',
+      },
+    };
+    const entry = {
+      ...makeEntry(payload),
+      entity: 'gamification_source_operations' as const,
+      entityId: 'purchase-operation-1',
+    };
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '23505', message: 'shopping_history_source_conflict' },
+        status: 409,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      entry,
+      Date.now(),
+      0,
+    );
+
+    expect(result).toEqual({
+      outcome: {
+        kind: 'discarded',
+        entity: 'gamification_source_operations',
+        entityId: 'purchase-operation-1',
+        sourceIds: [1],
+      },
+      stop: false,
+    });
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "update outbox_history set last_error = ?, last_error_kind = 'permanent'",
+      ),
+      [
+        '23505: shopping_history_source_conflict',
+        'gamification_source_operations',
+        'purchase-operation-1',
+      ],
+    );
+    expect(deleteOutboxEntries).toHaveBeenCalledWith(expect.anything(), [1], 'discarded');
+    expect(recordOutboxOutcome).not.toHaveBeenCalled();
   });
 
   it('stop=true bei Rejection einer Timezone-RPC', async () => {

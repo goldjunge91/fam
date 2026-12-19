@@ -24,6 +24,7 @@ export type Purchase = {
   state: 'active' | 'reversed' | 'unverified';
   pending: boolean;
   inventoryConflict?: boolean;
+  competingDeviceConfirmed?: boolean;
   positions: PurchasePosition[];
 };
 
@@ -127,6 +128,32 @@ export async function readPurchaseMemory(
   );
   const blocked = new Set(conflicts.map((row) => row.run_id));
   for (const run of runs) run.inventoryConflict = blocked.has(run.id);
+  const discardedPurchases = await db.getAllAsync<{ shopping_item_id: string }>(
+    `select distinct json_extract(position.value, '$.shopping_item_id') as shopping_item_id
+       from outbox_history as operation,
+            json_each(
+              case when json_valid(operation.payload) then operation.payload
+                   else '{"args":{"p_history":[]}}' end,
+              '$.args.p_history'
+            ) as position
+      where operation.entity='gamification_source_operations'
+        and operation.status='discarded'
+        and operation.last_error='23505: shopping_history_source_conflict'
+        and case when json_valid(operation.payload) then json_extract(operation.payload, '$.rpc') end = 'apply_shopping_run_with_history'
+        and case when json_valid(operation.payload) then json_extract(operation.payload, '$.args.p_household_id') end = ?
+        and case when json_valid(operation.payload) then json_extract(operation.payload, '$.args.p_action') end = 'complete'
+        and json_extract(position.value, '$.shopping_item_id') is not null`,
+    [householdId],
+  );
+  const conflictedShoppingItems = new Set(discardedPurchases.map((row) => row.shopping_item_id));
+  for (const run of runs) {
+    run.competingDeviceConfirmed =
+      run.state !== 'unverified' &&
+      !run.pending &&
+      run.positions.some(
+        (row) => row.shopping_item_id !== null && conflictedShoppingItems.has(row.shopping_item_id),
+      );
+  }
   const cursor = await db.getFirstAsync<{ completed: number; failed: number }>(
     `select count(last_run_at) as completed,count(last_error) as failed from sync_state where scope=? and
      entity in ('shopping_history','transactions','fridge_items','shopping_list_items','restock_feedback')`,

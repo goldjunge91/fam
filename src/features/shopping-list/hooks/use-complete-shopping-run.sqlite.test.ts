@@ -530,7 +530,7 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     },
   );
 
-  it('entfernt bei einem konkurrierenden Abschluss nur vorläufige Zugänge und bewahrt den Fehler', async () => {
+  it('entfernt bei einem konkurrierenden Abschluss vorläufige Zugänge und schließt den Konflikt', async () => {
     await MutationCapture()(VALID_INPUT);
     const rpc = jest.fn().mockResolvedValue({
       data: null,
@@ -544,9 +544,16 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
     expect(
       await db.getAllAsync('select id from shopping_list_items where deleted_at is null'),
     ).toHaveLength(2);
-    expect(await db.getAllAsync('select id from outbox where last_error is not null')).toHaveLength(
-      1,
-    );
+    expect(await db.getAllAsync('select id from outbox')).toEqual([]);
+    expect(
+      await db.getAllAsync('select status,last_error,last_error_kind from outbox_history'),
+    ).toEqual([
+      {
+        status: 'discarded',
+        last_error: '23505: shopping_history_source_conflict',
+        last_error_kind: 'permanent',
+      },
+    ]);
   });
 
   it('writes Source Evidence only after all inventory transfer legs exist', async () => {

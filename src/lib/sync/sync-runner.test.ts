@@ -2,6 +2,7 @@ const mockSyncHousehold = jest.fn();
 const mockGetDatabase = jest.fn();
 const mockGetSupabase = jest.fn();
 const mockRetryFailedOutboxEntries = jest.fn();
+const mockResolveConfirmedShoppingRunConflicts = jest.fn();
 const mockDebugWarn = jest.fn();
 const mockSubscribeHouseholdRealtime = jest.fn();
 
@@ -26,6 +27,8 @@ jest.mock('@/lib/backend/supabase/remote-client', () => ({
 }));
 
 jest.mock('@/lib/db/outbox-retry', () => ({
+  resolveConfirmedShoppingRunConflicts: (...args: unknown[]) =>
+    mockResolveConfirmedShoppingRunConflicts(...args),
   retryFailedOutboxEntries: (...args: unknown[]) => mockRetryFailedOutboxEntries(...args),
 }));
 
@@ -99,6 +102,28 @@ describe('triggerHouseholdSync — Query-Invalidierung (#115-Befund)', () => {
   beforeEach(() => {
     mockGetDatabase.mockResolvedValue({});
     mockGetSupabase.mockReturnValue({});
+  });
+
+  it('schließt bestätigte alte Einkaufskonflikte auch ohne Retry vor dem Sync', async () => {
+    mockResolveConfirmedShoppingRunConflicts.mockClear();
+    mockResolveConfirmedShoppingRunConflicts.mockResolvedValueOnce(1);
+    mockRetryFailedOutboxEntries.mockClear();
+    mockSyncHousehold.mockResolvedValue({
+      push: { outcomes: [], stoppedEarly: false },
+      pull: [],
+    });
+    const queryClient = fakeQueryClient();
+
+    await triggerHouseholdSync(['household-1'], false, queryClient as never);
+
+    expect(mockResolveConfirmedShoppingRunConflicts).toHaveBeenCalledWith(
+      {},
+      expect.any(AbortSignal),
+    );
+    expect(mockRetryFailedOutboxEntries).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['shopping_history', 'household-1'],
+    });
   });
 
   it('invalidiert die Query fuer jede Entity mit gepullten Zeilen', async () => {
@@ -205,7 +230,9 @@ describe('triggerHouseholdSync — Query-Invalidierung (#115-Befund)', () => {
     mockSyncHousehold.mockReturnValueOnce(syncResult);
 
     const firstRun = triggerHouseholdSync(['household-1']);
-    await Promise.resolve();
+    for (let attempt = 0; attempt < 10 && mockSyncHousehold.mock.calls.length === 0; attempt++) {
+      await Promise.resolve();
+    }
     const secondRun = triggerHouseholdSync(['household-1']);
 
     expect(mockSyncHousehold).toHaveBeenCalledTimes(1);

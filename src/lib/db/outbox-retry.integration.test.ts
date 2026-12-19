@@ -1,5 +1,6 @@
 import { enqueueMutation, loadDueOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import {
+  resolveConfirmedShoppingRunConflicts,
   retryFailedOutboxEntries,
   retryObsoleteHouseholdChallengeCancels,
 } from '@/lib/db/outbox-retry';
@@ -130,6 +131,68 @@ describe('retryFailedOutboxEntries', () => {
 
   it('gibt 0 zurueck, wenn keine Eintraege terminal gescheitert sind', async () => {
     expect(await retryFailedOutboxEntries(db)).toBe(0);
+  });
+
+  it('schließt bestätigte alte Einkaufskonflikte und erhält lokale Kaufdaten', async () => {
+    const reason = '23505: shopping_history_source_conflict';
+    const conflictPayload = {
+      operationId: 'operation-conflict',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_operation_id: 'operation-conflict',
+        p_shopping_run_id: 'run-conflict',
+        p_action: 'complete',
+      },
+    };
+    const unrelatedPayload = {
+      ...conflictPayload,
+      rpc: 'apply_shopping_run',
+    };
+    for (const [entityId, payload] of [
+      ['operation-conflict', conflictPayload],
+      ['operation-unrelated', unrelatedPayload],
+    ] as const) {
+      await enqueueMutation(db, {
+        entity: 'gamification_source_operations',
+        entityId,
+        op: 'gamification_command',
+        payload,
+        applyLocally: async () => {},
+      });
+      const [entry] = await loadDueOutboxEntries(db, Date.now());
+      await recordOutboxOutcome(db, [entry.id], {
+        attempts: MAX_ATTEMPTS,
+        lastError: reason,
+        kind: 'permanent',
+        nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+      });
+    }
+    await db.runAsync(
+      `insert into shopping_history
+        (id,household_id,completed_at,item_name,quantity,unit,shopping_run_id,created_at)
+       values ('confirmed-purchase','hh-1','2026-12-19T10:00:00Z','Mehl',1,'package','winner','2026-12-19')`,
+    );
+
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(1);
+
+    expect(await db.getAllAsync<{ entity_id: string }>('select entity_id from outbox')).toEqual([
+      { entity_id: 'operation-unrelated' },
+    ]);
+    expect(
+      await db.getFirstAsync<{
+        status: string;
+        last_error: string;
+        last_error_kind: string | null;
+      }>(
+        `select status,last_error,last_error_kind from outbox_history where entity_id='operation-conflict'`,
+      ),
+    ).toEqual({ status: 'discarded', last_error: reason, last_error_kind: 'permanent' });
+    expect(
+      await db.getFirstAsync<{ id: string; shopping_run_id: string }>(
+        `select id,shopping_run_id from shopping_history where id='confirmed-purchase'`,
+      ),
+    ).toEqual({ id: 'confirmed-purchase', shopping_run_id: 'winner' });
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(0);
   });
 
   it('setzt nur bekannte abgelehnte Challenge-Abbruchbefehle automatisch wieder faellig', async () => {

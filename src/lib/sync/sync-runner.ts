@@ -11,7 +11,10 @@ import { getSupabase, serverClock } from '@/lib/backend/supabase/remote-client';
 import { GAMIFICATION_ENTITIES, type GamificationEntity, metaOf } from '@/lib/db/entities';
 import { getDatabase } from '@/lib/db/local-client';
 import { onOutboxChanged } from '@/lib/db/outbox';
-import { retryFailedOutboxEntries } from '@/lib/db/outbox-retry';
+import {
+  resolveConfirmedShoppingRunConflicts,
+  retryFailedOutboxEntries,
+} from '@/lib/db/outbox-retry';
 import type { Entity, SqlDatabase } from '@/lib/db/types';
 import { startPerformanceSpan } from '@/lib/observability/performance';
 import { activeAccountId } from '@/lib/sync/active-account';
@@ -273,6 +276,16 @@ async function performHouseholdSync(
     if (foregroundSyncSuspended || signal.aborted) {
       finishPerformance('completed', { cancelled: true });
       return null;
+    }
+    const resolvedShoppingConflicts = await resolveConfirmedShoppingRunConflicts(db, signal);
+    if (signal.aborted) {
+      finishPerformance('completed', { cancelled: true });
+      return null;
+    }
+    if (resolvedShoppingConflicts > 0 && queryClient) {
+      for (const householdId of householdIds) {
+        invalidateEntityQueries(queryClient, 'shopping_history', householdId);
+      }
     }
     if (retryFailed) {
       await retryFailedOutboxEntries(db, undefined, signal);
