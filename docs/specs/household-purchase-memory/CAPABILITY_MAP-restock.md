@@ -100,6 +100,20 @@ Keine Entscheidung trainiert die Prognose. Der Haushalt synchronisiert Quellen u
 - Das zweite Konto nutzte einen API-Client. Die Prüfung umfasst keine zwei gleichzeitig offline bedienten App-Installationen.
 - Der Test endete mit leerer Einkaufsliste. Das temporäre Mitglied und sein Testkonto sind entfernt.
 
+### Automatisierte Ergänzung zur Geräteabnahme
+
+| Fall | Nachweis |
+|---|---|
+| H5, H6 | [Zwei Mitglieder und getrennte SQLite-Datenbanken](../../../src/lib/sync/shopping-offline.integration.test.ts) schließen dieselbe Position offline ab. Nur ein Kauf und ein Zugang bleiben. Rücknahme und Wiederherstellung am simulierten Folgetag erhalten Käufer und Kaufdatum. |
+| E3, E3a | Derselbe Integrationstest prüft die Wiederholung nach einer ungültigen Auswahl. In beiden Synchronisationsreihenfolgen bleibt die zuerst bestätigte Menge bestehen. |
+| F2, F3 | [Haushaltstag und Markenwechsel](../../../src/features/shopping-list/domain-logik/purchase-memory.test.ts) prüfen die Fristen an Berliner Mitternacht und die Sperre bei einem weiteren Kauf. |
+| F4 | [Zwei Mitglieder](../../../src/lib/sync/pull.integration.test.ts) prüfen die Freigabe nach erneutem Versand einer älteren Offline-Änderung. |
+| Bedienhilfen | [Einkaufsliste](../../../src/features/shopping-list/screens/shopping-list-screen.test.tsx) prüft Namen, Rollen, Auswahl, aufgeklappte Details, gesperrte Aktionen und Konflikthinweise. |
+
+Die Integrationstests schreiben zunächst lokal und starten den Abgleich danach gegen die lokale Supabase-Instanz.
+Die fachliche Abnahme steht in `fam-qom1`.
+`fam-3ukk` erfasst die native VoiceOver-Ausgabe, die Fokusreihenfolge und die parallele Bedienung zweier iOS-Installationen.
+
 ## Beads
 
 Alle Folgeaufgaben tragen das Label `fam-2cib`. Beads verwaltet Status, Abhängigkeiten und Abnahmekriterien.
