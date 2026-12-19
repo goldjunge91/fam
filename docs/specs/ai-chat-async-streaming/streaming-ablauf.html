@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Async-Chat und WebSocket-Streaming in fam</title>
+<style>
+  :root {
+    --bg: #faf6f2;
+    --surface: #ffffff;
+    --border: #dfd3d7;
+    --text: #2a2126;
+    --muted: #6e5f66;
+    --accent: #7a4c60;
+    --accent-soft: #f2e8ec;
+    --ok: #2d6a4f;
+    --warn: #9c6615;
+    --err: #a4303f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181316;
+      --surface: #231c20;
+      --border: #3d3138;
+      --text: #f3ecee;
+      --muted: #b5a6ac;
+      --accent: #d39cb4;
+      --accent-soft: #35272e;
+      --ok: #74c69d;
+      --warn: #f4c16d;
+      --err: #f2848f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    max-width: 54rem;
+    margin: auto;
+    padding: 1.4rem;
+    font: 0.98rem/1.5 system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; }
+  p { margin: 0.4rem 0; }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.9rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  label { display: grid; gap: 0.35rem; font-weight: 600; font-size: 0.9rem; }
+  select, button {
+    font: inherit;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  @media (prefers-color-scheme: dark) {
+    button.primary { color: #181316; }
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.85rem;
+    margin: 1rem 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem;
+  }
+  .card h3 { margin: 0 0 0.4rem; font-size: 0.95rem; color: var(--accent); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.65rem; margin: 0; font-size: 0.9rem; }
+  dt { font-weight: 600; color: var(--muted); }
+  dd { margin: 0; }
+  .badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 5px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    background: var(--accent-soft);
+  }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .err { color: var(--err); }
+  .timeline {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+  .timeline li {
+    padding: 0.55rem 0.75rem;
+    border-left: 3px solid var(--border);
+    background: var(--surface);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.9rem;
+  }
+  .timeline li.active {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .preview {
+    margin-top: 0.5rem;
+    padding: 0.65rem;
+    border-radius: 7px;
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    font-size: 0.9rem;
+    min-height: 3.4rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Async-Chat und WebSocket-Streaming in fam</h1>
+  <p>Dieses Ablaufmodell zeigt das Zusammenspiel von Expo-App, Cloudflare Durable Object und Supabase Postgres.
+  Du kannst Anfragetyp und Störfall schrittweise durchspielen.</p>
+
+  <section class="controls" aria-label="Parameter">
+    <label>Anfragetyp (Stream-Policy)
+      <select id="scenario">
+        <option value="free_no_rules">Freitext ohne Essensregeln (delta_with_guard)</option>
+        <option value="free_with_rules">Freitext mit aktiven Essensregeln (buffered_validated)</option>
+        <option value="recipe_draft">Direkter Rezeptentwurf (Groq JSON + 2x Check)</option>
+      </select>
+    </label>
+    <label>Verbindungs- und Fehlerfall
+      <select id="fault">
+        <option value="normal">WebSocket aktiv (Normalfall)</option>
+        <option value="background">App wechselt kurz in Background</option>
+        <option value="drop_stall">WebSocket bricht ab (Backoff + Catch-up)</option>
+        <option value="duplicate">Doppelsenden mit identischem Turn-Schutz</option>
+        <option value="refund">Provider-Fehler nach Credit-Buchung</option>
+      </select>
+    </label>
+    <div class="btn-row">
+      <button id="prevBtn" type="button">Zurück</button>
+      <button id="nextBtn" class="primary" type="button">Nächster Schritt</button>
+      <button id="resetBtn" type="button">Neu starten</button>
+    </div>
+  </section>
+
+  <output aria-live="polite">
+    <div class="grid">
+      <section class="card">
+        <h3>Expo App (TanStack Query)</h3>
+        <dl>
+          <dt>Schritt</dt><dd id="stepLabel"></dd>
+          <dt>Composer</dt><dd id="composerMode"></dd>
+          <dt>Socket</dt><dd id="wsState"></dd>
+          <dt>Anzeige</dt><dd id="uiPhase"></dd>
+        </dl>
+        <div class="preview" id="uiPreview"></div>
+      </section>
+
+      <section class="card">
+        <h3>Cloudflare Worker + AgentSocketDO</h3>
+        <dl>
+          <dt>Zustand</dt><dd id="doState"></dd>
+          <dt>Auto-Pong</dt><dd id="doPong"></dd>
+          <dt>Letztes Event</dt><dd id="doEvent"></dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h3>Supabase Postgres + ai-gateway</h3>
+        <dl>
+          <dt>Turn-Status</dt><dd id="dbStatus"></dd>
+          <dt>Stream-Policy</dt><dd id="dbPolicy"></dd>
+          <dt>Food-Rule-Gatter</dt><dd id="dbGate"></dd>
+          <dt>Abrechnung</dt><dd id="dbBilling"></dd>
+        </dl>
+      </section>
+    </div>
+
+    <h2>Schrittfolge</h2>
+    <ol class="timeline" id="timeline"></ol>
+  </output>
+</main>
+
+<script>
+  const byId = (id) => document.getElementById(id);
+
+  function buildSteps(scenario, fault) {
+    const isDelta = scenario === 'free_no_rules';
+    const policy = isDelta ? 'delta_with_guard' : 'buffered_validated';
+    const gateLabel = scenario === 'free_no_rules'
+      ? 'Frei: Post-Check am Stream-Ende'
+      : scenario === 'free_with_rules'
+        ? 'Blockiert: Food-Rules prüfen vor Freigabe'
+        : 'Blockiert: Strict JSON + Mengen + Food-Rules';
+
+    const steps = [
+      {
+        title: '1. App startet Async-Submit mit clientMessageId',
+        composer: 'turn_in_progress',
+        ws: 'Connected (auth_ok)',
+        uiPhase: 'Wird vorbereitet...',
+        preview: 'Optimistische Nutzer-Nachricht im Cache. Sende-Button gesperrt.',
+        doState: 'Hibernation (Idle)',
+        doPong: 'Edge aktiv (30s ping -> pong)',
+        doEvent: '-',
+        dbStatus: 'queued',
+        dbPolicy: policy,
+        dbGate: 'Vorab: Auth + Credit-Status + Einkaufswahl',
+        dbBilling: 'Noch 0 Buchungen (202 Accepted in < 500 ms)'
+      },
+      {
+        title: '2. ai-gateway lädt Regeln, bucht Credit und meldet Phase',
+        composer: 'turn_in_progress',
+        ws: 'Connected (auth_ok)',
+        uiPhase: scenario === 'recipe_draft' ? 'Bestand und Regeln werden geprüft...' : 'Kontext wird geladen...',
+        preview: 'Phasen-Zeile aktualisiert sich live über agent.turn.progress.',
+        doState: 'Kurz aktiv (< 1 ms CPU Relay)',
+        doPong: 'Edge aktiv',
+        doEvent: 'agent.turn.progress (seq: 1)',
+        dbStatus: 'running',
+        dbPolicy: policy,
+        dbGate: gateLabel,
+        dbBilling: '1 Credit unter turn.request_id gebucht'
+      }
+    ];
+
+    if (fault === 'duplicate') {
+      steps.push({
+        title: '2b. Zweiter Klick während laufendem Turn',
+        composer: 'turn_in_progress (gesperrt)',
+        ws: 'Connected (auth_ok)',
+        uiPhase: 'Doppelsenden verhindert',
+        preview: 'Gleiche clientMessageId liefert Idempotenz-Ack; neue Anfrage erhält HTTP 409 TURN_IN_PROGRESS.',
+        doState: 'Hibernation',
+        doPong: 'Edge aktiv',
+        doEvent: 'Kein Doppel-Event',
+        dbStatus: 'running (Unique Index schützt Konversation)',
+        dbPolicy: policy,
+        dbGate: gateLabel,
+        dbBilling: 'Weiterhin genau 1 Buchung'
+      });
+    }
+
+    if (isDelta) {
+      steps.push({
+        title: '3. Freitext streamt gebündelt (50-80 ms Deltas)',
+        composer: 'turn_in_progress',
+        ws: fault === 'drop_stall' ? 'Reconnecting (Backoff)' : fault === 'background' ? 'Disconnected (Background)' : 'Connected (auth_ok)',
+        uiPhase: 'Schreibt...',
+        preview: fault === 'normal'
+          ? 'Live-Text: "Du hast noch 4 Eier und 250 g..." (agent.turn.delta)'
+          : 'Live-Stream auf Client pausiert. ai-gateway schreibt Turn auf Server fertig.',
+        doState: fault === 'normal' ? 'Relais (< 1 ms pro Batch)' : 'Push ohne aktiven Socket (204)',
+        doPong: fault === 'normal' ? 'Edge aktiv' : 'Gestoppt',
+        doEvent: 'agent.turn.delta (seq: 2..N)',
+        dbStatus: 'running',
+        dbPolicy: policy,
+        dbGate: 'Post-Check wartet auf Stream-Ende',
+        dbBilling: '1 Credit gebucht'
+      });
+    } else {
+      steps.push({
+        title: '3. Rezeptentwurf / Regel-Turn läuft gepuffert auf Server',
+        composer: 'turn_in_progress',
+        ws: fault === 'drop_stall' ? 'Reconnecting (Backoff)' : fault === 'background' ? 'Disconnected (Background)' : 'Connected (auth_ok)',
+        uiPhase: scenario === 'recipe_draft' ? 'Entwurf und Allergie-Check laufen...' : 'Essensregeln werden geprüft...',
+        preview: 'Kein ungeprüfter Rezepttext sichtbar. Nur sichere Status-Phasen laufen live.',
+        doState: fault === 'normal' ? 'Relais nur für Phasen-Events' : 'Push ohne Socket (204)',
+        doPong: fault === 'normal' ? 'Edge aktiv' : 'Gestoppt',
+        doEvent: 'agent.turn.progress (checking_food_rules)',
+        dbStatus: 'validating',
+        dbPolicy: policy,
+        dbGate: 'Server prüft Zutaten, Mengen und Allergie-Regeln (max. 2 Modellaufrufe)',
+        dbBilling: '1 Credit gebucht'
+      });
+    }
+
+    if (fault === 'refund') {
+      steps.push({
+        title: '4. Fehler oder Shutdown nach Buchung löst Erstattung aus',
+        composer: 'ready',
+        ws: 'Connected (auth_ok)',
+        uiPhase: 'Fehlgeschlagen (Erstattung gebucht)',
+        preview: 'Neutrale Fehlermeldung ohne ungeprüfte Ausweichantwort. Nutzer kann mit gleicher clientMessageId wiederholen.',
+        doState: 'Relais (< 1 ms)',
+        doPong: 'Edge aktiv',
+        doEvent: 'agent.turn.failed (refunded: true)',
+        dbStatus: 'failed',
+        dbPolicy: policy,
+        dbGate: 'Abbruch vor Freigabe / beforeunload',
+        dbBilling: '1 Credit erstattet (ai_credit_refunds unter request_id)'
+      });
+      return steps;
+    }
+
+    if (fault === 'background' || fault === 'drop_stall') {
+      steps.push({
+        title: '4. AppState active oder Stall-Timer löst Catch-up aus',
+        composer: 'ready',
+        ws: 'Connected (auth_ok nach Reconnect)',
+        uiPhase: 'Abgeschlossen (Catch-up)',
+        preview: 'emitAgentSocketReconnected() lädt abgeschlossene assistant_messages direkt aus Postgres nach.',
+        doState: 'Verbunden -> zurück in Hibernation',
+        doPong: 'Edge aktiv',
+        doEvent: 'Postgres Catch-up schließt Lücke lückenlos',
+        dbStatus: 'completed',
+        dbPolicy: policy,
+        dbGate: isDelta ? 'UnverifiedRecipeProse + Sprache bestanden' : 'Regel- und Mengenprüfung bestanden',
+        dbBilling: '1 Credit verbucht, 1 ai_usage_events-Eintrag'
+      });
+      return steps;
+    }
+
+    steps.push({
+      title: '4. Validierung bestanden und Turn abgeschlossen',
+      composer: 'ready',
+      ws: 'Connected (auth_ok)',
+      uiPhase: 'Fertig',
+      preview: isDelta
+        ? 'Post-Check bestätigt Text. Finale Nachricht und Vorschlags-Chips stehen in parts[].'
+        : 'Geprüftes parts[] (Text + Rezeptkarte/Vorschlag) erscheint sicher im Chat.',
+      doState: 'Zurück in Hibernation (0 GB-s)',
+      doPong: 'Edge aktiv',
+      doEvent: 'agent.part.updated + agent.turn.completed',
+      dbStatus: 'completed',
+      dbPolicy: policy,
+      dbGate: 'Bestanden: alle fam-Sicherheitsverträge erfüllt',
+      dbBilling: '1 Credit verbucht, 1 ai_usage_events-Eintrag'
+    });
+    return steps;
+  }
+
+  let currentStep = 0;
+
+  function render() {
+    const scenario = byId('scenario').value;
+    const fault = byId('fault').value;
+    const steps = buildSteps(scenario, fault);
+    if (currentStep >= steps.length) currentStep = steps.length - 1;
+    if (currentStep < 0) currentStep = 0;
+
+    const s = steps[currentStep];
+    byId('stepLabel').textContent = (currentStep + 1) + ' von ' + steps.length;
+    const composerEl = byId('composerMode');
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = s.composer;
+    composerEl.replaceChildren(badge);
+    byId('wsState').textContent = s.ws;
+    byId('uiPhase').textContent = s.uiPhase;
+    byId('uiPreview').textContent = s.preview;
+    byId('doState').textContent = s.doState;
+    byId('doPong').textContent = s.doPong;
+    byId('doEvent').textContent = s.doEvent;
+    byId('dbStatus').textContent = s.dbStatus;
+    byId('dbPolicy').textContent = s.dbPolicy;
+    byId('dbGate').textContent = s.dbGate;
+    byId('dbBilling').textContent = s.dbBilling;
+
+    const list = byId('timeline');
+    const nodes = steps.map((item, idx) => {
+      const li = document.createElement('li');
+      if (idx === currentStep) li.className = 'active';
+      li.textContent = item.title;
+      return li;
+    });
+    list.replaceChildren(...nodes);
+
+    byId('prevBtn').disabled = currentStep === 0;
+    byId('nextBtn').disabled = currentStep === steps.length - 1;
+  }
+
+  byId('scenario').addEventListener('change', () => { currentStep = 0; render(); });
+  byId('fault').addEventListener('change', () => { currentStep = 0; render(); });
+  byId('prevBtn').addEventListener('click', () => { currentStep -= 1; render(); });
+  byId('nextBtn').addEventListener('click', () => { currentStep += 1; render(); });
+  byId('resetBtn').addEventListener('click', () => { currentStep = 0; render(); });
+  render();
+</script>
+</body>
+</html>

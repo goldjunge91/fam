@@ -59,3 +59,15 @@ Vor Einreichung bestätigt Marco die echten Anbieterangaben, Produktionsdomain u
 - `docs/architecture/PRIVACY_LABELS.md` enthält jetzt das vollständige 1:1-Ausfüllblatt für App Store Connect (App Privacy & App Review Notes) sowie Google Play Console (Data Safety & App-Inhalte).
 - **Platzhalter entfernt / Worker-Variablen:** Alle `Max Mustermann`-, `Musterstraße`-, und `scrappy-app.de`-Platzhalter wurden aus `impressum.html`, `datenschutz.html`, `agb.html` und `support.html` entfernt. `worker.ts` injiziert die Angaben serverseitig über Cloudflare-Variablen (`LEGAL_NAME`, `LEGAL_STREET`, `LEGAL_POSTAL_CITY`, `LEGAL_COUNTRY`, `LEGAL_EMAIL`, optional `LEGAL_VAT_ID`, `LEGAL_WEBSITE_URL`) und blockiert fehlende Pflichtangaben mit HTTP `503`.
 - **Verbleibender Schritt für den Live-Gang:** Echte Werte für `LEGAL_*` im Cloudflare Worker `fam` hinterlegen und `website/` neu deployen (`wrangler deploy`).
+
+## Nachprüfung am 19. Dezember 2026
+
+Vier Pflichtseiten waren nicht erreichbar. GitHub bestätigte den TestFlight-Upload für den Stand vor dem Merge.
+
+- Die [Startseite](https://scrappy.tozzi-test.de/) antwortete mit HTTP 200. Datenschutz, AGB, Support und Impressum antworteten mit HTTP 503.
+- `/impressum` meldete fehlende Betreiberangaben. [Der Worker](worker.ts) verlangt `LEGAL_NAME`, `LEGAL_STREET`, `LEGAL_POSTAL_CITY` und eine gültige `LEGAL_EMAIL`. Die Antwort benennt kein einzelnes Feld. `LEGAL_VAT_ID` bleibt optional.
+- Bestätige Betreiberangaben, Support-Postfach und Produktionsdomain. Setze die Worker-Variablen und prüfe alle vier Seiten erneut. [Die App](../src/lib/config/legal-urls.ts) verwendet derzeit `scrappy.tozzi-test.de`.
+- [Sentry](../src/lib/observability/providers/sentry.ts) nutzt `sendDefaultPii: false` und deaktiviert Session Replay. [Die App](../src/features/app-shell/posthog-identity-sync.tsx) übermittelt Nutzer-ID und E-Mail an PostHog nur mit Analytics-Einwilligung.
+- Prüfe die produktiven Dienste, Speicherfristen und Übermittlungen. Gleiche die Store-Formulare mit dem Privacy Manifest in `app.json` und der [Ausfüllhilfe](../docs/architecture/PRIVACY_LABELS.md) ab.
+- Die [CI auf main](https://github.com/goldjunge91/fam/actions/runs/50059541533) bestand für `5f5fc195`. Der [TestFlight-Lauf](https://github.com/goldjunge91/fam/actions/runs/50050972242) übertrug Build 143 aus `1ab67f97` mit dem Profil `preview-testflight`.
+- Prüfe Apples Verarbeitungsstatus und ordne beide Store-Builds dem freizugebenden Stand zu.
