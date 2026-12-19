@@ -1,6 +1,7 @@
+import type { TFunction } from 'i18next';
 import { sumInventoryQuantities } from '@/lib/inventory-quantity';
 
-import { compareByExpiry, type ExpiryInfo, getExpiryInfo } from './expiry';
+import { compareByExpiry, type ExpiryInfo, formatExpiryStatus, getExpiryInfo } from './expiry';
 import type { LocalInventoryItem } from './use-inventory-items';
 
 export type InventoryItemGroup = {
@@ -15,6 +16,25 @@ export type InventoryItemGroup = {
   expiry: ExpiryInfo;
   lots: LocalInventoryItem[];
 };
+
+export function sumLotQuantities(lots: LocalInventoryItem[]): number {
+  return sumInventoryQuantities(lots.map((lot) => lot.quantity));
+}
+
+export function formatStateSubtitle(lots: LocalInventoryItem[], t?: TFunction): string {
+  const earliest = lots.reduce<LocalInventoryItem | null>((current, lot) => {
+    if (!current) return lot;
+    const currentTime = current.expiry_date
+      ? new Date(`${current.expiry_date}T00:00:00`).getTime()
+      : Number.POSITIVE_INFINITY;
+    const lotTime = lot.expiry_date
+      ? new Date(`${lot.expiry_date}T00:00:00`).getTime()
+      : Number.POSITIVE_INFINITY;
+    return lotTime < currentTime ? lot : current;
+  }, null);
+  if (!earliest?.expiry_date) return t?.('inventory.group.unlimited') ?? 'unbegrenzt haltbar';
+  return formatExpiryStatus(earliest, new Date(), t);
+}
 
 function normalizeName(name: string): string {
   return name.trim().toLocaleLowerCase('de-DE').replace(/\s+/g, ' ');
@@ -61,7 +81,7 @@ export function groupInventoryItems(
       id,
       name: first.name,
       product_id: first.product_id,
-      quantity: sumInventoryQuantities(lots.map((lot) => lot.quantity)),
+      quantity: sumLotQuantities(lots),
       unit: first.unit,
       package_size: first.package_size,
       package_size_unit: first.package_size_unit,
