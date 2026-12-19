@@ -54,9 +54,15 @@ const mockQuery = {
   },
 };
 
+let mockStorageError: { message: string } | null = null;
+
 const mockSupabase = {
   from: () => mockQuery,
-  storage: { from: () => ({ remove: async () => ({ data: [], error: null }) }) },
+  storage: {
+    from: () => ({
+      remove: async () => ({ data: [], error: mockStorageError }),
+    }),
+  },
 } as unknown as TypedSupabaseClient;
 
 jest.mock('@/lib/db/local-client', () => ({
@@ -92,6 +98,7 @@ describe('receipt authority queries', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockStorageError = null;
     testDatabase = createTestDatabase();
     await applyLocalSchema(testDatabase);
     mockDb = testDatabase;
@@ -220,6 +227,31 @@ describe('receipt authority queries', () => {
         [receiptId],
       ),
     ).toMatchObject({ deleted_at: expect.any(Number) });
+  });
+
+  it('erfrischt Asset-Metadaten nach einem fehlgeschlagenen Storage-Löschen', async () => {
+    const input = {
+      householdId: 'household-1',
+      receiptId: 'receipt-1',
+      assetId: 'asset-1',
+      storagePath: 'household-1/receipt-1/asset-1.jpg',
+    };
+    const assetsKey = receiptAssetsQueryKey(input.householdId, input.receiptId);
+    queryClient.setQueryData(assetsKey, [{ id: input.assetId }]);
+    mockStorageError = { message: 'Storage nicht erreichbar.' };
+
+    const mutation = await renderHook(useDeleteReceiptAssetMutation, { wrapper });
+    await act(async () => {
+      await expect(mutation.result.current.mutateAsync(input)).rejects.toThrow(
+        'Storage nicht erreichbar.',
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(assetsKey)?.isInvalidated).toBe(true);
+    });
+    expect(queryClient.getQueryData(assetsKey)).toEqual([{ id: input.assetId }]);
+    await mutation.unmount();
   });
 
   it('removes an asset and its cached signed URL after remote deletion', async () => {
