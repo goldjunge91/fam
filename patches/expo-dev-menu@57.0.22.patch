@@ -1,0 +1,19 @@
+diff --git a/ios/Interceptors/DevMenuKeyCommandsInterceptor.swift b/ios/Interceptors/DevMenuKeyCommandsInterceptor.swift
+index 4f21233e3ded87479d5186fa842a87846542025d..1ce9dc9bba5c37e6767eb26cccb2c5bbc17620b5 100644
+--- a/ios/Interceptors/DevMenuKeyCommandsInterceptor.swift
++++ b/ios/Interceptors/DevMenuKeyCommandsInterceptor.swift
+@@ -100,10 +100,12 @@ class DevMenuKeyCommandsInterceptor {
+     moduleObserver = NotificationCenter.default.addObserver(
+       forName: NSNotification.Name.RCTDidInitializeModule,
+       object: nil,
+-      queue: .main
++      queue: nil
+     ) { notification in
+       if (notification.userInfo?["module"] as? RCTDevMenu) != nil {
+-        refreshKeyCommands()
++        DispatchQueue.main.async {
++          refreshKeyCommands()
++        }
+       }
+     }
+   }
