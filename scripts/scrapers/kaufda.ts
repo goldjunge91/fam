@@ -76,10 +76,14 @@ const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 const SHELF_PAGE_SIZE = 250;
 const MAX_SHELF_PAGES = 100;
+// One ZIP usually needs 32 shelves and one viewer request per brochure.
+const MAX_SCAN_REQUESTS = 256;
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_ATTEMPTS = 4;
 const MAX_RETRY_DELAY_MS = 20_000;
 const VIEWER_REQUEST_SPACING_MS = 50;
+
+type ScanOptions = ScrapeOptions & { remainingRequests: number };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -388,9 +392,14 @@ function retryDelay(response: Response, attempt: number): number {
 async function fetchWithRetry(
   url: string,
   init: RequestInit,
-  fetcher: typeof fetch,
+  scan: ScanOptions,
 ): Promise<Response> {
+  const fetcher = scan.fetcher ?? fetch;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    if (scan.remainingRequests <= 0) {
+      throw new Error(`KaufDA scan exceeds the ${MAX_SCAN_REQUESTS}-request limit.`);
+    }
+    scan.remainingRequests -= 1;
     let response: Response;
     try {
       response = await fetcher(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -413,9 +422,8 @@ async function fetchWithRetry(
 }
 
 async function fetchKaufdaShelfPage(
-  options: ScrapeOptions,
+  options: ScanOptions,
   page: number,
-  fetcher: typeof fetch,
   sectorId: string,
 ): Promise<unknown> {
   const url = new URL('/api/shelf', 'https://www.kaufda.de');
@@ -436,7 +444,7 @@ async function fetchKaufdaShelfPage(
         'User-Agent': USER_AGENT,
       },
     },
-    fetcher,
+    options,
   );
   try {
     return (await response.json()) as unknown;
@@ -447,8 +455,7 @@ async function fetchKaufdaShelfPage(
 
 async function fetchViewerPages(
   brochure: KaufdaBrochureMetadata,
-  options: ScrapeOptions,
-  fetcher: typeof fetch,
+  options: ScanOptions,
 ): Promise<unknown> {
   const url = new URL(
     `/v1/brochures/${encodeURIComponent(brochure.contentId)}/pages`,
@@ -470,7 +477,7 @@ async function fetchViewerPages(
         'User-Agent': USER_AGENT,
       },
     },
-    fetcher,
+    options,
   );
   try {
     return (await response.json()) as unknown;
@@ -479,12 +486,8 @@ async function fetchViewerPages(
   }
 }
 
-async function fetchShelf(options: ScrapeOptions, sectorId: string) {
-  const fetcher = options.fetcher ?? fetch;
-  const firstShelfPage = parseKaufdaShelfPage(
-    await fetchKaufdaShelfPage(options, 0, fetcher, sectorId),
-    0,
-  );
+async function fetchShelf(options: ScanOptions, sectorId: string) {
+  const firstShelfPage = parseKaufdaShelfPage(await fetchKaufdaShelfPage(options, 0, sectorId), 0);
   if (firstShelfPage.size !== SHELF_PAGE_SIZE) {
     throw new Error(`KaufDA shelf page size changed from ${SHELF_PAGE_SIZE}.`);
   }
@@ -495,7 +498,7 @@ async function fetchShelf(options: ScrapeOptions, sectorId: string) {
   const metadata = [...firstShelfPage.brochures];
   for (let pageNumber = 1; pageNumber < firstShelfPage.totalPages; pageNumber += 1) {
     const page = parseKaufdaShelfPage(
-      await fetchKaufdaShelfPage(options, pageNumber, fetcher, sectorId),
+      await fetchKaufdaShelfPage(options, pageNumber, sectorId),
       pageNumber,
     );
     if (
@@ -515,7 +518,7 @@ function brochureKey(brochure: KaufdaBrochureMetadata) {
   return JSON.stringify([brochure.publisherId, brochure.contentId]);
 }
 
-export async function fetchRegionalCatalog(options: ScrapeOptions) {
+async function fetchRegionalCatalog(options: ScanOptions) {
   if (!/^\d{5}$/.test(options.zipCode)) throw new Error('zipCode must contain five digits.');
   if (!options.city.trim()) throw new Error('city is required.');
   if (!Number.isFinite(options.latitude) || !Number.isFinite(options.longitude)) {
@@ -552,15 +555,15 @@ export async function fetchRegionalCatalog(options: ScrapeOptions) {
 }
 
 export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBrochure[]> {
-  const catalog = await fetchRegionalCatalog(options);
-  const fetcher = options.fetcher ?? fetch;
+  const scan = { ...options, remainingRequests: MAX_SCAN_REQUESTS };
+  const catalog = await fetchRegionalCatalog(scan);
   const results: ScrapedBrochure[] = [];
 
   let viewerRequestCount = 0;
   for (const brochure of catalog) {
     try {
       if (viewerRequestCount > 0) await sleep(VIEWER_REQUEST_SPACING_MS);
-      const rawPages = await fetchViewerPages(brochure, options, fetcher);
+      const rawPages = await fetchViewerPages(brochure, scan);
       viewerRequestCount += 1;
       const pages = normalizePages(rawPages, brochure.pageCount);
       if (pages.length === 0 || pages[0]?.image_url === '') {

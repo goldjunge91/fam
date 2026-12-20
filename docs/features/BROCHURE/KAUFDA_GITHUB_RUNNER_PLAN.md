@@ -104,9 +104,9 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
   erfolgreicher Scan gilt 24 Stunden. Erneute App-Aufrufe währenddessen lösen
   keinen weiteren KaufDA-Abruf aus. Fehlgeschlagene Läufe warten mindestens
   eine Stunde vor dem nächsten Versuch.
-- Shelf-Pagination ist auf 100 Seiten begrenzt und wird während des Abrufs auf
-  konstante Seitenzahl und Gesamtmenge geprüft. Die Parallelität startet niedrig
-  und wird erst nach dem Pilot angepasst.
+- Der Importer prüft pro Liste bis zu 100 Seiten auf konstante Seitenzahl und Gesamtmenge.
+- Pro PLZ erlaubt der Importer höchstens 256 KaufDA-Anfragen für Listen und Prospektseiten einschließlich aller Wiederholungen.
+  Reicht das Limit nicht aus, bleibt der letzte vollständige Bestand erhalten.
 - Die Seitendaten müssen eine positive Seitenzahl, fortlaufende Seitennummern
   und genau die erwartete Seitenanzahl enthalten. Bild-URLs müssen HTTPS und
   auf den erlaubten Bonial-CDN-Hosts liegen. Der Runner lädt diese URLs nicht.

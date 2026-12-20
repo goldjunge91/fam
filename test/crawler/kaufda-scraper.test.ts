@@ -1,8 +1,4 @@
-import {
-  fetchRegionalCatalog,
-  parseKaufdaShelfPage,
-  scrapeKaufdaZip,
-} from '../../scripts/scrapers/kaufda';
+import { parseKaufdaShelfPage, scrapeKaufdaZip } from '../../scripts/scrapers/kaufda';
 import { KAUFDA_SECTORS } from '../../src/features/brochures/kaufda-sectors';
 
 function makeResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -166,7 +162,30 @@ describe('KaufDA brochure scraper', () => {
   it('does not publish a partial catalog when a sector page is malformed', async () => {
     const {fetcher} = queuedFetcher([makeResponse(200, shelfPage([shelfBrochure()]))],
       {'DE-22':[makeResponse(200, {})]});
-    await expect(fetchRegionalCatalog({...location,fetcher})).rejects.toThrow('contents and pagination');
+    await expect(scrapeKaufdaZip({...location,fetcher})).rejects.toThrow('contents and pagination');
+  });
+
+  it.each([0, 1])('shares the ZIP request limit across sectors, retries and viewer calls (%i extra page)', async (extra) => {
+    // Two attempts for the regional shelf leave 253 sector pages and one viewer request.
+    const ads = Array.from({ length: 250 }, () => ({ contentType: 'newsletterBanner' }));
+    const sectors = Object.fromEntries(KAUFDA_SECTORS.map(({ sectorId }, index) => {
+      const count = Math.floor((253 + extra + index) / KAUFDA_SECTORS.length);
+      return [sectorId, Array.from({ length: count }, (_, number) =>
+        makeResponse(200, shelfPage(ads, { number, totalElements: count * 250 })),
+      )];
+    }));
+    const { fetcher, calls, sectorCalls } = queuedFetcher([
+      makeResponse(429, {}, { 'retry-after': '0' }),
+      makeResponse(200, shelfPage([shelfBrochure()])),
+      makeResponse(200, viewerPageResponse()),
+    ], sectors);
+    const scan = scrapeKaufdaZip({ ...location, fetcher });
+    if (extra) {
+      await expect(scan).rejects.toThrow('256-request limit');
+    } else {
+      await expect(scan).resolves.toHaveLength(1);
+    }
+    expect(calls.length + sectorCalls.length).toBe(256);
   });
 
   it('discovers publishers across categories from the ZIP shelf and keeps each copy regional', async () => {
