@@ -13,6 +13,7 @@ import { backoffDelayMs, classifyError, MAX_ATTEMPTS } from '@/lib/sync/backoff'
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import type { PushOutcome } from '@/lib/sync/push';
+import { hasConfirmedPurchase } from '@/lib/sync/shopping-history-conflict';
 
 /**
  * Push-Dispatcher der Gamification-Commands (Design 5 und 12.3).
@@ -91,12 +92,12 @@ function assertConfirmedResult(data: unknown): void {
  * Nur unbestätigte Zugänge ohne Folgeänderungen zurücknehmen. Der fehlgeschlagene
  * Auftrag bewahrt den gesamten Entwurf für die Konfliktanzeige.
  */
-async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
+async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string): Promise<boolean> {
   const draft = await txn.getFirstAsync<{ household_id: string }>(
     'select household_id from shopping_history where shopping_run_id = ? and _dirty = 1 limit 1',
     [runId],
   );
-  if (!draft) return;
+  if (!draft) return true;
   const changed = await txn.getFirstAsync(
     `select 1 from shopping_history h where h.shopping_run_id = ? and (
        h._dirty = 0 or h.sync_sequence is not null
@@ -105,7 +106,7 @@ async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
      ) limit 1`,
     [runId],
   );
-  if (changed) return;
+  if (changed) return false;
   const restored = await txn.runAsync(
     `update shopping_list_items set deleted_at = null, _dirty = 0, updated_at = 0
      where _dirty = 1 and deleted_at is not null
@@ -132,6 +133,7 @@ async function undoUnconfirmedPurchase(txn: SqlDatabase, runId: string) {
   await txn.runAsync('delete from shopping_run_operations where shopping_run_id = ?', [runId]);
   await txn.runAsync('delete from shopping_run_evidence where shopping_run_id = ?', [runId]);
   await txn.runAsync('delete from shopping_runs where id = ?', [runId]);
+  return true;
 }
 
 /** Fachlich abgelehnter Command — Provisional entfernen, Source-Ergebnis bleibt. */
@@ -467,27 +469,39 @@ export async function applyGamificationPush(
         error.message === '22023: shopping_run_inventory_conflict';
       const conflictedShoppingRunId =
         typeof payload.args.p_shopping_run_id === 'string' ? payload.args.p_shopping_run_id : null;
-      const duplicateShoppingRun =
+      const shoppingRunSourceConflict =
         payload.rpc === 'apply_shopping_run_with_history' &&
         payload.args.p_action === 'complete' &&
         conflictedShoppingRunId !== null &&
         error.message === '23505: shopping_history_source_conflict';
-      if (duplicateLegacyDecision || inventoryConflict || duplicateShoppingRun) {
-        // Konfliktbehandlung und Outbox-Abschluss teilen eine Transaktion.
-        await db.withExclusiveTransactionAsync(
-          async (txn) => {
-            if (duplicateShoppingRun && conflictedShoppingRunId !== null) {
-              await undoUnconfirmedPurchase(txn, conflictedShoppingRunId);
-            }
-            await txn.runAsync(
-              `update outbox_history set last_error = ?, last_error_kind = 'permanent'
-               where entity = ? and entity_id = ? and completed_at is null`,
-              [error.message, entry.entity, entry.entityId],
-            );
-            await deleteOutboxEntries(txn, entry.sourceIds, 'discarded');
-          },
-          { signal },
-        );
+      const duplicateShoppingRun =
+        shoppingRunSourceConflict && (await hasConfirmedPurchase(supabase, payload.args, signal));
+
+      let discarded = false;
+      await db.withExclusiveTransactionAsync(
+        async (txn) => {
+          throwIfSyncAborted(signal);
+          if (shoppingRunSourceConflict) {
+            // Die abgelehnte Buchung zurücknehmen. Bei Folgeänderungen bleibt der Auftrag offen.
+            const safe = await undoUnconfirmedPurchase(txn, conflictedShoppingRunId);
+            if (!safe || !duplicateShoppingRun) return;
+          } else if (!duplicateLegacyDecision && !inventoryConflict) {
+            await restoreConfirmedParticipationState(txn, entry.entity, entry.entityId, payload);
+            await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
+            await revertMealPlanCompletionProvisional(txn, payload, nowMs);
+            return;
+          }
+          await txn.runAsync(
+            `update outbox_history set last_error = ?, last_error_kind = 'permanent'
+             where entity = ? and entity_id = ? and completed_at is null`,
+            [error.message, entry.entity, entry.entityId],
+          );
+          await deleteOutboxEntries(txn, entry.sourceIds, 'discarded');
+          discarded = true;
+        },
+        { signal },
+      );
+      if (discarded) {
         return {
           outcome: {
             kind: 'discarded',
@@ -498,18 +512,6 @@ export async function applyGamificationPush(
           stop: false,
         };
       }
-      // Erst die Provisional-Zeile entfernen, dann das Outbox-Ergebnis
-      // aufzeichnen (recordOutboxOutcome oeffnet seine eigene Transaktion).
-      // Beide Schritte sind einzeln idempotent.
-      await db.withExclusiveTransactionAsync(
-        async (txn) => {
-          throwIfSyncAborted(signal);
-          await restoreConfirmedParticipationState(txn, entry.entity, entry.entityId, payload);
-          await removeProvisionalParticipationRow(txn, entry.entity, entry.entityId);
-          await revertMealPlanCompletionProvisional(txn, payload, nowMs);
-        },
-        { signal },
-      );
       throwIfSyncAborted(signal);
       await recordOutboxOutcome(
         db,

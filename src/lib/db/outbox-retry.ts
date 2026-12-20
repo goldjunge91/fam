@@ -4,6 +4,7 @@ import { deleteOutboxEntries } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
+import { shoppingHistoryItemIds } from '@/lib/sync/shopping-history-conflict';
 
 type FailedShoppingRunDayEntry = {
   id: number;
@@ -358,18 +359,49 @@ export async function resolveConfirmedShoppingRunConflicts(
   let resolved = 0;
   await db.withExclusiveTransactionAsync(
     async (txn) => {
-      const entries = await txn.getAllAsync<{ id: number }>(
-        `select id from outbox
+      const entries = await txn.getAllAsync<{ id: number; entity_id: string; payload: string }>(
+        `select id, entity_id, payload from outbox
           where entity = 'gamification_source_operations'
             and op = 'gamification_command'
             and last_error = ? and last_error_kind = 'permanent'
-            and case when json_valid(payload) then json_extract(payload, '$.rpc') end = 'apply_shopping_run_with_history'
-            and case when json_valid(payload) then json_extract(payload, '$.args.p_action') end = 'complete'
-            and case when json_valid(payload) then json_extract(payload, '$.args.p_operation_id') end = entity_id
-            and case when json_valid(payload) then json_extract(payload, '$.args.p_shopping_run_id') end is not null`,
-        [reason],
+            and attempts >= ? and json_valid(payload)`,
+        [reason, MAX_ATTEMPTS],
       );
-      const ids = entries.map(({ id }) => id);
+      const ids: number[] = [];
+      for (const entry of entries) {
+        const command = objectRecord(JSON.parse(entry.payload));
+        const args = objectRecord(command?.args);
+        if (
+          command?.rpc !== 'apply_shopping_run_with_history' ||
+          command.operationId !== entry.entity_id ||
+          args?.p_action !== 'complete' ||
+          args.p_operation_id !== entry.entity_id ||
+          typeof args.p_household_id !== 'string' ||
+          typeof args.p_shopping_run_id !== 'string' ||
+          !args.p_shopping_run_id
+        ) {
+          continue;
+        }
+        const items = shoppingHistoryItemIds(args.p_history);
+        if (!items) continue;
+
+        // Auch eine Umbenennung erzeugt 23505. Nur vollständig belegte Käufe abschließen.
+        const proof = await txn.getFirstAsync<{ matched: number }>(
+          `select count(distinct shopping_item_id) as matched from shopping_history
+            where household_id = ? and shopping_run_id <> ? and run_state = 'active'
+              and _dirty = 0 and sync_sequence is not null and deleted_at is null
+              and shopping_item_id in (select value from json_each(?))
+              and not exists (select 1 from shopping_history draft
+                where draft.shopping_run_id = ? and draft._dirty = 1)`,
+          [
+            args.p_household_id,
+            args.p_shopping_run_id,
+            JSON.stringify(items),
+            args.p_shopping_run_id,
+          ],
+        );
+        if (proof?.matched === items.length) ids.push(entry.id);
+      }
       await deleteOutboxEntries(txn, ids, 'discarded');
       resolved = ids.length;
     },

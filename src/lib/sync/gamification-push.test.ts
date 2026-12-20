@@ -55,11 +55,36 @@ type RpcFn = (
   status: number;
 }>;
 
-function makeSupabase(overrides: Partial<{ rpcFn: RpcFn }> = {}): {
+function makeHistoryQuery(rows: unknown[], error: { message: string } | null = null) {
+  return {
+    data: rows,
+    error,
+    select: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    in: jest.fn().mockReturnThis(),
+    abortSignal: jest.fn().mockReturnThis(),
+  };
+}
+
+function makeSupabase(
+  overrides: Partial<{
+    rpcFn: RpcFn;
+    historyRows: unknown[];
+    historyError: { message: string };
+  }> = {},
+): {
   rpc: RpcFn;
+  from: jest.Mock;
 } {
   const rpcFn = overrides.rpcFn ?? (async () => ({ data: null, error: null, status: 200 }));
-  return { rpc: rpcFn };
+  const historyQuery = makeHistoryQuery(
+    overrides.historyRows ?? [],
+    overrides.historyError ?? null,
+  );
+  return {
+    rpc: rpcFn,
+    from: jest.fn(() => historyQuery),
+  };
 }
 
 function makeDb() {
@@ -352,6 +377,7 @@ describe('applyGamificationPush', () => {
         p_action: 'complete',
         p_household_id: 'hh-1',
         p_shopping_run_id: 'run-1',
+        p_history: [{ shopping_item_id: 'item-1' }],
       },
     };
     const entry = {
@@ -365,6 +391,14 @@ describe('applyGamificationPush', () => {
         error: { code: '23505', message: 'shopping_history_source_conflict' },
         status: 409,
       }),
+      historyRows: [
+        {
+          household_id: 'hh-1',
+          shopping_item_id: 'item-1',
+          shopping_run_id: 'other-run',
+          run_state: 'active',
+        },
+      ],
     });
 
     const result = await applyGamificationPush(
@@ -396,6 +430,63 @@ describe('applyGamificationPush', () => {
     );
     expect(deleteOutboxEntries).toHaveBeenCalledWith(expect.anything(), [1], 'discarded');
     expect(recordOutboxOutcome).not.toHaveBeenCalled();
+    expect(supabase.from).toHaveBeenCalledWith('shopping_history');
+  });
+
+  it.each([
+    { reason: 'fehlender Position', items: ['item-1'], historyError: undefined },
+    { reason: 'Lesefehler', items: ['item-1', 'item-2'], historyError: { message: 'offline' } },
+  ])('bewahrt den Einkauf bei $reason auf', async ({ items, historyError }) => {
+    const db = makeDb();
+    const payload: GamificationCommandPayload = {
+      operationId: 'purchase-operation-1',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_action: 'complete',
+        p_household_id: 'hh-1',
+        p_shopping_run_id: 'run-1',
+        p_history: [{ shopping_item_id: 'item-1' }, { shopping_item_id: 'item-2' }],
+      },
+    };
+    const entry = {
+      ...makeEntry(payload),
+      entity: 'gamification_source_operations' as const,
+      entityId: 'purchase-operation-1',
+    };
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '23505', message: 'shopping_history_source_conflict' },
+        status: 409,
+      }),
+      ...(historyError ? { historyError } : {}),
+      historyRows: items.map((shopping_item_id) => ({
+        household_id: 'hh-1',
+        shopping_item_id,
+        shopping_run_id: 'other-run',
+        run_state: 'active',
+      })),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      entry,
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('failed-permanent');
+    expect(deleteOutboxEntries).not.toHaveBeenCalled();
+    expect(recordOutboxOutcome).toHaveBeenCalledWith(
+      expect.anything(),
+      [1],
+      expect.objectContaining({
+        kind: 'permanent',
+        lastError: '23505: shopping_history_source_conflict',
+      }),
+      expect.anything(),
+    );
   });
 
   it('stop=true bei Rejection einer Timezone-RPC', async () => {
