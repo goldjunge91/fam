@@ -37,7 +37,7 @@ Deno.test('inherits the project provider and model for every named flow', () => 
   }
 });
 
-Deno.test('uses the shared completion budget unless a flow opts into another budget', () => {
+Deno.test('uses the shared completion budget for general flows', () => {
   const projectDefaults = { provider: 'openrouter' as const, model: 'z-ai/glm-5.3-flash' };
 
   for (const flow of [AI_GATEWAY_FLOWS.assistant, AI_GATEWAY_FLOWS.inventoryCapture]) {
@@ -47,26 +47,17 @@ Deno.test('uses the shared completion budget unless a flow opts into another bud
     );
   }
   assertEquals(
-    resolveAiGatewayFlowConfig(AI_GATEWAY_FLOWS.cookingFromInventory, projectDefaults).maxTokens,
-    4_096,
-  );
-  assertEquals(
     resolveAiGatewayFlowConfig(AI_GATEWAY_FLOWS.localModelTest, projectDefaults).maxTokens,
     1_024,
   );
 });
 
-Deno.test('applies only the configured reasoning overrides to recipe and cooking flows', () => {
+Deno.test('applies the configured reasoning override to recipe import only', () => {
   const projectDefaults = { provider: 'groq' as const, model: 'qwen/qwen3.8-27b' };
   const expected = { reasoning_format: 'hidden' as const, reasoning_effort: 'none' as const };
 
   assertEquals(
     resolveAiGatewayFlowConfig(AI_GATEWAY_FLOWS.recipeImport, projectDefaults).reasoning.groq,
-    expected,
-  );
-  assertEquals(
-    resolveAiGatewayFlowConfig(AI_GATEWAY_FLOWS.cookingFromInventory, projectDefaults).reasoning
-      .groq,
     expected,
   );
   assertEquals(

@@ -121,7 +121,7 @@
       "acknowledgement": "Ich möchte trotz des Hinweises damit kochen."
     },
     "handover": {
-      "question": "Was kann ich aus diesen Vorräten kochen?",
+      "question": "Erstelle ein Rezept aus diesen Vorräten.",
       "items": "{{items}}"
     }
   },

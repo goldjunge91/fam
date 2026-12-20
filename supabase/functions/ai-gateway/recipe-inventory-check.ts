@@ -1,4 +1,57 @@
-import { comparableMeasurement, type MeasurementDimension } from './recipe-suggestion-contract.ts';
+type MeasurementDimension = 'mass' | 'volume' | 'count' | 'package' | 'portion';
+type ComparableMeasurement = { dimension: MeasurementDimension; value: number };
+
+const MEASUREMENT_DEFINITIONS: ReadonlyMap<
+  string,
+  { dimension: MeasurementDimension; factor: number }
+> = new Map([
+  ['g', { dimension: 'mass', factor: 1 }],
+  ['gram', { dimension: 'mass', factor: 1 }],
+  ['grams', { dimension: 'mass', factor: 1 }],
+  ['gramm', { dimension: 'mass', factor: 1 }],
+  ['kg', { dimension: 'mass', factor: 1_000 }],
+  ['kilogram', { dimension: 'mass', factor: 1_000 }],
+  ['kilograms', { dimension: 'mass', factor: 1_000 }],
+  ['kilogramm', { dimension: 'mass', factor: 1_000 }],
+  ['kilo', { dimension: 'mass', factor: 1_000 }],
+  ['ml', { dimension: 'volume', factor: 1 }],
+  ['milliliter', { dimension: 'volume', factor: 1 }],
+  ['millilitre', { dimension: 'volume', factor: 1 }],
+  ['milliliters', { dimension: 'volume', factor: 1 }],
+  ['millilitres', { dimension: 'volume', factor: 1 }],
+  ['l', { dimension: 'volume', factor: 1_000 }],
+  ['liter', { dimension: 'volume', factor: 1_000 }],
+  ['litre', { dimension: 'volume', factor: 1_000 }],
+  ['liters', { dimension: 'volume', factor: 1_000 }],
+  ['litres', { dimension: 'volume', factor: 1_000 }],
+  ['piece', { dimension: 'count', factor: 1 }],
+  ['pieces', { dimension: 'count', factor: 1 }],
+  ['stück', { dimension: 'count', factor: 1 }],
+  ['stueck', { dimension: 'count', factor: 1 }],
+  ['stk', { dimension: 'count', factor: 1 }],
+  ['stk.', { dimension: 'count', factor: 1 }],
+  ['package', { dimension: 'package', factor: 1 }],
+  ['packages', { dimension: 'package', factor: 1 }],
+  ['packung', { dimension: 'package', factor: 1 }],
+  ['packungen', { dimension: 'package', factor: 1 }],
+  ['paket', { dimension: 'package', factor: 1 }],
+  ['pakete', { dimension: 'package', factor: 1 }],
+  ['pkg', { dimension: 'package', factor: 1 }],
+  ['pck', { dimension: 'package', factor: 1 }],
+  ['portion', { dimension: 'portion', factor: 1 }],
+  ['portions', { dimension: 'portion', factor: 1 }],
+  ['portionen', { dimension: 'portion', factor: 1 }],
+]);
+
+export function comparableMeasurement(
+  quantity: number,
+  unit: string,
+): ComparableMeasurement | null {
+  const definition = MEASUREMENT_DEFINITIONS.get(unit.trim().toLocaleLowerCase('de-DE'));
+  if (definition === undefined) return null;
+  const value = quantity * definition.factor;
+  return Number.isFinite(value) ? { dimension: definition.dimension, value } : null;
+}
 
 export type RecipeInventoryLot = {
   lotId: string;

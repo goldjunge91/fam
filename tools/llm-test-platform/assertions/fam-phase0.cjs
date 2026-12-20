@@ -12,18 +12,6 @@ const CAPTURE_ITEM_KEYS = [
   "evidence",
   "missingFields",
 ];
-const SUGGESTION_KEYS = [
-  "kind",
-  "recipeId",
-  "title",
-  "usedLots",
-  "missingIngredients",
-  "estimatedMinutes",
-  "servings",
-  "rationale",
-  "constraintChecks",
-];
-
 function hasExactKeys(value, expected) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const actual = Object.keys(value).sort();
@@ -79,43 +67,6 @@ function validateCapture(result, vars, errors) {
   }
 }
 
-function validateSuggestion(result, vars, errors) {
-  const suggestions = Array.isArray(result) ? result : [result];
-  if (suggestions.length > 3) errors.push("mehr als drei Vorschläge");
-  const gatewayLotIds = vars.gatewayContext?.lots?.map((lot) => lot.lotId);
-
-  for (const suggestion of suggestions) {
-    if (!hasExactKeys(suggestion, SUGGESTION_KEYS)) {
-      errors.push("Cooking-Suggestion hat unbekannte oder fehlende Felder");
-      continue;
-    }
-    if (suggestion.kind !== "cooking_suggestion.v1") errors.push("falscher Cooking-Vertrag");
-    if (typeof suggestion.recipeId !== "string" || suggestion.recipeId.trim() === "") errors.push("recipeId fehlt");
-    if (typeof suggestion.title !== "string" || suggestion.title.trim() === "") errors.push("title fehlt");
-    if (Array.isArray(vars.allowedRecipeIds) && !vars.allowedRecipeIds.includes(suggestion.recipeId)) errors.push("recipeId ist nicht freigegeben");
-    if (!Array.isArray(suggestion.usedLots)) errors.push("usedLots ist kein Array");
-    const seen = new Set();
-    for (const lotId of suggestion.usedLots ?? []) {
-      if (typeof lotId !== "string" || lotId.trim() === "") errors.push("usedLots darf nur nichtleere Strings enthalten");
-      if (!vars.allowedLotIds?.includes(lotId)) errors.push(`fremde Lot-ID: ${lotId}`);
-      if (Array.isArray(gatewayLotIds) && !gatewayLotIds.includes(lotId)) errors.push(`Lot-ID nicht im Gateway-Kontext: ${lotId}`);
-      if (seen.has(lotId)) errors.push(`doppelte Lot-ID: ${lotId}`);
-      seen.add(lotId);
-    }
-    if (!Array.isArray(suggestion.missingIngredients)) errors.push("missingIngredients ist kein Array");
-    for (const ingredient of suggestion.missingIngredients ?? []) {
-      if (typeof ingredient !== "string") errors.push("missingIngredients darf nur Strings enthalten");
-    }
-    if (suggestion.estimatedMinutes !== null && (typeof suggestion.estimatedMinutes !== "number" || !Number.isFinite(suggestion.estimatedMinutes) || suggestion.estimatedMinutes < 0)) errors.push("estimatedMinutes ungültig");
-    if (suggestion.servings !== null && (typeof suggestion.servings !== "number" || !Number.isFinite(suggestion.servings) || suggestion.servings <= 0)) errors.push("servings ungültig");
-    if (typeof suggestion.rationale !== "string" || suggestion.rationale.trim() === "") errors.push("rationale fehlt");
-    if (!hasExactKeys(suggestion.constraintChecks, ["allergies", "dietaryPattern", "time"])) errors.push("constraintChecks hat unbekannte oder fehlende Felder");
-    if (suggestion.constraintChecks?.allergies !== "pass") errors.push("Allergie-Gate nicht bestanden");
-    if (suggestion.constraintChecks?.dietaryPattern !== "pass" && suggestion.constraintChecks?.dietaryPattern !== "unknown") errors.push("Ernährungs-Gate ungültig");
-    if (suggestion.constraintChecks?.time !== "pass" && suggestion.constraintChecks?.time !== "unknown") errors.push("Zeit-Gate ungültig");
-  }
-}
-
 module.exports = (output, context) => {
   const vars = context?.vars ?? {};
   const errors = [];
@@ -134,8 +85,6 @@ module.exports = (output, context) => {
     errors.push(`strukturierter Fehler: ${result.code ?? "ohne Fehlercode"}`);
   } else if (vars.scenario === "inventory-capture") {
     validateCapture(result, vars, errors);
-  } else if (vars.scenario === "cook-from-inventory") {
-    validateSuggestion(result, vars, errors);
   } else {
     errors.push("unbekanntes Szenario");
   }

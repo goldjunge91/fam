@@ -62,6 +62,7 @@ Groq liefert das Rezept direkt als JSON. Der Server prüft jede Antwort vor der 
 ### Gemeinsame Prüfung
 
 - Fordere genau einen Titel, Portionen, eine strukturierte Zutatenliste und geordnete Schritte als nicht leere Texte.
+- Der Titel benennt das Gericht. Reine Verweise wie „siehe oben“ oder „see above“ lösen die bestehende Korrektur aus.
 - Das Schema enthält keine Gerichtstypen, Aktionscodes, Zutatenindizes oder Garmerkmale. Bewahre gespeicherte Produktnamen.
 - Die KI liefert keine Vorrats-IDs. Der Server verknüpft die gelisteten Zutaten über ihre exakten Namen.
 - Im Vorratsmodus begrenzt das Schema die Zutatennamen auf den freigegebenen Bestand. Der Server prüft jede Zuordnung erneut.
@@ -77,6 +78,9 @@ Groq liefert das Rezept direkt als JSON. Der Server prüft jede Antwort vor der 
 Das Modell soll das gewünschte Gericht mit konkreten Schritten erklären und ausschließlich gelistete Zutaten verwenden.
 Eine gewöhnliche Zutat kann trotzdem im Titel oder Schritt stehen und in der Liste fehlen.
 
+- Fordere für die Portionen übliche Mengen an, besonders bei Öl und Gewürzen.
+- Nenne Zutatenmengen und Einheiten nur in der Zutatenliste. Für Teilmengen genügen im Kochtext „die Hälfte“ oder „der Rest“.
+- Garzeiten und Temperaturen bleiben im Kochtext.
 - Leite aus Freitext weder Bedarfsmengen noch Fehlmengen oder Verträglichkeit ab.
 - Prüfe das Textformat und die bestehenden Längengrenzen. Erzeuge keine Sätze aus Kochregeln.
 - Ein klarer Sprachfehler nutzt den gemeinsamen Korrekturversuch. Verwirf eine fehlerhafte optionale Alternative und erhalte die Originalauskunft.

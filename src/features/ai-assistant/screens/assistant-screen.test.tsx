@@ -1127,7 +1127,7 @@ describe('AssistantScreen', () => {
       ]),
     ];
     mockRouteParams = {
-      initialMessage: ['Was kann ich aus diesen Vorräten kochen?\nTomate, Spinat'],
+      initialMessage: ['Erstelle ein Rezept aus diesen Vorräten.\nTomate, Spinat'],
       newThread: '1',
       focusedInventoryLotIds: 'lot-tomato',
       recipeShoppingMode: 'inventory_only',
@@ -1137,7 +1137,7 @@ describe('AssistantScreen', () => {
     await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1));
     expect(mockSendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Was kann ich aus diesen Vorräten kochen?\nTomate, Spinat',
+        message: 'Erstelle ein Rezept aus diesen Vorräten.\nTomate, Spinat',
         history: [],
         focusedInventoryLotIds: ['lot-tomato'],
       }),
@@ -1149,7 +1149,7 @@ describe('AssistantScreen', () => {
     expect(savedThreads?.[0]?.messages[0]).toEqual(
       expect.objectContaining({
         role: 'user',
-        text: 'Was kann ich aus diesen Vorräten kochen?\nTomate, Spinat',
+        text: 'Erstelle ein Rezept aus diesen Vorräten.\nTomate, Spinat',
       }),
     );
   });

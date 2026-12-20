@@ -166,59 +166,6 @@ Deno.test('hides Groq Qwen reasoning for opted-in JSON completions and keeps ded
   }
 });
 
-Deno.test('hides Groq Qwen reasoning for explicit JSON completions', async () => {
-  let requestBody = '';
-  const recipeContent = JSON.stringify({
-    schema_version: 1,
-    meals: [{
-      title: 'Tomatenpfanne',
-      source: 'model_generated',
-      recipe_id: null,
-      servings: 2,
-      used_items: [],
-      shopping_needs: [],
-      additional_ingredients: [],
-      steps: ['Tomaten garen.'],
-      notes: [],
-    }],
-  });
-  const complete = createProviderCompleter({
-    defaultProvider: 'groq',
-    groqKey: 'groq-test-key',
-  }, (_url, init) => {
-    requestBody = String(init?.body);
-    const body = JSON.parse(requestBody) as Record<string, unknown>;
-    const hasExpectedReasoningControls = body.reasoning_format === 'hidden' &&
-      body.reasoning_effort === 'none';
-    return Promise.resolve(okResponse({
-      choices: [{
-        message: hasExpectedReasoningControls
-          ? { content: recipeContent }
-          : { content: null, reasoning: 'private schema deliberation' },
-      }],
-    }));
-  });
-
-  const result = await complete({
-    flow: AI_GATEWAY_FLOWS.cookingFromInventory,
-    provider: 'groq',
-    model: 'qwen/qwen3.8-27b',
-    messages: [{ role: 'user', content: 'Was kann ich aus dem Vorrat kochen?' }],
-    responseFormat: 'json_object',
-  });
-
-  const body = JSON.parse(requestBody) as Record<string, unknown>;
-  assertEquals(body.response_format, { type: 'json_object' });
-  assertEquals(body.reasoning_format, 'hidden');
-  assertEquals(body.reasoning_effort, 'none');
-  assertEquals(body.max_completion_tokens, 4_096);
-  assertEquals('tools' in body, false);
-  assertEquals(result.ok, true);
-  if (result.ok) {
-    assertEquals(result.content, recipeContent);
-  }
-});
-
 Deno.test('keeps Groq Qwen reasoning controls off for ordinary JSON completions', async () => {
   let requestBody = '';
   const complete = createProviderCompleter({
@@ -839,7 +786,7 @@ Deno.test('keeps provider-specific token and JSON options bounded for both provi
     return Promise.resolve(okResponse());
   });
   await groq({
-    flow: AI_GATEWAY_FLOWS.cookingFromInventory,
+    flow: AI_GATEWAY_FLOWS.assistant,
     model: 'qwen/qwen3.8-27b',
     messages: [{ role: 'user', content: 'Test' }],
     responseFormat: null,
@@ -847,6 +794,6 @@ Deno.test('keeps provider-specific token and JSON options bounded for both provi
   assertEquals(groqBody, {
     model: 'qwen/qwen3.8-27b',
     messages: [{ role: 'user', content: 'Test' }],
-    max_completion_tokens: 4_096,
+    max_completion_tokens: 1_536,
   });
 });

@@ -44,7 +44,6 @@ export const GROQ_TRANSCRIPTION_PROFILE = {
 export const AI_GATEWAY_FLOWS = {
   assistant: 'assistant',
   inventoryCapture: 'inventory_capture',
-  cookingFromInventory: 'cooking_from_inventory',
   recipeImport: 'recipe_import',
   localModelTest: 'local_model_test',
 } as const;
@@ -90,10 +89,6 @@ const GRANITE_OPENROUTER_REASONING: OpenRouterReasoningParameters = {
 export const AI_GATEWAY_FLOW_PROFILES: Record<AiGatewayFlow, AiGatewayFlowProfile> = {
   [AI_GATEWAY_FLOWS.assistant]: {},
   [AI_GATEWAY_FLOWS.inventoryCapture]: {},
-  [AI_GATEWAY_FLOWS.cookingFromInventory]: {
-    maxTokens: 4_096,
-    reasoning: { groqQwen: GROQ_QWEN_HIDDEN_REASONING },
-  },
   [AI_GATEWAY_FLOWS.recipeImport]: {
     reasoning: { groqQwen: GROQ_QWEN_HIDDEN_REASONING },
   },

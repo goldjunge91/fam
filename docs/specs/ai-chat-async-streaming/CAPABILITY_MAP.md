@@ -5,7 +5,7 @@ Cloudflare Durable Objects liefern den persistenten `/ws`-Hub, während Supabase
 
 ## Verbindliche Rahmenbedingungen
 
-- **Umfang v1:** Diese Modulkarte deckt nur den Chat-Assistenten (`fam-assistant`) ab. Import (`fam-recipe-import`), `fam-cook-from-inventory` und `fam-inventory-capture` bleiben synchron.
+- Die Modulkarte umfasst den Chat und Rezeptanfragen aus dem Vorrat über `fam-assistant`. Import und Inventarerfassung bleiben synchron.
 - **Transport:** Ein Cloudflare Worker mit `AgentSocketDO` (SQLite Storage Backend, Free Plan) betreibt `/ws` über die WebSocket Hibernation API.
 - **Sicherheit vor Geschwindigkeit:** Private Haushalts-Essensregeln verlassen niemals die Server-Grenze. Rezeptentwürfe und Turns mit aktiven Regeln erscheinen erst nach vollständiger Server-Prüfung.
 - **Zustandshoheit:** Normalisierte Postgres-Tabellen führen Gespräche, Nachrichten und laufende Turns. Verschlüsseltes MMKV dient als schneller Offline-Lesecache.
@@ -34,7 +34,7 @@ flowchart LR
 | `CAP-04` | WebSocket-Client, Event-Bus, Cache-Sync & Session-Resume | `CAP-01`, `CAP-03` | `specced` | [SPEC-realtime-client-cache-sync.md](SPEC-realtime-client-cache-sync.md) |
 | `CAP-05` | Erweiterbares `parts[]`-Modell & Streaming-Chat-UI | `CAP-02`, `CAP-04` | `specced` | [SPEC-extensible-parts-chat-ui.md](SPEC-extensible-parts-chat-ui.md) |
 | `CAP-06` | Clemi-Zusatzkarten (`choice_card`, `write_receipt`/Undo, Teil-Annahme, `follow_up`, Timer, `nutrition_card`, Votes) | `CAP-05` | `deferred` (Phase 2) | Ausblick in [CAP-05](SPEC-extensible-parts-chat-ui.md#erweiterbarkeit-für-phase-2) |
-| `CAP-07` | Asynchroner Umbau weiterer KI-Skills (`fam-recipe-import`, `fam-cook-from-inventory`, `fam-inventory-capture`) | `CAP-02`, `CAP-03` | `deferred` (Phase 2+) | Bewusst außerhalb v1 |
+| `CAP-07` | Asynchroner Umbau weiterer KI-Skills (`fam-recipe-import`, `fam-inventory-capture`) | `CAP-02`, `CAP-03` | `deferred` (Phase 2+) | Bewusst außerhalb v1 |
 
 ## Interaktives Ablaufmodell
 

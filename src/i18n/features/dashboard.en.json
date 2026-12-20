@@ -121,7 +121,7 @@
       "acknowledgement": "I still want to cook with these items despite the warning."
     },
     "handover": {
-      "question": "What can I cook with these pantry items?",
+      "question": "Create a recipe with these pantry items.",
       "items": "{{items}}"
     }
   },

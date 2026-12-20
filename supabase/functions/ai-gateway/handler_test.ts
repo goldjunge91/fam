@@ -27,6 +27,8 @@ import {
   AI_ASSISTANT_RECIPE_INTENT_CASES,
   AI_ASSISTANT_RECIPE_STOCK_CHECK_CASES,
 } from '../../../test/contracts/ai-assistant-recipe-intent.ts';
+import dashboardDe from '../../../src/i18n/features/dashboard.de.json' with { type: 'json' };
+import dashboardEn from '../../../src/i18n/features/dashboard.en.json' with { type: 'json' };
 
 const CONTEXT: GatewayCookingContext = {
   inventory: {
@@ -65,19 +67,10 @@ const CONTEXT: GatewayCookingContext = {
   ],
 };
 
-const COOKING_RESULT = {
-  schema_version: 1,
-  meals: [{
-    title: 'Tomatenpfanne',
-    source: 'model_generated',
-    recipe_id: null,
-    servings: 2,
-    used_items: [],
-    shopping_needs: [],
-    additional_ingredients: [],
-    steps: ['Tomaten garen.'],
-    notes: [],
-  }],
+const DEFAULT_ASSISTANT_REPLY = {
+  kind: 'assistant_reply.v1',
+  text: 'Ich helfe dir gern.',
+  suggestions: [],
 };
 
 const RECIPE_IMPORT_RESULT = {
@@ -105,11 +98,19 @@ function request(body: unknown, method = 'POST') {
   });
 }
 
+const ASSISTANT_RECIPE_REQUEST = {
+  skill: 'fam-assistant',
+  householdId: 'household-1',
+  message: 'Was kann ich heute kochen?',
+  history: [],
+  includeHouseholdContext: true,
+  recipeShoppingMode: 'shopping_allowed',
+};
+
 function setup(
   options: {
     providerContent?: string;
     providerContents?: string[];
-    providerEmptyBelowCookingBudget?: boolean;
     providerToolCalls?: Array<{ id: string; name: string; arguments: string }>;
     providerToolRounds?: Array<Array<{ id: string; name: string; arguments: string }>>;
     context?: GatewayCookingContext;
@@ -258,7 +259,6 @@ function setup(
       _householdId,
       _authorization,
       foodRules,
-      _requestedAllergies,
       pageContext,
       _clientOverride,
       focusedInventoryLotIds,
@@ -379,13 +379,8 @@ function setup(
           model: options.providerModel ?? model,
         });
       }
-      const content = options.providerEmptyBelowCookingBudget &&
-          provider === 'openrouter' &&
-          model === 'z-ai/glm-5.3-flash' &&
-          (resolved.maxTokens < 4_096)
-        ? ''
-        : options.providerContents?.[callIndex] ?? options.providerContent ??
-          JSON.stringify(COOKING_RESULT);
+      const content = options.providerContents?.[callIndex] ?? options.providerContent ??
+        JSON.stringify(DEFAULT_ASSISTANT_REPLY);
       return Promise.resolve({
         ok: true as const,
         content,
@@ -535,25 +530,39 @@ Deno.test('rejects unauthenticated requests before parsing the body', async () =
 
 Deno.test('rejects invalid requests and disallowed models', async () => {
   const { handler, calls } = setup();
-  const invalid = await handler(
-    request({ skill: 'fam-cook-from-inventory', householdId: 'h' }),
-  );
+  const invalid = await handler(request({ skill: 'fam-assistant', householdId: 'h' }));
   assertEquals(invalid.status, 400);
 
   const disallowed = await handler(
     request({
-      skill: 'fam-cook-from-inventory',
+      skill: 'fam-assistant',
       householdId: 'household-1',
-      userText: 'Was kann ich kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
+      message: 'Wie funktioniert die App?',
+      history: [],
+      includeHouseholdContext: false,
       model: 'unknown/provider',
     }),
   );
   assertEquals(disallowed.status, 400);
   assertEquals(calls, []);
+});
+
+Deno.test('rejects the retired cooking skill before credits or provider calls', async () => {
+  const { handler, calls, bookings } = setup();
+  const response = await handler(request({
+    skill: 'fam-cook-from-inventory',
+    householdId: 'household-1',
+    userText: 'Was kann ich kochen?',
+    servings: null,
+    maxMinutes: null,
+    dietaryPattern: null,
+    allergies: [],
+  }));
+
+  assertEquals(response.status, 400);
+  assertEquals(await response.json(), { error: 'invalid_request' });
+  assertEquals(calls, []);
+  assertEquals(bookings, []);
 });
 
 Deno.test('model test endpoint is local-only, allowlisted, and does not bill household credits', async () => {
@@ -578,7 +587,7 @@ Deno.test('model test endpoint is local-only, allowlisted, and does not bill hou
   assertEquals(body.skill, 'fam-ai-model-test');
   assertEquals(body.provider, 'groq');
   assertEquals(body.model, 'qwen/qwen3.8-27b');
-  assertEquals(body.text, JSON.stringify(COOKING_RESULT));
+  assertEquals(body.text, JSON.stringify(DEFAULT_ASSISTANT_REPLY));
   assertEquals(enabled.calls[0]?.provider, 'groq');
   assertEquals(enabled.calls[0]?.flow, AI_GATEWAY_FLOWS.localModelTest);
   assertEquals(enabled.calls[0]?.maxTokens, 1_024);
@@ -1860,80 +1869,6 @@ Deno.test('handles failed and empty recipe pages and validates video source URLs
   assertStringIncludes(video.calls[0]?.transcript ?? '', 'video_url');
 });
 
-Deno.test('excludes expired inventory before booking a cooking suggestion', async () => {
-  const lot = { ...CONTEXT.inventory.lots[0]!, bestBefore: null, expiryDate: '2026-08-31' };
-  const { handler, calls, bookings } = setup({
-    context: {
-      ...CONTEXT,
-      inventory: { ...CONTEXT.inventory, lots: [lot] },
-    },
-  });
-  const response = await handler(request({
-    skill: 'fam-cook-from-inventory',
-    householdId: 'household-1',
-    userText: 'Was kann ich heute kochen?',
-    servings: 2,
-    maxMinutes: null,
-    dietaryPattern: null,
-    allergies: [],
-  }));
-  assertEquals(response.status, 422);
-  assertEquals(await response.json(), { error: 'no_safe_recipe' });
-  assertEquals([calls, bookings], [[], []]);
-});
-
-Deno.test('builds a cooking prompt from gateway context and returns validated JSON', async () => {
-  const { handler, calls, bookings, getContextReads } = setup();
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: 2,
-      maxMinutes: 30,
-      dietaryPattern: 'vegetarian',
-      allergies: [],
-    }),
-  );
-
-  assertEquals(response.status, 200);
-  const body = await response.json();
-  assertEquals(body.requestId, 'request-1');
-  assertEquals(calls.length, 1);
-  assertEquals(calls[0]?.flow, AI_GATEWAY_FLOWS.cookingFromInventory);
-  assertEquals(calls[0]?.maxTokens, 4_096);
-  assertEquals(bookings, [{
-    action: 'recipe',
-    householdId: 'household-1',
-    requestId: body.requestId,
-    subscriberUserId: 'subscriber-1',
-  }]);
-  assertEquals(body.result, COOKING_RESULT);
-  assertEquals(getContextReads(), 1);
-  assertStringIncludes(calls[0]?.system ?? '', 'lot-tomato');
-  assertStringIncludes(calls[0]?.user ?? '', 'vegetarian');
-});
-
-Deno.test('gives OpenRouter cooking completions enough budget for structured recipe output', async () => {
-  const { handler, calls } = setup({ providerEmptyBelowCookingBudget: true });
-  const response = await handler(request({
-    skill: 'fam-cook-from-inventory',
-    householdId: 'household-1',
-    userText: 'Was kann ich heute kochen?',
-    servings: 2,
-    maxMinutes: 30,
-    dietaryPattern: 'vegetarian',
-    allergies: [],
-  }));
-
-  assertEquals(response.status, 200);
-  assertEquals(calls[0]?.provider, 'openrouter');
-  assertEquals(calls[0]?.flow, AI_GATEWAY_FLOWS.cookingFromInventory);
-  assertEquals(calls[0]?.maxTokens, 4_096);
-  const body = await response.json();
-  assertEquals(body.result, COOKING_RESULT);
-});
-
 Deno.test('returns a context lookup error before booking credits or calling the provider', async () => {
   const { handler, calls, bookings, getContextReads } = setup({
     contextError: {
@@ -1960,98 +1895,9 @@ Deno.test('returns a context lookup error before booking credits or calling the 
   assertEquals(calls, []);
 });
 
-Deno.test('cooking rejects allergen rules when recipes have no current reviewed projection', async () => {
-  const { handler, calls, bookings } = setup();
-  const response = await handler(request({
-    skill: 'fam-cook-from-inventory',
-    householdId: 'household-1',
-    userText: 'Was kann ich kochen?',
-    servings: null,
-    maxMinutes: null,
-    dietaryPattern: null,
-    allergies: ['peanuts'],
-  }));
-
-  assertEquals(response.status, 422);
-  assertEquals(await response.json(), { error: 'no_safe_recipe' });
-  assertEquals(calls, []);
-  assertEquals(bookings, []);
-});
-
-Deno.test('cooking accepts a recipe only when the projection covers the exact active allergy set', async () => {
-  const { handler, calls } = setup({
-    context: {
-      ...CONTEXT,
-      recipes: [{
-        ...CONTEXT.recipes[0]!,
-        steps: ['Tomaten garen.'],
-        allergenProjection: {
-          status: 'clear',
-          allergenIds: ['EU_05_PEANUTS'],
-          conflictingAllergenIds: [],
-          unknownAllergenIds: [],
-          rulesUpdatedAt: null,
-          knowledgeVersion: 'v1',
-        },
-      }],
-    },
-  });
-  const response = await handler(request({
-    skill: 'fam-cook-from-inventory',
-    householdId: 'household-1',
-    userText: 'Was kann ich kochen?',
-    servings: null,
-    maxMinutes: null,
-    dietaryPattern: null,
-    allergies: ['peanuts'],
-  }));
-
-  assertEquals(response.status, 200);
-  assertEquals(calls.length, 0);
-});
-
-Deno.test('rejects provider output that invents an inventory lot', async () => {
-  const { handler, refunds } = setup({
-    providerContent: JSON.stringify({
-      ...COOKING_RESULT,
-      meals: [{
-        ...COOKING_RESULT.meals[0],
-        used_items: [{ inventory_item_id: 'lot-invented', quantity: 1, unit: 'piece' }],
-      }],
-    }),
-  });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
-
-  assertEquals(response.status, 502);
-  const body = await response.json();
-  assertEquals(body.error, 'provider_contract_violation');
-  assert(body.issues.some((issue: { code: string }) => issue.code === 'invalid_reference'));
-  assertEquals(refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
-});
-
 Deno.test('rejects a provider model that differs from the allowlisted request', async () => {
   const { handler, refunds } = setup({ providerModel: 'google/gemma-4-31b-it' });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 502);
   assertEquals(await response.json(), { error: 'provider_model_mismatch' });
@@ -2060,17 +1906,7 @@ Deno.test('rejects a provider model that differs from the allowlisted request', 
 
 Deno.test('does not call the provider or book credits without an active AI entitlement', async () => {
   const { handler, calls, bookings } = setup({ entitlementAllowed: false });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 402);
   assertEquals(calls, []);
@@ -2079,17 +1915,7 @@ Deno.test('does not call the provider or book credits without an active AI entit
 
 Deno.test('rejects non-members before entitlement, context, booking, or provider calls', async () => {
   const { handler, calls, bookings, getContextReads } = setup({ memberAllowed: false });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 403);
   assertEquals(calls, []);
@@ -2099,17 +1925,7 @@ Deno.test('rejects non-members before entitlement, context, booking, or provider
 
 Deno.test('denies access when RevenueCat cannot confirm the current AI status', async () => {
   const { handler, calls, bookings } = setup({ entitlementUnavailable: true });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 503);
   assertEquals(calls, []);
@@ -2118,40 +1934,11 @@ Deno.test('denies access when RevenueCat cannot confirm the current AI status', 
 
 Deno.test('does not call the provider when the credit booking is rejected', async () => {
   const { handler, calls, bookings } = setup({ bookingAllowed: false });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 429);
-  assertEquals(bookings[0]?.action, 'recipe');
+  assertEquals(bookings[0]?.action, 'suggestion');
   assertEquals(calls, []);
-});
-
-Deno.test('refunds the booking when the provider returns no result', async () => {
-  const { handler, bookings, refunds } = setup({ providerFailed: true });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
-
-  assertEquals(response.status, 502);
-  assertEquals(bookings[0]?.requestId, refunds[0]?.requestId);
-  assertEquals(refunds, [{ requestId: 'request-1', subscriberUserId: 'subscriber-1' }]);
 });
 
 Deno.test('retries one empty provider response before refunding the assistant request', async () => {
@@ -2411,21 +2198,12 @@ Deno.test('refunds when the provider repeats tool-shaped text after one recovery
 
 Deno.test('refunds credits when the provider throws or a refund itself fails', async () => {
   const providerFailure = setup({ providerThrows: true });
-  const requestBody = {
-    skill: 'fam-cook-from-inventory',
-    householdId: 'household-1',
-    userText: 'Was kann ich heute kochen?',
-    servings: null,
-    maxMinutes: null,
-    dietaryPattern: null,
-    allergies: [],
-  };
-  const providerResponse = await providerFailure.handler(request(requestBody));
+  const providerResponse = await providerFailure.handler(request(ASSISTANT_RECIPE_REQUEST));
   assertEquals(providerResponse.status, 502);
   assertEquals(providerFailure.refunds.length, 1);
 
   const refundFailure = setup({ providerFailed: true, refundThrows: true });
-  const refundResponse = await refundFailure.handler(request(requestBody));
+  const refundResponse = await refundFailure.handler(request(ASSISTANT_RECIPE_REQUEST));
   assertEquals(refundResponse.status, 500);
   assertEquals(await refundResponse.json(), {
     error: 'credit_refund_failed',
@@ -2436,17 +2214,7 @@ Deno.test('refunds credits when the provider throws or a refund itself fails', a
 
 Deno.test('applies the gateway rate limit before loading context or calling the provider', async () => {
   const { handler, calls, getContextReads } = setup({ rateLimited: true });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
 
   assertEquals(response.status, 429);
   assertEquals(await response.json(), { error: 'rate_limited' });
@@ -2530,25 +2298,6 @@ Deno.test('rejects capture evidence that is not present in the user text', async
   assertEquals(await response.json(), {
     error: 'capture_evidence_not_grounded',
   });
-});
-
-Deno.test('rejects non-JSON provider output without fallback text', async () => {
-  const { handler, usageRecords } = setup({ providerContent: 'Ich würde Pasta kochen.' });
-  const response = await handler(
-    request({
-      skill: 'fam-cook-from-inventory',
-      householdId: 'household-1',
-      userText: 'Was kann ich heute kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
-    }),
-  );
-
-  assertEquals(response.status, 502);
-  assertEquals(await response.json(), { error: 'provider_invalid_json' });
-  assertEquals(usageRecords.length, 1);
 });
 
 Deno.test('extracts an embedded assistant JSON envelope without leaking it into the reply', async () => {
@@ -2759,6 +2508,7 @@ Deno.test('assistant includes pantry stock and reports matching catalog recipe a
   assertEquals(getContextCalls()[0]?.focusedInventoryLotIds, ['lot-tomato']);
   assertEquals(getContextCalls()[0]?.householdRecipeSelection, { mode: 'all' });
   assertStringIncludes(calls[0].system, 'Beginne mit einer konkreten Idee');
+  assertStringIncludes(calls[0].system, 'Zutatenmengen und Einheiten nur in der Zutatenliste');
   assertStringIncludes(
     calls[0].system,
     'vom Server bereitgestellten, passenden und begrenzten Katalogteilbestand',
@@ -6926,6 +6676,34 @@ function groqRecipeRequest(
   });
 }
 
+Deno.test('Chef-Koch handovers request a strict Groq recipe in both languages', async () => {
+  for (const [language, dashboard] of [['de', dashboardDe], ['en', dashboardEn]] as const) {
+    const { handler, calls } = setup({
+      defaultProvider: 'groq',
+      providerContent: JSON.stringify({
+        title: language === 'de' ? 'Tomatensalat' : 'Tomato salad',
+        servings: 1,
+        ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+        steps: [language === 'de' ? 'Tomate in Scheiben schneiden.' : 'Slice the tomato.'],
+      }),
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      language,
+      message: `${dashboard.chefKoch.handover.question}\nTomate`,
+      history: [],
+      includeHouseholdContext: true,
+      focusedInventoryLotIds: ['lot-tomato'],
+      recipeShoppingMode: 'inventory_only',
+    }));
+    assertEquals(response.status, 200);
+    assertEquals(calls.length, 1);
+    assertEquals(calls[0].model, 'openai/gpt-oss-120b');
+    assertObjectMatch(calls[0].responseFormat as object, { json_schema: { strict: true } });
+  }
+});
+
 Deno.test('Groq rejects a disabled recipe model before booking a credit', async () => {
   const { handler, bookings, calls } = setup({
     defaultProvider: 'groq',
@@ -6973,6 +6751,7 @@ Deno.test('Groq corrects one strict recipe without tools or additional charges',
   assertEquals(usageRecords.map((record) => record.model), [body.model, body.model]);
   for (const call of calls) {
     assertEquals(call.model, body.model);
+    assertStringIncludes(call.system, 'ingredient amounts and units only in the ingredient list');
     assertEquals(call.tools, []);
     assertEquals(call.parallelToolCalls, undefined);
     assertEquals(call.transcript.includes('propose_recipe'), false);
@@ -7533,6 +7312,12 @@ Deno.test('preserves free instructions and localizes shopping ingredients in bot
       }));
       const body = await response.json();
       assertEquals(response.status, 200);
+      assertStringIncludes(
+        configured.calls[0].system,
+        language === 'de'
+          ? 'Zutatenmengen und Einheiten nur in der Zutatenliste'
+          : 'ingredient amounts and units only in the ingredient list',
+      );
       const proposal = body.result.proposals[0];
       assertEquals(proposal.kind, 'recipe_proposal.v1');
       assertEquals(proposal.title, args.title);
@@ -9524,6 +9309,8 @@ Deno.test('recipe rejection diagnostics expose bounded codes without recipe data
     reason: string;
   }> = [
     { args: { ...draft, notes: marker }, reason: 'recipe_arguments_invalid' },
+    { args: { ...draft, title: '— (siehe) —' }, reason: 'recipe_arguments_invalid' },
+    { args: { ...draft, title: '(see above)' }, reason: 'recipe_arguments_invalid' },
     { args: { ...draft, steps: [{ text: marker }] }, reason: 'recipe_steps_invalid' },
     {
       args: { ...draft, ingredients: [{ ...ingredient, quantity: null }] },

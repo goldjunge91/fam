@@ -123,13 +123,9 @@ rückwärtskompatibel um neue Capability-Metadaten erweitert.
   Kostenmetadaten.
 - **Usage Log**: Die bestehende serverseitige Sammlung der Usage Events.
 - **Legacy Skill**: Ein bestehender Gateway-Vertrag wie `fam-assistant`,
-  `fam-recipe-import`, `fam-cook-from-inventory` oder
+  `fam-recipe-import` oder
   `fam-inventory-capture`, dessen bestehendes Verhalten erhalten bleibt.
-- **Recipe Suggestion Contract**: Der unveränderte versionierte Vertrag
-  `recipe_suggestion.v1` für den bestehenden Rezeptvorschlagspfad.
-- **fam-y918**: Die laufende oder bereits geprüfte Arbeit am bestehenden
-  Recipe Suggestion Contract, einschließlich Route, Datenverträgen, Tests und
-  Logik.
+- **Rezeptvorschlag** ist ein Entwurf des Assistenten im Format `recipe_proposal.v1`.
 
 ## Repository Evidence
 
@@ -163,7 +159,7 @@ Die Ist-/Lückenbewertung stützt sich auf folgende read-only geprüfte Quellen:
   `apply-shopping-list-proposal.ts` belegen getrennte Apply Paths mit erneuter
   Prüfung und lokalen SQLite-/Outbox-Schritten.
 - `supabase/functions/ai-gateway/handler.ts` belegt die bestehenden Legacy
-  Skills `fam-assistant`, `fam-recipe-import`, `fam-cook-from-inventory`,
+  Skills `fam-assistant`, `fam-recipe-import`,
   `fam-inventory-capture`, Credit-Status, Model-Test und
   Proposal-Validation. `fam-recipe-import` akzeptiert aktuell Text, URL, Bild,
   PDF und Video.
@@ -362,7 +358,7 @@ die Daten- oder Mutationsgrenze einer anderen Capability übernimmt.
 4. WHEN a new Capability produces no usable result after a Credit Booking, THE AI Gateway SHALL reuse the existing one-time Refund rule for the request.
 5. WHEN a structured source completes without an External Model Call, THE AI Gateway SHALL not book AI credits for the source.
 6. WHEN a new Capability needs a Usage Event, THE Usage Event SHALL retain the existing content-free fields and SHALL add Capability ID or contract metadata only additively.
-7. THE Usage Log SHALL preserve existing Legacy Skill values, SHALL record new Capability IDs only in nullable additive metadata, and SHALL preserve the existing `fam-cook-from-inventory`/`recipe_suggestion.v1` behavior without using `recipe_suggestion.v1` as a new general usage or response envelope.
+7. THE Usage Log SHALL preserve historical events and record new recipe requests under `fam-assistant`. New Capability IDs SHALL use nullable additive metadata.
 8. IF a new Capability requires a credit action or Usage field not covered by the existing contract, THEN THE Fam AI System SHALL preserve existing rows, fields and tests before acceptance.
 9. IF a Provider, model or Capability is not configured for the declared contract, THEN THE AI Gateway SHALL return a stable unavailable error without silent Provider failover.
 10. THE Fam AI System SHALL not introduce a new billing architecture, client-side credit counter or second Provider credential path.
@@ -385,16 +381,16 @@ die Daten- oder Mutationsgrenze einer anderen Capability übernimmt.
 
 ### Requirement 11: Unveränderte bestehende Verträge und Regression
 
-**User Story:** Als Maintainer möchte ich laufende Rezeptvorschlagsarbeit und vorhandene Legacy Skills schützen, damit diese Korrektur keine bestehende fachliche Arbeit migriert.
+**User Story:** Als Nutzer möchte ich aus dem Vorrat und im Chat dieselbe Rezeptfunktion verwenden.
 
 #### Acceptance Criteria
 
-1. THE Fam AI System SHALL keep `recipe_suggestion.v1` separate from every new Assistant, Import, Proposal and media contract.
-2. THE Fam AI System SHALL leave the existing `recipe_suggestion.v1` route, request shape, response shape, validators, tests and `fam-y918` logic unchanged.
+1. THE Fam AI System SHALL handle recipe generation through `fam-assistant` only.
+2. WHEN the user selects inventory, THE app SHALL pass the selected lot IDs and shopping choice to the assistant.
 3. WHEN a new Capability resembles a recipe suggestion, THE Fam AI System SHALL use a separately named and versioned contract.
-4. THE Fam AI System SHALL use `fam-y918` and `recipe_suggestion.v1` only as regression-protected existing behavior within this feature.
-5. IF a later implementation needs to modify `fam-y918` or `recipe_suggestion.v1`, THEN THE Fam AI System SHALL require separate explicit approval and a separate specification.
-6. WHEN new Capability tests are added, THE regression suite SHALL keep existing assertions and SHALL not skip or weaken the focused `fam-y918` and `recipe_suggestion.v1` tests.
+4. THE assistant SHALL return recipe drafts as `recipe_proposal.v1`.
+5. THE gateway SHALL reject unknown skills before charging credits or contacting a provider.
+6. THE regression suite SHALL cover the inventory handover and the assistant recipe contract.
 
 ## Hard Non-Goals and Scope Boundaries
 
@@ -447,7 +443,7 @@ Nachweisflächen vorsehen:
   Account-Storage, 20-Thread-Grenze und fehlende AI-Outbox;
 - Capability-spezifische Tests für Notes, Swaps, Nutrition, Shopping,
   Receipts, Discover, Reminders sowie die vier Medienfunktionen;
-- unveränderte Regressionstests für `recipe_suggestion.v1` und `fam-y918`;
+- Übergabe der Vorratsauswahl und Rezeptprüfung über `fam-assistant`,
 - gezielte Repository-Gates mit `bun run test <betroffene-testdatei>`,
   `bun run test:functions -- <betroffene-function-testdatei>`,
   `bun run test:db <betroffener-test>`, `bun run typecheck`,

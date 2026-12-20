@@ -10,6 +10,9 @@ Das Gateway prüft dieselbe Entscheidung unabhängig vom Client.
 - [App](../../../src/features/ai-assistant/recipe-shopping-mode.ts) und [Gateway](../../../supabase/functions/ai-gateway/recipe-intent.ts) prüfen dieselben [Beispiele](../../../test/contracts/ai-assistant-recipe-intent.ts).
 - Unterscheide neue Kochwünsche, Rezeptsuche, Bestandsfragen und ausdrückliche Einkaufslistenaktionen.
 - Die App steuert Dialog, Abbruch, Übergabe vom Chef-Koch und Wiederholung. Das Gateway wählt das Antwortformat.
+- Chef-Koch fordert für die ausgewählten Vorräte auf Deutsch und Englisch ausdrücklich ein neues Rezept an.
+- Die Übergabe startet einen neuen Chat über `fam-assistant`. Sie übermittelt die ausgewählten Bestands-IDs und die Einkaufswahl.
+- Die Frage nach einer Kochidee bleibt eine Empfehlung. Ein ausdrücklicher Rezeptwunsch nutzt das [Entwurfsformat](SPEC-recipe-quality.md#entwurf).
 - Eine ausdrückliche Bestandsfrage mit Rezeptbezug liefert dem [Rezeptabgleich](SPEC-saved-recipe-check.md) die Absicht und die ausgewählte Rezept-ID.
 - Der bloße Seitenkontext darf eine andere Anfrage nicht umdeuten. Eine neue Variante bleibt ein Rezeptwunsch.
 - Übernimm für kurze Rezeptfolgefragen nur die erlaubte Vorratsauswahl. Frage die Einkaufswahl erneut ab.
@@ -31,7 +34,7 @@ Das Gateway bestimmt die Anfrageart einmal vor dem Anbieteraufruf. Diese Entsche
 
 ## Aufrufgrenzen
 
-- Fordere die Einkaufswahl auch bei älteren Clients vor Buchung und Anbieteraufruf. Die Wahl bleibt kostenlos.
+- Prüfe die Einkaufswahl vor Buchung und Anbieteraufruf. Der Dialog selbst verbraucht keine Credits.
 - Lade den aktuellen Regelstand. Fordere direkte Groq-Entwürfe mit freigegebenem Haushaltskontext über das [strikte Rezeptformat](SPEC-recipe-quality.md#entwurf) an.
 - Prüfe jede Fassung nach der Erzeugung gemäß [Freigabe](SPEC-recipe-quality.md#freigabe-direkter-entwürfe).
 - Buche einen eigenständigen Neuentwurf höchstens einmal. Erlaube insgesamt höchstens zwei Modellaufrufe unter derselben Anfrage-ID.

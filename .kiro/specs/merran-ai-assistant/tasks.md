@@ -7,7 +7,7 @@ declarative-Schema- und Testaufgaben für die dokumentierten Lücken aus
 `requirements.md` und `design.md`. Die bestehende fam-AI-Basis bleibt der
 Ausgangspunkt: `fam-assistant`, Assistant-Screen, accountbezogene Threads,
 Rezept-/Meal-Plan-Kontext, Attachments, read-only Tools, vorhandene Proposal-
-Apply-Pfade, `fam-recipe-import`, `fam-cook-from-inventory`,
+Apply-Pfade, `fam-recipe-import`,
 `fam-inventory-capture`, OpenRouter, Groq, RevenueCat, Credits, Refunds und
 Usage Logging werden additiv erweitert, nicht ersetzt.
 
@@ -22,9 +22,8 @@ die vorhandenen Swap-Modi und den bestehenden `recipe_import_draft.v1`-Contract.
 Billing- oder Providerpfad, keine neue allgemeine Assistant-UI, keine neue
 AI-Outbox und keine stillen Migrationen.
 
-`recipe_suggestion.v1` und `fam-y918` werden nicht implementiert oder verändert.
-Sie werden nur durch fokussierte Regression und Isolation geschützt. Eine
-Assistant-Freigabe verändert weder Household-Mitgliedschaft noch Rollen, RLS,
+Rezepte laufen ausschließlich über `fam-assistant`. Eine Assistant-Freigabe
+verändert weder Household-Mitgliedschaft noch Rollen, RLS,
 Sichtbarkeit oder die vollständige bestehende Household-Food-Rule-Prüfung.
 
 Tests mit `[ ]` sind Pflichtnachweise. Tests mit `[ ]*` sind optionale,
@@ -39,7 +38,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
   - **Requirements:** 1.1-1.7, 2.1-2.6, 5.9, 9.1, 9.6-9.10.
   - **Design-Anker:** Components and Interfaces 4-6, Data Models 10, Provider 17-19, Correctness Properties 1-2.
   - **Abhängigkeiten:** keine.
-  - **Unverändert:** `fam-assistant`, `fam-recipe-import`, `fam-cook-from-inventory`, `fam-inventory-capture`, der bestehende Assistant-Response-Vertrag, `recipe_suggestion.v1` und `fam-y918`.
+  - **Unverändert:** `fam-assistant`, `fam-recipe-import`, `fam-inventory-capture`, der bestehende Assistant-Response-Vertrag.
 
   - [ ] 1.1 Capability-Allowlist und additive Vertragsmetadaten implementieren
     - **Dateien/Module:** `src/features/ai-assistant/capability-registry.ts`, `src/features/ai-assistant/types.ts`, `src/features/ai-assistant/data/assistant-api.ts`, `supabase/functions/ai-gateway/handler.ts`.
@@ -48,7 +47,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Requirements:** 1.1-1.7, 2.1-2.4, 5.9, 7.12.
     - **Design-Anker:** Capability Inventory und additive Lücken, Components 5-6, Minimal additive Vertragsformen 10.
     - **Abhängigkeiten:** keine.
-    - **Unverändert:** bestehende Request-/Response-Shapes von `fam-assistant`, alle Legacy Skill-Werte, `recipe_suggestion.v1` und `fam-y918`.
+    - **Unverändert:** bestehende Request-/Response-Shapes von `fam-assistant`, alle Legacy Skill-Werte.
 
   - [ ] 1.2 Fokussierte Registry- und Unavailable-Tests als Pflichtnachweis schreiben
     - **Dateien/Module:** `src/features/ai-assistant/capability-registry.test.ts`, `src/features/ai-assistant/types.test.ts`, `supabase/functions/ai-gateway/handler_test.ts`.
@@ -58,7 +57,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Testing Strategy 26-28, Error Handling 22-23.
     - **Abhängigkeiten:** 1.1.
     - **Prüfung:** `bun run test src/features/ai-assistant/capability-registry.test.ts src/features/ai-assistant/types.test.ts supabase/functions/ai-gateway/handler_test.ts`.
-    - **Unverändert:** bestehende Assertions und Shapes für `fam-assistant`, `fam-recipe-import`, `fam-cook-from-inventory`, `fam-inventory-capture`, `recipe_suggestion.v1` und `fam-y918`.
+    - **Unverändert:** bestehende Assertions und Shapes für `fam-assistant`, `fam-recipe-import`, `fam-inventory-capture`.
 
   - [ ]* 1.3 Property-Test für **Property 1: Capability Inventory und Statusgrenzen bleiben geschlossen** schreiben
     - **Dateien/Module:** `src/features/ai-assistant/capability-registry.property.test.ts`.
@@ -68,7 +67,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Correctness Property 1 und Testing Strategy 27.
     - **Abhängigkeiten:** 1.1.
     - **Prüfung:** `bun run test src/features/ai-assistant/capability-registry.property.test.ts`.
-    - **Unverändert:** Registry-Verträge für bestehende Legacy Skills, `recipe_suggestion.v1` und `fam-y918`.
+    - **Unverändert:** Registry-Verträge für bestehende Legacy Skills.
 
   - [ ]* 1.4 Property-Test für **Property 2: Neue externe Aufrufe benutzen die bestehende Transportbasis** schreiben
     - **Dateien/Module:** `supabase/functions/ai-gateway/transport-boundary.property.test.ts`.
@@ -133,7 +132,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Testing Strategy 26-28, Correctness Properties 3-4 und 11.
     - **Abhängigkeiten:** 2.1, 2.2, 2.3, 2.4.
     - **Prüfung:** `bun run test src/features/ai-assistant/data/consent-api.test.ts src/features/ai-assistant/consent/consent-settings.test.tsx supabase/functions/ai-gateway/consent-loader_test.ts supabase/functions/ai-gateway/scope-builder_test.ts supabase/functions/ai-gateway/tracking-safety_test.ts`; danach `bun run test:db supabase/tests/ai_assistant_consents.test.sql`.
-    - **Unverändert:** bestehende RLS-/Food-Rule-Assertions, Household-Mitgliedschaft, Tracking-Schutz und `recipe_suggestion.v1`/`fam-y918`.
+    - **Unverändert:** bestehende RLS-/Food-Rule-Assertions, Household-Mitgliedschaft, Tracking-Schutz.
 
   - [ ]* 2.6 Property-Test für **Property 3: Ein unveränderter Consent Frame erlaubt Wiederverwendung ohne per-call Bestätigung** schreiben
     - **Dateien/Module:** `src/features/ai-assistant/consent/consent-reuse.property.test.ts`.
@@ -181,7 +180,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
   - **Requirements:** 7.12, 8.2-8.4, 9.1-9.10, 10.1, 10.9.
   - **Design-Anker:** Serverkomponenten 6, Provider 17-19, Error Handling 22-23, Correctness Property 10.
   - **Abhängigkeiten:** 2.9.
-  - **Unverändert:** OpenRouter-/Groq-Providerweg, RevenueCat-Entitlement, Credit Booking, Refund-Idempotenz, Legacy Skill-Werte, `recipe_suggestion.v1` und `fam-y918`.
+  - **Unverändert:** OpenRouter-/Groq-Providerweg, RevenueCat-Entitlement, Credit Booking, Refund-Idempotenz, Legacy Skill-Werte.
 
   - [ ] 3.1 Capability-Metadaten, Provider-Allowlist und rückwärtskompatibles Usage Logging implementieren
     - **Dateien/Module:** `supabase/functions/ai-gateway/providers.ts`, `supabase/functions/ai-gateway/handler.ts`, `supabase/functions/ai-gateway/usage.ts`, `supabase/schemas/28_ai_usage.sql`, `src/lib/database.types.ts` als Generatorausgabe.
@@ -196,7 +195,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
   - [ ] 3.2 Provider-, Credit-, Refund- und Usage-Tests als Pflichtnachweis schreiben
     - **Dateien/Module:** `supabase/functions/ai-gateway/providers_test.ts`, `supabase/functions/ai-gateway/usage_test.ts`, `supabase/functions/ai-gateway/handler_test.ts`, `supabase/tests/ai_usage_capability_metadata.test.sql`.
     - **Aktion:** OpenRouter/Groq-Allowlist, fehlendes `SUPABASE_SECRET_KEYS.default`, unavailable ohne stilles Failover, Booking-Reihenfolge, strukturierte Quelle ohne Booking, genau ein Refund, bestehende Transport-Skill-Werte und content-freie additive Usage-Metadaten testen. Mobile-Code statisch auf Provider-/Supabase-/RevenueCat-Secret-Keys prüfen.
-    - **Akzeptanz:** Kein Vorprüfungsfehler erreicht Booking oder Provider; ein terminal nutzloses Ergebnis refundiert höchstens einmal; neue Capability-IDs stehen ausschließlich in den additiven Metadaten; Legacy Usage Rows, `fam-cook-from-inventory` und der geschützte `recipe_suggestion.v1`-Verkehr bleiben unverändert.
+    - **Akzeptanz:** Vorprüfungsfehler verhindern Buchungen und Anbieteraufrufe. Unbrauchbare Antworten führen zu höchstens einer Erstattung. Historische Nutzungsdaten bleiben unverändert.
     - **Requirements:** 8.2-8.4, 9.1-9.10, 10.1, 10.9.
     - **Design-Anker:** Testing Strategy 26-28, Error Handling 22-23.
     - **Abhängigkeiten:** 3.1.
@@ -268,7 +267,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Testing Strategy 26.
     - **Abhängigkeiten:** 4.2, 4.3.
     - **Prüfung:** gezieltes `bun run test <betroffene-testdatei>`.
-    - **Unverändert:** `fam-assistant`, Apply-Pfade, `recipe_suggestion.v1` und `fam-y918`.
+    - **Unverändert:** `fam-assistant`, Apply-Pfade.
 
 - [ ] 5. Bestehenden Rezeptimport um Draft-, Quellen- und Medienstatus-Grenzen erweitern
   - Diese Phase erweitert ausschließlich `fam-recipe-import`; sie erstellt keinen zweiten Importpfad und ersetzt weder strukturierte Quellen noch den bestehenden Recipe-Apply-Owner.
@@ -332,7 +331,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Requirements:** 7.1, 7.12-7.13.
     - **Design-Anker:** Components 4 `notes`, Capability-Übergänge 14, Proposal- und Apply-Grenzen 15, Error Handling 23.
     - **Abhängigkeiten:** 3.4, 4.4.
-    - **Unverändert:** Recipe-Domain, vorhandene Recipe-Mutationsowner, `fam-assistant`, `recipe_suggestion.v1` und `fam-y918`.
+    - **Unverändert:** Recipe-Domain, vorhandene Recipe-Mutationsowner, `fam-assistant`.
 
   - [ ] 6.2 Notes-Proposal- und No-write-Tests als Pflichtnachweis schreiben
     - **Dateien/Module:** `src/features/ai-assistant/contracts/recipe-notes-proposal.test.ts`, `supabase/functions/ai-gateway/notes_test.ts`, `src/features/ai-assistant/screens/assistant-screen.test.tsx`.
@@ -342,7 +341,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Testing Strategy 26, Error Handling 23.
     - **Abhängigkeiten:** 6.1.
     - **Prüfung:** `bun run test src/features/ai-assistant/contracts/recipe-notes-proposal.test.ts src/features/ai-assistant/screens/assistant-screen.test.tsx`; `bun run test:functions -- notes_test.ts`.
-    - **Unverändert:** bestehende Recipe-Apply-Owner und `recipe_suggestion.v1`.
+    - **Unverändert:** bestehende Recipe-Apply-Owner.
 
   - [ ] 6.3 `swaps` nur um additive Capability-/Contract-Metadaten ergänzen
     - **Dateien/Module:** `src/features/ai-assistant/types.ts`, `src/features/ai-assistant/data/assistant-api.ts`, `supabase/functions/ai-gateway/handler.ts`, `supabase/functions/ai-gateway/usage.ts`.
@@ -409,7 +408,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Design-Anker:** Capability-Übergänge 14, Proposal- und Apply-Grenzen 15-16.
     - **Abhängigkeiten:** 6.2, 6.4, 6.6, 6.8.
     - **Prüfung:** gezieltes `bun run test <betroffene-testdatei>` und `bun run test:functions -- <betroffene-function-testdatei>`.
-    - **Unverändert:** alle bestehenden Recipe-, Swap-, Nutrition- und Shopping-Owner sowie `recipe_suggestion.v1`/`fam-y918`.
+    - **Unverändert:** alle bestehenden Recipe-, Swap-, Nutrition- und Shopping-Owner.
 
 - [ ] 7. Receipt, Discover und Reminder an vorhandene Owner anbinden
   - Diese Phase ergänzt nur die dokumentierten Übergänge: Receipt zuerst als Review-Objekt, Discover mit Herkunft vor Import-Draft und Reminder erst nach vollständig bestätigtem lokalem Scheduling-Rahmen.
@@ -439,22 +438,22 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Unverändert:** bestehender OCR-/Receipt-Review- und Apply-Pfad.
 
   - [ ] 7.3 `discover` mit Herkunft und bestehendem Import-Draft verdrahten
-    - **Dateien/Module:** `supabase/functions/ai-gateway/catalog-suggestions.ts`, `supabase/functions/ai-gateway/handler.ts`, `src/features/recipes/catalog/use-recipe-catalog.ts`, `src/features/recipes/catalog/recipe-catalog-screen.tsx`, `src/features/recipe-import/data/recipe-import-api.ts`, additive `src/features/ai-assistant/contracts/discover-result.ts`.
+    - **Dateien/Module:** `supabase/functions/ai-gateway/recipe-context.ts`, `supabase/functions/ai-gateway/handler.ts`, `src/features/recipes/catalog/use-recipe-catalog.ts`, `src/features/recipes/catalog/recipe-catalog-screen.tsx`, `src/features/recipe-import/data/recipe-import-api.ts`, additive `src/features/ai-assistant/contracts/discover-result.ts`.
     - **Aktion:** `discover_result.v1` mit Source Reference, Origin und ausschließlich der Übergangsaktion `create_import_draft` ergänzen. Externe Quelle nur über den vorhandenen Gateway-/Providerpfad abfragen, Herkunft sichtbar machen und danach den vorhandenen `fam-recipe-import`-Draft verwenden. Keine direkte Recipe-Mutation und keine erfundene Herkunft erlauben.
     - **Akzeptanz:** Herkunft und Source Reference sind vor Draft-Erzeugung sichtbar; fehlende Quelle/Origin liefert unavailable; der Übergang erzeugt nur einen Import-Draft und kein Household-Rezept.
     - **Requirements:** 7.6, 6.1-6.6, 7.12-7.13.
     - **Design-Anker:** Components 4 `discover`, Data Flow 13-14.
     - **Abhängigkeiten:** 5.4, 3.4.
-    - **Unverändert:** `search_recipes`, Rezeptkatalog, `fam-recipe-import`, Recipe-Apply-Owner und `recipe_suggestion.v1`.
+    - **Unverändert:** `search_recipes`, Rezeptkatalog, `fam-recipe-import`, Recipe-Apply-Owner.
 
   - [ ] 7.4 Discover-Origin- und Import-Draft-Regression als Pflichtnachweis schreiben
-    - **Dateien/Module:** `src/features/ai-assistant/contracts/discover-result.test.ts`, `supabase/functions/ai-gateway/catalog-suggestions.test.ts`, `src/features/recipes/catalog/use-recipe-catalog.test.ts`, `src/features/recipe-import/data/recipe-import-api.test.ts`.
+    - **Dateien/Module:** `src/features/ai-assistant/contracts/discover-result.test.ts`, `supabase/functions/ai-gateway/recipe-context_test.ts`, `src/features/recipes/catalog/use-recipe-catalog.test.ts`, `src/features/recipe-import/data/recipe-import-api.test.ts`.
     - **Aktion:** Source Reference/Origin vor Draft, unbekannte Herkunft, vorhandene Katalogsuche, `create_import_draft` ohne direkte Recipe-Mutation und anschließendes Review-before-save testen.
     - **Akzeptanz:** Keine erfundene Quelle und keine direkte Recipe-Mutation; bestehendes read-only `search_recipes` bleibt kompatibel.
     - **Requirements:** 7.6, 6.1-6.6.
     - **Design-Anker:** Testing Strategy 26, Capability-Übergänge 14.
     - **Abhängigkeiten:** 7.3.
-    - **Prüfung:** `bun run test src/features/ai-assistant/contracts/discover-result.test.ts src/features/recipes/catalog/use-recipe-catalog.test.ts src/features/recipe-import/data/recipe-import-api.test.ts supabase/functions/ai-gateway/catalog-suggestions.test.ts`.
+    - **Prüfung:** `bun run test src/features/ai-assistant/contracts/discover-result.test.ts src/features/recipes/catalog/use-recipe-catalog.test.ts src/features/recipe-import/data/recipe-import-api.test.ts` und `bun run test:functions ai-gateway/recipe-context_test.ts`.
     - **Unverändert:** Katalog, `search_recipes`, Import-Draft und Recipe-Apply-Owner.
 
   - [ ] 7.5 `reminders` als bestätigbares Proposal an lokale Notifications anbinden
@@ -477,7 +476,7 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Unverändert:** bestehende Notification-/Reminder-Tests und Scheduling-/Cancel-Owner.
 
   - [ ] 7.7 Checkpoint: Review- und Herkunftsgrenzen der drei Proposals verifizieren
-    - **Dateien/Module:** `src/features/ocr/processing/review/model.test.ts`, `src/features/ocr/processing/review/receipt-review-modal.test.tsx`, `src/features/ocr/processing/workflow.test.ts`, `src/features/ocr/authority/api.test.ts`, `supabase/functions/ai-gateway/receipt_test.ts`, `src/features/ai-assistant/contracts/discover-result.test.ts`, `supabase/functions/ai-gateway/catalog-suggestions.test.ts`, `src/features/recipes/catalog/use-recipe-catalog.test.ts`, `src/features/recipe-import/data/recipe-import-api.test.ts`, `src/features/ai-assistant/contracts/reminder-proposal.test.ts`, `src/features/ai-assistant/data/reminder-proposal.test.ts`, `src/lib/platform/notifications.test.ts`, `src/features/settings/notifications-screen.test.tsx`.
+    - **Dateien/Module:** `src/features/ocr/processing/review/model.test.ts`, `src/features/ocr/processing/review/receipt-review-modal.test.tsx`, `src/features/ocr/processing/workflow.test.ts`, `src/features/ocr/authority/api.test.ts`, `supabase/functions/ai-gateway/receipt_test.ts`, `src/features/ai-assistant/contracts/discover-result.test.ts`, `supabase/functions/ai-gateway/recipe-context_test.ts`, `src/features/recipes/catalog/use-recipe-catalog.test.ts`, `src/features/recipe-import/data/recipe-import-api.test.ts`, `src/features/ai-assistant/contracts/reminder-proposal.test.ts`, `src/features/ai-assistant/data/reminder-proposal.test.ts`, `src/lib/platform/notifications.test.ts`, `src/features/settings/notifications-screen.test.tsx`.
     - **Aktion:** Pflichtnachweise 7.2, 7.4 und 7.6 ausführen.
     - **Akzeptanz:** Receipt bleibt vor Review ohne Mutation, Discover zeigt Herkunft vor Draft und Reminder schedult nur nach vollständiger Bestätigung.
     - **Requirements:** 7.5-7.7.
@@ -639,11 +638,11 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
 
 - [ ] 10. Cross-Surface-Integration und unveränderte Legacy-Isolation nachweisen
   - Diese Phase ergänzt nur fokussierte Regressionen und Isolationstests. Sie ändert weder den bestehenden Rezeptvorschlagsvertrag noch die laufende Legacy-Arbeit.
-  - **Akzeptanz:** `fam-assistant`, `fam-recipe-import`, bestehende Apply-Paths, Provider-/Usage-Grenzen und die Isolation von `recipe_suggestion.v1`/`fam-y918` sind gemeinsam nachgewiesen.
+  - **Akzeptanz:** Die Tests prüfen Assistent, Import, Rezeptübergabe, Übernahme und Nutzungsprotokoll.
   - **Requirements:** 1.2-1.7, 2.1-2.6, 5.1-5.8, 6.1-6.8, 9.1-9.10, 11.1-11.6.
   - **Design-Anker:** Bestands- und Kompatibilitätsregeln 3, Testing Strategy 26-28, Correctness Properties 7 und 12.
   - **Abhängigkeiten:** 9.5, 7.7, 8.9.
-  - **Unverändert:** `recipe_suggestion.v1`, seine Route, Request-/Response-Shapes, Validatoren und Tests, `fam-y918`, alle Legacy Skills und vorhandene Apply-Owner.
+  - **Unverändert:** Bestehende Übernahmefunktionen.
 
   - [ ] 10.1 Cross-Surface-Regression für Assistant, Import und Apply-Owner als Pflichtnachweis schreiben
     - **Dateien/Module:** fokussierte Ergänzungen ausschließlich an den bestehenden Test-Ownern `src/features/ai-assistant/data/assistant-api.test.ts`, `src/features/recipe-import/data/recipe-import-api.test.ts`, `src/features/ai-assistant/data/apply-meal-plan-proposal.test.ts`, `src/features/ai-assistant/data/apply-ingredient-swap-proposal.test.ts`, `src/features/ai-assistant/data/apply-shopping-list-proposal.test.ts`, `supabase/functions/ai-gateway/handler_test.ts`.
@@ -655,15 +654,14 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
     - **Prüfung:** `bun run test src/features/ai-assistant/data/assistant-api.test.ts src/features/recipe-import/data/recipe-import-api.test.ts src/features/ai-assistant/data/apply-meal-plan-proposal.test.ts src/features/ai-assistant/data/apply-ingredient-swap-proposal.test.ts src/features/ai-assistant/data/apply-shopping-list-proposal.test.ts`; `bun run test:functions -- handler_test.ts`.
     - **Unverändert:** `fam-assistant`, `fam-recipe-import`, alle vorhandenen Apply-Owner und Legacy Skill-Verträge.
 
-  - [ ] 10.2 Regressionstest für die Isolation von `recipe_suggestion.v1` und `fam-y918` schreiben
-    - **Dateien/Module:** neuer fokussierter Test `supabase/functions/ai-gateway/merran-ai-assistant-legacy-isolation.test.ts` sowie Ausführung der unveränderten `supabase/functions/ai-gateway/recipe-suggestion-contract.test.ts`, `supabase/functions/ai-gateway/recipe-suggestion-context.test.ts`, `src/features/recipes/data/recipe-suggestion-gateway.test.ts` und `src/features/recipes/data/use-recipe-suggestions.test.ts`.
-    - **Aktion:** Nachweisen, dass neue Capability-Registry-, Import-, Proposal- und Medienverträge weder den vorhandenen Legacy-Validator, dessen Route/Shapes noch die `fam-y918`-Logik importieren, überschreiben oder als allgemeines Envelope verwenden. Nur ein neuer Isolationstest darf hinzukommen; bestehende Legacy-Dateien und Assertions bleiben unverändert.
-    - **Akzeptanz:** Bestehende Legacy-Tests bleiben unverändert grün; kein neuer Contract-Alias zeigt auf `recipe_suggestion.v1`; Änderungen an `fam-y918` oder dem Legacy-Vertrag sind im Task-Ergebnis nicht vorhanden.
+  - [ ] 10.2 Übergabe der Vorratsauswahl und Ablehnung unbekannter Skills prüfen
+    - **Dateien/Module:** `chef-koch-screen.test.tsx` und `handler_test.ts`.
+    - **Aktion:** Auswahl, Einkaufsmodus und Rezeptantwort prüfen.
+    - **Akzeptanz:** Ausschließlich der Assistent erzeugt Rezeptentwürfe. Der Server lehnt unbekannte Skills vor Buchung und Anbieteraufruf ab.
     - **Requirements:** 1.6-1.7, 2.6, 11.1-11.6.
     - **Design-Anker:** Bestands- und Kompatibilitätsregeln 3, Correctness Property 12, Nicht-property-basierte Schutztests.
     - **Abhängigkeiten:** 9.5, 1.2.
-    - **Prüfung:** `bun run test supabase/functions/ai-gateway/merran-ai-assistant-legacy-isolation.test.ts supabase/functions/ai-gateway/recipe-suggestion-contract.test.ts supabase/functions/ai-gateway/recipe-suggestion-context.test.ts src/features/recipes/data/recipe-suggestion-gateway.test.ts src/features/recipes/data/use-recipe-suggestions.test.ts`.
-    - **Unverändert:** `recipe_suggestion.v1`, `fam-y918`, deren Route, Shapes, Validatoren, Tests und Logik.
+    - **Prüfung:** `bun run test src/features/chef-koch/screens/chef-koch-screen.test.tsx` und `bun run test:functions ai-gateway/handler_test.ts`.
 
   - [ ]* 10.3 Property-Test für **Property 7: Capability-Ergebnisse überschreiten weder Zweck- noch Mutationsgrenze** schreiben
     - **Dateien/Module:** `src/features/ai-assistant/capability-results.property.test.ts`.
@@ -678,12 +676,12 @@ zusätzliche Property- oder Vertiefungstests. Alle Testaufträge sind gezielt
   - [ ]* 10.4 Property-Test für **Property 12: Bestehende Rezeptvorschläge bleiben außerhalb des neuen Vertragsraums** schreiben
     - **Dateien/Module:** `supabase/functions/ai-gateway/legacy-contract-isolation.property.test.ts`.
     - **Aktion:** Mindestens 100 neue Capability- und Legacy-Vertragsdefinitionen vergleichen und prüfen, dass neue Namespaces eigene Namen/Versionen verwenden und keine Legacy-Route, Shape oder Validatorreferenz als allgemeines Envelope verändert wird.
-    - **Akzeptanz:** Kein neuer Vertrag kann `recipe_suggestion.v1` ersetzen, erweitern oder als allgemeine Mutation-/Response-Basis verwenden.
+    - **Akzeptanz:** Neue Verträge erhalten einen eigenen Namen und eine eigene Version.
     - **Requirements:** 11.1, 11.3-11.6.
     - **Design-Anker:** Correctness Property 12 und Bestands-/Kompatibilitätsregeln 3.
     - **Abhängigkeiten:** 10.2, 1.1.
     - **Prüfung:** `bun run test:functions -- legacy-contract-isolation.property.test.ts`.
-    - **Unverändert:** `recipe_suggestion.v1`, `fam-y918` und alle vorhandenen Legacy-Tests.
+    - **Unverändert:** Bestehende Tests der Rezeptübergabe und des Assistenten.
 
   - [ ] 10.5 Finaler Checkpoint: fokussierte Qualitätsgates ausführen
     - **Dateien/Module:** alle Pflicht-Testdateien aus 1.2, 2.5, 3.2, 4.2, 5.2, 6.2, 6.4, 6.6, 6.8, 7.2, 7.4, 7.6, 8.2, 8.4, 8.6, 8.8, 9.2, 10.1 und 10.2 sowie die optional ausgewählten Testdateien aus 1.3-1.4, 2.6-2.8, 3.3, 4.3, 5.3, 9.3-9.4 und 10.3-10.4.

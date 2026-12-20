@@ -41,10 +41,8 @@ lokale Provider-Konfiguration mit explizit gesetzten API-Keys verwendet.
 
 ### fam Phase 0
 
-Die Regression gegen die beiden freigegebenen Abläufe läuft mit einem
-deterministischen Fixture-Provider. Er prüft Verträge, Evidenzbindung,
-Inventar-Lot-Referenzen, Allergie-, Tenant- und Write-Gates sowie reproduzierbare
-Providerfehler. Es werden keine API-Keys und keine Produktdaten benötigt.
+Der lokale Test prüft die Inventarerfassung ohne API-Schlüssel oder Produktdaten.
+Er prüft Mengen, Textbelege, Haushaltsgrenzen, Schreibschutz und Anbieterfehler.
 
 PowerShell:
 
@@ -85,14 +83,13 @@ cp .env.example .env
 ./scripts/promptfoo.sh eval -c promptfooconfig.openrouter.yaml -j 1
 ```
 
-Der Lauf sendet die vier synthetischen Modell-Fixtures an jedes der sechs
-Modelle und prüft dieselben harten Gates wie Phase 0. Für den ersten Lauf ist
+Der Lauf sendet zwei synthetische Eingaben an jedes der sechs Modelle.
+Er prüft dieselben Regeln wie Phase 0. Für den ersten Lauf ist
 `-j 1` absichtlich gesetzt, damit der kostenlose MiniMax-Endpunkt nicht durch
 parallele Anfragen unnötig rate-limited wird.
 
-Der vollständige Matrixlauf umfasst damit **24 Modellanfragen** (4 Fixtures ×
-6 Modelle). Er wird erst nach dem lokalen Fixture-Gate gestartet, weil jeder
-Provider-/Fixture-Fehler sichtbar bleiben muss:
+Die vollständige Matrix umfasst **12 Modellanfragen** (2 Eingaben × 6 Modelle).
+Starte zuerst den lokalen Test.
 
 Als Einzeiler für PowerShell (aus `tools/llm-test-platform/`):
 
@@ -135,8 +132,7 @@ Provider-/Fixture-Paar ist ein eigener Test und wird bei Fehlern nicht durch
 einen anderen Anbieter ersetzt. Run-ID, Token, Dauer und Fehlerquote gehören
 anschließend in `docs/specs/fam-agent-skills-phase0-baseline.md`.
 
-Für einen kleinen Smoke-Test werden zunächst nur die beiden `model-gold`-Fälle
-gegen zwei Modelle ausgeführt. Das sind genau vier Modellanfragen:
+Der kurze Test prüft den Fall `model-gold` mit zwei Modellen. Das ergibt zwei Modellanfragen.
 
 PowerShell:
 
@@ -209,18 +205,10 @@ Zeitwert und darf nicht in die manuelle Baseline übernommen werden:
 
 ## Produktiver AI-Gateway
 
-Die App ruft ausschließlich die authentifizierte Supabase Edge Function
-`ai-gateway` auf. Der OpenRouter-Key liegt nur serverseitig als Supabase Secret;
-der Client kann weder Inventar-Lots mitgeben noch eine Schreiboperation
-auslösen. Die Function prüft Haushaltsscope, liest beim Koch-Skill nur aktive
-Lots mit expliziter Verderblichkeitsklassifikation, verwendet eine Allowlist
-der sechs Modelle und verwirft ungültiges oder nicht geerdetes JSON.
-
-Für ein Deployment müssen `OPENROUTER_API_KEY`, `AI_GATEWAY_MODEL` und optional
-`AI_GATEWAY_ALLOWED_MODELS`, `AI_GATEWAY_TIMEOUT_MS` sowie
-`AI_GATEWAY_RATE_LIMIT` als Supabase Function Secrets gesetzt werden. Der
-typisierte App-Aufruf liegt in
-`src/features/ai-agent-skills/gateway.ts`.
+Die App ruft die authentifizierte Supabase Edge Function `ai-gateway` auf.
+Nur der Server kennt die Schlüssel der Anbieter.
+Diese Tests prüfen `fam-inventory-capture`. Rezeptanfragen laufen über `fam-assistant`.
+Die [Modulkarte](../../docs/specs/ai-assistant-reliability/CAPABILITY_MAP.md) beschreibt die Rezeptprüfung.
 
 ## ChainForge
 
