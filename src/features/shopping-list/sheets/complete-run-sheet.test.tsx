@@ -276,7 +276,47 @@ describe('CompleteRunSheet', () => {
     });
   });
 
-  it('erlaubt das Korrigieren der Menge per Zifferneingabe', async () => {
+  it('zeigt beim Bearbeiten nur die Zahl und danach die lokalisierte Einheit', async () => {
+    const checkedItems = [
+      {
+        ...mockCheckedItems[0],
+        name: 'Mehl',
+        unit: 'package',
+        package_size: 500,
+        package_size_unit: 'g',
+      },
+    ];
+
+    await render(
+      <CompleteRunSheet
+        isOpen={true}
+        checkedItems={checkedItems}
+        onConfirm={mockOnConfirm}
+        onClose={mockOnClose}
+      />,
+    );
+
+    const qtyBadge = screen.getByRole('button', { name: /Menge für Mehl/i });
+    await fireEvent.press(qtyBadge);
+
+    const input = screen.getByLabelText('Menge für Mehl eingeben');
+    expect(input).toHaveDisplayValue('2');
+    expect(screen.queryByText('package')).not.toBeOnTheScreen();
+
+    await fireEvent.changeText(input, '1');
+    await fireEvent(input, 'submitEditing');
+
+    expect(screen.getByText('1 Packung')).toBeOnTheScreen();
+
+    const confirmBtn = screen.getByRole('button', { name: /in Vorrat übernehmen/i });
+    await fireEvent.press(confirmBtn);
+
+    expect(mockOnConfirm).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ name: 'Mehl', quantity: 1 })]),
+    );
+  });
+
+  it('erlaubt das Korrigieren einer Dezimalmenge per Komma', async () => {
     await render(
       <CompleteRunSheet
         isOpen={true}
