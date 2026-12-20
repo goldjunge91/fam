@@ -1,5 +1,6 @@
 import { enqueueMutation, loadDueOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import {
+  resolveConfirmedShoppingRunConflicts,
   retryFailedOutboxEntries,
   retryObsoleteHouseholdChallengeCancels,
 } from '@/lib/db/outbox-retry';
@@ -130,6 +131,80 @@ describe('retryFailedOutboxEntries', () => {
 
   it('gibt 0 zurueck, wenn keine Eintraege terminal gescheitert sind', async () => {
     expect(await retryFailedOutboxEntries(db)).toBe(0);
+  });
+
+  it('schließt alte Einkaufskonflikte erst nach Bestätigung aller Positionen im Haushalt', async () => {
+    const reason = '23505: shopping_history_source_conflict';
+    const conflictPayload = {
+      operationId: 'operation-conflict',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_operation_id: 'operation-conflict',
+        p_household_id: 'hh-1',
+        p_shopping_run_id: 'run-conflict',
+        p_action: 'complete',
+        p_history: [{ shopping_item_id: 'flour' }, { shopping_item_id: 'rice' }],
+      },
+    };
+    const unrelatedPayload = {
+      ...conflictPayload,
+      operationId: 'operation-unrelated',
+      rpc: 'apply_shopping_run',
+      args: { ...conflictPayload.args, p_operation_id: 'operation-unrelated' },
+    };
+    for (const [entityId, payload] of [
+      ['operation-conflict', conflictPayload],
+      ['operation-unrelated', unrelatedPayload],
+    ] as const) {
+      await enqueueMutation(db, {
+        entity: 'gamification_source_operations',
+        entityId,
+        op: 'gamification_command',
+        payload,
+        applyLocally: async () => {},
+      });
+      const [entry] = await loadDueOutboxEntries(db, Date.now());
+      await recordOutboxOutcome(db, [entry.id], {
+        attempts: MAX_ATTEMPTS,
+        lastError: reason,
+        kind: 'permanent',
+        nextAttemptAtMs: Number.MAX_SAFE_INTEGER,
+      });
+    }
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(0);
+    await db.runAsync(
+      `insert into shopping_history
+        (id,household_id,completed_at,item_name,quantity,unit,shopping_run_id,created_at,
+         shopping_item_id,run_state,sync_sequence)
+       values ('confirmed-purchase','hh-1','2026-12-19','Mehl',1,'package','winner','2026-12-19','flour','active',1),
+              ('rice-other','hh-2','2026-12-19','Reis',1,'package','other','2026-12-19','rice','active',2),
+              ('rice-local','hh-1','2026-12-19','Reis',1,'package','winner','2026-12-19','rice','active',null)`,
+    );
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(0);
+    await db.runAsync("update shopping_history set sync_sequence = 3 where id = 'rice-local'");
+    await db.runAsync("update shopping_history set _dirty = 1 where id = 'rice-local'");
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(0);
+    await db.runAsync("update shopping_history set _dirty = 0 where id = 'rice-local'");
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(1);
+
+    expect(await db.getAllAsync<{ entity_id: string }>('select entity_id from outbox')).toEqual([
+      { entity_id: 'operation-unrelated' },
+    ]);
+    expect(
+      await db.getFirstAsync<{
+        status: string;
+        last_error: string;
+        last_error_kind: string | null;
+      }>(
+        `select status,last_error,last_error_kind from outbox_history where entity_id='operation-conflict'`,
+      ),
+    ).toEqual({ status: 'discarded', last_error: reason, last_error_kind: 'permanent' });
+    expect(
+      await db.getFirstAsync<{ id: string; shopping_run_id: string }>(
+        `select id,shopping_run_id from shopping_history where id='confirmed-purchase'`,
+      ),
+    ).toEqual({ id: 'confirmed-purchase', shopping_run_id: 'winner' });
+    await expect(resolveConfirmedShoppingRunConflicts(db)).resolves.toBe(0);
   });
 
   it('setzt nur bekannte abgelehnte Challenge-Abbruchbefehle automatisch wieder faellig', async () => {

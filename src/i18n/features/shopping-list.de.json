@@ -11,6 +11,7 @@
     "pending": "Abgleich läuft …",
     "error": "Der Abgleich ist fehlgeschlagen.",
     "inventoryConflict": "Der Vorrat hat sich seit dem Einkauf geändert. Der Einkauf bleibt unverändert.",
+    "competingDeviceConfirmed": "Ein anderes Gerät hat diesen Einkauf bereits bestätigt.",
     "retry": "Erneut versuchen",
     "unavailable": "Der Haushalt lädt noch die Einkaufsdaten.",
     "readError": "Einkaufsdaten konnten nicht geladen werden.",

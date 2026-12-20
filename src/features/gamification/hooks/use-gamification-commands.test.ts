@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 import {
   useGamificationChallengeCommands,
@@ -144,6 +144,49 @@ describe('Gamification commands', () => {
         scope: { householdId: 'home-1' },
         action: 'disable',
       }),
+    );
+  });
+
+  it('reiht die Haushaltszeitzone nur nach Admin-Freigabe ein', async () => {
+    const { result } = await renderHook(() => useGamificationParticipationCommands('account-1'), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        action: 'enable',
+        target: {
+          scope: 'household',
+          householdId: 'home-1',
+          initializeTimezone: false,
+        },
+      });
+    });
+    expect(mockEnqueueTimezone).not.toHaveBeenCalled();
+    expect(mockEnqueueParticipation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ scope: { householdId: 'home-1' }, action: 'enable' }),
+    );
+
+    jest.clearAllMocks();
+    await act(async () => {
+      await result.current.mutateAsync({
+        action: 'enable',
+        target: {
+          scope: 'household',
+          householdId: 'home-1',
+          initializeTimezone: true,
+        },
+      });
+    });
+
+    expect(mockEnqueueTimezone).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ scopeType: 'household', scopeId: 'home-1' }),
+    );
+    expect(mockEnqueueParticipation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ scope: { householdId: 'home-1' }, action: 'enable' }),
     );
   });
 

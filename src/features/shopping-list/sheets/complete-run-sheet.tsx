@@ -262,11 +262,6 @@ function TransferRow({
               item: item.name,
             })}
             success
-            trailing={
-              <Txt variant="body" tone="onAccent" weight="600">
-                {item.unit}
-              </Txt>
-            }
             style={styles.quantityInput}
           />
         ) : (

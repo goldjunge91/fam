@@ -119,6 +119,7 @@ export function gamificationInvalidationQueryKeys(
     case 'gamification_household_timezone_versions': {
       const householdId = requireHouseholdId(entity, scope);
       return [
+        gamificationHouseholdParticipationQueryKey(scope.accountId, householdId),
         gamificationHouseholdProgressQueryKey(householdId),
         gamificationHouseholdChallengesQueryKey(householdId),
       ];

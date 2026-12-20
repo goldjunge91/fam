@@ -37,7 +37,14 @@ async function pull({ db, client }: Device) {
     supabase: client,
     householdIds: [householdId],
     clockCeilingMs: Date.now(),
-    entities: ['shopping_list_items', 'shopping_history', 'fridge_items', 'transactions'],
+    entities: [
+      'shopping_list_items',
+      'shopping_history',
+      'fridge_items',
+      'transactions',
+      'restock_feedback',
+      'gamification_household_timezone_versions',
+    ],
   });
   expect(results.filter((result) => result.error)).toEqual([]);
 }
@@ -46,7 +53,7 @@ function push({ db, client }: Device) {
   return pushOutbox({ db, supabase: client });
 }
 
-async function prepareCheckout(purchased: string) {
+async function prepareCheckout(purchased: string, names = ['Mehl']) {
   const buyer = (await a.client.auth.getUser()).data.user;
   const member = (await b.client.auth.getUser()).data.user;
   if (!buyer || !member || buyer.id === member.id) throw new Error('Zwei Mitglieder erforderlich.');
@@ -57,32 +64,43 @@ async function prepareCheckout(purchased: string) {
       p_timezone_name: 'UTC',
     })
     .throwOnError();
-  await a.client
+  const { data: insertedItems } = await a.client
     .from('shopping_list_items')
-    .insert({
-      household_id: householdId,
-      name: 'Mehl',
-      quantity: 2,
-      unit: 'package',
-      package_size: 500,
-      package_size_unit: 'g',
-      checked_at: purchased,
-      checked_by: buyer.id,
-    })
+    .insert(
+      names.map((name) => ({
+        household_id: householdId,
+        name,
+        quantity: 2,
+        unit: 'package',
+        package_size: 500,
+        package_size_unit: 'g',
+        checked_at: purchased,
+        checked_by: buyer.id,
+      })),
+    )
+    .select('id')
     .throwOnError();
   await Promise.all([pull(a), pull(b)]);
-  return { buyer: buyer.id, member: member.id };
+  return { buyer: buyer.id, member: member.id, shoppingItemIds: insertedItems.map(({ id }) => id) };
 }
 
 function CheckoutMutation() {
   return useCompleteShoppingRun(householdId).mutateAsync;
 }
 
-async function checkout({ db }: Device, userId: string, quantity: number) {
-  const rows = await db.getAllAsync<Omit<LocalShoppingItem, 'category' | 'recipe_names'>>(
+async function checkout(
+  { db }: Device,
+  userId: string,
+  quantity: number,
+  shoppingItemIds?: readonly string[],
+) {
+  const availableRows = await db.getAllAsync<Omit<LocalShoppingItem, 'category' | 'recipe_names'>>(
     'select * from shopping_list_items where deleted_at is null and checked_at is not null',
   );
-  expect(rows).toHaveLength(1);
+  const rows = shoppingItemIds
+    ? availableRows.filter(({ id }) => shoppingItemIds.includes(id))
+    : availableRows;
+  expect(rows).toHaveLength(shoppingItemIds?.length ?? 1);
   mockGetDatabase.mockResolvedValueOnce(db);
   const complete = CheckoutMutation();
   await complete({
@@ -112,12 +130,23 @@ it('H5: zwei Offline-Abschlüsse derselben Position hinterlassen genau einen Kau
   expect(draft.id).not.toBe(winner.id);
   expect(draft.pending).toBe(true);
   expect((await push(a)).outcomes).toMatchObject([{ kind: 'pushed' }]);
-  expect((await push(b)).outcomes).toMatchObject([
-    { kind: 'failed-permanent', error: '23505: shopping_history_source_conflict' },
-  ]);
+  expect((await push(b)).outcomes).toMatchObject([{ kind: 'discarded' }]);
   expect((await push(b)).outcomes).toEqual([]);
+  expect(
+    await b.db.getAllAsync(
+      `select status,last_error from outbox_history
+        where last_error='23505: shopping_history_source_conflict'`,
+    ),
+  ).toEqual([{ status: 'discarded', last_error: '23505: shopping_history_source_conflict' }]);
   for (const device of [a, b]) {
     await pull(device);
+  }
+  const resolvedMemory = await readPurchaseMemory(b.db, householdId);
+  expect(resolvedMemory).toMatchObject({ ready: true, failed: false });
+  expect(resolvedMemory.runs.find((run) => run.id === winner.id)?.competingDeviceConfirmed).toBe(
+    true,
+  );
+  for (const device of [a, b]) {
     const { db } = device;
     expect((await readPurchaseMemory(db, householdId)).runs).toMatchObject([
       {
@@ -137,6 +166,41 @@ it('H5: zwei Offline-Abschlüsse derselben Position hinterlassen genau einen Kau
       { id: winner.positions[0].transaction_id, type: 'in' },
     ]);
   }
+});
+
+it('H5b: ein Teilkauf bleibt im Auftrag, wenn nur eine Position schon bestätigt ist', async () => {
+  const { buyer, member, shoppingItemIds } = await prepareCheckout(new Date().toISOString(), [
+    'Mehl',
+    'Reis',
+  ]);
+  const [alreadyPurchasedId, stillActiveId] = shoppingItemIds;
+
+  await checkout(a, buyer, 1, [alreadyPurchasedId]);
+  expect((await push(a)).outcomes).toMatchObject([{ kind: 'pushed' }]);
+
+  await checkout(b, member, 2, shoppingItemIds);
+  expect((await push(b)).outcomes).toMatchObject([{ kind: 'failed-permanent' }]);
+  const [failedPurchase] = await b.db.getAllAsync<{ payload: string }>(
+    "select payload from outbox where entity = 'gamification_source_operations'",
+  );
+  expect(JSON.parse(failedPurchase?.payload ?? '{}').args.p_history).toHaveLength(2);
+  expect(
+    await b.db.getAllAsync(
+      `select status,last_error,last_error_kind from outbox_history
+        where last_error='23505: shopping_history_source_conflict'`,
+    ),
+  ).toEqual([
+    {
+      status: 'failed',
+      last_error: '23505: shopping_history_source_conflict',
+      last_error_kind: 'permanent',
+    },
+  ]);
+
+  await pull(b);
+  expect(
+    await b.db.getAllAsync('select id from shopping_list_items where deleted_at is null'),
+  ).toEqual([{ id: stillActiveId }]);
 });
 
 it('H6: das zweite Mitglied nimmt am Folgetag zurück und stellt den ursprünglichen Einkauf wieder her', async () => {

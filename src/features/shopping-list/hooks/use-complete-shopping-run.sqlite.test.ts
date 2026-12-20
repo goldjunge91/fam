@@ -169,7 +169,7 @@ function MutationCapture(): CompleteMutation {
   return mockMutationFn;
 }
 
-function purchaseServer(rows: unknown[], conflict: boolean) {
+function purchaseServer(rows: unknown[], conflict: boolean, historyRows: unknown[] = []) {
   const rpc = jest
     .fn()
     .mockResolvedValueOnce({ data: null, status: 503, error: { message: 'offline' } })
@@ -191,7 +191,23 @@ function purchaseServer(rows: unknown[], conflict: boolean) {
     order: jest.fn().mockReturnThis(),
     limit: jest.fn().mockReturnThis(),
   };
-  return { supabase: { rpc, from: () => query } as never, query, rpc };
+  const historyQuery = {
+    data: historyRows,
+    error: null,
+    select: jest.fn().mockReturnThis(),
+    in: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    abortSignal: jest.fn().mockReturnThis(),
+  };
+  return {
+    supabase: {
+      rpc,
+      from: (table: string) => (table === 'shopping_history' ? historyQuery : query),
+    } as never,
+    query,
+    historyQuery,
+    rpc,
+  };
 }
 
 describe('useCompleteShoppingRun with real SQLite persistence', () => {
@@ -497,6 +513,9 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
         "select name, deleted_at from shopping_list_items where id = 'item-1'",
       ),
     ).toEqual({ name: 'Dinkelbrot', deleted_at: null });
+    expect(await db.getAllAsync('select last_error from outbox')).toEqual([
+      { last_error: '23505: shopping_history_source_conflict' },
+    ]);
   });
 
   it.each([-1000, 1000])(
@@ -529,24 +548,72 @@ describe('useCompleteShoppingRun with real SQLite persistence', () => {
       expect(await db.getAllAsync('select id from shopping_history')).toEqual([]);
     },
   );
-
-  it('entfernt bei einem konkurrierenden Abschluss nur vorläufige Zugänge und bewahrt den Fehler', async () => {
-    await MutationCapture()(VALID_INPUT);
-    const rpc = jest.fn().mockResolvedValue({
+  async function pushConflictingPurchase(itemIds: string[]) {
+    const { supabase, rpc } = purchaseServer(
+      [],
+      true,
+      itemIds.map((shopping_item_id) => ({
+        household_id: 'hh-1',
+        shopping_item_id,
+        shopping_run_id: 'confirmed-run',
+        run_state: 'active',
+      })),
+    );
+    rpc.mockReset().mockResolvedValue({
       data: null,
       status: 409,
       error: { code: '23505', message: 'shopping_history_source_conflict' },
     });
-    await pushOutbox({ db, supabase: { rpc } as never });
+    await pushOutbox({ db, supabase });
+  }
+
+  it('entfernt bei einem konkurrierenden Abschluss vorläufige Zugänge und schließt den Konflikt', async () => {
+    await MutationCapture()(VALID_INPUT);
+    await pushConflictingPurchase(['item-1', 'item-2']);
     for (const table of ['shopping_history', 'transactions', 'fridge_items', 'shopping_runs']) {
       expect(await db.getAllAsync(`select id from ${table}`)).toEqual([]);
     }
     expect(
       await db.getAllAsync('select id from shopping_list_items where deleted_at is null'),
     ).toHaveLength(2);
-    expect(await db.getAllAsync('select id from outbox where last_error is not null')).toHaveLength(
-      1,
+    expect(await db.getAllAsync('select id from outbox')).toEqual([]);
+    expect(
+      await db.getAllAsync('select status,last_error,last_error_kind from outbox_history'),
+    ).toEqual([
+      {
+        status: 'discarded',
+        last_error: '23505: shopping_history_source_conflict',
+        last_error_kind: 'permanent',
+      },
+    ]);
+  });
+
+  it('behält den Auftrag bei, wenn nur eine Position bestätigt wurde', async () => {
+    await MutationCapture()(VALID_INPUT);
+    await pushConflictingPurchase(['item-1']);
+    const entry = await db.getFirstAsync<{ payload: string }>(
+      "select payload from outbox where entity = 'gamification_source_operations'",
     );
+    expect(JSON.parse(entry?.payload ?? '{}').args.p_history).toHaveLength(2);
+    expect(
+      await db.getFirstAsync<{ status: string; last_error_kind: string }>(
+        'select status, last_error_kind from outbox_history',
+      ),
+    ).toEqual({ status: 'failed', last_error_kind: 'permanent' });
+  });
+
+  it('erhält den Auftrag und die lokale Entnahme trotz bestätigtem Gegeneinkauf', async () => {
+    await MutationCapture()(VALID_INPUT);
+    await db.runAsync(
+      `insert into transactions (id,household_id,fridge_item_id,type,quantity,updated_at)
+       select 'used','hh-1',id,'out',1000,1 from fridge_items limit 1`,
+    );
+    await pushConflictingPurchase(['item-1', 'item-2']);
+    expect(await db.getAllAsync("select id from transactions where id='used'")).toHaveLength(1);
+    expect(await db.getAllAsync('select id from shopping_history where _dirty=1')).toHaveLength(2);
+    expect(
+      await db.getAllAsync("select id from outbox where last_error_kind='permanent'"),
+    ).toHaveLength(1);
   });
 
   it('writes Source Evidence only after all inventory transfer legs exist', async () => {

@@ -7,6 +7,7 @@ import {
   useHouseholdParticipation,
 } from '@/features/gamification/hooks/use-gamification-participation';
 import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
+import { useHouseholdMembers } from '@/features/household/api';
 
 /** Enrolls each account and current household once after local account bootstrap. */
 export function GamificationParticipationBootstrap() {
@@ -14,6 +15,7 @@ export function GamificationParticipationBootstrap() {
   const householdId = useOptionalActiveHousehold()?.activeHousehold?.id;
   const personal = useGamificationParticipation(accountId);
   const household = useHouseholdParticipation(accountId, householdId);
+  const members = useHouseholdMembers(householdId ?? '', household.data?.timezoneName === null);
   const commands = useGamificationParticipationCommands(accountId);
   const enrolled = useRef(new Set<string>());
   const previousAccountId = useRef(accountId);
@@ -46,16 +48,33 @@ export function GamificationParticipationBootstrap() {
       household.data.state !== 'enabled' &&
       !household.data.provisional
     ) {
+      const isAdmin = members.data?.some(
+        (member) => member.user_id === accountId && member.role === 'admin',
+      );
+      const initializeTimezone = household.data.timezoneName === null;
+      if (initializeTimezone && !isAdmin) return;
+
       const householdKey = `household:${accountId}:${householdId}`;
       if (!enrolled.current.has(householdKey)) {
         enrolled.current.add(householdKey);
         commands.mutate(
-          { action: 'enable', target: { scope: 'household', householdId } },
+          {
+            action: 'enable',
+            target: { scope: 'household', householdId, initializeTimezone },
+          },
           { onError: () => enrolled.current.delete(householdKey) },
         );
       }
     }
-  }, [accountId, commands, household.data, householdId, personal.data, personal.isError]);
+  }, [
+    accountId,
+    commands,
+    household.data,
+    householdId,
+    members.data,
+    personal.data,
+    personal.isError,
+  ]);
 
   return null;
 }

@@ -150,6 +150,43 @@ select d||name,'hh',date('2026-11-25','+'||(d-1)||' days')||'T10:00:00Z','2026-1
     await db.runAsync("update shopping_history set sync_sequence=1 where id='1Milch'");
     expect(await read()).toMatchObject({ pending: false, count: 2 });
   });
+  it('ordnet einen erledigten Konflikt nur dem bestätigten Einkauf seines Haushalts zu', async () => {
+    const [position] = await db.getAllAsync<{ shopping_item_id: string }>(
+      `select shopping_item_id from shopping_history where shopping_run_id='run15' limit 1`,
+    );
+    const payload = JSON.stringify({
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_household_id: 'other',
+        p_action: 'complete',
+        p_history: [{ shopping_item_id: position.shopping_item_id }],
+      },
+    });
+    await db.runAsync(
+      `insert into outbox_history
+        (outbox_id,entity,entity_id,op,payload,created_at,status,updated_at,completed_at,last_error)
+       values (901,'gamification_source_operations','operation','gamification_command',?,1,'discarded',1,1,
+               '23505: shopping_history_source_conflict')`,
+      [payload],
+    );
+    expect((await read()).runs.find((run) => run.id === 'run15')?.competingDeviceConfirmed).toBe(
+      false,
+    );
+
+    await db.runAsync('update outbox_history set payload=? where outbox_id=901', [
+      payload.replace('"p_household_id":"other"', '"p_household_id":"hh"'),
+    ]);
+    const matched = await read();
+    expect(matched.runs.find((run) => run.id === 'run15')?.competingDeviceConfirmed).toBe(true);
+    expect(matched.runs.find((run) => run.id === 'run8')?.competingDeviceConfirmed).toBe(false);
+
+    await db.runAsync('update shopping_history set sync_sequence=null where shopping_run_id=?', [
+      'run15',
+    ]);
+    expect((await read()).runs.find((run) => run.id === 'run15')?.competingDeviceConfirmed).toBe(
+      false,
+    );
+  });
   it('verhindert Vorschläge bei ausstehendem oder fehlgeschlagenem Erstabgleich', async () => {
     await db.runAsync("update sync_state set last_run_at=null where entity='transactions'");
     expect(await read()).toMatchObject({ ready: false, failed: false, count: 0 });

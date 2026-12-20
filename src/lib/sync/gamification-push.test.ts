@@ -7,6 +7,7 @@
 
 import { challengeCompletionFeedbackKeysForCommand } from '@/features/gamification/api/completion-feedback';
 import { clearLegacyStreakMarker } from '@/features/gamification/domain/legacy';
+import { deleteOutboxEntries, recordOutboxOutcome } from '@/lib/db/outbox';
 import { rememberCompletionFeedbackCandidate } from '@/lib/storage/installation-feedback-store';
 import type { CoalescedEntry } from '@/lib/sync/coalesce';
 import {
@@ -54,11 +55,36 @@ type RpcFn = (
   status: number;
 }>;
 
-function makeSupabase(overrides: Partial<{ rpcFn: RpcFn }> = {}): {
+function makeHistoryQuery(rows: unknown[], error: { message: string } | null = null) {
+  return {
+    data: rows,
+    error,
+    select: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    in: jest.fn().mockReturnThis(),
+    abortSignal: jest.fn().mockReturnThis(),
+  };
+}
+
+function makeSupabase(
+  overrides: Partial<{
+    rpcFn: RpcFn;
+    historyRows: unknown[];
+    historyError: { message: string };
+  }> = {},
+): {
   rpc: RpcFn;
+  from: jest.Mock;
 } {
   const rpcFn = overrides.rpcFn ?? (async () => ({ data: null, error: null, status: 200 }));
-  return { rpc: rpcFn };
+  const historyQuery = makeHistoryQuery(
+    overrides.historyRows ?? [],
+    overrides.historyError ?? null,
+  );
+  return {
+    rpc: rpcFn,
+    from: jest.fn(() => historyQuery),
+  };
 }
 
 function makeDb() {
@@ -86,10 +112,11 @@ function cookingPayload(action = 'complete'): GamificationCommandPayload {
 function makeEntry(
   payload: GamificationCommandPayload,
   op: CoalescedEntry['op'] = 'gamification_command',
+  entity: CoalescedEntry['entity'] = 'gamification_personal_participation',
 ): CoalescedEntry {
   return {
     op,
-    entity: 'gamification_personal_participation',
+    entity,
     entityId: 'row-1',
     sourceIds: [1],
     payload: payload as unknown as Record<string, unknown>,
@@ -239,6 +266,8 @@ describe('applyGamificationPush', () => {
   beforeEach(() => {
     jest.mocked(challengeCompletionFeedbackKeysForCommand).mockReturnValue([]);
     jest.mocked(rememberCompletionFeedbackCandidate).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    jest.mocked(recordOutboxOutcome).mockClear();
   });
 
   it('liefert pushed-Outcome bei Erfolg', async () => {
@@ -337,6 +366,127 @@ describe('applyGamificationPush', () => {
     );
     expect(result.outcome.kind).toBe('failed-permanent');
     expect(result.stop).toBe(false);
+  });
+
+  it('schließt einen bestätigten konkurrierenden Einkauf als erledigten Konflikt ab', async () => {
+    const db = makeDb();
+    const payload: GamificationCommandPayload = {
+      operationId: 'purchase-operation-1',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_action: 'complete',
+        p_household_id: 'hh-1',
+        p_shopping_run_id: 'run-1',
+        p_history: [{ shopping_item_id: 'item-1' }],
+      },
+    };
+    const entry = {
+      ...makeEntry(payload),
+      entity: 'gamification_source_operations' as const,
+      entityId: 'purchase-operation-1',
+    };
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '23505', message: 'shopping_history_source_conflict' },
+        status: 409,
+      }),
+      historyRows: [
+        {
+          household_id: 'hh-1',
+          shopping_item_id: 'item-1',
+          shopping_run_id: 'other-run',
+          run_state: 'active',
+        },
+      ],
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      entry,
+      Date.now(),
+      0,
+    );
+
+    expect(result).toEqual({
+      outcome: {
+        kind: 'discarded',
+        entity: 'gamification_source_operations',
+        entityId: 'purchase-operation-1',
+        sourceIds: [1],
+      },
+      stop: false,
+    });
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "update outbox_history set last_error = ?, last_error_kind = 'permanent'",
+      ),
+      [
+        '23505: shopping_history_source_conflict',
+        'gamification_source_operations',
+        'purchase-operation-1',
+      ],
+    );
+    expect(deleteOutboxEntries).toHaveBeenCalledWith(expect.anything(), [1], 'discarded');
+    expect(recordOutboxOutcome).not.toHaveBeenCalled();
+    expect(supabase.from).toHaveBeenCalledWith('shopping_history');
+  });
+
+  it.each([
+    { reason: 'fehlender Position', items: ['item-1'], historyError: undefined },
+    { reason: 'Lesefehler', items: ['item-1', 'item-2'], historyError: { message: 'offline' } },
+  ])('bewahrt den Einkauf bei $reason auf', async ({ items, historyError }) => {
+    const db = makeDb();
+    const payload: GamificationCommandPayload = {
+      operationId: 'purchase-operation-1',
+      rpc: 'apply_shopping_run_with_history',
+      args: {
+        p_action: 'complete',
+        p_household_id: 'hh-1',
+        p_shopping_run_id: 'run-1',
+        p_history: [{ shopping_item_id: 'item-1' }, { shopping_item_id: 'item-2' }],
+      },
+    };
+    const entry = {
+      ...makeEntry(payload),
+      entity: 'gamification_source_operations' as const,
+      entityId: 'purchase-operation-1',
+    };
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '23505', message: 'shopping_history_source_conflict' },
+        status: 409,
+      }),
+      ...(historyError ? { historyError } : {}),
+      historyRows: items.map((shopping_item_id) => ({
+        household_id: 'hh-1',
+        shopping_item_id,
+        shopping_run_id: 'other-run',
+        run_state: 'active',
+      })),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      entry,
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('failed-permanent');
+    expect(deleteOutboxEntries).not.toHaveBeenCalled();
+    expect(recordOutboxOutcome).toHaveBeenCalledWith(
+      expect.anything(),
+      [1],
+      expect.objectContaining({
+        kind: 'permanent',
+        lastError: '23505: shopping_history_source_conflict',
+      }),
+      expect.anything(),
+    );
   });
 
   it('stop=true bei Rejection einer Timezone-RPC', async () => {
@@ -456,6 +606,80 @@ describe('applyGamificationPush', () => {
       0,
     );
     expect(clearLegacyStreakMarker).toHaveBeenCalled();
+  });
+
+  it('verwirft eine redundante Legacy-Entscheidung ohne lokale Fachdaten zu löschen', async () => {
+    jest.mocked(clearLegacyStreakMarker).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '22023', message: 'gamification_legacy_decision_exists' },
+        status: 400,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(
+        {
+          operationId: 'legacy-duplicate',
+          rpc: 'apply_gamification_command',
+          args: { p_command: { kind: 'legacy.restart' } },
+          confirm: { type: 'legacy_migration' },
+        },
+        'gamification_command',
+        'gamification_legacy_migrations',
+      ),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('discarded');
+    expect(clearLegacyStreakMarker).not.toHaveBeenCalled();
+    expect(deleteOutboxEntries).toHaveBeenCalledWith(expect.anything(), [1], 'discarded');
+    expect(db.runAsync).toHaveBeenCalledTimes(1);
+    expect(db.runAsync).toHaveBeenCalledWith(expect.stringContaining('update outbox_history'), [
+      '22023: gamification_legacy_decision_exists',
+      'gamification_legacy_migrations',
+      'row-1',
+    ]);
+  });
+
+  it('behält andere Ablehnungen einer Legacy-Entscheidung als Fehler bei', async () => {
+    jest.mocked(clearLegacyStreakMarker).mockClear();
+    jest.mocked(deleteOutboxEntries).mockClear();
+    const db = makeDb();
+    const supabase = makeSupabase({
+      rpcFn: async () => ({
+        data: null,
+        error: { code: '22023', message: 'gamification_legacy_inconsistent' },
+        status: 400,
+      }),
+    });
+
+    const result = await applyGamificationPush(
+      db as never,
+      supabase as never,
+      makeEntry(
+        {
+          operationId: 'legacy-invalid',
+          rpc: 'apply_gamification_command',
+          args: { p_command: { kind: 'legacy.import' } },
+          confirm: { type: 'legacy_migration' },
+        },
+        'gamification_command',
+        'gamification_legacy_migrations',
+      ),
+      Date.now(),
+      0,
+    );
+
+    expect(result.outcome.kind).toBe('failed-permanent');
+    expect(clearLegacyStreakMarker).not.toHaveBeenCalled();
+    expect(deleteOutboxEntries).not.toHaveBeenCalled();
   });
 
   it('stellt Participation nach permanenter Ablehnung wieder her und löscht Provisional-Zeile', async () => {

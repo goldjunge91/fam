@@ -25,7 +25,11 @@ import {
 
 type ParticipationTarget =
   | { readonly scope: 'personal' }
-  | { readonly scope: 'household'; readonly householdId: string };
+  | {
+      readonly scope: 'household';
+      readonly householdId: string;
+      readonly initializeTimezone?: boolean;
+    };
 
 export function useGamificationParticipationCommands(accountId: string | undefined) {
   const queryClient = useQueryClient();
@@ -49,7 +53,10 @@ export function useGamificationParticipationCommands(accountId: string | undefin
     }) => {
       if (!accountId) throw new Error('Kein aktiver Account.');
       const db = await getDatabase();
-      if (input.action === 'enable') {
+      if (
+        input.action === 'enable' &&
+        (input.target.scope === 'personal' || input.target.initializeTimezone)
+      ) {
         await enqueueGamificationTimezoneIfNeeded(db, {
           scopeType: input.target.scope === 'personal' ? 'account' : 'household',
           scopeId: input.target.scope === 'personal' ? accountId : input.target.householdId,
