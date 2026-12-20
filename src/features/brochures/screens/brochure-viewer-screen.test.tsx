@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Alert, Linking } from 'react-native';
+import { Gesture, type PinchGesture, type TapGesture } from 'react-native-gesture-handler';
+import { fireGestureHandler } from 'react-native-gesture-handler/jest-utils';
 import { MIN_TOUCH_SIZE } from '@/constants/ui';
 import type { Store } from '@/features/shopping-list/hooks/use-stores';
 import type { Hotspot, LocalBrochurePage } from '../types';
@@ -16,7 +18,6 @@ const mockHouseholdStores: Store[] = [];
 
 type MockPagerPageProps = {
   isCurrent?: boolean;
-  onZoomStateChange?: (zoomed: boolean) => void;
 };
 
 type MockPagerProps = {
@@ -41,10 +42,6 @@ jest.mock('@expo/ui/community/pager-view', () => {
         ),
         0,
       );
-      const selectedPage = pages[selectedPageIndex];
-      const onZoomStateChange = React.isValidElement<MockPagerPageProps>(selectedPage)
-        ? selectedPage.props.onZoomStateChange
-        : undefined;
 
       return React.createElement(
         View,
@@ -64,15 +61,6 @@ jest.mock('@expo/ui/community/pager-view', () => {
             accessibilityLabel: `Seitenscrollen ${props.scrollEnabled === false ? 'deaktiviert' : 'aktiviert'}`,
           },
           props.scrollEnabled === false ? 'Seitenscrollen deaktiviert' : 'Seitenscrollen aktiviert',
-        ),
-        React.createElement(
-          Pressable,
-          {
-            accessibilityRole: 'button',
-            accessibilityLabel: 'Zoomansicht simulieren',
-            onPress: () => onZoomStateChange?.(true),
-          },
-          React.createElement(Text, null, 'Zoomansicht'),
         ),
         React.createElement(
           Pressable,
@@ -284,19 +272,40 @@ describe('BrochureViewerScreen', () => {
     expect(screen.getByRole('switch', { name: 'Artikel-Hotspots' })).toBeChecked();
   });
 
-  it('übernimmt die Pager-Seite und gibt den Seitenscroll nach dem Wechsel wieder frei', async () => {
+  it('sperrt das Blättern beim Vergrößern und gibt es beim Seitenwechsel frei', async () => {
     const user = userEvent.setup();
+    const pinch = jest.spyOn(Gesture, 'Pinch');
     await render(<BrochureViewerScreen brochureId="bro-1" />);
-
     expect(screen.getByRole('text', { name: 'Seite 1 ausgewählt' })).toBeOnTheScreen();
-    expect(screen.getByRole('text', { name: 'Seitenscrollen aktiviert' })).toBeOnTheScreen();
+    expect(screen.getByText('Seitenscrollen aktiviert')).toBeOnTheScreen();
+    const firstPinch = pinch.mock.results[0];
+    if (firstPinch?.type !== 'return') throw new Error('Pinch-Geste fehlt');
 
-    await user.press(screen.getByRole('button', { name: 'Zoomansicht simulieren' }));
-    expect(screen.getByRole('text', { name: 'Seitenscrollen deaktiviert' })).toBeOnTheScreen();
+    await act(async () => {
+      fireGestureHandler<PinchGesture>(firstPinch.value, [
+        { focalX: 100, focalY: 200, scale: 1 },
+        { focalX: 100, focalY: 200, scale: 0 },
+        { focalX: 110, focalY: 220, scale: 2 },
+        { focalX: 120, focalY: 230, scale: 3 },
+      ]);
+    });
+    expect(await screen.findByText('Seitenscrollen deaktiviert')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Seite 2 auswählen' }));
     expect(screen.getByRole('text', { name: 'Seite 2 ausgewählt' })).toBeOnTheScreen();
-    expect(screen.getByRole('text', { name: 'Seitenscrollen aktiviert' })).toBeOnTheScreen();
+    expect(screen.getByText('Seitenscrollen aktiviert')).toBeOnTheScreen();
+  });
+
+  it('sperrt das Blättern nach einem Doppeltipp auf die Prospektseite', async () => {
+    const tap = jest.spyOn(Gesture, 'Tap');
+    await render(<BrochureViewerScreen brochureId="bro-1" />);
+    const firstTap = tap.mock.results[0];
+    if (firstTap?.type !== 'return') throw new Error('Doppeltipp fehlt');
+    expect(firstTap.value.config.numberOfTaps).toBe(2);
+    await act(async () => {
+      fireGestureHandler<TapGesture>(firstTap.value, [{ x: 120, y: 230 }]);
+    });
+    expect(await screen.findByText('Seitenscrollen deaktiviert')).toBeOnTheScreen();
   });
 
   it('öffnet Artikeldetails mit Produkt, Markt und Beschreibung über einen Produkt-Hotspot', async () => {

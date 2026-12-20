@@ -45,6 +45,7 @@ const brochureData = {
     {
       id: 'brochure-rewe',
       storeId: 'rewe',
+      sectorIds: ['DE-48'],
       title: 'REWE Angebote',
       validFrom: '2026-10-10',
       validUntil: '2026-10-16',
@@ -53,6 +54,7 @@ const brochureData = {
     {
       id: 'brochure-aldi',
       storeId: 'aldi',
+      sectorIds: ['DE-22'],
       title: 'Aldi Angebote',
       validFrom: '2026-10-10',
       validUntil: '2026-10-16',
@@ -178,6 +180,32 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
     expect(screen.queryByText('REWE Angebote')).not.toBeOnTheScreen();
   });
 
+  it('shares each store selection between sectors without counting its brochures twice', async () => {
+    mockBrochureQuery = {
+      data: {
+        ...brochureData,
+        brochures: brochureData.brochures.map((b) => ({ ...b, sectorIds: ['DE-48', 'DE-22'] })),
+      },
+      isLoading: false,
+    };
+    const user = userEvent.setup();
+    await render(<ScreenComponent />);
+    expect(screen.getByRole('header', { name: 'Supermarkt' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Discounter' })).toBeOnTheScreen();
+    expect(screen.getByText('Aldi Angebote')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Filter öffnen' }));
+    expect(screen.getByRole('button', { name: '2 Prospekte anzeigen' })).toBeOnTheScreen();
+    const boxes = screen.getAllByRole('checkbox', { name: 'Aldi' });
+    expect(boxes).toHaveLength(2);
+    await user.press(boxes[0]);
+    for (const box of screen.getAllByRole('checkbox', { name: 'Aldi' }))
+      expect(box).not.toBeChecked();
+    expect(screen.getByRole('button', { name: '1 Prospekte anzeigen' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: '1 Prospekte anzeigen' }));
+    expect(screen.queryByText('Aldi Angebote')).not.toBeOnTheScreen();
+    expect(screen.getByText('REWE Angebote')).toBeOnTheScreen();
+  });
+
   it('applies a market filter and restores all markets after reset', async () => {
     const user = userEvent.setup();
     await render(<ScreenComponent />);
@@ -241,7 +269,15 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
     expect(screen.getByText('Aldi Angebote')).toBeOnTheScreen();
   });
 
+  it('keeps the active ZIP visible during a background refresh', async () => {
+    mockSync = { ...mockSync, isSyncing: true, hasSynced: false };
+    await render(<ScreenComponent />);
+    expect(screen.getByText('Aldi Angebote')).toBeOnTheScreen();
+    expect(screen.queryByRole('progressbar')).not.toBeOnTheScreen();
+  });
+
   it('shows loading, an empty catalog and the manual-location switch', async () => {
+    mockBrochureQuery = { data: { ...brochureData, cacheZip: '22043' }, isLoading: false };
     mockSync = {
       isSyncing: true,
       hasSynced: false,

@@ -183,6 +183,7 @@ select lives_ok(
       "store_id":"kaufda:publisher-1",
       "store_name":"Publisher One",
       "title":"October offers Berlin",
+      "sector_ids":["DE-48","DE-22"],
       "valid_from":"2026-10-01T22:01:00Z",
       "valid_until":"2099-10-30T21:59:00Z",
       "cover_image":"https://content-media.bonial.biz/10115/page-1.jpg",
@@ -200,15 +201,27 @@ select ok(
 );
 reset role;
 update public.brochure_zip_scans
-set requested_at = now() - interval '1 day',
-    last_successful_at = now() - interval '1 day'
+set requested_at = now() - interval '23 hours 59 minutes',
+    last_successful_at = now() - interval '23 hours 59 minutes'
 where zip_code = '10115';
 select tests.authenticate_as('90909090-9090-4090-8090-909090909090');
 select results_eq(
   $$select requested_at = last_successful_at
     from public.request_brochure_zip_scan('10115')$$,
   $$values (true)$$,
-  'a recent successful scan stays fresh while every publisher has active or upcoming brochures'
+  'a successful scan stays fresh for the first 24 hours'
+);
+reset role;
+update public.brochure_zip_scans
+set requested_at = now() - interval '24 hours',
+    last_successful_at = now() - interval '24 hours'
+where zip_code = '10115';
+select tests.authenticate_as('90909090-9090-4090-8090-909090909090');
+select results_eq(
+  $$select requested_at > last_successful_at
+    from public.request_brochure_zip_scan('10115')$$,
+  $$values (true)$$,
+  'after 24 hours a request renews even a fully covered PLZ'
 );
 reset role;
 update public.brochures
@@ -237,19 +250,13 @@ select results_eq(
   $$select requested_at > last_successful_at
     from public.request_brochure_zip_scan('10115')$$,
   $$values (true)$$,
-  'a publisher without an active or upcoming brochure renews the PLZ before five days'
+  'expired coverage also renews after 24 hours'
 );
-reset role;
-update public.brochure_zip_scans
-set requested_at = now() - interval '6 days',
-    last_successful_at = now() - interval '6 days'
-where zip_code = '10115';
-select tests.authenticate_as('90909090-9090-4090-8090-909090909090');
 select results_eq(
-  $$select requested_at > last_successful_at
+  $$select requested_at = (select requested_at from public.get_brochure_zip_scan_status('10115'))
     from public.request_brochure_zip_scan('10115')$$,
   $$values (true)$$,
-  'a scan older than five days is enqueued again when the PLZ is requested'
+  'a repeated request keeps the existing pending scan'
 );
 reset role;
 set local role service_role;
@@ -279,6 +286,19 @@ select lives_ok(
   'the same source content id is published as a separate brochure for another PLZ'
 );
 select throws_ok(
+  $$select public.replace_brochure_zip('20095', jsonb_build_array(
+    (select to_jsonb(b) || jsonb_build_object(
+      'store_name', 'Publisher One',
+      'available_zip_codes', array['20095'],
+      'sector_ids', array['DE-22', 'broken'],
+      'pages', jsonb_build_array(jsonb_build_object('page_number', 1, 'image_url', b.cover_image, 'hotspots', '[]'::jsonb))
+    ) from public.brochures b where b.source_zip_code = '20095')
+  ))$$,
+  '22023',
+  'brochure_records_invalid_or_incomplete',
+  'reject malformed sectors without replacing the existing regional catalog'
+);
+select throws_ok(
   $$select public.replace_brochure_zip(
     '10115',
     '[{"id":"kaufda:10115:kaufda:publisher-1:incomplete","source_content_id":"incomplete","source_zip_code":"10115","store_id":"kaufda:publisher-1","store_name":"Publisher One"}]'::jsonb
@@ -294,6 +314,11 @@ select results_eq(
   $$select id from public.brochures order by id$$,
   $$values ('kaufda:10115:kaufda:publisher-1:shared-content'::text), ('kaufda:20095:kaufda:publisher-1:shared-content'::text)$$,
   'users can read separate regional brochure copies'
+);
+select results_eq(
+  $$select sector_ids from public.brochures order by source_zip_code$$,
+  $$values (array['DE-48','DE-22']), ('{}'::text[])$$,
+  'sector membership stays regional and older publications default to an empty list'
 );
 select results_eq(
   $$select source_zip_code || ':' || source_content_id from public.brochures order by source_zip_code$$,

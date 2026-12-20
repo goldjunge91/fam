@@ -46,6 +46,7 @@ import m0042 from './20261202040128_hesitant_grandmaster/migration.sql';
 import m0043 from './20261202104204_lying_xavin/migration.sql';
 import m0044 from './20261216120742_loving_drax/migration.sql';
 import m0045 from './20261216125653_fine_mongu/migration.sql';
+import m0046 from './20261220190602_colossal_xavin/migration.sql';
 
   export default {
     migrations: {
@@ -94,6 +95,7 @@ import m0045 from './20261216125653_fine_mongu/migration.sql';
 "20261202040128_hesitant_grandmaster": m0042,
 "20261202104204_lying_xavin": m0043,
 "20261216120742_loving_drax": m0044,
-"20261216125653_fine_mongu": m0045
+"20261216125653_fine_mongu": m0045,
+"20261220190602_colossal_xavin": m0046
 }
   }

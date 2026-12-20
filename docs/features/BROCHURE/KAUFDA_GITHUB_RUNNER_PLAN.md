@@ -1,6 +1,6 @@
 # KaufDA-Prospektpipeline: Produktionsplan
 
-**Status:** Nachfragegesteuerte Umsetzung fertig und lokal geprüft. Die Migration wurde außerdem auf das verknüpfte Supabase-Projekt angewendet. Die App stellt nur ihre aktive PLZ ein, wenn diese noch nie erfolgreich gescannt wurde oder der letzte Erfolg mindestens fünf Tage zurückliegt. Ein Deutschlandlauf über alle 10.813 PLZ findet nicht statt.
+Die App fordert Prospekte für die aktive PLZ an. Ein erfolgreicher Abruf gilt 24 Stunden.
 
 **Grundlage:** [PROSPEKTE_ARCHITECTURE.md](./PROSPEKTE_ARCHITECTURE.md)
 
@@ -9,8 +9,8 @@
 Den lokalen KaufDA-Test als einfachen, stabilen Produktionslauf für alle
 Prospekte betreiben, die KaufDA für eine angefragte PLZ über sämtliche
 Kategorien anbietet. Die App stellt einen Scan ein, wenn es für die PLZ noch
-keinen erfolgreichen Lauf gibt oder dieser mindestens fünf Tage zurückliegt.
-GitHub Actions liest alle 15 Minuten nur diese fälligen App-Anfragen. Für jede
+keinen erfolgreichen Lauf gibt oder dieser mindestens 24 Stunden zurückliegt.
+Die Edge Function startet den GitHub-Workflow für die angefragte PLZ. Für jede
 ausgewählte PLZ paginiert der Runner den vollständigen regionalen KaufDA-Katalog,
 übernimmt alle echten Viewer-Seiten und schreibt das Ergebnis nach Supabase.
 Die App lädt originale Bonial-CDN-Bild-URLs. Der Runner lädt und speichert keine
@@ -24,8 +24,9 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
 ## Festgestellter Ist-Stand
 
 - *scripts/scrapers/kaufda.ts* ruft KaufDAs PLZ-basierten `/api/shelf`-Katalog
-  und den Bonial-Viewer direkt per HTTP ab. `sectorIds` bleibt leer, damit alle
-  Kategorien einfließen. Es lädt keine Bildbytes und benötigt keinen Browser.
+  und den Bonial-Viewer direkt per HTTP ab. Die erste Abfrage lässt `sectorIds` leer.
+  Anschließend ermittelt der Runner die Branchen über einzelne gefilterte Abfragen.
+  Er lädt keine Bildbytes und benötigt keinen Browser.
 - *scripts/scrapers/run-kaufda.ts* verarbeitet genau eine PLZ, liest alle
   Shelf-Seiten dieser PLZ und ruft anschließend die Seiten
   aller echten Prospekte ab. Publisher werden aus der KaufDA-Antwort erkannt;
@@ -81,11 +82,8 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
    in die bestehende lokale SQLite-Form. Fehler halten den letzten guten
    SQLite-Stand. Beispielinhalte werden nur in Tests oder einer ausdrücklich
    gestarteten lokalen Vorschau verwendet.
-7. **Runner:** Die App-PLZ-Anfragen liegen in Supabase. Ein leichtgewichtiger
-   GitHub-Job prüft sie alle 15 Minuten und startet Scraper-Jobs nur für fällige
-   PLZ. Pro Poll werden höchstens 25 PLZ ausgewählt, mit bis zu vier
-   gleichzeitigen Jobs. Jede PLZ wird höchstens einmal alle fünf Tage erneut
-   abgefragt. Ein manueller Lauf verlangt eine einzelne PLZ. Keine
+7. **Runner:** Der GitHub-Workflow verarbeitet die angefragte PLZ.
+   Ein manueller Lauf ohne PLZ prüft bis zu 25 fällige Anfragen mit höchstens vier gleichzeitigen Jobs. Keine
    Hintergrundaufgabe scannt die vollständige deutsche PLZ-Datei bei KaufDA.
 
 ## Produktionsregeln
@@ -103,12 +101,12 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
   begrenzt gleichzeitige Jobs auf vier; 429-Antworten folgen ihrem
   Retry-After-Wert.
 - Eine PLZ wird nur durch eine authentifizierte App-Anfrage eingestellt. Ein
-  erfolgreicher Scan gilt fünf Tage; erneute App-Aufrufe währenddessen lösen
+  erfolgreicher Scan gilt 24 Stunden. Erneute App-Aufrufe währenddessen lösen
   keinen weiteren KaufDA-Abruf aus. Fehlgeschlagene Läufe warten mindestens
   eine Stunde vor dem nächsten Versuch.
-- Shelf-Pagination ist auf 100 Seiten begrenzt und wird während des Abrufs auf
-  konstante Seitenzahl und Gesamtmenge geprüft. Die Parallelität startet niedrig
-  und wird erst nach dem Pilot angepasst.
+- Der Importer prüft pro Liste bis zu 100 Seiten auf konstante Seitenzahl und Gesamtmenge.
+- Pro PLZ erlaubt der Importer höchstens 256 KaufDA-Anfragen für Listen und Prospektseiten einschließlich aller Wiederholungen.
+  Reicht das Limit nicht aus, bleibt der letzte vollständige Bestand erhalten.
 - Die Seitendaten müssen eine positive Seitenzahl, fortlaufende Seitennummern
   und genau die erwartete Seitenanzahl enthalten. Bild-URLs müssen HTTPS und
   auf den erlaubten Bonial-CDN-Hosts liegen. Der Runner lädt diese URLs nicht.
@@ -145,9 +143,8 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
 ### GitHub Actions
 
 - Workflow-Datei: *.github/workflows/scrape-brochures.yml*.
-- Geplante Läufe prüfen alle 15 Minuten die kleine Scanwarteschlange. Bei leerer
-  Warteschlange startet kein KaufDA-Scraper-Job. Manueller Start kann eine PLZ
-  direkt testen oder die fällige Warteschlange verarbeiten.
+- Die Edge Function startet den Workflow bei Bedarf über `workflow_dispatch`.
+  Ein manueller Start kann eine PLZ direkt testen oder die fällige Warteschlange verarbeiten.
 - Bun wird auf die Version aus *package.json* gepinnt und über die vorhandene
   Repository-Action eingerichtet. Der Workflow erhält nur `contents: read`;
   Supabase-Secrets sind nur für Läufe auf `main` verfügbar.
@@ -158,10 +155,7 @@ BRN-Identität und keine automatische gemeinsame Kopie über mehrere PLZ.
 - Kein Pull-Request-Lauf erhält Produktions-Secrets. Kein Bilddownload,
   R2-Upload, Chromium-Cache, vollständiger Bildartefakt oder unbeschränkter
   Gesamt-JSON-Upload.
-- GitHub weist darauf hin, dass geplante Workflows verzögert starten oder bei
-  sehr hoher Last ausfallen können. Der Betrieb darf deshalb nicht von einer
-  exakten Startminute abhängen. [GitHub: schedule-Event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
-  [Workflow-Rechte und Syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- [Workflow-Rechte und Syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
   [Concurrency](https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency)
 
 ## Geordnete Umsetzung
@@ -184,8 +178,8 @@ der Index, keine zweite Aufgabenliste.
 - `bun run db:types` generiert App-Typen aus dem lokalen Schema.
 - Gezielte Scraper- und App-Tests, pgTAP, TypeScript und Biome bestehen.
 - Der Live-Dry-Run prüft genau eine PLZ und schreibt nichts nach Supabase.
-- Die pgTAP-Suite belegt, dass gleiche contentIds unter zwei PLZ getrennt
-  gespeichert werden und dass ein frischer Katalog fünf Tage wiederverwendet wird.
+- Die pgTAP-Suite belegt, dass gleiche contentIds unter zwei PLZ
+  getrennt bleiben. Sie prüft auch das Intervall von 24 Stunden.
 
 ## Messbare Freigabekriterien
 
@@ -200,7 +194,7 @@ der Index, keine zweite Aufgabenliste.
   guten Stand unverändert.
 - Kein Bildinhalt wird durch Runner, Supabase oder R2 übertragen. Nur URLs und
   Angebotsmetadaten werden verarbeitet.
-- Ein neuer oder mindestens fünf Tage alter App-PLZ-Status löst genau einen
+- Ein neuer oder mindestens 24 Stunden alter App-PLZ-Status löst genau einen
   regionalen Abruf aus. Ein erneutes Öffnen innerhalb des Frischefensters
   erzeugt keinen zusätzlichen KaufDA-Traffic.
 - Der Warteschlangen-Poll startet maximal 25 PLZ-Jobs, höchstens vier parallel.

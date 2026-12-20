@@ -5,6 +5,7 @@ export type BrochureDump = {
   brochures?: Array<{
     id: string;
     storeId: string;
+    sectorIds?: string[];
     title: string;
     validFrom: string;
     validUntil: string;
@@ -49,6 +50,7 @@ type RegionalBrochureRow = {
   source_content_id: string;
   source_zip_code: string;
   store_id: string;
+  sector_ids?: string[];
   title: string;
   valid_from: string;
   valid_until: string;
@@ -129,6 +131,13 @@ function regionalBrochure(value: unknown, zipCode: string): NormalizedRegionalBr
   const sourceContentId = requiredString(value.source_content_id, 'source_content_id');
   const sourceZipCode = requiredString(value.source_zip_code, 'source_zip_code');
   const storeId = requiredString(value.store_id, 'store_id');
+  const sectorIds = value.sector_ids ?? [];
+  if (
+    !Array.isArray(sectorIds) ||
+    !sectorIds.every((id) => typeof id === 'string' && /^DE-\d+$/.test(id))
+  ) {
+    throw new Error('Invalid brochure sector IDs');
+  }
   if (sourceZipCode !== zipCode || id !== `kaufda:${zipCode}:${storeId}:${sourceContentId}`) {
     throw new Error(`Invalid regional brochure identity for ${id}`);
   }
@@ -174,6 +183,7 @@ function regionalBrochure(value: unknown, zipCode: string): NormalizedRegionalBr
     source_content_id: sourceContentId,
     source_zip_code: sourceZipCode,
     store_id: storeId,
+    sector_ids: sectorIds,
     title,
     valid_from: validFrom,
     valid_until: validUntil,
@@ -212,6 +222,7 @@ export function mapRegionalAvailabilityRows(value: unknown, zipCode: string): Br
     brochures.push({
       id: brochure.id,
       storeId: brochure.store_id,
+      sectorIds: brochure.sector_ids,
       title: brochure.title,
       validFrom: brochure.valid_from,
       validUntil: brochure.valid_until,
@@ -265,7 +276,7 @@ export async function writeBrochureDump(
     }
     for (const brochure of brochures) {
       await txn.runAsync(
-        'INSERT INTO local_brochures (id, store_id, title, valid_from, valid_until, cover_image) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO local_brochures (id, store_id, title, valid_from, valid_until, cover_image, sector_ids_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [
           brochure.id,
           brochure.storeId,
@@ -273,6 +284,7 @@ export async function writeBrochureDump(
           brochure.validFrom,
           brochure.validUntil,
           brochure.coverImage,
+          JSON.stringify(brochure.sectorIds ?? []),
         ],
       );
       if (!Array.isArray(brochure.pages)) continue;

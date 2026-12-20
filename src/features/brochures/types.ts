@@ -9,6 +9,7 @@ export interface LocalBrochureStore {
 export interface LocalBrochure {
   id: string;
   storeId: string;
+  sectorIds: string[];
   title: string;
   validFrom: string;
   validUntil: string;

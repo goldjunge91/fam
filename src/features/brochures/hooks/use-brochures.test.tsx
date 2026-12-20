@@ -39,6 +39,7 @@ describe('brochure queries', () => {
         {
           id: 'brochure-1',
           store_id: 'rewe',
+          sector_ids_json: '["DE-48","DE-22"]',
           title: 'Wochenangebote',
           valid_from: '2026-10-10',
           valid_until: '2099-10-16',
@@ -73,6 +74,7 @@ describe('brochure queries', () => {
         {
           id: 'brochure-1',
           storeId: 'rewe',
+          sectorIds: ['DE-48', 'DE-22'],
           title: 'Wochenangebote',
           validFrom: '2026-10-10',
           validUntil: '2099-10-16',

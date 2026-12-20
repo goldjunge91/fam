@@ -412,6 +412,7 @@ export type Database = {
           created_at: string;
           id: string;
           page_count: number;
+          sector_ids: string[];
           source_content_id: string;
           source_zip_code: string;
           store_id: string;
@@ -426,6 +427,7 @@ export type Database = {
           created_at?: string;
           id: string;
           page_count: number;
+          sector_ids?: string[];
           source_content_id: string;
           source_zip_code: string;
           store_id: string;
@@ -439,6 +441,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           page_count?: number;
+          sector_ids?: string[];
           source_content_id?: string;
           source_zip_code?: string;
           store_id?: string;

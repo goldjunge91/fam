@@ -7,7 +7,7 @@ type FilterSheetProps = ComponentProps<typeof BrochureFilterSheet>;
 
 const groups: FilterSheetProps['groups'] = [
   {
-    id: 'groceries',
+    id: 'supermarket',
     stores: [
       { id: 'aldi-sued', name: 'Aldi Süd', logoUrl: null, active: true },
       { id: 'rewe', name: 'REWE', logoUrl: null, active: true },
@@ -55,11 +55,13 @@ describe('BrochureFilterSheet', () => {
 
     expect(screen.getByRole('header', { name: 'Filter' })).toBeOnTheScreen();
     expect(
-      screen.getByRole('checkbox', { name: 'Lebensmittel, 1 von 2 Märkten' }),
+      screen.getByRole('checkbox', { name: 'Supermarkt, 1 von 2 Märkten' }),
     ).toBePartiallyChecked();
-    expect(screen.getByRole('checkbox', { name: 'Drogeriemarkt, 1 von 1 Märkten' })).toBeChecked();
     expect(
-      screen.getByRole('checkbox', { name: 'Weitere Märkte, 0 von 1 Märkten' }),
+      screen.getByRole('checkbox', { name: 'Drogerie & Parfümerie, 1 von 1 Märkten' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Weitere Geschäfte, 0 von 1 Märkten' }),
     ).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Aldi Süd' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'REWE' })).not.toBeChecked();
@@ -76,7 +78,7 @@ describe('BrochureFilterSheet', () => {
     const props = await renderFilterSheet();
     const user = userEvent.setup();
 
-    await user.press(screen.getByRole('checkbox', { name: 'Lebensmittel, 1 von 2 Märkten' }));
+    await user.press(screen.getByRole('checkbox', { name: 'Supermarkt, 1 von 2 Märkten' }));
     await user.press(screen.getByRole('checkbox', { name: 'REWE' }));
 
     expect(props.onToggleGroup).toHaveBeenCalledWith(['aldi-sued', 'rewe']);

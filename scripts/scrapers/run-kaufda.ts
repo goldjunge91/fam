@@ -9,6 +9,7 @@ type PublishedBrochure = {
   source_zip_code: string;
   store_id: string;
   store_name: string;
+  sector_ids: string[];
   title: string;
   valid_from: string;
   valid_until: string;
@@ -127,6 +128,7 @@ function toPublishedBrochure(brochure: ScrapedBrochure): PublishedBrochure {
     source_zip_code: brochure.source_zip_code,
     store_id: brochure.store_id,
     store_name: brochure.store_name,
+    sector_ids: brochure.sector_ids,
     title: brochure.title,
     valid_from: brochure.valid_from,
     valid_until: brochure.valid_until,

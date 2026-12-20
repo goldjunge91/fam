@@ -1,7 +1,5 @@
-import {
-  parseKaufdaShelfPage,
-  scrapeKaufdaZip,
-} from '../../scripts/scrapers/kaufda';
+import { parseKaufdaShelfPage, scrapeKaufdaZip } from '../../scripts/scrapers/kaufda';
+import { KAUFDA_SECTORS } from '../../src/features/brochures/kaufda-sectors';
 
 function makeResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -113,17 +111,23 @@ function viewerPageResponse(contentId = 'kaufda-content-1') {
   };
 }
 
-function queuedFetcher(responses: Response[]) {
+function queuedFetcher(responses: Response[], sectors: Record<string, Response[]> = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const sectorCalls: string[] = [];
   const fetcher: typeof fetch = async (input, init) => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const sector = new URL(url).searchParams.get('sectorIds');
+    if (sector) {
+      sectorCalls.push(sector);
+      return sectors[sector]?.shift() ?? makeResponse(200, shelfPage([]));
+    }
     calls.push({ url, init });
     const response = responses.shift();
     if (!response) throw new Error('Unexpected request.');
     return response;
   };
-  return { fetcher, calls };
+  return { fetcher, calls, sectorCalls };
 }
 
 const location = {
@@ -134,6 +138,56 @@ const location = {
 };
 
 describe('KaufDA brochure scraper', () => {
+  it('keeps only exact regional matches and reads all pages of every sector', async () => {
+    const ads = Array.from({length:249}, () => ({contentType:'newsletterBanner'}));
+    const unrelated = shelfBrochure({publisher:{id:'other', name:'Unknown'}});
+    const {fetcher, sectorCalls} = queuedFetcher([
+      makeResponse(200, shelfPage([shelfBrochure()])),
+      makeResponse(200, viewerPageResponse()),
+    ], {
+      'DE-48': [makeResponse(200, shelfPage([unrelated]))],
+      'DE-22': [makeResponse(200, shelfPage([shelfBrochure(), shelfBrochure()]))],
+      'DE-24': [
+        makeResponse(200, shelfPage([...ads, unrelated], {totalElements:251})),
+        makeResponse(200, shelfPage([shelfBrochure()], {number:1,totalElements:251})),
+      ],
+    });
+    const brochures = await scrapeKaufdaZip({...location,fetcher});
+    expect(brochures).toHaveLength(1);
+    expect(brochures[0]?.sector_ids).toEqual(['DE-22','DE-24']);
+    expect(new Set(sectorCalls)).toEqual(new Set(KAUFDA_SECTORS.map(s=>s.sectorId)));
+    expect(sectorCalls).toHaveLength(32);
+  });
+
+  it('does not publish a partial catalog when a sector page is malformed', async () => {
+    const {fetcher} = queuedFetcher([makeResponse(200, shelfPage([shelfBrochure()]))],
+      {'DE-22':[makeResponse(200, {})]});
+    await expect(scrapeKaufdaZip({...location,fetcher})).rejects.toThrow('contents and pagination');
+  });
+
+  it.each([0, 1])('shares the ZIP request limit across sectors, retries and viewer calls (%i extra page)', async (extra) => {
+    // Two attempts for the regional shelf leave 253 sector pages and one viewer request.
+    const ads = Array.from({ length: 250 }, () => ({ contentType: 'newsletterBanner' }));
+    const sectors = Object.fromEntries(KAUFDA_SECTORS.map(({ sectorId }, index) => {
+      const count = Math.floor((253 + extra + index) / KAUFDA_SECTORS.length);
+      return [sectorId, Array.from({ length: count }, (_, number) =>
+        makeResponse(200, shelfPage(ads, { number, totalElements: count * 250 })),
+      )];
+    }));
+    const { fetcher, calls, sectorCalls } = queuedFetcher([
+      makeResponse(429, {}, { 'retry-after': '0' }),
+      makeResponse(200, shelfPage([shelfBrochure()])),
+      makeResponse(200, viewerPageResponse()),
+    ], sectors);
+    const scan = scrapeKaufdaZip({ ...location, fetcher });
+    if (extra) {
+      await expect(scan).rejects.toThrow('256-request limit');
+    } else {
+      await expect(scan).resolves.toHaveLength(1);
+    }
+    expect(calls.length + sectorCalls.length).toBe(256);
+  });
+
   it('discovers publishers across categories from the ZIP shelf and keeps each copy regional', async () => {
     const { fetcher, calls } = queuedFetcher([
       makeResponse(

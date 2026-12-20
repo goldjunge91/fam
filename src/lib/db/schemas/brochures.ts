@@ -23,6 +23,7 @@ export const localBrochures = sqliteTable(
     validFrom: text('valid_from').notNull(),
     validUntil: text('valid_until').notNull(),
     coverImage: text('cover_image').notNull(),
+    sectorIdsJson: text('sector_ids_json').notNull().default('[]'),
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
