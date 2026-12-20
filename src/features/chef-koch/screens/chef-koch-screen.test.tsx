@@ -95,7 +95,7 @@ jest.mock('react-i18next', () => ({
         'dashboard.chefKoch.expiredWarning.continue': 'Trotzdem fortfahren',
         'dashboard.chefKoch.expiredWarning.acknowledgement':
           'Ich möchte trotz des Hinweises damit kochen.',
-        'dashboard.chefKoch.handover.question': 'Was kann ich aus diesen Vorräten kochen?',
+        'dashboard.chefKoch.handover.question': 'Erstelle ein Rezept aus diesen Vorräten.',
       };
       if (key === 'dashboard.chefKoch.expiredWarning.message') {
         return `Das MHD dieser Artikel ist überschritten: ${options?.items}. Ein überschrittenes MHD bedeutet nicht automatisch, dass Lebensmittel verdorben sind. Prüfe Aussehen, Geruch und Konsistenz. Du kannst trotzdem fortfahren.`;
@@ -221,7 +221,7 @@ describe('ChefKochScreen', () => {
     expect(mockRouterPush).toHaveBeenCalledWith({
       pathname: '/assistant',
       params: {
-        initialMessage: 'Was kann ich aus diesen Vorräten kochen?\nTomate',
+        initialMessage: 'Erstelle ein Rezept aus diesen Vorräten.\nTomate',
         newThread: '1',
         focusedInventoryLotIds: 'lot-tomato',
         recipeShoppingMode: mode,

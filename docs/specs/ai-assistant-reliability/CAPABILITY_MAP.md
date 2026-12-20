@@ -75,7 +75,9 @@ Die Grenzen gelten für Funktionen im bestehenden Gateway. Die App liest weiterh
 ## Gemeinsame Grenzen
 
 - Die Spezifikationen betreffen `fam-assistant`, die zugehörigen App-Pfade und den lokalen Modelltest zur Sprachwahl.
-- Der separate Ablauf `fam-cook-from-inventory` behält seinen eigenen Vertrag.
+- Die Vorratsauswahl startet `fam-assistant` mit `focusedInventoryLotIds` und `recipeShoppingMode` in einem neuen Gespräch.
+- Der Server prüft Bestand, Mengen und Lebensmittelregeln. Rezeptentwürfe nutzen `recipe_proposal.v1`.
+- Unbekannte Skills lehnt der Server vor der Creditbuchung und dem Anbieteraufruf ab. Historische Nutzungsdaten bleiben erhalten.
 - [CONTEXT.md](../../../CONTEXT.md) regelt Datenbesitz. [AGENTS.md](../../../AGENTS.md) regelt Arbeitsweise und Nachweise.
 - Nur freigegebene Haushaltsdaten dürfen in die Auskunft einfließen. Private Regeltexte gelangen weder zum Anbieter noch ins Protokoll.
 - Eine Auskunft verändert weder Vorrat noch Einkaufsliste, Essensplan oder Rezept. Der Chat speichert die Antwort weiterhin kontogebunden.

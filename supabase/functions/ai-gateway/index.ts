@@ -416,7 +416,6 @@ export async function loadCookingContext(
   householdId: string,
   authorization: string,
   householdFoodRules: GatewayFoodRules | null,
-  requestedAllergies: string[] = [],
   pageContext?: AssistantPageContext,
   clientOverride?: unknown,
   focusedInventoryLotIds?: readonly string[],
@@ -441,15 +440,8 @@ export async function loadCookingContext(
   const activeAllergenIds = [
     ...new Set(
       [
-        ...(hasHouseholdFoodRuleSnapshot
-          ? [
-            ...(foodRules.allergyCodes ?? []),
-            ...(foodRules.customAllergies ?? []).filter((label) =>
-              allergenIdForProfileRule(label) !== null
-            ),
-          ]
-          : []),
-        ...requestedAllergies,
+        ...(foodRules.allergyCodes ?? []),
+        ...(foodRules.customAllergies ?? []),
       ].map(allergenIdForProfileRule)
         .filter((allergenId): allergenId is EuAllergenId => allergenId !== null),
     ),

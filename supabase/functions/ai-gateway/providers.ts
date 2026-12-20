@@ -1,5 +1,4 @@
 import {
-  AI_GATEWAY_FLOWS,
   type AiGatewayFlow,
   type AiGatewayProjectDefaults,
   DEFAULT_AI_GATEWAY_PROVIDER,
@@ -255,10 +254,8 @@ export function createProviderCompleter(
     const structuredRecipe = provider === 'groq' && isRecord(format) &&
       format.type === 'json_schema' && isRecord(format.json_schema) &&
       format.json_schema.name === 'recipe' && format.json_schema.strict === true;
-    const options = resolveAiGatewayFlowConfig(
-      structuredRecipe ? AI_GATEWAY_FLOWS.cookingFromInventory : input.flow,
-      { provider, model },
-    );
+    const options = resolveAiGatewayFlowConfig(input.flow, { provider, model });
+    const maxTokens = structuredRecipe ? 4_096 : options.maxTokens;
     const tools = structuredRecipe ? undefined : input.tools;
     const groqQwenJsonCompletion = options.reasoning.groq !== undefined &&
       format !== null &&
@@ -269,9 +266,7 @@ export function createProviderCompleter(
     const body = {
       model,
       messages: input.messages,
-      ...(provider === 'groq'
-        ? { max_completion_tokens: options.maxTokens }
-        : { max_tokens: options.maxTokens }),
+      ...(provider === 'groq' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
       ...((format === null || tools?.length)
         ? {}
         : { response_format: normalizedResponseFormat(format) }),

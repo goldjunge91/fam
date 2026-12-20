@@ -145,13 +145,12 @@ Deno.test('blocks every food-generating surface when the household rule snapshot
       includeHouseholdContext: false,
     },
     {
-      skill: 'fam-cook-from-inventory',
+      skill: 'fam-assistant',
       householdId: 'household-1',
-      userText: 'Was kann ich kochen?',
-      servings: null,
-      maxMinutes: null,
-      dietaryPattern: null,
-      allergies: [],
+      message: 'Was kann ich kochen?',
+      history: [],
+      includeHouseholdContext: true,
+      recipeShoppingMode: 'inventory_only',
     },
     {
       skill: 'fam-recipe-import',
@@ -199,22 +198,20 @@ Deno.test('loads safety rules without optional household context and sends no pr
   assertEquals(transcript.includes(VERSION_ONE), false);
 });
 
-Deno.test('passes the aggregate snapshot into cooking context', async () => {
+Deno.test('passes the aggregate snapshot into assistant recipe context', async () => {
   const test = setup({ snapshots: [{ ok: true, foodRules: PRIVATE_RULES }] });
   const response = await test.handler(request({
-    skill: 'fam-cook-from-inventory',
+    skill: 'fam-assistant',
     householdId: 'household-1',
-    userText: 'Was kann ich kochen?',
-    servings: null,
-    maxMinutes: null,
-    dietaryPattern: null,
-    allergies: [],
+    message: 'Was kann ich kochen?',
+    history: [],
+    includeHouseholdContext: true,
+    recipeShoppingMode: 'inventory_only',
   }));
 
   assertEquals(response.status, 422);
-  assertEquals(await response.json(), { error: 'no_safe_recipe' });
+  assertEquals(await response.json(), { error: 'inventory_recipe_unavailable' });
   assertEquals(test.contextRules, [PRIVATE_RULES]);
-  assertEquals(test.providerMessages.length, 0);
 });
 
 Deno.test('invalidates a generated answer when membership or rules change during the request', async () => {

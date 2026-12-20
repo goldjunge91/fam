@@ -266,7 +266,6 @@ Deno.test('loads only the explicit page recipe and keeps shopping names as bound
     'household-1',
     'Bearer user-token',
     { ...EMPTY_RULE_SNAPSHOT, allergyCodes: ['peanuts'] },
-    ['milk'],
     { kind: 'recipe', recipeId: 'recipe-page' },
     client as never,
     undefined,
@@ -286,7 +285,6 @@ Deno.test('loads only the explicit page recipe and keeps shopping names as bound
   assertEquals(result.context.recipes, []);
   assertEquals(result.context.householdRecipes?.[0]?.allergenProjection?.allergenIds, [
     'EU_05_PEANUTS',
-    'EU_07_MILK',
   ]);
   assertEquals(calls.filter((call) => call.table === 'recipes').length, 1);
   assertEquals(calls.some((call) => call.table === 'catalog_recipe_component_items'), false);
@@ -325,7 +323,6 @@ Deno.test('loads a bounded set of active household alternatives for an explicit 
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'recipe', recipeId: 'recipe-page' },
     client as never,
     undefined,
@@ -378,7 +375,6 @@ Deno.test('keeps the selected recipe when optional alternative ingredients fail 
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'recipe', recipeId: 'recipe-page' },
     client as never,
     undefined,
@@ -419,7 +415,6 @@ Deno.test('loads visible meal-plan recipes in date order without an unrelated ho
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'meal_plan', weekStartDate: '2026-11-09' },
     client as never,
   );
@@ -462,7 +457,6 @@ Deno.test('loads a bounded and stable household recipe selection for the general
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
     undefined,
@@ -506,7 +500,6 @@ Deno.test('marks an all-recipes lookup truncated when a recipe exists after the 
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
     undefined,
@@ -545,7 +538,6 @@ Deno.test('resolves proposal recipe ids only from active recipes in the requeste
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
     undefined,
@@ -597,7 +589,6 @@ Deno.test('loads an exact named recipe before bounded alternatives and page cont
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'recipe', recipeId: 'recipe-page' },
     client as never,
     undefined,
@@ -656,7 +647,6 @@ Deno.test('rejects missing and ambiguous named recipe titles before loading ingr
       'household-1',
       'Bearer user-token',
       null,
-      [],
       undefined,
       client as never,
       undefined,
@@ -684,7 +674,6 @@ Deno.test('keeps page-context recipe priority over an additional household selec
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'recipe', recipeId: 'recipe-page' },
     client as never,
     undefined,
@@ -722,7 +711,6 @@ Deno.test('loads valid imported recipe positions without inventing product or fo
       'household-1',
       'Bearer user-token',
       EMPTY_RULE_SNAPSHOT,
-      [],
       { kind: 'recipe', recipeId: 'recipe-page' },
       client as never,
     );
@@ -772,7 +760,6 @@ Deno.test('loads displayed inventory amounts and package contents from stored th
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
   );
@@ -828,7 +815,6 @@ Deno.test('loads inventory by expiry relevance before applying the lot cap', asy
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
   );
@@ -882,7 +868,6 @@ Deno.test('distinguishes fifty from fifty-one household lots across count fallba
       'household-1',
       'Bearer user-token',
       null,
-      [],
       undefined,
       client as never,
     );
@@ -928,7 +913,6 @@ Deno.test('marks an explicit lot selection separately from full household invent
     'household-1',
     'Bearer user-token',
     null,
-    [],
     undefined,
     client as never,
     ['selected-lot'],
@@ -973,7 +957,6 @@ Deno.test('filters expired lots before limiting soon-to-use focus', async () => 
       'household-1',
       'Bearer user-token',
       null,
-      [],
       undefined,
       client as never,
       undefined,
@@ -1097,7 +1080,6 @@ Deno.test('omits meal-plan recipe references that are missing, soft-deleted, or 
     'household-1',
     'Bearer user-token',
     null,
-    [],
     { kind: 'meal_plan', weekStartDate: '2026-11-09' },
     client as never,
   );

@@ -630,11 +630,9 @@ deterministisch aus dem Inventar ergänzt.
 
 Die Rezeptbasis wird zuerst mit relationalen Filtern und vorhandener Suche erschlossen. pgvector oder andere Embeddings werden erst eingeführt, wenn ein Eval zeigt, dass semantischer Recall einen relevanten Nutzerfehler löst. Freie Websuche gehört nicht in diesen Standardpfad.
 
-Die beiden derzeit relevanten Nutzerabläufe sind als umsetzungsnahe Agent-Skill-
-Verträge in [fam-agent-skills.md](../../specs/fam-agent-skills.md) spezifiziert:
-`fam-inventory-capture` für die assistierte Erfassung und
-`fam-cook-from-inventory` für den read-only Rezeptvorschlag. Weitere Skills sind
-bis zu einem neuen, explizit freigegebenen Scope ausgeschlossen.
+Die App nutzt `fam-inventory-capture` für die assistierte Erfassung.
+Rezeptwünsche aus dem Vorrat gehen direkt an `fam-assistant`.
+Die [Spezifikation](../specs/ai-assistant-reliability/CAPABILITY_MAP.md) beschreibt die Prüfungen.
 
 ### 4.5 Belegimport (aktuell vertagt)
 

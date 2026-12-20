@@ -17,14 +17,13 @@ Die zugelassenen Capability-IDs sind exakt:
 Es gibt keine zusätzliche Capability-ID. Der bestehende `fam-assistant`-
 Gatewaypfad, der Assistant-Screen, lokale accountbezogene Threads, Rezept- und
 Meal-Plan-Kontext, vorhandene read-only Tools, Anhänge, die bestehenden
-Proposal-Apply-Pfade, `fam-recipe-import`, `fam-cook-from-inventory`,
+Proposal-Apply-Pfade, `fam-recipe-import`,
 `fam-inventory-capture`, OpenRouter, Groq, RevenueCat, Credits, Refunds und
 Usage Logging werden weiterverwendet. Eine neue allgemeine Gateway-, Chat- oder
 Assistant-Basis ist nicht Teil dieses Designs.
 
-`recipe_suggestion.v1` und `fam-y918` bleiben vollständig getrennte,
-unveränderte Verträge. In diesem Vorhaben existieren sie nur als geschützte
-Regression.
+Die Vorratsauswahl startet `fam-assistant` mit Einkaufsauswahl und ausgewählten Bestands-IDs.
+Der Assistent liefert Rezeptentwürfe als `recipe_proposal.v1`.
 
 Externe Modell- und Medienverarbeitung ist online-only. Bestehende lokale
 Ergebnisse, lokale Eingaben, accountbezogene Threads und der vorhandene
@@ -52,11 +51,11 @@ Jede Erweiterung muss den jeweiligen vorhandenen Owner benutzen.
 | `supabase/functions/ai-gateway/handler.ts` | Authentifizierung, bestehende Skills, read-only Tools, Proposal-Validierung, Credits, Refunds und Usage | Der Handler bleibt die einzige serverseitige Grenze für neue externe Capability-Aufrufe. Bestehende Skills behalten ihre Request- und Response-Verträge. |
 | `supabase/functions/ai-gateway/providers.ts` | OpenRouter-/Groq-Providerpfad und vorhandener Groq-Transkriptionsbaustein | Nur tatsächlich konfigurierte Provider-Fähigkeiten werden additiv referenziert. Kein stiller Providerwechsel, kein neuer Adapter und kein Client-Providerzugriff. |
 | `fam-recipe-import` | Text-, URL-, Bild-, PDF- und Video-Eingänge mit Draft und Review | Der vorhandene Importpfad wird erweitert, nicht parallel neu aufgebaut. |
-| `fam-cook-from-inventory` und `fam-inventory-capture` | Bestehende Koch- und Inventarverträge | Beide bleiben Legacy Skills mit unverändertem Verhalten. |
+| `fam-inventory-capture` | Inventarerfassung | Der bestehende Vertrag bleibt erhalten. |
 | Receipt-/OCR-/Review-Pfade | Beleg-Assets, OCR und Review vor Receipt-/Inventory-Verwendung | AI-Erkennung wird als zusätzlicher Review-Schritt an diese Owner angebunden. |
 | `profile_food_rules` und Household Food-Rule Snapshot | Lebensmittelregel- und Sicherheitsprüfung für den Haushalt | Die vollständige bestehende Mitgliederabdeckung bleibt erhalten. Diese Prüfung wird nicht in Tracking umbenannt. |
 | RevenueCat, Credit Booking und Refund | Bestehende Entitlement-, Buchungs- und Rückgaberegeln | Neue Capabilities verwenden dieselben Regeln und erweitern nur Metadaten/Allowlisten. |
-| `ai_usage` und bestehendes Usage Logging | Content-freie serverseitige Nutzungsereignisse | Bestehende Legacy-Skill-Werte und der bestehende `fam-cook-from-inventory`-/`recipe_suggestion.v1`-Verkehr bleiben unverändert; neue Capability-Metadaten sind nullable und additiv. |
+| `ai_usage_events` | Serverseitige Nutzungsereignisse ohne Inhaltsdaten | Historische Einträge bleiben unverändert. Neue Kochanfragen zählen zu `fam-assistant`. |
 | lokaler SQLite-/Drizzle-Spiegel und vorhandene Outbox | Synchronisierte Haushaltsdomänen | Nur explizit angewendete Domänenmutationen nutzen diesen Pfad. AI- und Medienvorgänge werden dort nicht als Jobs abgelegt. |
 | vorhandene Speech-Permissions und `expo-speech` im Cooking Mode | Native Sprachbausteine | Sprachfunktionen werden weiterverwendet. Eine neue allgemeine Sprachplattform ist nicht vorgesehen. |
 | bestehende Notification- und Reminder-Infrastruktur | Lokale Benachrichtigungen und Reminder | AI liefert höchstens einen reviewbaren, ausdrücklich zu bestätigenden Übergang. |
@@ -115,11 +114,10 @@ Retry dieser Vorgänge wird dort abgelegt.
 |---|---|
 | Bestehende Capability-Fläche erfüllt bereits einen Teil des Zielvertrags | Nur die dokumentierte Lücke wird additiv ergänzt. Kein Ersatz und keine stille Migration. |
 | Neue Serververarbeitung ist erforderlich | Der vorhandene `ai-gateway`-Handler und seine Provider-Adapter bleiben die Grenze. |
-| Ein Vertrag ähnelt einem vorhandenen Rezeptvorschlag | Er erhält einen eigenen Namen und eine eigene Version. `recipe_suggestion.v1` wird nicht als allgemeines Envelope verwendet. |
+| Ein Vertrag ähnelt einem vorhandenen Rezeptvorschlag | Er erhält einen eigenen Namen und eine eigene Version. |
 | Ein Proposal besitzt keinen passenden Domain Apply Path | Das Proposal bleibt vollständig read-only und wird nicht künstlich angewendet. |
 | Provider-Fähigkeit, Output-Vertrag, Zweck, Inputtyp, Aufbewahrung oder Fehlerstatus fehlen | Die Capability ist unavailable und darf keinen unsupported External Model Call starten. |
 | Eine Änderung beträfe nur eine neue Architekturform | Sie ist aus diesem Design ausgeschlossen. |
-| Eine Änderung beträfe `recipe_suggestion.v1` oder `fam-y918` | Sie benötigt eine separate Freigabe und eine separate Spezifikation. |
 
 ## Components and Interfaces
 
@@ -532,9 +530,7 @@ und Zweckmetadaten werden ausschließlich in nullable, additiven Feldern
 geführt; neue Capability-IDs werden nicht in das bestehende `skill`-Feld
 umgedeutet. Ein neuer External Model Call behält stattdessen den bestehenden
 Transport-Skill (`fam-assistant` oder `fam-recipe-import`) und identifiziert die
-Capability über die Zusatzmetadaten. Der bestehende
-`fam-cook-from-inventory`-/`recipe_suggestion.v1`-Verkehr bleibt unverändert
-und wird nicht als allgemeines Envelope verwendet.
+Capability über die Zusatzmetadaten. Rezeptanfragen laufen ausschließlich über `fam-assistant`.
 
 Nicht zulässig sind Prompt, Antwort, Rohanhang, Trackingwert, Child-Daten,
 aktuelle persönliche Präferenzwerte oder eine aus diesen Daten abgeleitete
@@ -675,7 +671,7 @@ Integrations- oder Smoke-Tests geprüft.
 | Capability-Lücken | Notes, Swap-Modi, Nutrition-Estimate, Shopping-Merge, Receipt-Review, Discover-Origin, Reminder-Voraussetzungen und vier Medienfunktionen jeweils separat. |
 | Provider und Credits | OpenRouter/Groq, fehlende Providerkonfiguration, RevenueCat-Entitlement, atomare Booking, genau ein Refund, keine Booking bei strukturierter Quelle und additive Usage-Metadaten. |
 | Offline und Storage | Last Local Results, keine externe Aktion, keine neue Outbox/Retry, Connectivity ohne Auto-Resume, verschlüsselter Account-Storage, 20-Thread-Grenze und Identity-Wechsel. |
-| Legacy-Schutz | Unveränderte fokussierte Tests für `recipe_suggestion.v1`, `fam-y918` und bestehende Legacy Skills. |
+| Rezeptvorschläge | Die Tests prüfen die Übergabe an den Assistenten und die Ablehnung unbekannter Skills vor der Buchung. |
 
 ### 27. Property-Test-Regeln
 
@@ -823,12 +819,10 @@ Household Food-Rule Snapshot.
 
 **Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.8, 10.9**
 
-### Property 12: Bestehende Rezeptvorschläge bleiben außerhalb des neuen Vertragsraums
+### Property 12: Rezeptvorschläge laufen über den Assistenten
 
-**For any** neue Assistant-, Import-, Proposal- oder Mediendefinition gilt:
-Sie verwendet einen eigenen Namen und eine eigene Version und kann weder den
-bestehenden `recipe_suggestion.v1`-Validator noch dessen Route oder Shape als
-allgemeines Vertragsformat verändern.
+Der Assistent verarbeitet Rezeptwünsche aus dem Chat und der Vorratsauswahl.
+Andere Funktionen verwenden jeweils einen eigenen Namen und eine eigene Version.
 
 **Validates: Requirements 11.1, 11.3**
 
@@ -843,7 +837,7 @@ gezwungen:
 - unveränderte bestehende Route, Screen-, Thread-, Import-, Provider-, RLS-,
   Usage- und Apply-Integrationen;
 - vollständige Food-Rule-Snapshot-Abdeckung und vorhandene RLS-Policies;
-- vollständige Regression für `recipe_suggestion.v1` und `fam-y918`;
+- Übergabe der Vorratsauswahl an `fam-assistant` und Prüfung von `recipe_proposal.v1`,
 - Prozessschutz für Änderungen ohne belegte Lücke sowie Änderungen, die eine
   separate Freigabe oder separate Spezifikation benötigen;
 - statischer Nachweis, dass Provider-, Supabase- und RevenueCat-Secret-Keys

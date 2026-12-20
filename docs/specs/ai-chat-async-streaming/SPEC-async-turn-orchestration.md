@@ -90,7 +90,7 @@ sequenceDiagram
 ## Nicht-Ziele und Abgrenzung
 
 - Keine Verlagerung der 6.000+ Zeilen Rezept- und Food-Rule-Logik in den Cloudflare Worker (Free-Plan-CPU-Limit beträgt 10 ms).
-- Keine Umstellung von `fam-recipe-import`, `fam-cook-from-inventory` oder `fam-inventory-capture` in v1.
+- Keine Umstellung von `fam-recipe-import` oder `fam-inventory-capture` in v1.
 
 ## Tech-Stack-Verankerung
 
