@@ -205,6 +205,11 @@ function History({
                 {item.inventoryConflict && (
                   <Txt accessibilityRole="alert">{t('shoppingList.memory.inventoryConflict')}</Txt>
                 )}
+                {item.competingDeviceConfirmed && (
+                  <Txt accessibilityRole="alert">
+                    {t('shoppingList.memory.competingDeviceConfirmed')}
+                  </Txt>
+                )}
                 {item.state !== 'unverified' && !item.pending && !item.inventoryConflict && (
                   <Button
                     variant="link"

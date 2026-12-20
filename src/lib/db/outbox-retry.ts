@@ -1,5 +1,6 @@
 import { calculateDomainDayAtTimezone } from '@/features/gamification/domain/participation';
 import { createShoppingRunSourceCommand } from '@/features/shopping-list/domain-logik/shopping-run';
+import { deleteOutboxEntries } from '@/lib/db/outbox';
 import type { SqlDatabase } from '@/lib/db/types';
 import { MAX_ATTEMPTS } from '@/lib/sync/backoff';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
@@ -346,6 +347,36 @@ export async function retryFailedOutboxEntries(
   throwIfSyncAborted(signal);
 
   return result.changes;
+}
+
+/** Closes persisted shopping-run conflicts that the server already confirmed. */
+export async function resolveConfirmedShoppingRunConflicts(
+  db: SqlDatabase,
+  signal?: AbortSignal,
+): Promise<number> {
+  const reason = '23505: shopping_history_source_conflict';
+  let resolved = 0;
+  await db.withExclusiveTransactionAsync(
+    async (txn) => {
+      const entries = await txn.getAllAsync<{ id: number }>(
+        `select id from outbox
+          where entity = 'gamification_source_operations'
+            and op = 'gamification_command'
+            and last_error = ? and last_error_kind = 'permanent'
+            and case when json_valid(payload) then json_extract(payload, '$.rpc') end = 'apply_shopping_run_with_history'
+            and case when json_valid(payload) then json_extract(payload, '$.args.p_action') end = 'complete'
+            and case when json_valid(payload) then json_extract(payload, '$.args.p_operation_id') end = entity_id
+            and case when json_valid(payload) then json_extract(payload, '$.args.p_shopping_run_id') end is not null`,
+        [reason],
+      );
+      const ids = entries.map(({ id }) => id);
+      await deleteOutboxEntries(txn, ids, 'discarded');
+      resolved = ids.length;
+    },
+    { signal },
+  );
+  throwIfSyncAborted(signal);
+  return resolved;
 }
 
 /** Makes the obsolete, already rejected cancel command due after its server handler became a no-op. */

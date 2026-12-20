@@ -37,7 +37,14 @@ async function pull({ db, client }: Device) {
     supabase: client,
     householdIds: [householdId],
     clockCeilingMs: Date.now(),
-    entities: ['shopping_list_items', 'shopping_history', 'fridge_items', 'transactions'],
+    entities: [
+      'shopping_list_items',
+      'shopping_history',
+      'fridge_items',
+      'transactions',
+      'restock_feedback',
+      'gamification_household_timezone_versions',
+    ],
   });
   expect(results.filter((result) => result.error)).toEqual([]);
 }
@@ -112,12 +119,23 @@ it('H5: zwei Offline-Abschlüsse derselben Position hinterlassen genau einen Kau
   expect(draft.id).not.toBe(winner.id);
   expect(draft.pending).toBe(true);
   expect((await push(a)).outcomes).toMatchObject([{ kind: 'pushed' }]);
-  expect((await push(b)).outcomes).toMatchObject([
-    { kind: 'failed-permanent', error: '23505: shopping_history_source_conflict' },
-  ]);
+  expect((await push(b)).outcomes).toMatchObject([{ kind: 'discarded' }]);
   expect((await push(b)).outcomes).toEqual([]);
+  expect(
+    await b.db.getAllAsync(
+      `select status,last_error from outbox_history
+        where last_error='23505: shopping_history_source_conflict'`,
+    ),
+  ).toEqual([{ status: 'discarded', last_error: '23505: shopping_history_source_conflict' }]);
   for (const device of [a, b]) {
     await pull(device);
+  }
+  const resolvedMemory = await readPurchaseMemory(b.db, householdId);
+  expect(resolvedMemory).toMatchObject({ ready: true, failed: false });
+  expect(resolvedMemory.runs.find((run) => run.id === winner.id)?.competingDeviceConfirmed).toBe(
+    true,
+  );
+  for (const device of [a, b]) {
     const { db } = device;
     expect((await readPurchaseMemory(db, householdId)).runs).toMatchObject([
       {

@@ -1,6 +1,7 @@
 {
   "memory": {
     "inventoryConflict": "Stock has changed since this purchase. The purchase remains unchanged.",
+    "competingDeviceConfirmed": "Another device already confirmed this purchase.",
     "choose": "Select",
     "list": "List",
     "suggestions": "Suggestions",
