@@ -58,6 +58,18 @@ User-Agent: Mozilla/5.0 ...
 ```
 Die Antwort enthält `contents[]` und `page` mit Seitennummer, Seitengröße, Gesamtmenge und Gesamtseiten. Die Suche läuft bis zur letzten Seite. Karten mit `content.type === "BROCHURE"` enthalten Publisher, `contentId`, Titel, Gültigkeitszeitraum und Seitenzahl. Dynamische Angebotskarten (`content.type === "DYNAMIC"`) haben keine Viewer-Seiten und werden ausgelassen. Publisher werden aus den Antworten gelesen; es gibt keine feste Händlerliste.
 
+#### Branchen je Prospekt
+
+Der vollständige PLZ-Katalog bestimmt, welche Prospekte die App zeigt. KaufDA liefert die Branchen über separate Filterabfragen.
+
+- Der Runner fragt für jede Branche aus `src/features/brochures/kaufda-sectors.ts` alle Seiten mit deren `sectorIds` ab.
+- Nur Treffer mit gleicher Händler-ID und gleicher `contentId` ergänzen den PLZ-Katalog.
+- Supabase speichert die Branchen in `brochures.sector_ids`. SQLite übernimmt sie in `local_brochures.sector_ids_json`.
+- Der Filter vereint alle Branchen der gültigen und kommenden Prospekte eines Markts. Alle Einträge teilen dieselbe Marktauswahl.
+- Die Übersicht zeigt jeden Markt einmal. Bei mehreren Branchen bevorzugt die App eine passende Zuordnung anhand des Marktnamens.
+- Sonst entscheidet die Reihenfolge der Branchen. Bei fehlenden Zuordnungen helfen der Marktname und „Weitere Geschäfte“.
+- Ein Fehler bei einer Branchenabfrage stoppt die Veröffentlichung. Der bisherige Katalog bleibt verfügbar.
+
 ### 2.3 Schritt 3: Hochauflösende Seiten & Hotspots abrufen
 Mit der `contentId` wird der interne JSON-Endpunkt aufgerufen:
 ```http
@@ -89,7 +101,7 @@ flowchart TD
         ResolveLocation["1. Google Places: eindeutige deutsche PLZ"]
         VerifyLocation["2. KaufDA /api/localize: PLZ rückprüfen"]
         FetchMeta["3. KaufDA Shelf /api/shelf, alle Kategorien und Seiten"]
-        ExtractContentId["4. Echte BROCHURE-Karten und Publisher-Metadaten"]
+        ExtractContentId["4. Branchen über Händler-ID und contentId zuordnen"]
         FetchPages["5. REST-API: content-viewer-be.kaufda.de (Pages & Hotspots)"]
         Publish["6. Vollständige PLZ atomar veröffentlichen"]
     end
@@ -220,17 +232,18 @@ Prospektbilder werden weiter vom Bonial-CDN geladen:
 2. **Bedarf und Synchronisation:** `useBrochureSync(postalCode)` ruft die
    authentifizierte Edge Function `dispatch-brochure-scan` für die aktive PLZ
    auf. Diese prüft die Nutzersitzung per JWT (`verify_jwt = true`) und ruft
-   `request_brochure_zip_scan` auf. Supabase stellt einen Scan nur ein, wenn es
-   noch keinen erfolgreichen Scan gibt, dieser mindestens fünf Tage zurückliegt
-   oder ein Händler nach einem Tag keine gültigen Ausgaben mehr hat (maximal
-   10 neue PLZ je Konto und 100 global je 24 Stunden). Nur bei ausstehendem Scan
+   `request_brochure_zip_scan` auf. Supabase prüft die PLZ beim ersten Aufruf
+   und nach jeder Rückkehr zur Übersicht. Ein erfolgreicher Scan gilt 24 Stunden.
+   Danach kann die nächste Anfrage einen neuen Scan auslösen.
+   Pro 24 Stunden gelten höchstens 10 neue Aufträge je Konto und 100 insgesamt.
+   Nur bei ausstehendem Scan
    startet die Edge Function `.github/workflows/scrape-brochures.yml` per
-   `workflow_dispatch` für diese PLZ. Danach fragt die App
-   `brochure_availability` ab:
+   `workflow_dispatch` für diese PLZ. Die App zeigt gespeicherte Prospekte der aktiven PLZ während der Prüfung.
+   Bei einem neuen Stand lädt sie die Daten aus `brochure_availability`.
    ```ts
    const { data: rows } = await supabase
      .from('brochure_availability')
-     .select('zip_code, brochure:brochures!inner(id,source_content_id,source_zip_code,store_id,title,valid_from,valid_until,page_count,cover_image,pages:brochure_pages(id,page_number,image_url,hotspots),store:brochure_stores!inner(id,name,logo_url))')
+     .select('zip_code, brochure:brochures!inner(id,source_content_id,source_zip_code,store_id,sector_ids,title,valid_from,valid_until,page_count,cover_image,pages:brochure_pages(id,page_number,image_url,hotspots),store:brochure_stores!inner(id,name,logo_url))')
      .eq('zip_code', postalCode);
    ```
 3. **SQLite-Speicherung:** `writeBrochureDump` schreibt die Daten atomar in die lokalen SQLite-Tabellen:
@@ -292,7 +305,7 @@ Supabase-Schlüssel werden nur auf `main` eingebunden. Der Workflow hat nur
 von der serverseitigen Supabase Edge Function verwendet. Es werden keine Seitenbilder heruntergeladen oder
 Bilddateien als Actions-Artefakte gespeichert. Es gibt keinen Deutschlandlauf
 über alle PLZ. Die Zahl der KaufDA-Abfragen folgt den aktiven App-Anfragen und
-dem fünf Tage langen Frischefenster.
+dem Intervall von 24 Stunden.
 
 ---
 
@@ -301,7 +314,7 @@ dem fünf Tage langen Frischefenster.
 | Kriterium | Status | Beleg |
 | :--- | :--- | :--- |
 | **Hotspot-Präzision** | Teilweise geprüft | Koordinaten werden auf den Seitenbereich begrenzt und als Prozentwerte normalisiert; die visuelle Ausrichtung wird im Pilot geprüft. |
-| **Abrufumfang** | Nachfragegesteuert | KaufDA wird nur für eine neue aktive PLZ oder nach fünf Tagen erneut abgefragt. Ein vollständiger Deutschlandlauf findet nicht statt. |
+| **Abrufumfang** | Nachfragegesteuert | Die App fordert neue Daten für die aktive PLZ beim ersten Aufruf oder nach 24 Stunden an. |
 | **Ressourcenverbrauch** | Verifiziert | Kein Playwright/Chromium im Produktionsbetrieb erforderlich; läuft als leichtes Bun/Node-Skript. |
 | **Typ- und Testabdeckung** | Lokal verifiziert | TypeScript-Check, Biome sowie gezielte Resolver-, Crawler-, Runner- und Workflow-Tests bestanden. |
 | **Sprachregel** | Eingehalten | Untersagter K-Begriff wird weder in Schema, Code, noch Dokumentation verwendet. |

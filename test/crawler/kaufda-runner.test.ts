@@ -19,6 +19,7 @@ function brochure(
     source_zip_code: '22043',
     store_id: `kaufda:${publisherId}`,
     store_name: publisherName,
+    sector_ids: publisherId === 'retailer-1' ? ['DE-22'] : ['DE-20'],
     title: `${publisherName} - Aktuelle Angebote`,
     valid_from: '2026-10-26T00:00:00.000Z',
     valid_until: '2026-10-30T23:59:59.000Z',
@@ -116,6 +117,7 @@ describe('KaufDA runner publication boundary', () => {
           source_zip_code: '22043',
           store_id: 'kaufda:retailer-1',
           store_name: 'ALDI Nord',
+          sector_ids: ['DE-22'],
           cover_image: 'https://content-media.bonial.biz/page-1.jpg',
         }),
         expect.objectContaining({

@@ -1,3 +1,5 @@
+import type { Size } from './brochure-page-layout';
+
 export type ZoomTransform = {
   scale: number;
   translateX: number;
@@ -6,11 +8,29 @@ export type ZoomTransform = {
 
 export type Point = { x: number; y: number };
 
-/** Updates scale while keeping the point between the fingers stationary. */
+/** The page scales from the top left. The contained image has symmetric margins. */
+function constrainAxis(offset: number, scale: number, viewport: number, image: number) {
+  'worklet';
+  const center = (viewport * (1 - scale)) / 2;
+  const travel = Math.max(0, (image * scale - viewport) / 2);
+  return Math.min(center + travel, Math.max(center - travel, offset));
+}
+
+export function constrainZoom(zoom: ZoomTransform, viewport: Size, image: Size): ZoomTransform {
+  'worklet';
+  return {
+    scale: zoom.scale,
+    translateX: constrainAxis(zoom.translateX, zoom.scale, viewport.width, image.width),
+    translateY: constrainAxis(zoom.translateY, zoom.scale, viewport.height, image.height),
+  };
+}
+
+/** Keep the same point on the page under the moving midpoint of both fingers. */
 export function applyPinchZoom(
   current: ZoomTransform,
   scaleChange: number,
   focalPoint: Point,
+  previousFocalPoint: Point = focalPoint,
 ): ZoomTransform {
   'worklet';
   const nextScale = current.scale * scaleChange;
@@ -19,8 +39,8 @@ export function applyPinchZoom(
 
   return {
     scale: nextScale,
-    translateX: focalPoint.x - (focalPoint.x - current.translateX) * scaleChange,
-    translateY: focalPoint.y - (focalPoint.y - current.translateY) * scaleChange,
+    translateX: focalPoint.x - (previousFocalPoint.x - current.translateX) * scaleChange,
+    translateY: focalPoint.y - (previousFocalPoint.y - current.translateY) * scaleChange,
   };
 }
 

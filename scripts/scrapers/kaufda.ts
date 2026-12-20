@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { KAUFDA_SECTORS } from '../../src/features/brochures/kaufda-sectors';
 
 export interface ScrapedHotspot {
   kind: 'discount' | 'linkout' | 'unknown';
@@ -28,6 +29,7 @@ export interface ScrapedBrochure {
   source_zip_code: string;
   store_id: string;
   store_name: string;
+  sector_ids: string[];
   title: string;
   valid_from: string;
   valid_until: string;
@@ -414,6 +416,7 @@ async function fetchKaufdaShelfPage(
   options: ScrapeOptions,
   page: number,
   fetcher: typeof fetch,
+  sectorId: string,
 ): Promise<unknown> {
   const url = new URL('/api/shelf', 'https://www.kaufda.de');
   url.search = new URLSearchParams({
@@ -421,7 +424,7 @@ async function fetchKaufdaShelfPage(
     lng: String(options.longitude),
     size: String(SHELF_PAGE_SIZE),
     page: String(page),
-    sectorIds: '',
+    sectorIds: sectorId,
   }).toString();
   const response = await fetchWithRetry(
     url.toString(),
@@ -476,14 +479,12 @@ async function fetchViewerPages(
   }
 }
 
-export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBrochure[]> {
-  if (!/^\d{5}$/.test(options.zipCode)) throw new Error('zipCode must contain five digits.');
-  if (!options.city.trim()) throw new Error('city is required.');
-  if (!Number.isFinite(options.latitude) || !Number.isFinite(options.longitude)) {
-    throw new Error('latitude and longitude must be finite numbers.');
-  }
+async function fetchShelf(options: ScrapeOptions, sectorId: string) {
   const fetcher = options.fetcher ?? fetch;
-  const firstShelfPage = parseKaufdaShelfPage(await fetchKaufdaShelfPage(options, 0, fetcher), 0);
+  const firstShelfPage = parseKaufdaShelfPage(
+    await fetchKaufdaShelfPage(options, 0, fetcher, sectorId),
+    0,
+  );
   if (firstShelfPage.size !== SHELF_PAGE_SIZE) {
     throw new Error(`KaufDA shelf page size changed from ${SHELF_PAGE_SIZE}.`);
   }
@@ -494,7 +495,7 @@ export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBr
   const metadata = [...firstShelfPage.brochures];
   for (let pageNumber = 1; pageNumber < firstShelfPage.totalPages; pageNumber += 1) {
     const page = parseKaufdaShelfPage(
-      await fetchKaufdaShelfPage(options, pageNumber, fetcher),
+      await fetchKaufdaShelfPage(options, pageNumber, fetcher, sectorId),
       pageNumber,
     );
     if (
@@ -507,9 +508,23 @@ export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBr
     metadata.push(...page.brochures);
   }
 
-  const uniqueMetadata = new Map<string, KaufdaBrochureMetadata>();
+  return metadata;
+}
+
+function brochureKey(brochure: KaufdaBrochureMetadata) {
+  return JSON.stringify([brochure.publisherId, brochure.contentId]);
+}
+
+export async function fetchRegionalCatalog(options: ScrapeOptions) {
+  if (!/^\d{5}$/.test(options.zipCode)) throw new Error('zipCode must contain five digits.');
+  if (!options.city.trim()) throw new Error('city is required.');
+  if (!Number.isFinite(options.latitude) || !Number.isFinite(options.longitude)) {
+    throw new Error('latitude and longitude must be finite numbers.');
+  }
+  const metadata = await fetchShelf(options, '');
+  const uniqueMetadata = new Map<string, KaufdaBrochureMetadata & { sectorIds: Set<string> }>();
   for (const brochure of metadata) {
-    const identity = JSON.stringify([brochure.publisherId, brochure.contentId]);
+    const identity = brochureKey(brochure);
     const existing = uniqueMetadata.get(identity);
     if (
       existing &&
@@ -521,13 +536,28 @@ export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBr
     ) {
       throw new Error(`KaufDA returned conflicting shelf metadata for ${brochure.contentId}.`);
     }
-    uniqueMetadata.set(identity, existing ?? brochure);
+    if (!existing) uniqueMetadata.set(identity, { ...brochure, sectorIds: new Set() });
   }
 
+  // Only enrich the regional catalog. A sector listing may include additional promotions.
+  if (uniqueMetadata.size) {
+    for (const { sectorId } of KAUFDA_SECTORS) {
+      const members = await fetchShelf(options, sectorId);
+      for (const member of members) {
+        uniqueMetadata.get(brochureKey(member))?.sectorIds.add(sectorId);
+      }
+    }
+  }
+  return [...uniqueMetadata.values()];
+}
+
+export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBrochure[]> {
+  const catalog = await fetchRegionalCatalog(options);
+  const fetcher = options.fetcher ?? fetch;
   const results: ScrapedBrochure[] = [];
 
   let viewerRequestCount = 0;
-  for (const brochure of uniqueMetadata.values()) {
+  for (const brochure of catalog) {
     try {
       if (viewerRequestCount > 0) await sleep(VIEWER_REQUEST_SPACING_MS);
       const rawPages = await fetchViewerPages(brochure, options, fetcher);
@@ -543,6 +573,7 @@ export async function scrapeKaufdaZip(options: ScrapeOptions): Promise<ScrapedBr
         source_zip_code: options.zipCode,
         store_id: storeId,
         store_name: brochure.publisherName,
+        sector_ids: [...brochure.sectorIds],
         title: `${brochure.publisherName} - ${brochure.title}`,
         valid_from: brochure.validFrom,
         valid_until: brochure.validUntil,

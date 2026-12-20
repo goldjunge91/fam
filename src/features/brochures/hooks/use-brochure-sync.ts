@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { getDatabase } from '@/lib/db/local-client';
@@ -25,6 +26,11 @@ export function useBrochureSync(zipCode: string | null) {
   const [isScanPending, setIsScanPending] = useState(false);
   const [hasScanError, setHasScanError] = useState(false);
   const queryClient = useQueryClient();
+  const isFocused = useIsFocused();
+  const refresh = useRef<(() => void) | null>(null);
+  const onResume = useEffectEvent(() => {
+    if (isFocused) refresh.current?.();
+  });
 
   useEffect(() => {
     if (!zipCode) return;
@@ -34,6 +40,8 @@ export function useBrochureSync(zipCode: string | null) {
     let isScanPendingLocally = false;
     let isRealtimeConnected = false;
     let isAppActive = !['background', 'inactive', 'extension'].includes(AppState.currentState);
+    let syncInProgress = false;
+    let syncedPublication: string | null = null;
     let requestedAt: string | null = null;
     let fallbackTimeout: ReturnType<typeof setTimeout> | undefined;
     let scanTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -59,11 +67,19 @@ export function useBrochureSync(zipCode: string | null) {
       setHasScanError(hasError);
     }
 
-    async function syncCatalogSnapshot(supabase: ReturnType<typeof getSupabase>) {
+    async function syncCatalogSnapshot(
+      supabase: ReturnType<typeof getSupabase>,
+      publication: string | null,
+    ) {
+      if (publication && publication === syncedPublication) {
+        // Remove brochures that expired since the last visit without downloading all pages.
+        await queryClient.invalidateQueries({ queryKey: ['brochures', 'overview'] });
+        return;
+      }
       const { data: rows, error } = await supabase
         .from('brochure_availability')
         .select(
-          'zip_code,brochure:brochures!inner(id,source_content_id,source_zip_code,store_id,title,valid_from,valid_until,page_count,cover_image,pages:brochure_pages(id,page_number,image_url,hotspots),store:brochure_stores!inner(id,name,logo_url))',
+          'zip_code,brochure:brochures!inner(id,source_content_id,source_zip_code,store_id,sector_ids,title,valid_from,valid_until,page_count,cover_image,pages:brochure_pages(id,page_number,image_url,hotspots),store:brochure_stores!inner(id,name,logo_url))',
         )
         .eq('zip_code', currentZip);
 
@@ -89,6 +105,7 @@ export function useBrochureSync(zipCode: string | null) {
       };
 
       await writeBrochureDump(db, currentZip, payload);
+      syncedPublication = publication;
       await queryClient.invalidateQueries({ queryKey: ['brochures'] });
       debugLog('[brochures] local sync complete', {
         zipCode: currentZip,
@@ -124,7 +141,7 @@ export function useBrochureSync(zipCode: string | null) {
               status.last_successful_at !== null &&
               Date.parse(status.last_successful_at) >= Date.parse(requestedAt);
             if (scanSucceeded) {
-              await syncCatalogSnapshot(supabase);
+              await syncCatalogSnapshot(supabase, status.last_successful_at);
             }
             finishScan(!scanSucceeded);
             return;
@@ -190,6 +207,14 @@ export function useBrochureSync(zipCode: string | null) {
     }
 
     async function syncBrochures() {
+      if (syncInProgress || !isAppActive) return;
+      if (isScanPendingLocally) {
+        const supabase = getSupabase();
+        void reconcileScanStatus(supabase);
+        scheduleFallback(supabase);
+        return;
+      }
+      syncInProgress = true;
       setHasSynced(false);
       setIsSyncing(true);
       setIsScanPending(false);
@@ -197,7 +222,7 @@ export function useBrochureSync(zipCode: string | null) {
       try {
         const supabase = getSupabase();
         try {
-          removeRealtimeChannel = subscribeToScanCompletion(supabase);
+          removeRealtimeChannel ??= subscribeToScanCompletion(supabase);
         } catch (error) {
           debugLog('[brochures] realtime subscription could not start', error);
         }
@@ -207,6 +232,7 @@ export function useBrochureSync(zipCode: string | null) {
         }>('dispatch-brochure-scan', {
           body: { zipCode: currentZip },
         });
+        if (!isMounted) return;
         if (scanError) {
           setHasScanError(true);
           reportError(scanError, {
@@ -215,7 +241,7 @@ export function useBrochureSync(zipCode: string | null) {
           });
         }
         const scanStatus = (dispatchResult?.status ?? null) as BrochureZipScanStatus | null;
-        await syncCatalogSnapshot(supabase);
+        await syncCatalogSnapshot(supabase, scanStatus?.last_successful_at ?? null);
         if (!isMounted) return;
 
         if (scanStatus?.last_error) {
@@ -233,6 +259,7 @@ export function useBrochureSync(zipCode: string | null) {
         reportError(error, { operation: 'brochure.sync', error_code: 'brochure_sync_failed' });
         if (isMounted) setHasScanError(true);
       } finally {
+        syncInProgress = false;
         if (isMounted) {
           setIsSyncing(false);
           setHasSynced(true);
@@ -241,26 +268,30 @@ export function useBrochureSync(zipCode: string | null) {
     }
 
     const appStateSubscription = AppState.addEventListener('change', (state) => {
+      const wasActive = isAppActive;
       isAppActive = state === 'active';
       if (!isAppActive) {
         clearFallbackTimeout();
-      } else if (isScanPendingLocally) {
-        const supabase = getSupabase();
-        void reconcileScanStatus(supabase);
-        scheduleFallback(supabase);
+      } else if (!wasActive) {
+        onResume();
       }
     });
 
-    void syncBrochures();
+    refresh.current = syncBrochures;
 
     return () => {
       isMounted = false;
+      refresh.current = null;
       clearFallbackTimeout();
       if (scanTimeout !== undefined) clearTimeout(scanTimeout);
       appStateSubscription.remove();
       removeRealtimeChannel?.();
     };
   }, [queryClient, zipCode]);
+
+  useEffect(() => {
+    if (isFocused && zipCode) refresh.current?.();
+  }, [isFocused, zipCode]);
 
   return { isSyncing, hasSynced, isScanPending, hasScanError };
 }

@@ -1237,6 +1237,7 @@ create table public.brochures (
   source_zip_code text not null check (source_zip_code ~ '^[0-9]{5}$'),
   store_id text not null references public.brochure_stores(id),
   title text not null check (btrim(title) <> ''),
+  sector_ids text[] not null default '{}',
   valid_from timestamptz not null,
   valid_until timestamptz not null,
   cover_image text not null check (private.bonial_image_url_is_valid(cover_image)),
@@ -1390,6 +1391,11 @@ as $$
   select case
     when pg_catalog.jsonb_typeof(p_record) is distinct from 'object' then false
     when p_record ->> 'source_zip_code' is distinct from p_zip_code then false
+    when p_record ? 'sector_ids' and pg_catalog.jsonb_typeof(p_record -> 'sector_ids') is distinct from 'array' then false
+    when exists (
+      select 1 from pg_catalog.jsonb_array_elements_text(p_record -> 'sector_ids') as sector(id)
+      where sector.id is null or sector.id !~ '^DE-[0-9]+$'
+    ) then false
     when p_record ->> 'source_content_id' is null or btrim(p_record ->> 'source_content_id') = '' then false
     when p_record ->> 'id' is distinct from
       'kaufda:' || p_zip_code || ':' || (p_record ->> 'store_id') || ':' || (p_record ->> 'source_content_id') then false
@@ -1466,12 +1472,13 @@ begin
   where zip_code = p_zip_code;
 
   insert into public.brochures (
-    id, source_content_id, source_zip_code, store_id, title, valid_from,
+    id, source_content_id, source_zip_code, store_id, title, sector_ids, valid_from,
     valid_until, cover_image, page_count
   )
   select
     incoming.id, incoming.source_content_id, incoming.source_zip_code,
-    incoming.store_id, incoming.title, incoming.valid_from, incoming.valid_until,
+    incoming.store_id, incoming.title, coalesce(incoming.sector_ids, '{}'::text[]),
+    incoming.valid_from, incoming.valid_until,
     incoming.cover_image, incoming.page_count
   from pg_catalog.jsonb_to_recordset(p_records) as incoming (
     id text,
@@ -1479,6 +1486,7 @@ begin
     source_zip_code text,
     store_id text,
     title text,
+    sector_ids text[],
     valid_from timestamptz,
     valid_until timestamptz,
     cover_image text,
@@ -1489,6 +1497,7 @@ begin
     source_zip_code = excluded.source_zip_code,
     store_id = excluded.store_id,
     title = excluded.title,
+    sector_ids = excluded.sector_ids,
     valid_from = excluded.valid_from,
     valid_until = excluded.valid_until,
     cover_image = excluded.cover_image,
@@ -1586,26 +1595,7 @@ begin
       and v_scan.last_successful_at is not null
       and v_scan.requested_at <= v_scan.last_successful_at
       and v_scan.next_attempt_at <= pg_catalog.clock_timestamp()
-      and (
-        v_scan.last_successful_at < pg_catalog.clock_timestamp() - interval '5 days'
-        or (
-          v_scan.last_successful_at < pg_catalog.clock_timestamp() - interval '1 day'
-          and (
-            not exists (
-              select 1
-              from public.brochures as brochure
-              where brochure.source_zip_code = p_zip_code
-            )
-            or exists (
-              select 1
-              from public.brochures as brochure
-              where brochure.source_zip_code = p_zip_code
-              group by brochure.store_id
-              having max(brochure.valid_until) < pg_catalog.clock_timestamp()
-            )
-          )
-        )
-      )
+      and v_scan.last_successful_at <= pg_catalog.clock_timestamp() - interval '24 hours'
     ) or (
       v_scan.last_error is not null
       and v_scan.attempt_count >= 4
@@ -1639,26 +1629,7 @@ begin
       and v_scan.last_successful_at is not null
       and v_scan.requested_at <= v_scan.last_successful_at
       and v_scan.next_attempt_at <= pg_catalog.clock_timestamp()
-      and (
-        v_scan.last_successful_at < pg_catalog.clock_timestamp() - interval '5 days'
-        or (
-          v_scan.last_successful_at < pg_catalog.clock_timestamp() - interval '1 day'
-          and (
-            not exists (
-              select 1
-              from public.brochures as brochure
-              where brochure.source_zip_code = p_zip_code
-            )
-            or exists (
-              select 1
-              from public.brochures as brochure
-              where brochure.source_zip_code = p_zip_code
-              group by brochure.store_id
-              having max(brochure.valid_until) < pg_catalog.clock_timestamp()
-            )
-          )
-        )
-      )
+      and v_scan.last_successful_at <= pg_catalog.clock_timestamp() - interval '24 hours'
     ) or (
       v_scan.last_error is not null
       and v_scan.attempt_count >= 4
@@ -1790,7 +1761,7 @@ comment on function public.replace_brochure_zip(text, jsonb) is
 comment on table public.brochure_zip_scans is
   'Demand-basierte KaufDA-Aktualisierungen für PLZ, die von der App angefragt wurden.';
 comment on function public.request_brochure_zip_scan(text) is
-  'Enqueues supported postal codes under per-account and global rolling 24-hour budgets; successful scans renew after five days.';
+  'Enqueues supported postal codes under rolling budgets. A request can renew a successful scan after 24 hours.';
 comment on function public.get_brochure_zip_scan_status(text) is
   'Gibt den Scanstatus genau einer angefragten PLZ an die App zurück.';
 comment on function public.get_pending_brochure_zip_scans(integer) is

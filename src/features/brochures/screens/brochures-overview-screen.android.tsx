@@ -161,7 +161,7 @@ export default function BrochuresOverviewScreen() {
     );
   }
   const hasCurrentBrochures = data?.cacheZip === postalCode && data.brochures.length > 0;
-  if (isLoading || isSyncing || !hasSynced || (isScanPending && !hasCurrentBrochures)) {
+  if (!hasCurrentBrochures && (isLoading || isSyncing || !hasSynced || isScanPending)) {
     return (
       <Screen
         title={t('brochures.overview.title')}
@@ -208,7 +208,10 @@ export default function BrochuresOverviewScreen() {
     .filter((store) => availableStoreIds.has(store.id))
     .sort((left, right) => left.name.localeCompare(right.name, i18n.language));
   const allAvailableStoreIds = new Set(availableStores.map((store) => store.id));
-  const marketGroups = groupBrochureStores(availableStores);
+  const { overview: marketGroups, filter: filterGroups } = groupBrochureStores(
+    availableStores,
+    brochures,
+  );
   const storeById = new Map(availableStores.map((store) => [store.id, store]));
   const brochureCounts = new Map<string, number>();
   for (const brochure of brochures) {
@@ -431,7 +434,7 @@ export default function BrochuresOverviewScreen() {
       </ScrollView>
       <BrochureFilterSheet
         visible={isFilterSheetVisible}
-        groups={marketGroups}
+        groups={filterGroups}
         selectedStoreIds={filterDraftStoreIds}
         brochureCounts={brochureCounts}
         resultCount={draftResultCount}

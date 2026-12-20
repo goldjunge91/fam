@@ -1,0 +1,1 @@
+ALTER TABLE `local_brochures` ADD `sector_ids_json` text DEFAULT '[]' NOT NULL;

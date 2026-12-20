@@ -21,7 +21,8 @@ const SCHEMA = `
     title TEXT NOT NULL,
     valid_from TEXT NOT NULL,
     valid_until TEXT NOT NULL,
-    cover_image TEXT NOT NULL
+    cover_image TEXT NOT NULL,
+    sector_ids_json TEXT NOT NULL DEFAULT '[]'
   );
   CREATE TABLE local_brochure_pages (
     id TEXT PRIMARY KEY NOT NULL,
@@ -144,6 +145,31 @@ function regionalRow(
 }
 
 describe('mapRegionalAvailabilityRows', () => {
+  it('preserves multiple sector IDs through the regional snapshot and SQLite', async () => {
+    const raw = createTestDatabase();
+    try {
+      const db = serializeDatabase(raw);
+      await db.execAsync(SCHEMA);
+      const rows = [
+        regionalRow('58135', 'one', { sector_ids: ['DE-22', 'DE-48'] }),
+        regionalRow('58135', 'two'),
+      ];
+      await writeBrochureDump(db, '58135', mapRegionalAvailabilityRows(rows, '58135'));
+      expect(
+        await db.getAllAsync('SELECT sector_ids_json FROM local_brochures ORDER BY id'),
+      ).toEqual([{ sector_ids_json: '["DE-22","DE-48"]' }, { sector_ids_json: '[]' }]);
+    } finally {
+      raw.close();
+    }
+  });
+
+  it('rejects malformed sector memberships', () => {
+    const row = regionalRow('58135', 'one', { sector_ids: ['wrong'] });
+    expect(() => mapRegionalAvailabilityRows([row], '58135')).toThrow(
+      'Invalid brochure sector IDs',
+    );
+  });
+
   it('maps a regional brochure row to the local SQLite dump shape', () => {
     const dump = mapRegionalAvailabilityRows([regionalRow('10000', 'local')], '10000');
 

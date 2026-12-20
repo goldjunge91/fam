@@ -52,29 +52,22 @@ export function useBrochures() {
       const brochures = await db.getAllAsync<{
         id: string;
         store_id: string;
+        sector_ids_json: string;
         title: string;
         valid_from: string;
         valid_until: string;
         cover_image: string;
       }>('SELECT * FROM local_brochures ORDER BY valid_until ASC');
 
-      const mappedBrochures: LocalBrochure[] = brochures.map(
-        (b: {
-          id: string;
-          store_id: string;
-          title: string;
-          valid_from: string;
-          valid_until: string;
-          cover_image: string;
-        }) => ({
-          id: b.id,
-          storeId: b.store_id,
-          title: b.title,
-          validFrom: b.valid_from,
-          validUntil: b.valid_until,
-          coverImage: b.cover_image,
-        }),
-      );
+      const mappedBrochures: LocalBrochure[] = brochures.map((b) => ({
+        id: b.id,
+        storeId: b.store_id,
+        sectorIds: JSON.parse(b.sector_ids_json),
+        title: b.title,
+        validFrom: b.valid_from,
+        validUntil: b.valid_until,
+        coverImage: b.cover_image,
+      }));
 
       const now = Date.now();
       const activeBrochures = mappedBrochures.filter(

@@ -27,7 +27,13 @@ import { BrochureHotspot } from '../components/brochure-hotspot';
 import { useBrochurePages } from '../hooks/use-brochures';
 import type { Hotspot, LocalBrochurePage } from '../types';
 import { calculateContainedImageFrame, type Size } from './brochure-page-layout';
-import { applyPinchZoom, toggleDoubleTapZoom } from './brochure-zoom';
+import {
+  applyPinchZoom,
+  constrainZoom,
+  type Point,
+  toggleDoubleTapZoom,
+  type ZoomTransform,
+} from './brochure-zoom';
 
 function priceValuesFromDiscount(discount: string | undefined): number[] {
   if (!discount) return [];
@@ -83,72 +89,67 @@ function BrochurePage({
 }) {
   const [containerSize, setContainerSize] = useState<Size>({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState<Size>({ width: 0, height: 0 });
-  const scale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
+  const zoom = useSharedValue<ZoomTransform>({ scale: 1, translateX: 0, translateY: 0 });
   const pinchScale = useSharedValue(1);
-  const panStartX = useSharedValue(0);
-  const panStartY = useSharedValue(0);
+  const pinchCenter = useSharedValue<Point | null>(null);
   const imageFrame = calculateContainedImageFrame(containerSize, imageSize);
   const contentStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
+      { translateX: zoom.value.translateX },
+      { translateY: zoom.value.translateY },
+      { scale: zoom.value.scale },
     ],
   }));
 
   // Reset view transforms whenever the pager selects a new page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: resetKey is a parent-controlled page-selection signal.
   useEffect(() => {
-    scale.value = 1;
-    translateX.value = 0;
-    translateY.value = 0;
-  }, [resetKey, scale, translateX, translateY]);
+    zoom.value = { scale: 1, translateX: 0, translateY: 0 };
+    pinchCenter.value = null;
+  }, [resetKey, zoom, pinchCenter]);
+
+  function updateZoom(next: ZoomTransform) {
+    'worklet';
+    const wasZoomed = zoom.value.scale > 1;
+    const nowZoomed = next.scale > 1;
+    zoom.value = constrainZoom(next, containerSize, imageFrame ?? containerSize);
+    if (wasZoomed !== nowZoomed) scheduleOnRN(onZoomStateChange, nowZoomed);
+  }
 
   const pinch = Gesture.Pinch()
-    .onBegin(() => {
+    .onStart((event) => {
       pinchScale.value = 1;
+      pinchCenter.value = { x: event.focalX, y: event.focalY };
     })
     .onUpdate((event) => {
-      const previousScale = scale.value;
-      const scaleChange = event.scale / pinchScale.value;
-      const next = applyPinchZoom(
-        { scale: previousScale, translateX: translateX.value, translateY: translateY.value },
-        scaleChange,
-        { x: event.focalX, y: event.focalY },
+      if (!pinchCenter.value || event.scale <= 0) return;
+      const center = { x: event.focalX, y: event.focalY };
+      updateZoom(
+        applyPinchZoom(zoom.value, event.scale / pinchScale.value, center, pinchCenter.value),
       );
+      pinchCenter.value = center;
       pinchScale.value = event.scale;
-      scale.value = next.scale;
-      translateX.value = next.translateX;
-      translateY.value = next.translateY;
-      if (next.scale > 1 && previousScale <= 1) scheduleOnRN(onZoomStateChange, true);
-      if (next.scale <= 1 && previousScale > 1) scheduleOnRN(onZoomStateChange, false);
+    })
+    .onFinalize(() => {
+      pinchCenter.value = null;
     });
 
   const pan = Gesture.Pan()
     .enabled(isZoomed)
-    .onBegin(() => {
-      panStartX.value = translateX.value;
-      panStartY.value = translateY.value;
-    })
-    .onUpdate((event) => {
-      translateX.value = panStartX.value + event.translationX;
-      translateY.value = panStartY.value + event.translationY;
+    .onChange((event) => {
+      if (event.numberOfPointers !== 1 || pinchCenter.value || zoom.value.scale <= 1) return;
+      updateZoom({
+        scale: zoom.value.scale,
+        translateX: zoom.value.translateX + event.changeX,
+        translateY: zoom.value.translateY + event.changeY,
+      });
     });
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
     .onEnd((event, success) => {
       if (!success) return;
-      const next = toggleDoubleTapZoom(
-        { scale: scale.value, translateX: translateX.value, translateY: translateY.value },
-        { x: event.x, y: event.y },
-      );
-      scale.value = next.scale;
-      translateX.value = next.translateX;
-      translateY.value = next.translateY;
-      scheduleOnRN(onZoomStateChange, next.scale > 1);
+      updateZoom(toggleDoubleTapZoom(zoom.value, { x: event.x, y: event.y }));
     });
   const gestures = Gesture.Simultaneous(pinch, pan, doubleTap);
 
