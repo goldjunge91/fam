@@ -1,6 +1,6 @@
 # App-Store- & Play-Store-Formulare: App Privacy & Data Safety
 
-> Stand: 2026-12-03. Ausfüllfertige Referenz für **Apple App Privacy** (App Store Connect) und **Google Play Data Safety** (Play Console).
+> Stand 21. Dezember 2026. Prüfe die Angaben vor der Einreichung mit den tatsächlich eingesetzten Diensten.
 > Maßgebliche Quellen: [DATENSCHUTZ.md](DATENSCHUTZ.md), [app.json](../../app.json) (`NSPrivacyCollectedDataTypes`), [legal-urls.ts](../../src/lib/config/legal-urls.ts).
 
 ## 1. URLs für App Store Connect & Google Play Console
@@ -13,7 +13,7 @@
 | Nutzungsbedingungen / AGB | `https://scrappy.tozzi-test.de/agb` | Apple Standard-EULA oder Link auf eigene AGB |
 | Kontolöschungs-URL (Google Play) | `https://scrappy.tozzi-test.de/support#konto` | Erklärt `Einstellungen -> Konto löschen` in der App |
 
-*(Offen vor dem Live-Gang: echte Betreiberdaten im Impressum/Datenschutz hinterlegen und funktionierendes Support-Postfach bestätigen.)*
+Cloudflare liefert die Betreiberangaben aus. Der Empfang im Support-Postfach bleibt ungeprüft.
 
 ---
 
@@ -25,8 +25,10 @@ Antwort auf Startfrage **"Do you or your third-party partners collect data from 
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
+| **Contact Info -> Name** | Ja | Ja | Nein | App Functionality (Profil und Zuordnung im Haushalt) | Apple-Anmeldung mit Vor- und Nachname, Anzeigename, verwaltete Kinderprofile |
 | **Contact Info -> Email Address** | Ja | Ja | Nein | App Functionality (Auth, Kontowiederherstellung, optionale Feature-Flags nach Opt-in) | Supabase Auth, PostHog (Opt-in) |
-| **Health & Fitness -> Health / Fitness** | Ja | Ja | Nein | App Functionality (Kalorien-, Makro- und Gewichtstracking) | `food_entries`, `weight_entries`, `user_goals` |
+| **Health & Fitness -> Health** | Ja | Ja | Nein | App Functionality (Ernährung und Gewicht) | `food_entries`, `weight_entries`, `user_goals` |
+| **Health & Fitness -> Fitness** | Ja | Ja | Nein | App Functionality (Training) | `supabase/schemas/19_workouts.sql` |
 | **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality (Prospekte und Märkte in der Nähe) | `expo-location` |
 | **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality (Plus-/AI-Abos, Restore Purchases) | RevenueCat |
 | **Identifiers -> User ID** | Ja | Ja | Nein | App Functionality, Analytics (PostHog nur nach Opt-in) | Supabase Auth, RevenueCat, PostHog |
@@ -35,7 +37,7 @@ Antwort auf Startfrage **"Do you or your third-party partners collect data from 
 | **Usage Data -> Product Interaction** | Ja (nach Opt-in) | Ja (nach Opt-in) | Nein | Analytics | PostHog (`Einstellungen -> Datenschutz`) |
 | **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality (Stabilität; `sendDefaultPii: false`) | Sentry (`sentry.ts`) |
 | **User Content -> Photos or Videos** | Ja (optional) | Ja | Nein | App Functionality (Rezeptbilder, Kassenbon-OCR) | Supabase Storage, KI-Rezeptimport |
-| **User Content -> Other User Content** | Ja | Ja | Nein | App Functionality (Vorräte, Einkaufslisten, Rezepte, Assistant-Eingaben) | `households`, `fridge_items`, `recipes`, `ai-gateway` |
+| **User Content -> Other User Content** | Ja | Ja | Nein | App Functionality (Vorräte, Einkaufslisten, Rezepte, Assistant-Eingaben und KI-Einwilligungsstatus) | `households`, `fridge_items`, `recipes`, `ai-gateway`, `ai_consents` |
 
 **Datenverkauf:** Nein.
 
@@ -43,23 +45,46 @@ Antwort auf Startfrage **"Do you or your third-party partners collect data from 
 
 ---
 
+### KI und Tracking prüfen
+
+- Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
+- `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
+- Die vorbereitete Gateway-Version prüft die Einwilligung vor externen KI-Aufrufen. Die produktive Version 137 enthält diese Prüfung noch nicht.
+- Das Manifest nennt die Google-Anzeigenserver `googleads.g.doubleclick.net` und `pubads.g.doubleclick.net`.
+- Prüfe die tatsächlichen Ziele und das Anzeigenverhalten mit und ohne Tracking-Erlaubnis am Release-Kandidaten.
+- Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
+
 ## 3. Apple App Store Connect: App-Informationen & App Review Notes
 
 - **Altersfreigabe:** In-App-Konten, Nutzerinhalte (Rezepte/Webseitenimport), Werbung (AdMob), Abonnements (`Plus` / AI-Credits). Keine Gewalt-, Glücksspiel- oder expliziten Inhalte.
 - **Sign in with Apple (Guideline 4.8):** Natives Apple-Login mit 1:1 HIG Logo-Only-Button sowie vollständigem Token-Widerruf (`/auth/revoke`) in `delete-account` bei Kontolöschung (Guideline 5.1.1(v)).
 - **Abonnements (Guideline 3.1.2):** Laufzeit, Preis, automatische Verlängerung, Kündigungsfrist und Links zu Datenschutz/AGB stehen sichtbar im Paywall- und Plus-Bereich.
 
-### Kopiervorlage für "App Review Information -> Notes"
+### Prüfhinweise für Apple
+
+Das Prüfkonto nutzt einen eigenen Haushalt mit drei Einkaufsartikeln und zwei Vorräten. Die Anmeldung mit E-Mail und Passwort funktioniert.
+
+- Übertrage die Zugangsdaten ausschließlich in die Anmeldefelder von App Store Connect. Keine Zugangsdaten in Freitext, Tickets oder Git.
+- Das Konto hat kein kostenpflichtiges Abo und keine vorab erteilte KI-Einwilligung.
+- Prüfe vor dem Einreichen den Zugang zu den Abos über Apples Testkäufe und den vollständigen Ablauf im Store-Build.
+- Teste die Kontolöschung mit einem separaten Wegwerfkonto. Das Prüfkonto muss während der Prüfung erreichbar bleiben.
+- Verwende den folgenden Text erst nach Aktivierung und Prüfung des neuen Gateways.
 
 ```text
-Demo-Account: <echten Test-Account vor Einreichung hier eintragen>
-Passwort: <Passwort hier eintragen>
+Sign in with the email address and password in the sign-in fields. No email code is required.
+The sample household “Scrappy Demo” contains three shopping items and two pantry items. Onboarding is complete.
 
-Hinweise zur Prüfung:
-1. Kontolöschung (Guideline 5.1.1(v)): Einstellungen -> Konto löschen entfernt Konto, private Daten, PostHog-Daten und widerruft Sign-in-with-Apple-Tokens serverseitig. Geteilte Haushaltslisten bleiben für verbleibende Mitglieder erhalten (sofern der Nutzer nicht letzter Admin mit anderen Mitgliedern ist).
-2. Kamera / Mikrofon / Standort / Fotos: Alle Berechtigungen sind optional. Barcodes, Einkaufsartikel und Rezepte lassen sich auch manuell eingeben.
-3. Werbung & Consent: Kostenlose Nutzung enthält AdMob mit vorgeschaltetem Google-UMP-Dialog und iOS ATT.
-4. Abonnements: Automatisches Verlängerungshinweis, Restore Purchases, Manage Subscription sowie Links zu Datenschutz und Nutzungsbedingungen befinden sich im Plus-/Abo-Bereich.
+Open the shopping list to check off an item. Open the inventory to view quantities and expiration dates.
+You can enter items manually without camera or location access.
+
+In Settings > Privacy, AI features are off for this account initially.
+Enable them to allow the assistant and AI recipe imports to use OpenRouter or Groq.
+You can withdraw consent on the same screen. The privacy link opens the AI section directly.
+Consent does not purchase a subscription.
+
+Open Plus & AI to review subscription options, restore purchases or manage a subscription.
+The free tier includes ads. Tracking permission is optional.
+Settings > Export creates a JSON file. Settings > Delete account starts permanent account deletion.
 ```
 
 ---
@@ -95,7 +120,7 @@ Hinweise zur Prüfung:
 
 - **Datenschutzerklärung:** `https://scrappy.tozzi-test.de/datenschutz`
 - **Werbung:** **Ja, meine App enthält Werbung** (Google AdMob in der kostenlosen Version).
-- **App-Zugriff:** **Alle oder einige Funktionen sind eingeschränkt (Login erforderlich)** -> Dieselben Demo-Zugangsdaten wie in App Store Connect hinterlegen.
+- **App-Zugriff:** **Alle oder einige Funktionen sind eingeschränkt (Login erforderlich)** -> Für Google Play einen getrennten Testzugang verwenden.
 - **Berechtigungen (falls von Play Console abgefragt):**
   - `CAMERA`: Barcodescan von Produkten, QR-Haushaltsbeitritt, Beleg-/Rezeptfotos (optional).
   - `RECORD_AUDIO`: Optionale Spracheingabe für die Einkaufsliste; Roh-Audio wird nicht dauerhaft gespeichert.
@@ -104,7 +129,8 @@ Hinweise zur Prüfung:
 
 ## 6. Offene Betreiber-Schritte vor Store-Einreichung
 
-- [ ] Demo-Testnutzer in Supabase anlegen und Zugangsdaten in App Store Connect & Play Console eintragen
+- [x] Apple-Prüfkonto in Supabase einrichten und Anmeldung prüfen
+- [ ] Zugangsdaten in App Store Connect eintragen und Geräteprüfung abschließen
 - [ ] Consent-Nachrichten und Anbieter im Google-AdMob-Dashboard prüfen
-- [ ] Tabellen oben 1:1 in App Store Connect ("App Privacy") und Google Play Console ("Data Safety") übernehmen
-- [ ] Echte Betreiberangaben (Name, Anschrift, Support-Mail) in `website/` einsetzen, sobald verfügbar
+- [ ] Store-Fragebögen mit den geprüften Produktionsdaten abgleichen und ausfüllen
+- [x] Betreiberangaben als Cloudflare-Variablen hinterlegen und die öffentliche Ausgabe prüfen

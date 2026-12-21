@@ -1,7 +1,7 @@
 # Datenschutzerklärung
 
-> Stand: 2026-12-03. Diese Erklärung beschreibt, was in der App tatsächlich
-> passiert — nicht mehr und nicht weniger. Sie ist die Quelle für die
+> Stand 21. Dezember 2026. Diese Erklärung beschreibt die Datenverarbeitung der App.
+> Sie ist die Quelle für die
 > App-Store-Privacy-Labels ([#99](https://github.com/goldjunge91/fam/issues/99))
 > und ersetzt die frühere, technisch nicht haltbare Zusage einer
 > Ende-zu-Ende-Verschlüsselung (siehe [`docs/features/VISION.md`](../features/VISION.md), Korrekturtabelle).
@@ -34,7 +34,8 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
 | Kategorie | Beispiele | Zweck | Geteilt mit Haushalt? |
 |---|---|---|---|
 | Konto | E-Mail-Adresse, Passwort-Hash (verwaltet von Supabase Auth) | Anmeldung, Kontosicherheit; E-Mail zusätzlich zur nutzerbezogenen Feature-Freigabe an PostHog nach Einwilligung | Nein |
-| Profil | Anzeigename, Avatar, Geburtsdatum, biologisches Geschlecht (nur für die Kalorienformel), Größe, Aktivitätslevel | Grundumsatz-/Kalorienberechnung, Personalisierung | Nein |
+| Profil | Anzeigename, gegebenenfalls Vor- und Nachname aus der Apple-Anmeldung, Avatar, Geburtsdatum, biologisches Geschlecht, Größe, Aktivitätslevel | Profilanzeige und Kalorienberechnung | Nur Anzeigename und Avatar |
+| KI-Einwilligung | Version, Zeitpunkt der letzten Zustimmung und gegebenenfalls des Widerrufs | Freigabe externer KI-Anfragen pro Konto | Nein |
 | Gesundheits-/Ernährungsdaten | Ernährungstagebuch-Einträge, Gewichtsverlauf, Kalorien-/Makroziele | Kern-Feature Kalorien- und Gewichts-Tracking | Nein — technisch über RLS getrennt |
 | Kinderprofile | Name, Geburtsdatum eines Kindes, angelegt und verwaltet durch ein Elternteil | Mahlzeiten einem Kind zuordnen können | Innerhalb des Haushalts sichtbar (kein eigener Account, keine Anmeldedaten) |
 | Haushaltsdaten | Haushaltsname, Mitgliederliste, Rollen (Admin/Mitglied) | Gemeinsame Verwaltung von Kühlschrank und Einkaufsliste | Ja — mit allen Mitgliedern des jeweiligen Haushalts |
@@ -81,15 +82,16 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
   Zugriffseinstellungen müssen im PostHog-Projekt bestätigt werden.
 - **Aptabase** (aptabase.com): Ist im aktuellen Build standardmäßig deaktiviert
   und bleibt technisch getrennt von der PostHog-Einwilligung.
-- **OpenRouter und Groq** über das Supabase AI-Gateway: Bei Assistant-Anfragen
-  werden die Nachricht, der dafür ausgewählte Gesprächsverlauf sowie benötigte
-  Haushaltsrezepte, Vorräte und die persönlichen Lebensmittelregeln des
-  anfragenden Accounts an den konfigurierten Modellanbieter übermittelt. Beim
-  Rezeptimport können Webseiteninhalte, eingefügter Text, Bilder, PDFs oder
-  Videoquellen verarbeitet werden. Strukturierte Rezeptdaten einer Webseite
-  werden zuerst ohne Modellaufruf gelesen; das Gateway verwendet ein Modell,
-  wenn diese Daten für den Entwurf nicht ausreichen. Die Modellanbieter
-  verarbeiten die übermittelten Inhalte nach ihren jeweiligen Bedingungen.
+- **OpenRouter und Groq** verarbeiten KI-Anfragen nur mit deiner Einwilligung.
+  Du kannst beim Einrichten der App oder vor der ersten KI-Nutzung zustimmen.
+  Unser Server übermittelt Nachrichten, relevante Gesprächsteile und Anhänge an den jeweiligen Anbieter.
+  Je nach Anfrage kommen Haushaltsrezepte, Vorräte und Lebensmittelregeln wie Allergien hinzu.
+  Beim Rezeptimport können Anbieter Webseiteninhalte, Texte, Bilder, PDFs oder Videoquellen verarbeiten.
+  Unser Server liest strukturierte Rezeptdaten einer Webseite zuerst ohne externes KI-Modell.
+  Du kannst unter Einstellungen > Datenschutz jederzeit widerrufen.
+  Danach stoppt der Server weitere KI-Aufrufe für dein Konto. Dein Abo und gespeicherte Gespräche bleiben erhalten.
+  Wir speichern die aktuelle Version und den Zeitpunkt deiner Zustimmung sowie eines späteren Widerrufs.
+  Wenn du dein Konto löschst, löschen wir auch diese Entscheidung.
 
 Es findet kein Verkauf von Daten statt. Die Entscheidung über personalisierte
 Werbung wird durch Google UMP und auf iOS zusätzlich durch ATT gesteuert.
@@ -109,8 +111,10 @@ Kontakte, Kalender und Bewegungsdaten werden nicht angefordert.
 
 ## Deine Rechte (DSGVO)
 
-- **Auskunft/Export:** Vollständiger Export aller eigenen Daten als JSON über
-  Einstellungen → Export (siehe [#97](https://github.com/goldjunge91/fam/issues/97)).
+- **Datenexport** unter Einstellungen → Export erzeugt eine JSON-Datei.
+  Sie enthält Profil, Ziele, Ernährungstagebuch, Gewichtsverlauf, verwaltete Kinderprofile, Haushaltsmitgliedschaften und Fortschrittsdaten.
+  `aiConsent` enthält den letzten Einwilligungsdatensatz mit Version, Konto-ID, Zustimmungszeit und gegebenenfalls Widerrufszeit.
+  Ohne vorherige Zustimmung enthält das Feld `null`. Erneute Zustimmung ersetzt den vorherigen Eintrag.
 - **Löschung:** Account- und Datenlöschung über Einstellungen -> Konto löschen
   (siehe [#98](https://github.com/goldjunge91/fam/issues/98)). Bei Sign in with
   Apple widerruft das Backend zusätzlich den gespeicherten Apple-Refresh-Token

@@ -1,93 +1,106 @@
-# fam — App Store Arbeitsentwurf
+# Scrappy für den App Store
 
-> Status: Arbeitsentwurf für #328. Noch nicht final in App Store Connect übertragen.
-> Die Texte beschreiben ausschließlich Funktionen, die im aktuellen Build vorhanden oder
-> als bestehender Kernbereich umgesetzt sind.
+Die Texte beschreiben die geplante iPhone-Version 0.0.6 auf Deutsch und Englisch. Die Veröffentlichung in App Store Connect steht aus.
 
-## Technischer Abgleich
-
-| Feld | Aktueller Stand |
+| Feld | Wert |
 | --- | --- |
-| Store-Name | `fam` |
-| iOS Bundle Identifier | `com.goldjunge91.fam1` |
-| App-Version im Projekt | `0.0.5` |
-| Zielplattform | iPhone; iPad-Unterstützung vor dem Upload bestätigen |
-| Kostenmodell | Kostenlose Version mit Werbung; Premium werbefrei |
-| Datenschutz-URL | `https://scrappy.tozzi-test.de/datenschutz` |
-| Support-URL | `https://scrappy.tozzi-test.de/support` |
-| Marketing-URL | `https://scrappy.tozzi-test.de` |
-| AGB / EULA-URL | `https://scrappy.tozzi-test.de/agb` (oder Apple Standard-EULA) |
+| App-ID | `6803078545` |
+| Bundle-ID | `com.goldjunge91.fam1` |
+| Name | Scrappy |
+| Kategorie als Vorschlag | Essen und Trinken / Food & Drink |
+| Support | https://scrappy.tozzi-test.de/support |
+| Marketing | https://scrappy.tozzi-test.de |
+| Datenschutz | https://scrappy.tozzi-test.de/datenschutz |
+| Nutzungsbedingungen | https://scrappy.tozzi-test.de/agb |
 
 ## Deutsch
 
 ### Name
 
-`fam`
+Scrappy
 
 ### Untertitel
 
-`Haushalt gemeinsam planen`
+Einkauf, Vorrat und Essensplan
 
 ### Werbetext
 
-`Einkauf, Vorrat und Ernährung gemeinsam organisieren.`
+Was gibt es heute Abend? Schaut nach, was ihr noch zu Hause habt, plant eure Mahlzeiten und teilt die Einkaufsliste.
 
 ### Beschreibung
 
-`fam bringt Haushalt, Einkauf und Ernährung an einen Ort.
+Wer bringt Milch mit? Was muss bald weg? Scrappy verbindet eure Einkaufsliste mit dem Vorrat und dem Essensplan.
 
-Teilt Einkaufslisten mit eurem Haushalt, behaltet euren Vorrat im Blick und plant eure Mahlzeiten für die Woche. Produkte lassen sich manuell oder per Barcode erfassen. Mehrere Einkaufslisten und Geschäfte helfen dabei, den Einkauf übersichtlich zu organisieren.
+Gemeinsam einkaufen
+Tragt ein, was fehlt, und hakt unterwegs ab, was schon im Wagen liegt. Sortiert eure Einkäufe nach Geschäften oder scannt den Barcode eines Produkts.
 
-Eigene Rezepte und der Essensplan unterstützen euch bei der Wochenplanung. Bestände mit Lagerort und Ablaufdatum machen sichtbar, was bald verbraucht werden sollte.
+Den Vorrat nutzen
+Seht nach, was im Kühlschrank, im Gefrierfach oder in der Speisekammer liegt. Mit dem Ablaufdatum erkennt ihr, was ihr zuerst verbrauchen solltet.
 
-Für die persönliche Ernährung kannst du Kalorien, Nährwerte und Gewicht privat erfassen. Diese Daten bleiben von den gemeinsam genutzten Haushaltsdaten getrennt.
+Die Woche planen
+Sammelt eure Rezepte und verteilt die Gerichte auf die Woche. So könnt ihr vor dem Einkauf prüfen, welche Zutaten noch fehlen.
 
-Die kostenlose Version enthält Werbung. Premium bietet zusätzliche Funktionen und ist werbefrei.
+Persönliche Daten bleiben privat
+Du kannst Kalorien, Nährwerte und Gewicht festhalten. Andere Haushaltsmitglieder sehen dein Ernährungstagebuch und deinen Gewichtsverlauf nicht.
 
-fam ist für den gemeinsamen Alltag gemacht: mehr Überblick beim Einkauf, ein organisierter Vorrat und eine klare Trennung zwischen Haushalt und persönlichen Daten.`
+Die kostenlose Version enthält Werbung. Plus bietet unter anderem den geführten Kochmodus. Für KI-Funktionen gibt es ein separates Abo. Externe KI-Dienste nutzen deine Angaben erst nach deiner Zustimmung. Du kannst diese unter Einstellungen > Datenschutz widerrufen.
+
+Abos verlängern sich automatisch. Du kannst sie in deinem Apple Account verwalten oder kündigen.
+
+Nutzungsbedingungen https://scrappy.tozzi-test.de/agb
+Datenschutz https://scrappy.tozzi-test.de/datenschutz
 
 ### Keywords
 
-`Haushalt,Einkaufsliste,Vorrat,Essensplan,Rezepte,Kalorien,Nährwerte,Barcode`
+Haushalt,Einkaufsliste,Rezepte,Kühlschrank,Wochenplan,Kochen,Barcode,Kalorien,Nährwerte
 
 ## English
 
 ### Name
 
-`fam`
+Scrappy
 
 ### Subtitle
 
-`Shared home, simple planning`
+Groceries, pantry & meal plans
 
 ### Promotional text
 
-`Organize groceries, pantry and nutrition together.`
+What's for dinner? Check what you have at home, plan the week's meals and share a shopping list with your household.
 
 ### Description
 
-`fam brings household organization, groceries and nutrition together in one place.
+Who's picking up milk? What needs to be used first? Scrappy brings your shopping list, pantry and meal plan together.
 
-Share shopping lists with your household, keep track of your pantry and plan meals for the week. Add products manually or scan their barcode. Multiple shopping lists and stores help keep every trip organized.
+Shop together
+Add what you need and check off items as you shop. Organize groceries by store or scan a product barcode.
 
-Save your own recipes and use the meal planner to prepare the week. Pantry items can include a storage location and expiry date, so you can see what should be used soon.
+Use what you have
+See what's in the fridge, freezer or pantry. Check expiration dates to decide what to use first.
 
-For personal nutrition, you can privately track calories, nutrients and weight. These records remain separate from shared household data.
+Plan your week
+Save your recipes and pick meals for each day. Check which ingredients you need before heading to the store.
 
-The free version includes advertising. Premium unlocks additional features and is ad-free.
+Keep your food diary private
+Track calories, nutrients and weight if you choose. Other household members can't see your food diary or weight history.
 
-fam is made for everyday life together: a clearer grocery routine, an organized pantry and a deliberate separation between shared and personal data.`
+The free version includes ads. Plus includes guided cooking. AI features are available through a separate subscription. External AI services receive your data only with your permission. You can withdraw it in Settings > Privacy.
+
+Subscriptions renew automatically. Manage or cancel them in your Apple Account.
+
+Terms of use https://scrappy.tozzi-test.de/agb
+Privacy policy https://scrappy.tozzi-test.de/datenschutz
 
 ### Keywords
 
-`household,shopping list,pantry,meal planner,recipes,calories,nutrition,barcode`
+shopping,list,fridge,recipes,household,cooking,barcode,groceries,freezer,calories,nutrition
 
-## URLs (vorläufig auf scrappy.tozzi-test.de gesetzt)
+## Freigabe
 
-- [x] Öffentliche Datenschutz-URL festgelegt: `https://scrappy.tozzi-test.de/datenschutz`
-- [x] Öffentliche Support-URL festgelegt: `https://scrappy.tozzi-test.de/support`
-- [x] Öffentliche Marketing-URL festgelegt: `https://scrappy.tozzi-test.de`
-- [ ] Nach Deployment prüfen, ob alle Links aus jedem Storefront ohne Anmeldung erreichbar sind (inkl. echte Betreiberdaten im Impressum)
+- Prüfe die Verfügbarkeit des Namens in App Store Connect. Die App-Konfiguration nennt noch `fam`.
+- Prüfe die Abo-Texte mit den aktiven Produkten. Gleiche die Lizenzangaben mit der gewählten Lizenz ab.
+- Verwende die KI-Texte erst nach dem gemeinsamen Test von App und Gateway.
+- Übertrage die [Prüfhinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) getrennt von den Zugangsdaten.
 
 ## Screenshot-Arbeitsentwurf
 
@@ -110,17 +123,17 @@ visuell nicht zur aktuellen App-Oberfläche passt.
 - Icon-Vektorquelle: `assets/images/icon-fam-v4-pantry.svg`
 - Raster-Icon: `assets/images/icon-fam-v4-pantry.png`
 - Splash-Asset: `assets/splash/fam_splash_icon.png`
-- Screenshot-Arbeitsmaterial: `screenshots/`
-- iPhone-6.5-Screenshotmaterial mit passender Rohgröße: `screenshots/tagebuch/`
+- Screenshot-Arbeitsmaterial: `docs/app-store/app-store/final/de/iphone-17-pro-max/`
+- Fünf deutsche Entwürfe mit 1320 × 2868 Pixeln. Englische Aufnahmen fehlen.
 - Vor dem Upload: neue Screenshots mit dem finalen `fam1`-TestFlight-Build erzeugen
 
 ## Finaler Abgleich vor App Store Connect
 
 - [ ] Name, Untertitel, Beschreibung und Keywords freigegeben
 - [ ] Deutsche und englische Fassung geprüft
-- [x] Datenschutz- und Support-URL festgelegt (`https://scrappy.tozzi-test.de/...`; Erreichbarkeit nach Website-Deploy prüfen)
+- [x] Datenschutz- und Support-URL festgelegt und am 21. Dezember 2026 geprüft
 - [ ] Altersfreigabe-Fragebogen beantwortet
 - [ ] Screenshots aus dem finalen Build erstellt
 - [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen
-- [ ] Premium, Werbung und Gesundheits-/Trackingfunktionen korrekt beschrieben
+- [ ] Plus, KI, Werbung und Gesundheits-/Trackingfunktionen korrekt beschrieben
 - [ ] Keine Aussagen zu nicht ausgelieferten KI- oder Zukunftsfunktionen
