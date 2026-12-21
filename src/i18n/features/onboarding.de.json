@@ -116,7 +116,7 @@
   },
   "permissions": {
     "heading": "Erlaubnisse & Funktionen",
-    "description": "Damit die App optimal funktioniert, empfehlen wir folgende Berechtigungen:",
+    "description": "Alle Berechtigungen sind freiwillig. Du kannst deine Auswahl später in den Einstellungen ändern.",
     "notifications": {
       "label": "Benachrichtigungen",
       "description": "Erhalte rechtzeitige Erinnerungen, bevor Lebensmittel im Kühlschrank ablaufen."

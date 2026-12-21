@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
@@ -23,6 +24,32 @@ async function pressPrivacyOptionsButton(): Promise<void> {
   const user = userEvent.setup();
   await user.press(privacyOptionsButton());
 }
+
+jest.mock('@/features/auth/session-provider', () => ({
+  useSession: () => ({ session: { user: { id: 'user-1' } } }),
+}));
+
+function testClient() {
+  return new QueryClient({ defaultOptions: { queries: { gcTime: 0 }, mutations: { gcTime: 0 } } });
+}
+async function renderPrivacy() {
+  await render(
+    <QueryClientProvider client={testClient()}>
+      <PrivacyScreen />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('switch', {
+    name: 'settings.groups.data.privacy.sections.aiProcessing.title',
+    checked: true,
+  });
+}
+const mockReadConsent = jest.fn().mockResolvedValue(true);
+const mockSaveConsent = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/features/ai-consent/ai-consent', () => ({
+  consentKey: (id: string) => ['ai-consent', id],
+  readAiConsent: () => mockReadConsent(),
+  writeAiConsent: (id: string, value: boolean) => mockSaveConsent(id, value),
+}));
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -71,7 +98,7 @@ jest.mock('@/constants/ui', () => {
         <NativeText>{loading ? 'loading' : title}</NativeText>
       </NativePressable>
     ),
-    Txt: ({ children }: { children: React.ReactNode }) => <NativeText>{children}</NativeText>,
+    Txt: NativeText,
   };
 });
 
@@ -108,6 +135,30 @@ describe('PermissionsScreen', () => {
 });
 
 describe('PrivacyScreen', () => {
+  it('keeps the switch disabled when a read fails and offers a retry', async () => {
+    mockReadConsent.mockRejectedValueOnce(new Error('offline'));
+    await render(
+      <QueryClientProvider client={testClient()}>
+        <PrivacyScreen />
+      </QueryClientProvider>,
+    );
+    const retry = await screen.findByRole('button', {
+      name: 'settings.groups.data.privacy.aiConsent.retry',
+    });
+    expect(screen.getByRole('switch')).toBeDisabled();
+    await userEvent.setup().press(retry);
+    expect(await screen.findByRole('switch', { checked: true })).toBeEnabled();
+  });
+
+  it('lets an existing account withdraw consent', async () => {
+    await renderPrivacy();
+    const ai = await screen.findByRole('switch', {
+      name: 'settings.groups.data.privacy.sections.aiProcessing.title',
+      checked: true,
+    });
+    await fireEvent(ai, 'valueChange', false);
+    await waitFor(() => expect(mockSaveConsent).toHaveBeenCalledWith('user-1', false));
+  });
   let alert: jest.SpyInstance;
 
   beforeEach(() => {
@@ -119,7 +170,7 @@ describe('PrivacyScreen', () => {
   afterEach(() => alert.mockRestore());
 
   it('starts with PostHog disabled and stores explicit consent changes', async () => {
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
 
     expect(posthogConsentButton(false)).toBeOnTheScreen();
     await userEvent.setup().press(posthogConsentButton(false));
@@ -132,7 +183,7 @@ describe('PrivacyScreen', () => {
   });
 
   it('shows that PostHog is disabled until the user grants consent', async () => {
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
 
     expect(
       screen.getByText('settings.groups.data.privacy.posthogSettings.disabledDescription'),
@@ -141,7 +192,7 @@ describe('PrivacyScreen', () => {
 
   it('shows that PostHog is enabled after consent', async () => {
     useAnalyticsSettingsStore.getState().setPostHogConsent('granted');
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
 
     expect(
       screen.getByText('settings.groups.data.privacy.posthogSettings.enabledDescription'),
@@ -150,20 +201,19 @@ describe('PrivacyScreen', () => {
 
   it('shows the privacy sections and opens the platform privacy options', async () => {
     mockShowAdsPrivacyOptions.mockResolvedValue(true);
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
 
     expect(
       screen.getByRole('header', {
         name: 'settings.groups.data.privacy.sections.dataProtection.title',
       }),
     ).toBeOnTheScreen();
+    const aiTitle = 'settings.groups.data.privacy.sections.aiProcessing.title';
+    const heading = screen.getByRole('header', { name: aiTitle });
+    expect(heading).toHaveTextContent(`🤖 ${aiTitle}`);
+    expect(heading).toBeVisible();
     expect(
-      screen.getByRole('header', {
-        name: 'settings.groups.data.privacy.sections.aiProcessing.title',
-      }),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText('settings.groups.data.privacy.sections.aiProcessing.body'),
+      screen.getByText('settings.groups.data.privacy.sections.aiProcessing.summary'),
     ).toBeOnTheScreen();
     await pressPrivacyOptionsButton();
 
@@ -173,7 +223,7 @@ describe('PrivacyScreen', () => {
 
   it('shows a message when the platform has no privacy options', async () => {
     mockShowAdsPrivacyOptions.mockResolvedValue(false);
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
     await pressPrivacyOptionsButton();
 
     expect(alert).toHaveBeenCalledWith(
@@ -184,7 +234,7 @@ describe('PrivacyScreen', () => {
 
   it('shows an error message when opening privacy options fails', async () => {
     mockShowAdsPrivacyOptions.mockRejectedValue(new Error('platform unavailable'));
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
     await pressPrivacyOptionsButton();
 
     await waitFor(() =>
@@ -200,7 +250,7 @@ describe('PrivacyScreen', () => {
     mockShowAdsPrivacyOptions.mockImplementation(
       () => new Promise((resolve) => (resolveOptions = resolve)),
     );
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
     const button = privacyOptionsButton();
     const user = userEvent.setup();
 
@@ -215,7 +265,16 @@ describe('PrivacyScreen', () => {
   it('opens the public privacy policy, terms and support links', async () => {
     const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const user = userEvent.setup();
-    await render(<PrivacyScreen />);
+    await renderPrivacy();
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'settings.groups.data.privacy.sections.aiProcessing.privacyLink',
+      }),
+    );
+    expect(openUrlSpy).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^https:\/\/.+\/datenschutz#ki$/),
+    );
 
     await user.press(
       screen.getByRole('button', {

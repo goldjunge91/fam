@@ -114,10 +114,17 @@ describe('website worker legal variable injection', () => {
     });
 
     expect(res.status).toBe(200);
+    expect(res.headers.get('X-Robots-Tag')).toBeNull();
     expect(await res.text()).toBe('<html>home</html>');
   });
 
-  it('replaces all placeholders in the real HTML templates without sample strings', async () => {
+  it('exposes a unique target for the app link to the AI privacy notice', () => {
+    const policy = fs.readFileSync(path.join(__dirname, 'datenschutz.html'), 'utf8');
+    expect(policy.match(/id="ki"/g)).toHaveLength(1);
+    expect(policy).toContain('<h3 id="ki">KI-Assistent und Rezeptimport</h3>');
+  });
+
+  it('renders the legal templates and excludes address pages from search results', async () => {
     const websiteDir = __dirname;
     const realAssets = {
       fetch: jest.fn(async (request: Request) => {
@@ -131,7 +138,7 @@ describe('website worker legal variable injection', () => {
     };
 
     for (const route of ['/impressum', '/datenschutz', '/agb', '/support']) {
-      const res = await worker.fetch(new Request(`https://scrappy.tozzi-test.de${route}`), {
+      const res = await worker.fetch(new Request(`https://fam.example.workers.dev${route}`), {
         ASSETS: realAssets,
         LEGAL_NAME: 'Erika Beispiel',
         LEGAL_STREET: 'Beispielweg 7',
@@ -141,6 +148,7 @@ describe('website worker legal variable injection', () => {
       });
 
       expect(res.status).toBe(200);
+      expect(res.headers.get('X-Robots-Tag')).toBe(route === '/support' ? null : 'noindex');
       const html = await res.text();
       expect(html).not.toContain('{{LEGAL_');
       expect(html).not.toContain('Max Mustermann');

@@ -165,6 +165,7 @@
     "simulator:testbilder": "bash scripts/install-test-images.sh",
     "check:bun-version": "bun -e 'const pkg = require(\"./package.json\"); const expected = pkg.packageManager?.startsWith(\"bun@\") ? pkg.packageManager.slice(4) : null; if (!expected) { console.error(\"packageManager must be pinned as bun@<version>\"); process.exit(1); } if (Bun.version !== expected) { console.error(\"Required Bun \" + expected + \"; found \" + Bun.version); process.exit(1); }'",
     "check": "biome check .",
+    "check:ios-release": "bun scripts/ios-release-check.ts",
     "check:fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "bun scripts/run-test.ts",

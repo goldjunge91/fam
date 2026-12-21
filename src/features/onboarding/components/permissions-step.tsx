@@ -5,6 +5,7 @@ import { AppState, Linking, Switch, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, Txt } from '@/constants/ui';
+import { AiConsentSwitch } from '@/features/ai-consent/ai-consent-switch';
 import { useMicrophonePermission } from '@/lib/platform/microphone-permissions';
 import {
   getNotificationPermissionStatus,
@@ -279,6 +280,9 @@ export function PermissionsStepForm({ onNext, onSkip }: PermissionsStepFormProps
             <Switch value={location} accessible={false} pointerEvents="none" />
           </View>
         </Press>
+        <View style={styles.card}>
+          <AiConsentSwitch onboarding />
+        </View>
       </View>
 
       <View style={styles.buttonRow}>

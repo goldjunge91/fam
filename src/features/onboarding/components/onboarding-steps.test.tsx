@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus, Linking } from 'react-native';
 
@@ -25,6 +26,24 @@ const mockFeatureFlags: Record<string, boolean> = {
   'module-meal-planner': true,
   'module-calories': true,
 };
+
+function testClient() {
+  return new QueryClient({ defaultOptions: { queries: { gcTime: 0 }, mutations: { gcTime: 0 } } });
+}
+async function renderPermissions(onNext = jest.fn(), onSkip = jest.fn()) {
+  await render(
+    <QueryClientProvider client={testClient()}>
+      <PermissionsStepForm onNext={onNext} onSkip={onSkip} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'KI-Funktionen' })).toBeEnabled());
+}
+const mockSaveConsent = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/features/ai-consent/ai-consent', () => ({
+  consentKey: (id: string) => ['ai-consent', id],
+  readAiConsent: () => Promise.resolve(false),
+  writeAiConsent: (id: string, value: boolean) => mockSaveConsent(id, value),
+}));
 
 jest.mock('@/features/onboarding/onboarding-store', () => ({
   useOnboarding: () => ({
@@ -151,6 +170,22 @@ describe('Onboarding Components', () => {
   });
 
   describe('PermissionsStepForm', () => {
+    it('öffnet die KI-Datenschutzhinweise ohne Einwilligung', async () => {
+      const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      try {
+        await renderPermissions();
+        expect(screen.getByText(/an externe KI-Dienste senden/)).toBeVisible();
+        await userEvent.setup().press(screen.getByRole('button', { name: 'Datenschutz bei KI' }));
+        expect(openUrl).toHaveBeenCalledWith(
+          expect.stringMatching(/^https:\/\/.+\/datenschutz#ki$/),
+        );
+        expect(mockSaveConsent).not.toHaveBeenCalled();
+        expect(screen.getByRole('switch', { name: 'KI-Funktionen' })).not.toBeChecked();
+      } finally {
+        openUrl.mockRestore();
+      }
+    });
+
     it('stellt genau einen zugänglichen Switch pro Berechtigung bereit und toggelt per Karte', async () => {
       const user = userEvent.setup();
       mockRequestNotificationPermissions.mockResolvedValue(true);
@@ -158,9 +193,15 @@ describe('Onboarding Components', () => {
         .mockResolvedValueOnce({ granted: false, canAskAgain: true })
         .mockResolvedValue({ granted: true, canAskAgain: false });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
 
-      expect(screen.getAllByRole('switch')).toHaveLength(4);
+      expect(screen.getAllByRole('switch')).toHaveLength(5);
+      expect(screen.getByText('🤖 KI-Funktionen')).toBeVisible();
+      const ai = screen.getByRole('switch', { name: 'KI-Funktionen' });
+      expect(ai).not.toBeChecked();
+      await waitFor(() => expect(ai).toBeEnabled());
+      await fireEvent(ai, 'valueChange', true);
+      await waitFor(() => expect(mockSaveConsent).toHaveBeenCalledWith('user-1', true));
       const notifications = screen.getByRole('switch', { name: 'Benachrichtigungen' });
       expect(notifications).not.toBeChecked();
 
@@ -173,7 +214,7 @@ describe('Onboarding Components', () => {
       const user = userEvent.setup();
       mockRequestMicrophonePermission.mockResolvedValue({ granted: true, canAskAgain: false });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
 
       await user.press(screen.getByRole('switch', { name: 'Mikrofon-Zugriff' }));
 
@@ -184,7 +225,7 @@ describe('Onboarding Components', () => {
     it('startet alle Toggles aus, solange der native Status noch unbekannt ist', async () => {
       mockGetNotificationPermissionStatus.mockReturnValue(new Promise(() => {}));
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
 
       expect(screen.getByLabelText('Benachrichtigungen').props.accessibilityState).toEqual({
         checked: false,
@@ -214,7 +255,7 @@ describe('Onboarding Components', () => {
       });
       mockGetMicrophonePermission.mockResolvedValue({ granted: true, canAskAgain: false });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
 
       await waitFor(() => {
         expect(screen.getByLabelText('Benachrichtigungen').props.accessibilityState).toEqual({
@@ -238,7 +279,7 @@ describe('Onboarding Components', () => {
         .mockResolvedValue({ granted: true, canAskAgain: false });
       mockRequestNotificationPermissions.mockResolvedValue(true);
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
       await fireEvent.press(screen.getByLabelText('Benachrichtigungen'));
 
       await waitFor(() => {
@@ -253,7 +294,7 @@ describe('Onboarding Components', () => {
       mockRequestCameraPermission.mockResolvedValue({ granted: true, canAskAgain: false });
       mockRequestLocationPermission.mockResolvedValue({ granted: true, canAskAgain: false });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
 
       await user.press(screen.getByRole('switch', { name: 'Kamera-Zugriff' }));
       await user.press(screen.getByRole('switch', { name: 'Standort-Zugriff' }));
@@ -277,7 +318,7 @@ describe('Onboarding Components', () => {
       });
       mockGetMicrophonePermission.mockResolvedValue({ granted: false, canAskAgain: false });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
       const user = userEvent.setup();
 
       for (const label of [
@@ -309,7 +350,7 @@ describe('Onboarding Components', () => {
       mockGetNotificationPermissionStatus.mockResolvedValue({ granted: true, canAskAgain: true });
       mockGetMicrophonePermission.mockResolvedValue({ granted: true, canAskAgain: true });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
       const user = userEvent.setup();
 
       for (const label of [
@@ -339,7 +380,7 @@ describe('Onboarding Components', () => {
       mockGetNotificationPermissionStatus.mockResolvedValue({ granted: true, canAskAgain: true });
       mockGetMicrophonePermission.mockResolvedValue({ granted: false, canAskAgain: true });
 
-      await render(<PermissionsStepForm onNext={onNext} onSkip={onSkip} />);
+      await renderPermissions(onNext, onSkip);
       await waitFor(() =>
         expect(screen.getByRole('switch', { name: 'Benachrichtigungen' })).toBeChecked(),
       );
@@ -367,7 +408,7 @@ describe('Onboarding Components', () => {
           return { remove: jest.fn() };
         });
 
-      await render(<PermissionsStepForm onNext={jest.fn()} onSkip={jest.fn()} />);
+      await renderPermissions();
       const onAppStateChange = listener;
       if (!onAppStateChange) throw new Error('Expected the AppState change listener');
       await act(async () => onAppStateChange('active'));

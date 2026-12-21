@@ -116,7 +116,7 @@
   },
   "permissions": {
     "heading": "Permissions & features",
-    "description": "For the best experience, we recommend these permissions:",
+    "description": "All permissions are optional. You can change your choices later in Settings.",
     "notifications": {
       "label": "Notifications",
       "description": "Get timely reminders before food in your fridge expires."

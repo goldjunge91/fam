@@ -75,6 +75,10 @@ type MockButtonProps = Pick<PressableProps, 'onPress' | 'disabled' | 'accessibil
 };
 type MockHeaderProps = { header: { title: string; trailing?: ReactNode }; children: ReactNode };
 
+jest.mock('@/features/ai-consent/ai-consent', () => ({
+  ensureAiConsent: jest.fn().mockResolvedValue(true),
+}));
+
 jest.mock('@shopify/flash-list', () => {
   const React = require('react');
   const { ScrollView: NativeScrollView } = require('react-native');
@@ -1554,7 +1558,7 @@ describe('AssistantScreen', () => {
     );
   });
 
-  it('opens and sends messages without showing a consent prompt', async () => {
+  it('sends messages without another prompt when consent is active', async () => {
     await renderAssistant();
     expect(screen.getByText('fam')).toBeOnTheScreen();
     expect(screen.queryByText('Deine Essensplanung')).not.toBeOnTheScreen();

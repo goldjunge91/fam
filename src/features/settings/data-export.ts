@@ -14,6 +14,7 @@ export type UserDataExport = {
   exportedAt: string;
   format: 'fam-user-export-v1';
   profile: ProfileRow | null;
+  aiConsent: Database['public']['Tables']['ai_consents']['Row'] | null;
   goals: UserGoalRow[];
   foodEntries: FoodEntryRow[];
   weightEntries: WeightEntryRow[];
@@ -194,18 +195,27 @@ async function fetchGamificationData(userId: string): Promise<GamificationDataEx
 export async function buildUserDataExport(userId: string): Promise<UserDataExport> {
   const supabase = getSupabase();
 
-  const [profileResult, childProfilesResult, membershipsResult, goals, foodEntries, weightEntries] =
-    await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-      // Kinderprofile mit exportieren, da der Nutzer sie verwaltet.
-      supabase.from('child_profiles').select('*').eq('managed_by', userId),
-      supabase.from('household_members').select('*').eq('user_id', userId),
-      fetchAllPages<UserGoalRow>('user_goals', userId),
-      fetchAllPages<FoodEntryRow>('food_entries', userId),
-      fetchAllPages<WeightEntryRow>('weight_entries', userId),
-    ]);
+  const [
+    profileResult,
+    consentResult,
+    childProfilesResult,
+    membershipsResult,
+    goals,
+    foodEntries,
+    weightEntries,
+  ] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase.from('ai_consents').select('*').eq('user_id', userId).maybeSingle(),
+    // Kinderprofile mit exportieren, da der Nutzer sie verwaltet.
+    supabase.from('child_profiles').select('*').eq('managed_by', userId),
+    supabase.from('household_members').select('*').eq('user_id', userId),
+    fetchAllPages<UserGoalRow>('user_goals', userId),
+    fetchAllPages<FoodEntryRow>('food_entries', userId),
+    fetchAllPages<WeightEntryRow>('weight_entries', userId),
+  ]);
 
   if (profileResult.error) throw profileResult.error;
+  if (consentResult.error) throw consentResult.error;
   if (childProfilesResult.error) throw childProfilesResult.error;
   if (membershipsResult.error) throw membershipsResult.error;
 
@@ -214,6 +224,7 @@ export async function buildUserDataExport(userId: string): Promise<UserDataExpor
     exportedAt: new Date().toISOString(),
     format: 'fam-user-export-v1',
     profile: profileResult.data,
+    aiConsent: consentResult.data,
     goals,
     foodEntries,
     weightEntries,

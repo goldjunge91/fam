@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureAiConsent } from '@/features/ai-consent/ai-consent';
 import { getCurrentAppLanguage } from '@/i18n';
 import { sendAssistantMessage } from '../data/assistant-api';
 import { encodeAssistantAttachments } from '../data/assistant-attachments';
@@ -218,6 +219,7 @@ export function useAssistantConversation({
       lastMessage.pageContext === null ? undefined : (lastMessage.pageContext ?? pageContext);
     const retryRecipeContext = lastMessage.recipeContext;
     try {
+      if (!(await ensureAiConsent(userId))) return;
       await persistThreads(upsertAssistantThread(threads, failedThread));
       const reply = await sendAssistantMessage({
         householdId,
@@ -388,6 +390,10 @@ export function useAssistantConversation({
     let encodedAttachments: AssistantAttachment[] = [];
     let receivedReply = false;
     try {
+      if (!(await ensureAiConsent(userId))) {
+        if (textOverride) setMessage(text);
+        return;
+      }
       encodedAttachments = await encodeAssistantAttachments(attachments);
       const latestState = latestConversationState.current;
       const currentThread = startNewThread

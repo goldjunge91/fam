@@ -1268,6 +1268,15 @@ export async function loadCookingContext(
 
 const handler = createAiGatewayHandler({
   authenticate,
+  async hasAiConsent(userId, authorization) {
+    const client = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data, error } = await client.from('ai_consents').select('user_id')
+      .eq('user_id', userId).eq('consent_version', 1).is('revoked_at', null).maybeSingle();
+    if (error) throw error;
+    return data?.user_id === userId;
+  },
   assertHouseholdMember,
   authorizeAiEntitlement,
   bookAiCredit,

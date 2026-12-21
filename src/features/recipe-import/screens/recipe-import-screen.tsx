@@ -15,6 +15,7 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Divider, Press, TextField, Txt } from '@/constants/ui';
 import { getAiCreditStatus } from '@/features/ai-assistant/data/assistant-api';
 import { createLocalId } from '@/features/ai-assistant/types';
+import { ensureAiConsent } from '@/features/ai-consent/ai-consent';
 import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { usePremium } from '@/features/premium/premium-provider';
@@ -285,6 +286,8 @@ function localizeRecipeImportError(
   }
 
   switch (error.code) {
+    case 'aiConsentRequired':
+      return t('settings.groups.data.privacy.aiConsent.required');
     case 'draftInvalid':
       return t('recipeImport.errors.draftInvalid');
     case 'fileUnavailable':
@@ -542,6 +545,7 @@ export function RecipeImportScreen() {
       sourceUrl?: string;
       media?: SelectedMedia[];
     },
+    confirmAi = () => ensureAiConsent(userId ?? ''),
   ): Promise<void> {
     if (!userId || !activeHouseholdId) return;
     const queueId = createLocalId('import-queue');
@@ -572,12 +576,29 @@ export function RecipeImportScreen() {
         return;
       }
 
-      const result = await importRecipeSource({
-        householdId: activeHouseholdId,
-        sourceType: input.sourceType,
-        ...(input.sourceText ? { sourceText: input.sourceText } : {}),
-        ...(input.sourceUrl ? { sourceUrl: input.sourceUrl } : {}),
-        ...(input.media ? { media: input.media } : {}),
+      const runImport = () =>
+        importRecipeSource({
+          householdId: activeHouseholdId,
+          sourceType: input.sourceType,
+          ...(input.sourceText ? { sourceText: input.sourceText } : {}),
+          ...(input.sourceUrl ? { sourceUrl: input.sourceUrl } : {}),
+          ...(input.media ? { media: input.media } : {}),
+        });
+      if (input.sourceType !== 'url' && !(await confirmAi())) {
+        setQueue((items) => items.filter((item) => item.id !== queueId));
+        return;
+      }
+      // Structured pages work without a model. Only retry if the gateway needs AI.
+      const result = await runImport().catch(async (error: unknown) => {
+        if (
+          input.sourceType !== 'url' ||
+          !isRecipeImportError(error) ||
+          error.code !== 'aiConsentRequired'
+        ) {
+          throw error;
+        }
+        if (!(await confirmAi())) throw error;
+        return runImport();
       });
       const coverImageUri = result.coverImageUrl
         ? await downloadRecipeImportCover(result.coverImageUrl)
@@ -627,8 +648,18 @@ export function RecipeImportScreen() {
         if (links.some((link) => linkSourceType(link) === 'video') && !hasAI) {
           throw new Error(t('recipeImport.errors.videoSubscription'));
         }
+        let declined = false;
+        const confirmBatch = async () => {
+          if (declined) return false;
+          declined = !(await ensureAiConsent(userId));
+          return !declined;
+        };
         for (const link of links) {
-          await importOne(link, { sourceType: linkSourceType(link), sourceUrl: link });
+          await importOne(
+            link,
+            { sourceType: linkSourceType(link), sourceUrl: link },
+            confirmBatch,
+          );
         }
       } else if (view === 'text') {
         const text = sourceValue.trim();

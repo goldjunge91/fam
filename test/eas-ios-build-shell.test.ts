@@ -76,7 +76,7 @@ describe('eas-ios-build.sh EAS profile validation', () => {
       const bunStub = path.join(binDirectory, 'bun');
       fs.writeFileSync(
         bunStub,
-        `#!/bin/sh\nif [ "$1" = "-e" ]; then exec ${JSON.stringify(realBun)} "$@"; fi\nif [ "$1" = "${path.join(recorderDirectory, 'run-recorded-ios-build.ts')}" ]; then exec ${JSON.stringify(realBun)} "$@"; fi\nif [ "$1" = "x" ] && [ "$2" = "eas-cli" ]; then exit 0; fi\nexit 1\n`,
+        `#!/bin/sh\nif [ "$1" = "-e" ]; then exec ${JSON.stringify(realBun)} "$@"; fi\nif [ "$1" = "${path.join(recorderDirectory, 'run-recorded-ios-build.ts')}" ]; then exec ${JSON.stringify(realBun)} "$@"; fi\nif [ "$1" = "run" ] && [ "$2" = "check:ios-release" ] && [ "$3" = "--env-only" ]; then exit 0; fi\nif [ "$1" = "x" ] && [ "$2" = "eas-cli" ]; then exit 0; fi\nexit 1\n`,
       );
       fs.chmodSync(bunStub, 0o755);
 

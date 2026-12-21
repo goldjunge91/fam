@@ -1,4 +1,21 @@
-# Website und App Store: Prüfstand
+# Website und App Store
+
+## Stand am 21. Dezember 2026
+
+Alle vier Pflichtseiten antworten mit HTTP 200. Safari springt direkt zum [KI-Abschnitt](https://scrappy.tozzi-test.de/datenschutz#ki).
+
+- Cloudflare-Worker `fam`, Version `ff19d437`, liefert die Angaben aus den hinterlegten Variablen.
+- Datenschutz, AGB und Impressum senden `X-Robots-Tag: noindex`.
+- Der aktive Worker ersetzt den bisherigen KI-Abschnitt und das Datum beim Ausliefern der alten HTML-Vorlage.
+- Beim nächsten regulären Deployment müssen [Datenschutz](datenschutz.html) und [Worker](worker.ts) gemeinsam enthalten sein. Behalte die Cloudflare-Variablen bei.
+- Prüfe danach erneut die vier Pflichtseiten, die Betreiberangaben und das eindeutige Sprungziel `#ki`.
+- `bun run check:ios-release` prüft die Schlüsselformate, die Supabase-Adresse und die Pflichtseiten ohne Build.
+- Die Datenbankmigration für die KI-Einwilligung ist aktiv. Der produktive KI-Dienst prüft die Zustimmung noch nicht.
+- Überprüfe Postfach, Aufbewahrungsfristen und aktive Dienste vor der Einreichung. Siehe [Release-Checkliste](../docs/app-store/RELEASE_CHECKLIST_EXTERNAL.md).
+
+## Frühere Prüfstände
+
+Die folgenden Angaben dokumentieren frühere Ergebnisse. Für den aktuellen Stand gilt der Abschnitt oben.
 
 Geprüft am **25. Oktober 2026** mit dem Skill `apple-app-store-release`, Harness Codex. Umfang: statische Website in `website/`, mit gezieltem Abgleich von App-Code. Kein vollständiger Release-Audit, kein App-Build, keine Änderung in App Store Connect, kein Deployment.
 

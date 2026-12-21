@@ -61,6 +61,7 @@ function setup(options: {
   const snapshots = [...(options.snapshots ?? [{ ok: true, foodRules: EMPTY_RULES }])];
   const lastSnapshot = snapshots.at(-1) ?? { ok: true as const, foodRules: EMPTY_RULES };
   const handler = createAiGatewayHandler({
+    hasAiConsent: () => Promise.resolve(true),
     authenticate: () =>
       Promise.resolve({
         ok: true as const,

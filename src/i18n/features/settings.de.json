@@ -1206,7 +1206,7 @@
       "title": "Daten",
       "export": {
         "label": "Export",
-        "hint": "Exportiert dein Profil, deine Ziele, das Ernährungstagebuch, deinen Gewichtsverlauf und deine Haushaltsmitgliedschaften als JSON-Datei — keine Daten anderer Haushaltsmitglieder. Die Datei ist auch ohne die App lesbar.",
+        "hint": "Die JSON-Datei enthält dein Profil, deine Ziele, dein Ernährungstagebuch, deinen Gewichtsverlauf und deine Haushaltsmitgliedschaften. Sie enthält auch verwaltete Kinderprofile, deinen Fortschritt und deine letzte KI-Einwilligung mit einem möglichen Widerruf.",
         "exportButton": "Daten exportieren",
         "shareDialogTitle": "Daten exportieren",
         "createdTitle": "Export erstellt",
@@ -1246,7 +1246,9 @@
           },
           "aiProcessing": {
             "title": "KI-Funktionen",
-            "body": "Bei Assistant- und Rezeptimport-Funktionen werden deine Nachricht oder die ausgewählte Rezeptquelle sowie der jeweils benötigte Haushaltskontext an einen externen KI-Anbieter übermittelt. Dazu können passende Rezepte, Vorräte sowie hinterlegte Allergien, Unverträglichkeiten und persönliche Lebensmittelregeln gehören."
+            "summary": "Für den Assistenten und Rezeptimporte darf die App meine Anfragen an externe KI-Dienste senden. Dazu können auch Angaben zu Allergien gehören.",
+            "privacyLink": "Datenschutz bei KI",
+            "body": "Ich erlaube der App, meine Anfragen für den Assistenten und Rezeptimporte an OpenRouter oder Groq zu senden. Je nach Anfrage gehören dazu Chatverlauf, Anhänge, Rezeptquellen, Vorräte, Rezepte und Lebensmittelregeln wie Allergien. Ich kann die Einwilligung jederzeit unter Einstellungen › Datenschutz widerrufen."
           },
           "permissions": {
             "title": "Berechtigungen",
@@ -1260,6 +1262,13 @@
             "title": "Deine Rechte",
             "body": "Auskunft/Export über Einstellungen → Export als JSON. Löschung über Einstellungen → Konto löschen — geteilte Haushaltsdaten bleiben für verbleibende Mitglieder bestehen, nur deine privaten Daten werden entfernt. Profil- und Tagebuchdaten sind direkt in der App editierbar."
           }
+        },
+        "aiConsent": {
+          "cancel": "Jetzt nicht",
+          "allow": "Zustimmen und fortfahren",
+          "error": "KI-Einwilligung nicht bestätigt. Bitte prüfe deine Verbindung und versuche es erneut.",
+          "retry": "Erneut versuchen",
+          "required": "Für diesen Import braucht die App deine KI-Einwilligung."
         },
         "posthogSettings": {
           "title": "PostHog-Analyse und Feature-Freigaben",
