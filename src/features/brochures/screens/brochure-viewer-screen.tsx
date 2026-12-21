@@ -147,6 +147,8 @@ function BrochurePage({
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
+    .maxDelay(280)
+    .maxDistance(10)
     .onEnd((event, success) => {
       if (!success) return;
       updateZoom(toggleDoubleTapZoom(zoom.value, { x: event.x, y: event.y }));
@@ -209,6 +211,7 @@ function BrochurePage({
               {page.hotspots.map((hotspot) => (
                 <BrochureHotspot
                   key={hotspot.id}
+                  doubleTap={doubleTap}
                   hotspot={hotspot}
                   isActive={activeHotspot?.id === hotspot.id}
                   isVisible={hotspotsVisible}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { Gesture, GestureDetector, type TapGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -13,17 +14,25 @@ import { StyleSheet } from 'react-native-unistyles';
 import { borderWidth, radius, space, withAlpha } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { motion } from '@/constants/motion';
-import { Press, Txt } from '@/constants/ui';
+import { Txt } from '@/constants/ui';
+import { light } from '@/lib/platform/haptics';
 import type { Hotspot } from '../types';
 
 interface BrochureHotspotProps {
+  doubleTap: TapGesture;
   hotspot: Hotspot;
   onPress: (hotspot: Hotspot) => void;
   isActive: boolean;
   isVisible: boolean;
 }
 
-export function BrochureHotspot({ hotspot, onPress, isActive, isVisible }: BrochureHotspotProps) {
+export function BrochureHotspot({
+  hotspot,
+  onPress,
+  isActive,
+  isVisible,
+  doubleTap,
+}: BrochureHotspotProps) {
   const { colors } = useTheme();
   const isLinkout = hotspot.kind === 'linkout';
   const scale = useSharedValue(1);
@@ -59,30 +68,45 @@ export function BrochureHotspot({ hotspot, onPress, isActive, isVisible }: Broch
 
   if (!isVisible) return null;
 
+  function activate() {
+    void light();
+    onPress(hotspot);
+  }
+
+  const singleTap = Gesture.Tap()
+    .maxDistance(10)
+    .requireExternalGestureToFail(doubleTap)
+    .runOnJS(true)
+    .onEnd((_event, success) => {
+      if (success) activate();
+    });
+
   return (
-    <Animated.View
-      style={[
-        styles.hotspotContainer,
-        {
-          left: `${hotspot.x + hotspot.width / 2}%`,
-          top: `${hotspot.y + hotspot.height / 2}%`,
-          backgroundColor: isLinkout ? colors.accent : colors.onAccent,
-          borderColor: isActive ? colors.accent : withAlpha(colors.onAccent, 0.86),
-          zIndex: isActive ? 100 : 1,
-        },
-        animatedStyle,
-      ]}>
+    <GestureDetector gesture={singleTap}>
       <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.aura, { borderColor: colors.accent }, auraStyle]}
-      />
-      <Press
-        containerStyle={styles.pressableArea}
+        accessible
         accessibilityRole="button"
         accessibilityLabel={`${hotspot.title}${hotspot.discount ? `, ${hotspot.discount}` : ''}`}
-        style={styles.pressableArea}
-        onPress={() => onPress(hotspot)}
-        android_ripple={{ color: withAlpha(colors.accent, 0.2) }}>
+        onAccessibilityTap={activate}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === 'activate') activate();
+        }}
+        style={[
+          styles.hotspotContainer,
+          {
+            left: `${hotspot.x + hotspot.width / 2}%`,
+            top: `${hotspot.y + hotspot.height / 2}%`,
+            backgroundColor: isLinkout ? colors.accent : colors.onAccent,
+            borderColor: isActive ? colors.accent : withAlpha(colors.onAccent, 0.86),
+            zIndex: isActive ? 100 : 1,
+          },
+          animatedStyle,
+        ]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.aura, { borderColor: colors.accent }, auraStyle]}
+        />
         {isActive && (
           <View
             style={[StyleSheet.absoluteFill, styles.activeBorder, { borderColor: colors.accent }]}
@@ -93,8 +117,8 @@ export function BrochureHotspot({ hotspot, onPress, isActive, isVisible }: Broch
             ↗
           </Txt>
         ) : null}
-      </Press>
-    </Animated.View>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -107,12 +131,6 @@ const styles = StyleSheet.create({
     marginTop: -space.md,
     borderRadius: radius.sm,
     borderWidth: borderWidth.base,
-  },
-  pressableArea: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-    borderRadius: radius.sm,
   },
   aura: {
     margin: -space.sm,

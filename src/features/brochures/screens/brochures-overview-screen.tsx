@@ -341,7 +341,9 @@ export default function BrochuresOverviewScreen() {
 
         {visibleMarketGroups.map((group) => (
           <View key={group.id} style={styles.groupSection}>
-            <AccessibleHeading label={getBrochureMarketGroupLabel(t, group.id)} />
+            <Txt variant="heading" weight="700" accessibilityRole="header">
+              {getBrochureMarketGroupLabel(t, group.id)}
+            </Txt>
             {group.stores.map(({ store, brochures: storeBrochures }) => (
               <View key={store.id} style={styles.marketSection}>
                 <View style={styles.marketHeaderRow}>

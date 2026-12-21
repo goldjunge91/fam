@@ -218,10 +218,11 @@ async function renderViewerWithHotspots(
 async function openProductDetails(hotspot = PRODUCT_HOTSPOT) {
   const user = userEvent.setup();
   await renderViewerWithHotspots([hotspot]);
-  await user.press(
+  await fireEvent(
     screen.getByRole('button', {
       name: hotspot.discount ? `${hotspot.title}, ${hotspot.discount}` : hotspot.title,
     }),
+    'accessibilityTap',
   );
   return user;
 }
@@ -308,11 +309,26 @@ describe('BrochureViewerScreen', () => {
     expect(await screen.findByText('Seitenscrollen deaktiviert')).toBeOnTheScreen();
   });
 
-  it('öffnet Artikeldetails mit Produkt, Markt und Beschreibung über einen Produkt-Hotspot', async () => {
-    const user = userEvent.setup();
+  it('wartet am Artikelpunkt auf die Doppeltipp-Geste der Seite und öffnet Details bei einfachem Tipp', async () => {
+    const taps = jest.spyOn(Gesture, 'Tap');
     await renderViewerWithHotspots([PRODUCT_HOTSPOT]);
 
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    const single = taps.mock.results.findLast(
+      (result) => result.type === 'return' && result.value.config.numberOfTaps !== 2,
+    );
+    if (single?.type !== 'return') throw new Error('Einzeltipp fehlt');
+    const zoomTag = single.value.config.requireToFail?.[0];
+    expect(taps.mock.results).toContainEqual(
+      expect.objectContaining({
+        value: expect.objectContaining({
+          handlerTag: zoomTag,
+          config: expect.objectContaining({ numberOfTaps: 2 }),
+        }),
+      }),
+    );
+    await act(async () => {
+      fireGestureHandler<TapGesture>(single.value, [{ x: 8, y: 8 }]);
+    });
 
     expect(screen.getByText(PRODUCT_HOTSPOT.title)).toBeOnTheScreen();
     expect(screen.getByText(PAGE.storeName)).toBeOnTheScreen();
@@ -321,11 +337,8 @@ describe('BrochureViewerScreen', () => {
   });
 
   it('öffnet Link-Hotspots außerhalb der Artikeldetails', async () => {
-    const user = userEvent.setup();
     const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await renderViewerWithHotspots([LINK_HOTSPOT]);
-
-    await user.press(screen.getByRole('button', { name: LINK_HOTSPOT.title }));
+    await openProductDetails(LINK_HOTSPOT);
 
     expect(openUrl).toHaveBeenCalledWith(LINK_HOTSPOT.linkoutUrl);
     expect(screen.queryByRole('button', { name: 'Auf die Einkaufsliste' })).not.toBeOnTheScreen();
@@ -336,33 +349,19 @@ describe('BrochureViewerScreen', () => {
     ['priceCents', { priceCents: 199 }, '1,99 €'],
     ['discount price text', { discount: '2,49 € statt 3,29 €' }, '2,49 €'],
   ] as const)('zeigt den Produktpreis aus %s', async (_source, price, expectedPrice) => {
-    const user = userEvent.setup();
-    const hotspot = { ...PRODUCT_HOTSPOT, ...price };
-    await renderViewerWithHotspots([hotspot]);
-
-    await user.press(
-      screen.getByRole('button', {
-        name: hotspot.discount ? `${hotspot.title}, ${hotspot.discount}` : hotspot.title,
-      }),
-    );
+    await openProductDetails({ ...PRODUCT_HOTSPOT, ...price });
 
     expect(screen.getByText(expectedPrice)).toBeOnTheScreen();
   });
 
   it('lässt den Preis im Produktdetail weg, wenn kein Preis vorliegt', async () => {
-    const user = userEvent.setup();
-    await renderViewerWithHotspots([PRODUCT_HOTSPOT]);
-
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    await openProductDetails();
 
     expect(screen.queryByText(/€/)).not.toBeOnTheScreen();
   });
 
   it('zeigt den Bildausschnitt des Prospekt-Hotspots als Artikeldetail-Vorschau', async () => {
-    const user = userEvent.setup();
-    await renderViewerWithHotspots([PRODUCT_HOTSPOT]);
-
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    await openProductDetails();
 
     const pageImageSources = screen.root.queryAll((instance) =>
       hasImageSource(instance.props.source, PAGE.imageUrl),
@@ -371,10 +370,7 @@ describe('BrochureViewerScreen', () => {
   });
 
   it('zeigt keine Bildvorschau, wenn der Hotspot keinen Bildausschnitt abdeckt', async () => {
-    const user = userEvent.setup();
-    await renderViewerWithHotspots([{ ...PRODUCT_HOTSPOT, width: 0 }]);
-
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    await openProductDetails({ ...PRODUCT_HOTSPOT, width: 0 });
 
     const pageImageSources = screen.root.queryAll((instance) =>
       hasImageSource(instance.props.source, PAGE.imageUrl),
@@ -383,9 +379,7 @@ describe('BrochureViewerScreen', () => {
   });
 
   it('schließt die Artikeldetails über den Backdrop', async () => {
-    const user = userEvent.setup();
-    await renderViewerWithHotspots([PRODUCT_HOTSPOT]);
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    const user = await openProductDetails();
 
     await user.press(screen.getAllByRole('button', { name: 'Artikeldetails schließen' })[0]);
 
@@ -393,9 +387,7 @@ describe('BrochureViewerScreen', () => {
   });
 
   it('schließt die Artikeldetails über die Schließen-Aktion', async () => {
-    const user = userEvent.setup();
-    await renderViewerWithHotspots([PRODUCT_HOTSPOT]);
-    await user.press(screen.getByRole('button', { name: PRODUCT_HOTSPOT.title }));
+    const user = await openProductDetails();
 
     await user.press(screen.getAllByRole('button', { name: 'Artikeldetails schließen' })[1]);
 

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Gesture } from 'react-native-gesture-handler';
 import type { Hotspot } from '../types';
 import { BrochureHotspot } from './brochure-hotspot';
 
@@ -17,6 +18,7 @@ describe('BrochureHotspot', () => {
   it('does not mount an invisible hotspot', async () => {
     await render(
       <BrochureHotspot
+        doubleTap={Gesture.Tap().numberOfTaps(2)}
         hotspot={discountHotspot}
         onPress={jest.fn()}
         isActive={false}
@@ -30,10 +32,19 @@ describe('BrochureHotspot', () => {
   it('shows the product and discount as the accessible tap target', async () => {
     const onPress = jest.fn();
     await render(
-      <BrochureHotspot hotspot={discountHotspot} onPress={onPress} isActive={true} isVisible />,
+      <BrochureHotspot
+        doubleTap={Gesture.Tap().numberOfTaps(2)}
+        hotspot={discountHotspot}
+        onPress={onPress}
+        isActive={true}
+        isVisible
+      />,
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Hafermilch, 20 % günstiger' }));
+    await fireEvent(
+      screen.getByRole('button', { name: 'Hafermilch, 20 % günstiger' }),
+      'accessibilityTap',
+    );
 
     expect(onPress).toHaveBeenCalledWith(discountHotspot);
   });
@@ -48,12 +59,20 @@ describe('BrochureHotspot', () => {
     };
     const onPress = jest.fn();
     await render(
-      <BrochureHotspot hotspot={linkout} onPress={onPress} isActive={false} isVisible />,
+      <BrochureHotspot
+        doubleTap={Gesture.Tap().numberOfTaps(2)}
+        hotspot={linkout}
+        onPress={onPress}
+        isActive={false}
+        isVisible
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Mehr erfahren' })).toBeOnTheScreen();
     expect(screen.getByText('↗')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mehr erfahren' }));
+    await fireEvent(screen.getByRole('button', { name: 'Mehr erfahren' }), 'accessibilityAction', {
+      nativeEvent: { actionName: 'activate' },
+    });
     expect(onPress).toHaveBeenCalledWith(linkout);
   });
 });
