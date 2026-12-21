@@ -168,6 +168,7 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
     await render(<ScreenComponent />);
 
     expect(screen.getByText('PLZ 10115')).toBeOnTheScreen();
+    expect(screen.getAllByText('1 Prospekt')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'REWE' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Aldi' })).toBeOnTheScreen();
     expect(screen.queryByText('Unused')).not.toBeOnTheScreen();
@@ -190,8 +191,8 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
     };
     const user = userEvent.setup();
     await render(<ScreenComponent />);
-    expect(screen.getByRole('header', { name: 'Supermarkt' })).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Discounter' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Supermarkt' })).toHaveTextContent('Supermarkt');
+    expect(screen.getByRole('header', { name: 'Discounter' })).toHaveTextContent('Discounter');
     expect(screen.getByText('Aldi Angebote')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Filter öffnen' }));
     expect(screen.getByRole('button', { name: '2 Prospekte anzeigen' })).toBeOnTheScreen();
@@ -202,6 +203,8 @@ describe.each(screenVariants)('BrochuresOverviewScreen (%s)', (_name, ScreenComp
       expect(box).not.toBeChecked();
     expect(screen.getByRole('button', { name: '1 Prospekte anzeigen' })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: '1 Prospekte anzeigen' }));
+    expect(screen.queryByText('Discounter')).not.toBeOnTheScreen();
+    expect(screen.getByText('Supermarkt')).toBeOnTheScreen();
     expect(screen.queryByText('Aldi Angebote')).not.toBeOnTheScreen();
     expect(screen.getByText('REWE Angebote')).toBeOnTheScreen();
   });
