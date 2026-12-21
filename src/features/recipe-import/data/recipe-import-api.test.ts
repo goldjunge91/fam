@@ -480,6 +480,7 @@ describe('recipe import API', () => {
   });
 
   it.each([
+    ['ai_consent_required', 'aiConsentRequired'],
     ['ai_subscription_required', 'aiSubscriptionRequired'],
     ['ai_credit_limit_exceeded', 'creditLimitExceeded'],
     ['food_rule_snapshot_incomplete', 'foodRuleSnapshotUnavailable'],

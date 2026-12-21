@@ -1206,7 +1206,7 @@
       "title": "Data",
       "export": {
         "label": "Export",
-        "hint": "Exports your profile, goals, nutrition diary, weight history, and household memberships as a JSON file — no data from other household members. The file is readable even without the app.",
+        "hint": "The JSON file includes your profile, goals, food diary, weight history and household memberships. It also includes child profiles you manage, your progress and your latest AI consent record, including any withdrawal.",
         "exportButton": "Export data",
         "shareDialogTitle": "Export data",
         "createdTitle": "Export created",
@@ -1246,7 +1246,9 @@
           },
           "aiProcessing": {
             "title": "AI features",
-            "body": "Assistant and recipe import features send your message or selected recipe source, along with the household context needed for the request, to an external AI provider. This may include relevant recipes, inventory, and saved allergies, intolerances, and personal food rules."
+            "summary": "I allow the app to send my requests to external AI services for the assistant and recipe imports. These requests may include information about my allergies.",
+            "privacyLink": "AI and privacy",
+            "body": "I allow the app to send my requests to OpenRouter or Groq for the assistant and recipe imports. Depending on the request, this may include chat history, attachments, recipe sources, inventory, recipes and dietary rules such as allergies. I can withdraw consent at any time in Settings › Privacy."
           },
           "permissions": {
             "title": "Permissions",
@@ -1260,6 +1262,13 @@
             "title": "Your rights",
             "body": "Access/export via Settings → Export as JSON. Deletion via Settings → Delete account — shared household data remains for the remaining members, only your private data is removed. Profile and diary data can be edited directly in the app."
           }
+        },
+        "aiConsent": {
+          "cancel": "Not now",
+          "allow": "Agree and continue",
+          "error": "Could not confirm AI consent. Check your connection and try again.",
+          "retry": "Try again",
+          "required": "This import requires your consent to AI processing."
         },
         "posthogSettings": {
           "title": "PostHog analytics and feature access",

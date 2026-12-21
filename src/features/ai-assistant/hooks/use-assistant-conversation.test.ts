@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { ensureAiConsent } from '@/features/ai-consent/ai-consent';
 import { setLanguageOverride } from '@/i18n';
 import { sendAssistantMessage } from '../data/assistant-api';
 import { encodeAssistantAttachments } from '../data/assistant-attachments';
@@ -11,6 +12,10 @@ import type {
 } from '../types';
 import { useAssistantConversation } from './use-assistant-conversation';
 import type { PersistAssistantThreadsInput } from './use-assistant-threads';
+
+jest.mock('@/features/ai-consent/ai-consent', () => ({
+  ensureAiConsent: jest.fn().mockResolvedValue(true),
+}));
 
 jest.mock('react-i18next', () => ({
   ...jest.requireActual('react-i18next'),
@@ -50,6 +55,32 @@ describe('useAssistantConversation recipe follow-ups', () => {
         toolTrace: [],
       },
     });
+  });
+
+  it('keeps the message private and editable when the user declines', async () => {
+    const persistThreads = jest.fn();
+    jest.mocked(ensureAiConsent).mockResolvedValueOnce(false);
+    const hook = await renderHook(() =>
+      useAssistantConversation({
+        userId: 'user-1',
+        householdId: 'household-1',
+        hasAI: true,
+        activeThread: null,
+        activeThreadId: null,
+        threads: [],
+        persistThreads,
+        selectThread: jest.fn(),
+        pageContext: null,
+        refreshCreditStatus: jest.fn(),
+      }),
+    );
+    await act(async () => {
+      await hook.result.current.sendMessage('Hallo');
+    });
+    expect(hook.result.current.message).toBe('Hallo');
+    expect(mockSendAssistantMessage).not.toHaveBeenCalled();
+    expect(mockEncodeAssistantAttachments).not.toHaveBeenCalled();
+    expect(persistThreads).not.toHaveBeenCalled();
   });
 
   it('sends a generic missing-items question without a recipe choice in a new chat', async () => {

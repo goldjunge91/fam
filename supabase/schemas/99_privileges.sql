@@ -24,6 +24,11 @@ alter default privileges for role postgres in schema public
 -- Tabellenrechte sind bewusst grob: Welche ZEILEN jemand sieht, entscheidet
 -- ausschliesslich RLS. Ohne das Tabellenrecht kaeme die Policy gar nicht erst
 -- zum Zuge, mit dem Recht allein sieht niemand fremde Daten.
+revoke all on public.ai_consents from anon, authenticated, service_role;
+grant select on public.ai_consents to authenticated, service_role;
+revoke execute on function public.set_ai_consent(integer, boolean) from public, anon;
+grant execute on function public.set_ai_consent(integer, boolean) to authenticated;
+
 grant delete, select, update on public.profiles to authenticated;
 grant delete, insert, select, update on public.profiles to service_role;
 revoke all on public.profiles from anon;

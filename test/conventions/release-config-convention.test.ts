@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkProductionEnvironment } from '../../scripts/ios-release-environment';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -7,6 +8,8 @@ type AppJson = {
   expo: {
     ios?: {
       privacyManifests?: {
+        NSPrivacyTracking?: boolean;
+        NSPrivacyTrackingDomains?: string[];
         NSPrivacyAccessedAPITypes?: {
           NSPrivacyAccessedAPIType: string;
           NSPrivacyAccessedAPITypeReasons: string[];
@@ -34,6 +37,17 @@ function readJson<T>(relativePath: string): T {
 }
 
 describe('Release configuration conventions', () => {
+  it('rejects missing production configuration and a test-store key', () => {
+    const url = 'EXPO_PUBLIC_SUPABASE_URL=https://ivvebtqasotqpikuydov.supabase.co';
+    const keys =
+      'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_example\nEXPO_PUBLIC_REVENUECAT_IOS_API_KEY=appl_example';
+    expect(checkProductionEnvironment(keys).problems).toHaveLength(1);
+    expect(checkProductionEnvironment(url).problems).toHaveLength(2);
+    const valid = [url, keys].join('\n');
+    expect(checkProductionEnvironment(valid).problems).toEqual([]);
+    expect(checkProductionEnvironment(valid.replace('appl_', 'test_')).problems).toHaveLength(1);
+    expect(checkProductionEnvironment(valid.replace('https:', 'http:')).problems).toHaveLength(1);
+  });
   it('uses German permission prompts across all plugins in app.json', () => {
     const appJson = readJson<AppJson>('app.json');
     const permissionValues: string[] = [];
@@ -77,10 +91,24 @@ describe('Release configuration conventions', () => {
     );
 
     expect(dataTypes.has('NSPrivacyCollectedDataTypeEmailAddress')).toBe(true);
+    expect(manifests?.NSPrivacyCollectedDataTypes).toContainEqual({
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeName',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    });
     expect(dataTypes.has('NSPrivacyCollectedDataTypeCrashData')).toBe(true);
     expect(dataTypes.has('NSPrivacyCollectedDataTypePurchaseHistory')).toBe(true);
     expect(dataTypes.get('NSPrivacyCollectedDataTypeDeviceID')).toBe(true);
     expect(dataTypes.get('NSPrivacyCollectedDataTypeAdvertisingData')).toBe(true);
+    expect(manifests?.NSPrivacyTracking).toBe(true);
+    expect(manifests?.NSPrivacyTrackingDomains).toEqual(
+      expect.arrayContaining(['googleads.g.doubleclick.net', 'pubads.g.doubleclick.net']),
+    );
+    expect(dataTypes.has('NSPrivacyCollectedDataTypeHealthAndFitness')).toBe(false);
+    for (const type of ['Health', 'Fitness', 'PhotosorVideos', 'OtherUserContent']) {
+      expect(dataTypes.get(`NSPrivacyCollectedDataType${type}`)).toBe(false);
+    }
   });
 
   it('sets ascAppId on the production iOS submit profile in eas.json', () => {

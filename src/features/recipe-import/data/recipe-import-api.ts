@@ -35,6 +35,7 @@ export type RecipeImportResult = {
 };
 
 export type RecipeImportErrorCode =
+  | 'aiConsentRequired'
   | 'draftInvalid'
   | 'fileUnavailable'
   | 'fileTooLarge'
@@ -224,6 +225,7 @@ export async function importRecipeSource(input: RecipeImportInput): Promise<Reci
 
     if (error) {
       const detail = await getErrorCode(error, data);
+      if (detail === 'ai_consent_required') throw new RecipeImportError('aiConsentRequired');
       if (detail === 'ai_subscription_required') {
         throw new RecipeImportError('aiSubscriptionRequired');
       }

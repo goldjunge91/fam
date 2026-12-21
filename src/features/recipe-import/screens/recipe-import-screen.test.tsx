@@ -1,12 +1,17 @@
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { act, type ReactNode } from 'react';
 import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
+import { ensureAiConsent } from '@/features/ai-consent/ai-consent';
 import { UNKNOWN_INGREDIENT_MAPPING } from '@/features/recipes/domain/ingredient-mapping';
 import type { RecipeImportDraft, RecipeImportDraftRecord } from '../types';
 import { RecipeImportScreen } from './recipe-import-screen';
 
 const mockPush = jest.fn();
 let mockFontScale = 1;
+jest.mock('@/features/ai-consent/ai-consent', () => ({
+  ensureAiConsent: jest.fn().mockResolvedValue(true),
+}));
+
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 320, height: 812, scale: 1, fontScale: mockFontScale }),
@@ -195,7 +200,7 @@ jest.mock('@/features/premium/premium-provider', () => ({
 }));
 jest.mock('../data/recipe-import-api', () => ({
   importRecipeSource: (...args: unknown[]) => mockImportSource(...args),
-  isRecipeImportError: () => false,
+  isRecipeImportError: (error: { code?: string }) => error?.code === 'aiConsentRequired',
 }));
 jest.mock('../data/recipe-import-storage', () => ({
   findSavedRecipeImportSource: (...args: unknown[]) => mockFindSavedSource(...args),
@@ -372,6 +377,47 @@ describe('RecipeImportScreen', () => {
     );
     expect(screen.getByText(/KI-Auswertung: 1 Credit\./u)).toBeOnTheScreen();
     expect(screen.getByText(/Verbraucht: 10\/10 diesen Monat/u)).toBeOnTheScreen();
+  });
+
+  it('keeps pasted text on decline without sending it', async () => {
+    jest.mocked(ensureAiConsent).mockResolvedValueOnce(false);
+    await renderImporter();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Text einfügen' }));
+    await fireEvent.changeText(screen.getByLabelText('Rezepttext'), 'Mehl und Wasser');
+    await user.press(screen.getByRole('button', { name: 'Text importieren' }));
+    await waitFor(() => expect(ensureAiConsent).toHaveBeenCalledWith('user-1'));
+    expect(mockImportSource).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Rezepttext')).toHaveDisplayValue('Mehl und Wasser');
+  });
+
+  it('retries an unstructured link only after approval', async () => {
+    mockImportSource.mockRejectedValueOnce({ code: 'aiConsentRequired' });
+    await renderImporter();
+    const user = userEvent.setup();
+    await fireEvent.changeText(screen.getByLabelText('Rezeptlink'), 'https://example.test/1');
+    await user.press(screen.getByRole('button', { name: 'Link importieren' }));
+    await waitFor(() => expect(mockSaveDraft).toHaveBeenCalledTimes(1));
+    expect(ensureAiConsent).toHaveBeenCalledWith('user-1');
+    expect(mockImportSource).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks only once when several links need AI and the user declines', async () => {
+    jest.mocked(ensureAiConsent).mockResolvedValueOnce(false);
+    mockImportSource
+      .mockRejectedValueOnce({ code: 'aiConsentRequired' })
+      .mockRejectedValueOnce({ code: 'aiConsentRequired' });
+    await renderImporter();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Mehrere Links importieren' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Rezeptlinks'),
+      'https://example.test/1\nhttps://example.test/2',
+    );
+    await user.press(screen.getByRole('button', { name: 'Links importieren' }));
+    await waitFor(() => expect(mockImportSource).toHaveBeenCalledTimes(2));
+    expect(ensureAiConsent).toHaveBeenCalledTimes(1);
+    expect(mockSaveDraft).not.toHaveBeenCalled();
   });
 
   it('validates empty and over-limit links before starting work', async () => {

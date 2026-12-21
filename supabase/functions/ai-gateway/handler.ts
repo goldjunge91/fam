@@ -516,6 +516,7 @@ export type ProviderResult =
   };
 
 type Dependencies = {
+  hasAiConsent: (userId: string, authorization: string) => Promise<boolean>;
   authenticate: (request: Request) => Promise<AuthResult>;
   assertHouseholdMember: (
     userId: string,
@@ -4515,6 +4516,15 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       }, member.status);
     }
 
+    const consentFailure = async () => {
+      try {
+        if (await dependencies.hasAiConsent(auth.userId, auth.authorization)) return null;
+        return { ok: false as const, status: 403, error: 'ai_consent_required' };
+      } catch {
+        return { ok: false as const, status: 503, error: 'ai_consent_unavailable' };
+      }
+    };
+
     if (parsedRequest.skill === 'fam-ai-model-test') {
       if (!dependencies.modelTestingEnabled) {
         return json({ error: 'model_testing_unavailable' }, 403);
@@ -4528,6 +4538,8 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
 
       const startedAt = nowMilliseconds();
       const currentRequestId = requestId();
+      const failure = await consentFailure();
+      if (failure) return json({ error: failure.error }, failure.status);
       let result: ProviderResult;
       try {
         result = await dependencies.complete({
@@ -4790,6 +4802,10 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         ...(entitlement.message ? { message: entitlement.message } : {}),
       }, entitlement.status);
     }
+
+    // Structured imports and local validation above do not call an AI provider.
+    const failure = await consentFailure();
+    if (failure) return json({ error: failure.error }, failure.status);
 
     const assistantRecipeIntent = parsedRequest.skill === 'fam-assistant'
       ? classifyAssistantRecipeIntent(
@@ -5100,6 +5116,8 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       }
       let transcription: AudioTranscriptionResult;
       try {
+        const denied = await consentFailure();
+        if (denied) return await refundAndRespond({ error: denied.error }, denied.status);
         transcription = await dependencies.transcribeAudio(recipeVideoUrl);
       } catch {
         return await refundAndRespond({ error: 'groq_transcription_unavailable' }, 502);
@@ -5172,9 +5190,12 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
     let providerAttemptNumber = 0;
     let recipeCorrectionAttempts = 0;
     let retriedProviderResponse = false;
-    const completeProvider = (
+    const completeProvider = async (
       input: Parameters<typeof dependencies.complete>[0],
     ): Promise<ProviderResult> => {
+      // Recheck before each provider request, including retries after a tool call.
+      const denied = await consentFailure();
+      if (denied) return denied;
       providerAttemptNumber += 1;
       return dependencies.complete({
         ...input,
@@ -5369,6 +5390,12 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         return await refundAndRespond({ error: 'provider_unavailable' }, 502);
       }
       if (!provider.ok) {
+        // A saved recipe can mask a provider failure, but never a denied consent check.
+        if (
+          provider.error === 'ai_consent_required' || provider.error === 'ai_consent_unavailable'
+        ) {
+          return await refundAndRespond({ error: provider.error }, provider.status);
+        }
         const decision = decideRecipeResult({
           outcome: {
             kind: 'provider_failure',

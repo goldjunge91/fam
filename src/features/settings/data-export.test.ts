@@ -1,4 +1,5 @@
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import type { Database } from '@/lib/database.types';
 import { buildUserDataExport } from './data-export';
 
 type QueryResult = { data: unknown; error: Error | null };
@@ -49,7 +50,11 @@ function createSupabaseMock() {
             return createPagedRangeChain(table);
           }
           return {
-            eq() {
+            eq(column: string, value: string) {
+              if (table === 'ai_consents') {
+                expect([column, value]).toEqual(['user_id', 'user-1']);
+                return { maybeSingle: async () => mockResults.ai_consents };
+              }
               if (table === 'profiles') {
                 return { maybeSingle: async () => mockResults.profiles };
               }
@@ -71,6 +76,7 @@ function configureSupabaseMock(
 ) {
   mockResults = {
     profiles: { data: { id: 'user-1' }, error: null },
+    ai_consents: { data: null, error: null },
     child_profiles: { data: [{ id: 'child-1' }], error: null },
     household_members: { data: [{ id: 'membership-1' }], error: null },
     user_goals: { data: [], error: null },
@@ -123,6 +129,7 @@ describe('buildUserDataExport', () => {
 
     expect(result.format).toBe('fam-user-export-v1');
     expect(result.profile).toEqual({ id: 'user-1' });
+    expect(result.aiConsent).toBeNull();
     expect(result.childProfiles).toEqual([{ id: 'child-1' }]);
     expect(result.householdMemberships).toEqual([{ id: 'membership-1' }]);
     expect(result.foodEntries).toHaveLength(1001);
@@ -131,6 +138,20 @@ describe('buildUserDataExport', () => {
     expect(mockRanges).toContainEqual({ table: 'food_entries', from: 1000, to: 1999 });
     expect(result.exportedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
   });
+
+  it.each([null, '2026-12-20T11:00:00Z'])(
+    'exports the consent record with revoked_at %s',
+    async (revoked_at) => {
+      const record = {
+        user_id: 'user-1',
+        consent_version: 1,
+        granted_at: '2026-12-19T10:00:00Z',
+        revoked_at,
+      } satisfies Database['public']['Tables']['ai_consents']['Row'];
+      configureSupabaseMock({ ai_consents: { data: record, error: null } });
+      expect((await buildUserDataExport('user-1')).aiConsent).toEqual(record);
+    },
+  );
 
   it('uses empty arrays when child or membership data is null', async () => {
     configureSupabaseMock({
@@ -146,6 +167,7 @@ describe('buildUserDataExport', () => {
 
   it.each([
     ['profile', 'profiles'],
+    ['AI consent', 'ai_consents'],
     ['child profile', 'child_profiles'],
     ['household membership', 'household_members'],
     ['paged table', 'user_goals'],

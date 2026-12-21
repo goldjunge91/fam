@@ -725,6 +725,7 @@ async function handleLegalPage(request: Request, env: Env, assetPath: string): P
       'Cache-Control': 'no-store, max-age=0',
       'Content-Type': 'text/html; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
+      ...(template.includes('{{LEGAL_STREET}}') ? { 'X-Robots-Tag': 'noindex' } : {}),
     },
   });
 }

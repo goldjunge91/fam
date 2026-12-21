@@ -51,6 +51,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      ai_consents: {
+        Row: {
+          consent_version: number;
+          granted_at: string;
+          revoked_at: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          consent_version: number;
+          granted_at?: string;
+          revoked_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          consent_version?: number;
+          granted_at?: string;
+          revoked_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       ai_credit_bookings: {
         Row: {
           action: string;
@@ -7167,6 +7189,7 @@ export type Database = {
           updated_at: string;
         }[];
       };
+      set_ai_consent: { Args: { p_granted: boolean; p_version: number }; Returns: undefined };
       set_gamification_timezone: {
         Args: { p_scope_id: string; p_scope_type: string; p_timezone_name: string };
         Returns: Json;

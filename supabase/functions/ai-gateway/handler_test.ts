@@ -121,6 +121,7 @@ function setup(
     groqModels?: readonly string[];
     providerModel?: string;
     rateLimited?: boolean;
+    hasAiConsent?: (id: string, authorization: string) => Promise<boolean>;
     memberAllowed?: boolean;
     entitlementAllowed?: boolean;
     entitlementUnavailable?: boolean;
@@ -204,6 +205,7 @@ function setup(
     selectedRecipeForStockCheck: boolean | undefined;
   }> = [];
   const handler = createAiGatewayHandler({
+    hasAiConsent: options.hasAiConsent ?? (() => Promise.resolve(true)),
     authenticate: (request) =>
       Promise.resolve(
         request.headers.get('Authorization')
@@ -512,6 +514,31 @@ Deno.test('recipe result policy keeps the original when an optional alternative 
       }),
       { action: 'preserve_original' },
     );
+  }
+});
+
+Deno.test('AI requires current consent from the caller before booking credits', async () => {
+  for (const unavailable of [false, true]) {
+    const { handler, bookings, calls } = setup({
+      hasAiConsent: (id, token) => {
+        assertEquals(id, 'user-1');
+        assertEquals(token, 'Bearer user-token');
+        return unavailable ? Promise.reject(new Error('offline')) : Promise.resolve(false);
+      },
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Hallo',
+      history: [],
+      includeHouseholdContext: false,
+    }));
+    assertEquals(response.status, unavailable ? 503 : 403);
+    assertEquals(await response.json(), {
+      error: unavailable ? 'ai_consent_unavailable' : 'ai_consent_required',
+    });
+    assertEquals(bookings, []);
+    assertEquals(calls, []);
   }
 });
 
@@ -1796,8 +1823,55 @@ Deno.test('returns a Shortcut-to-Photos fallback when an Instagram Reel has no p
   assertEquals(bookings, []);
 });
 
+Deno.test('revocation after credit booking stops the provider and refunds the credit', async () => {
+  let checks = 0;
+  const { handler, calls, bookings, refunds } = setup({
+    hasAiConsent: () => Promise.resolve(++checks === 1),
+  });
+  const response = await handler(request(ASSISTANT_RECIPE_REQUEST));
+  assertEquals(response.status, 403);
+  assertEquals(calls, []);
+  assertEquals(bookings.length, 1);
+  assertEquals(refunds.length, 1);
+});
+
+Deno.test('saved recipe fallback never masks lost consent after booking', async () => {
+  const saved = {
+    ...CONTEXT.recipes[0]!,
+    source: 'household' as const,
+    ingredients: [{ productId: null, normalizedName: 'Tomate', quantity: 3, unit: 'piece' }],
+  };
+  for (const unavailable of [false, true]) {
+    let checks = 0;
+    const { handler, calls, bookings, refunds } = setup({
+      context: { ...CONTEXT, recipes: [], householdRecipes: [saved] },
+      hasAiConsent: () => {
+        if (++checks === 1) return Promise.resolve(true);
+        return unavailable ? Promise.reject(new Error('offline')) : Promise.resolve(false);
+      },
+    });
+    const response = await handler(request({
+      skill: 'fam-assistant',
+      householdId: 'household-1',
+      message: 'Reicht der Vorrat für dieses Rezept?',
+      history: [],
+      includeHouseholdContext: true,
+      pageContext: { kind: 'recipe', recipeId: saved.recipeId },
+      recipeShoppingMode: 'inventory_only',
+    }));
+    assertEquals(response.status, unavailable ? 503 : 403);
+    assertEquals(await response.json(), {
+      error: unavailable ? 'ai_consent_unavailable' : 'ai_consent_required',
+    });
+    assertEquals(calls, []);
+    assertEquals(bookings.length, 1);
+    assertEquals(refunds.length, 1);
+  }
+});
+
 Deno.test('reads structured URL imports first and falls back to safe page text', async () => {
   const structured = setup({
+    hasAiConsent: () => Promise.resolve(false),
     recipePage: { ok: true, text: 'Rezept', draft: RECIPE_IMPORT_RESULT },
   });
   const structuredResponse = await structured.handler(request({

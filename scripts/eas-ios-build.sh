@@ -66,6 +66,9 @@ if [[ -n "$output_path" ]]; then
 fi
 
 cd "$local_build_env_project_root"
+if [[ "$profile" == production || "$profile" == production-local ]]; then
+  bun run check:ios-release --env-only
+fi
 args=(build --platform ios --profile "$profile")
 if [[ "$non_interactive" == true ]]; then
   args+=(--non-interactive)

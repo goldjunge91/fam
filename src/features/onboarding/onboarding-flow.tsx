@@ -130,7 +130,7 @@ function OnboardingContent() {
         {currentStep === 4 && <HouseholdStepForm onNext={nextStep} onSkip={nextStep} />}
         {/* Schritt 5: Modulauswahl (Vorrat, Kalorien, Einkaufsliste, Essensplaner) */}
         {currentStep === 5 && <ModuleSelectorForm onNext={nextStep} onSkip={nextStep} />}
-        {/* Schritt 6: System-Berechtigungen (Benachrichtigungen, Kamera) */}
+        {/* Schritt 6: Geräteberechtigungen und optionale KI-Einwilligung */}
         {currentStep === 6 && <PermissionsStepForm onNext={nextStep} onSkip={nextStep} />}
         {/* Schritt 7: Abschluss & Starten der App */}
         {currentStep === 7 && <CompleteStepForm />}

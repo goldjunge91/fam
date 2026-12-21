@@ -17,6 +17,7 @@ const exportData: UserDataExport = {
   exportedAt: '2026-10-11T00:00:00.000Z',
   format: 'fam-user-export-v1',
   profile: null,
+  aiConsent: null,
   goals: [],
   foodEntries: [],
   weightEntries: [],

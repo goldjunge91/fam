@@ -8,6 +8,7 @@ import { ContentCard } from '@/components/ui/content-card';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
 import { showAdsPrivacyOptions } from '@/features/ads';
+import { AiConsentSwitch } from '@/features/ai-consent/ai-consent-switch';
 import { getLegalUrls, openExternalUrl } from '@/lib/config/legal-urls';
 
 const styles = StyleSheet.create((theme) => ({
@@ -73,10 +74,18 @@ export function PrivacyScreen() {
       <View style={styles.sectionList}>
         {SECTION_KEYS.map((key) => (
           <ContentCard key={key}>
-            <AccessibleHeading label={t(`settings.groups.data.privacy.sections.${key}.title`)} />
-            <Txt variant="body" tone="secondary">
-              {t(`settings.groups.data.privacy.sections.${key}.body`)}
-            </Txt>
+            {key === 'aiProcessing' ? (
+              <AiConsentSwitch />
+            ) : (
+              <>
+                <AccessibleHeading
+                  label={t(`settings.groups.data.privacy.sections.${key}.title`)}
+                />
+                <Txt variant="body" tone="secondary">
+                  {t(`settings.groups.data.privacy.sections.${key}.body`)}
+                </Txt>
+              </>
+            )}
           </ContentCard>
         ))}
         <ContentCard>
