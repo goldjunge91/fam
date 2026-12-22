@@ -85,6 +85,8 @@
     "later": "Später",
     "retry": "Erneut versuchen",
     "purchaseFailed": "Kauf fehlgeschlagen",
+    "reloadPrices": "Preise erneut laden",
+    "loadingPrices": "Preise werden geladen",
     "unavailableTitle": "Nicht verfügbar",
     "unavailableMessage": "Käufe sind in dieser Umgebung nicht verfügbar oder noch nicht im Store eingerichtet.",
     "restoreFailed": "Wiederherstellen fehlgeschlagen",
@@ -93,8 +95,6 @@
     "legalNotice": "Das Abo verlängert sich automatisch, sofern es nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums gekündigt wird. Die Abrechnung und Kündigung erfolgt über dein Store-Konto.",
     "privacy": "Datenschutz",
     "terms": "Nutzungsbedingungen",
-    "periodAccessibility": "Abozeitraum",
-    "yearlyAccessibility": "{{title}}, {{price}} pro Jahr, {{savings}}",
-    "monthlyAccessibility": "{{title}}, {{price}} pro Monat"
+    "periodAccessibility": "Abozeitraum"
   }
 }

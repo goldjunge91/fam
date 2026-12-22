@@ -87,6 +87,7 @@ interface PaywallPlanCardProps {
   selectedPeriod: PlanPeriod;
   onSelectPeriod: (period: PlanPeriod) => void;
   disabled?: boolean;
+  loading: boolean;
 }
 
 /**
@@ -98,113 +99,85 @@ export function PaywallPlanCard({
   selectedPeriod,
   onSelectPeriod,
   disabled = false,
+  loading,
 }: PaywallPlanCardProps) {
   const { t } = useTranslation();
-  const isYearlySelected = selectedPeriod === 'yearly';
-  const isMonthlySelected = selectedPeriod === 'monthly';
-
   return (
     <View
       style={styles.container}
       accessibilityRole="radiogroup"
       accessibilityLabel={t('premium.screen.periodAccessibility')}>
-      {/* Jahresabo Karte (Empfohlen mit Spar-Badge) */}
-      <Press
-        onPress={() => onSelectPeriod('yearly')}
-        disabled={disabled}
-        accessibilityRole="radio"
-        accessibilityState={{ selected: isYearlySelected, disabled }}
-        accessibilityLabel={t('premium.screen.yearlyAccessibility', {
-          title: plans.yearly.title,
-          price: plans.yearly.priceString,
-          savings: plans.yearly.savingsBadge ?? '',
-        })}
-        haptic="selection"
-        scaleTo={0.98}
-        style={[
-          styles.card,
-          isYearlySelected ? styles.cardSelected : styles.cardIdle,
-          disabled && styles.cardDisabled,
-        ]}>
-        {/* Dynamisches Spar-Badge */}
-        {plans.yearly.savingsBadge ? (
-          <View style={[styles.savingsBadge, styles.savingsBadgeBackground]}>
-            <Txt variant="caption" tone="onAccent" weight="700">
-              {plans.yearly.savingsBadge}
-            </Txt>
-          </View>
-        ) : null}
+      {(['yearly', 'monthly'] as const).map((period) => {
+        const plan = plans[period];
+        const available = !!plan.package;
+        const selected = available && selectedPeriod === period;
+        const locked = disabled || !available;
+        const status = t(
+          loading ? 'premium.screen.loadingPrices' : 'premium.screen.unavailableTitle',
+        );
 
-        {/* Linke Seite: Radio + Titel/Subtext */}
-        <View style={styles.planLeft}>
-          <View style={[styles.radio, isYearlySelected && styles.radioSelected]}>
-            {isYearlySelected ? <View style={styles.radioDot} /> : null}
-          </View>
-
-          <View style={styles.planInfo}>
-            <Txt variant="body" weight="700">
-              {plans.yearly.title}
-            </Txt>
-            <Txt variant="body" tone="secondary">
-              {plans.yearly.subtext}
-            </Txt>
-          </View>
-        </View>
-
-        {/* Rechte Seite: Preis + Periode */}
-        <View style={styles.priceBlock}>
-          <Txt variant="body" weight="700">
-            {plans.yearly.priceString}
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            {plans.yearly.periodLabel}
-          </Txt>
-        </View>
-      </Press>
-
-      {/* Monatsabo Karte */}
-      <Press
-        onPress={() => onSelectPeriod('monthly')}
-        disabled={disabled}
-        accessibilityRole="radio"
-        accessibilityState={{ selected: isMonthlySelected, disabled }}
-        accessibilityLabel={t('premium.screen.monthlyAccessibility', {
-          title: plans.monthly.title,
-          price: plans.monthly.priceString,
-        })}
-        haptic="selection"
-        scaleTo={0.98}
-        style={[
-          styles.card,
-          isMonthlySelected ? styles.cardSelected : styles.cardIdle,
-          disabled && styles.cardDisabled,
-        ]}>
-        {/* Linke Seite: Radio + Titel/Subtext */}
-        <View style={styles.planLeft}>
-          <View style={[styles.radio, isMonthlySelected && styles.radioSelected]}>
-            {isMonthlySelected ? <View style={styles.radioDot} /> : null}
-          </View>
-
-          <View style={styles.planInfo}>
-            <Txt variant="body" weight="700">
-              {plans.monthly.title}
-            </Txt>
-            <Txt variant="body" tone="secondary">
-              {plans.monthly.subtext}
-            </Txt>
-          </View>
-        </View>
-
-        {/* Rechte Seite: Preis + Periode */}
-        <View style={styles.priceBlock}>
-          <Txt variant="body" weight="700">
-            {plans.monthly.priceString}
-          </Txt>
-          <Txt variant="caption" tone="secondary">
-            {plans.monthly.periodLabel}
-          </Txt>
-        </View>
-      </Press>
+        return (
+          <Press
+            key={period}
+            onPress={() => onSelectPeriod(period)}
+            disabled={locked}
+            accessibilityRole="radio"
+            accessibilityState={{ selected, disabled: locked }}
+            accessibilityLabel={
+              available
+                ? [plan.title, `${plan.priceString} ${plan.periodLabel}`, plan.savingsBadge]
+                    .filter(Boolean)
+                    .join(', ')
+                : [plan.title, status].join(', ')
+            }
+            haptic="selection"
+            scaleTo={0.98}
+            style={[
+              styles.card,
+              selected ? styles.cardSelected : styles.cardIdle,
+              disabled && styles.cardDisabled,
+            ]}>
+            {plan.savingsBadge ? (
+              <View style={[styles.savingsBadge, styles.savingsBadgeBackground]}>
+                <Txt variant="caption" tone="onAccent" weight="700">
+                  {plan.savingsBadge}
+                </Txt>
+              </View>
+            ) : null}
+            <View style={styles.planLeft}>
+              {available ? (
+                <View style={[styles.radio, selected && styles.radioSelected]}>
+                  {selected ? <View style={styles.radioDot} /> : null}
+                </View>
+              ) : null}
+              <View style={styles.planInfo}>
+                <Txt variant="body" weight="700">
+                  {plan.title}
+                </Txt>
+                {available ? (
+                  <Txt variant="body" tone="secondary">
+                    {plan.subtext}
+                  </Txt>
+                ) : null}
+              </View>
+            </View>
+            {available ? (
+              <View style={styles.priceBlock}>
+                <Txt variant="body" weight="700">
+                  {plan.priceString}
+                </Txt>
+                <Txt variant="caption" tone="secondary">
+                  {plan.periodLabel}
+                </Txt>
+              </View>
+            ) : (
+              <Txt variant="body" tone="secondary">
+                {loading ? '…' : status}
+              </Txt>
+            )}
+          </Press>
+        );
+      })}
     </View>
   );
 }

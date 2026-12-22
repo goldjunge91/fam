@@ -86,6 +86,8 @@
     "later": "Later",
     "retry": "Try again",
     "purchaseFailed": "Purchase failed",
+    "reloadPrices": "Reload prices",
+    "loadingPrices": "Loading prices",
     "unavailableTitle": "Unavailable",
     "unavailableMessage": "Purchases are not available in this environment or are not set up in the store yet.",
     "restoreFailed": "Restore failed",
@@ -94,8 +96,6 @@
     "legalNotice": "Your subscription renews automatically unless you cancel it at least 24 hours before the current period ends. Billing and cancellation are handled through your store account.",
     "privacy": "Privacy",
     "terms": "Terms of Use",
-    "periodAccessibility": "Subscription period",
-    "yearlyAccessibility": "{{title}}, {{price}} per year, {{savings}}",
-    "monthlyAccessibility": "{{title}}, {{price}} per month"
+    "periodAccessibility": "Subscription period"
   }
 }

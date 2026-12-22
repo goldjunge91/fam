@@ -62,70 +62,58 @@ export function calculateMonthlyEquivalent(
   }
 }
 
-function findAnnualPackage(packages: PurchasesPackage[] = []): PurchasesPackage | null {
+function pricedPackage(packages: PurchasesPackage[], period: PlanPeriod) {
+  const annual = period === 'yearly';
   return (
-    packages?.find?.(
-      (p) =>
-        p.identifier === '$rc_annual' ||
-        p.packageType === 'ANNUAL' ||
-        p.identifier.toLowerCase().includes('annual') ||
-        p.identifier.toLowerCase().includes('year'),
+    packages.find(
+      ({ identifier, packageType, product }) =>
+        (identifier === (annual ? '$rc_annual' : '$rc_monthly') ||
+          packageType === (annual ? 'ANNUAL' : 'MONTHLY')) &&
+        Number.isFinite(product?.price) &&
+        product.price > 0 &&
+        product.priceString?.trim() &&
+        product.currencyCode?.trim(),
     ) ?? null
   );
 }
 
-function findMonthlyPackage(packages: PurchasesPackage[] = []): PurchasesPackage | null {
-  return (
-    packages?.find?.(
-      (p) =>
-        p.identifier === '$rc_monthly' ||
-        p.packageType === 'MONTHLY' ||
-        p.identifier.toLowerCase().includes('month'),
-    ) ?? null
-  );
-}
-
-/**
- * Extrahiert und formatiert die kaufbaren Pläne aus den RevenueCat-Packages.
- * Stellt saubere Standardwerte bereit, falls noch keine Packages geladen sind.
- */
 export function extractPaywallPlans(
   packages: PurchasesPackage[] = [],
   t: TFunction,
   locale = 'de-DE',
 ): ExtractedPaywallPlans {
-  const annualPkg = findAnnualPackage(packages);
-  const monthlyPkg = findMonthlyPackage(packages);
-
-  const annualPrice = annualPkg?.product.price ?? 49.99;
-  const monthlyPrice = monthlyPkg?.product.price ?? 4.99;
-  const currencyCode = annualPkg?.product.currencyCode ?? monthlyPkg?.product.currencyCode ?? 'EUR';
-
-  const savingsPercent = calculateSavingsPercent(annualPrice, monthlyPrice);
-  const monthlyEquivalentStr = calculateMonthlyEquivalent(annualPrice, currencyCode, locale);
-  const formatFallbackPrice = (price: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: currencyCode,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(price);
+  const annualPkg = pricedPackage(packages, 'yearly');
+  const monthlyPkg = pricedPackage(packages, 'monthly');
+  const savingsPercent =
+    annualPkg && monthlyPkg && annualPkg.product.currencyCode === monthlyPkg.product.currencyCode
+      ? calculateSavingsPercent(annualPkg.product.price, monthlyPkg.product.price)
+      : null;
 
   const yearlyDetails: PaywallPlanDetails = {
     period: 'yearly',
     package: annualPkg,
     title: t('premium.plans.yearly.title'),
-    priceString: annualPkg?.product.priceString ?? formatFallbackPrice(annualPrice),
+    priceString: annualPkg?.product.priceString ?? '',
     periodLabel: t('premium.plans.yearly.period'),
-    subtext: t('premium.plans.yearly.subtext', { price: monthlyEquivalentStr }),
-    savingsBadge: t('premium.plans.yearly.savings', { percent: savingsPercent ?? 17 }),
+    subtext: annualPkg
+      ? t('premium.plans.yearly.subtext', {
+          price: calculateMonthlyEquivalent(
+            annualPkg.product.price,
+            annualPkg.product.currencyCode,
+            locale,
+          ),
+        })
+      : '',
+    savingsBadge: savingsPercent
+      ? t('premium.plans.yearly.savings', { percent: savingsPercent })
+      : null,
   };
 
   const monthlyDetails: PaywallPlanDetails = {
     period: 'monthly',
     package: monthlyPkg,
     title: t('premium.plans.monthly.title'),
-    priceString: monthlyPkg?.product.priceString ?? formatFallbackPrice(monthlyPrice),
+    priceString: monthlyPkg?.product.priceString ?? '',
     periodLabel: t('premium.plans.monthly.period'),
     subtext: t('premium.plans.monthly.subtext'),
     savingsBadge: null,
@@ -134,6 +122,6 @@ export function extractPaywallPlans(
   return {
     yearly: yearlyDetails,
     monthly: monthlyDetails,
-    savingsPercent: savingsPercent ?? 17,
+    savingsPercent,
   };
 }

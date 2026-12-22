@@ -39,14 +39,12 @@ describe('paywall-plans', () => {
   });
 
   describe('extractPaywallPlans', () => {
-    it('nutzt Fallbacks wenn keine Packages übergeben werden', () => {
+    it('zeigt ohne Store-Daten keine Preise und keinen Rabatt', () => {
       const result = extractPaywallPlans([], i18n.getFixedT('de'));
-      expect(result.yearly.title).toBe('Jahresabo');
-      expect(result.yearly.priceString).toMatch(/49,99\s€/);
-      expect(result.yearly.savingsBadge).toBe('17 % Ersparnis');
-      expect(result.monthly.title).toBe('Monatsabo');
-      expect(result.monthly.priceString).toMatch(/4,99\s€/);
-      expect(result.monthly.savingsBadge).toBeNull();
+      expect(result.yearly.priceString).toBe('');
+      expect(result.monthly.priceString).toBe('');
+      expect(result.yearly.savingsBadge).toBeNull();
+      expect(result.savingsPercent).toBeNull();
     });
 
     it('extrahiert echte Store-Packages und berechnet variable Ersparnis', () => {
@@ -82,6 +80,20 @@ describe('paywall-plans', () => {
       expect(result.yearly.priceString).toBe('39,99 €');
       expect(result.yearly.savingsBadge).toBe('33 % Ersparnis');
       expect(result.monthly.priceString).toBe('4,99 €');
+
+      const [annual, monthly] = mockPackages;
+      const plans = (price: number, currencyCode: string, priceString = '9,99 €') =>
+        extractPaywallPlans(
+          [
+            annual,
+            { ...monthly, product: { ...monthly.product, price, priceString, currencyCode } },
+          ],
+          i18n.getFixedT('de'),
+        );
+      expect(plans(4.99, 'USD').yearly.savingsBadge).toBeNull();
+      expect(plans(1, 'EUR').yearly.savingsBadge).toBeNull();
+      expect(plans(Number.NaN, 'EUR').monthly.package).toBeNull();
+      expect(plans(4.99, 'EUR', ' ').monthly.package).toBeNull();
     });
   });
 });

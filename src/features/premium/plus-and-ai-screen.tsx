@@ -116,6 +116,8 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
     isPurchasing,
     isRestoring,
     isLoadingPackages,
+    selectedPackage,
+    retryPackages,
   } = usePaywall(tier);
 
   useEffect(() => {
@@ -169,12 +171,12 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
     }
   }
 
-  const ctaLabel = t(
-    selectedPeriod === 'yearly' ? 'premium.screen.yearlyCta' : 'premium.screen.monthlyCta',
-    {
-      price: selectedPeriod === 'yearly' ? plans.yearly.priceString : plans.monthly.priceString,
-    },
-  );
+  const missingPeriod = !plans.yearly.package || !plans.monthly.package;
+  const ctaLabel = selectedPackage
+    ? t(selectedPeriod === 'yearly' ? 'premium.screen.yearlyCta' : 'premium.screen.monthlyCta', {
+        price: selectedPackage.product.priceString,
+      })
+    : t(isLoadingPackages ? 'premium.screen.loadingPrices' : 'premium.screen.reloadPrices');
 
   return (
     <HubScreen
@@ -268,15 +270,24 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
               plans={plans}
               selectedPeriod={selectedPeriod}
               onSelectPeriod={setSelectedPeriod}
+              loading={isLoadingPackages}
               disabled={isPurchasing || isRestoring}
             />
 
             <Button
               title={ctaLabel}
-              onPress={handleBuy}
+              onPress={selectedPackage ? handleBuy : retryPackages}
               loading={isPurchasing || isLoadingPackages}
               disabled={isRestoring || isLoadingPackages}
             />
+            {selectedPackage && missingPeriod ? (
+              <Button
+                title={t('premium.screen.reloadPrices')}
+                variant="link"
+                onPress={retryPackages}
+                disabled={isPurchasing || isRestoring}
+              />
+            ) : null}
 
             <Button
               title={t('premium.screen.restore')}

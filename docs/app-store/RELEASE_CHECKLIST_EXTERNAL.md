@@ -5,7 +5,7 @@ Das KI-Gateway ist aktiv. Vor der Einreichung von Version 1.0 fehlen noch Nachwe
 Stand 22. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
 
 Der Auftrag umfasst die 18 Punkte für den Store-Entwurf. Apple zeigt für [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
-Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die technischen Backend-Prüfungen stammen vom 21. Dezember.
+Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die letzte Gateway-Prüfung erfolgte am 22. Dezember.
 
 ## Geprüfter Stand
 
@@ -15,7 +15,7 @@ Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die technische
 | Betreiber | Hinterlegt | Cloudflare stellt die Betreiberangaben bereit. Seiten mit Anschrift senden `noindex`. |
 | Produktionskonfiguration | Geprüft | `bun run check:ios-release` prüft die Supabase-Adresse, Schlüsselformate und vier Pflichtseiten. |
 | Datenbank | Aktiv | Migration `20261221025317` in Produktion. Zeilenschutz für `ai_consents` aktiv. Der Rechtecheck besteht. |
-| KI-Gateway | Aktiv | Version 138 mit JWT-Prüfung. Alle 18 Dateien stimmen mit dem geprüften Quellstand überein. |
+| KI-Gateway | Aktiv | Version 140 mit JWT-Prüfung. Alle 18 Dateien stimmen mit dem geprüften Quellstand überein. |
 | App-Name | Gespeichert | Scrappy auf Deutsch und Scrappy Pantry & Meals auf Englisch (USA). |
 | Abos | Gespeichert | [Zwei Gruppen und vier Produkte](SUBSCRIPTIONS.md) in beiden Sprachen. |
 | Drittinhalte | Freigaben offen | [Prospekte, Rezepte und Bilder](CONTENT_RIGHTS.md) vor der Einreichung klären. |
@@ -36,11 +36,17 @@ Die 250 gezielten Funktionstests bestanden. Fünf Prüfungen am produktiven Gate
 | Ungültige Eingabe | 400 `invalid_request` |
 | Fremder Haushalt | 403 `household_forbidden` |
 | Assistent ohne KI-Abo | 403 `ai_entitlement_missing` |
-| Modelltest ohne Einwilligung | 403 `ai_consent_required` |
+| Interner Modelltest auf Produktion | 403 `model_testing_unavailable` |
 
-Die Live-Prüfung enthielt keinen kostenpflichtigen Anbieteraufruf. Der Modelltest erreicht auf Produktion die Einwilligungsprüfung.
-Der [Handler](../../supabase/functions/ai-gateway/handler.ts) verlangt für diesen Test kein KI-Abo.
-Trenne den Testzugang von der Sandbox-Freigabe oder beschränke ihn vor dem Start auf lokale Instanzen.
+Die Live-Prüfung verwendete das separate Prüfkonto. Sie löste keinen kostenpflichtigen Anbieteraufruf aus.
+Der [Gateway-Einstieg](../../supabase/functions/ai-gateway/index.ts) erlaubt den Modelltest nur auf einer lokalen Supabase-Instanz.
+Dort muss zusätzlich `AI_ALLOW_LOCAL_MODEL_TESTS=true` gelten. Die Freigabe für Sandbox-Käufe hat darauf keinen Einfluss.
+
+Zwei getrennte lokale Sitzungen bestätigten Ablehnung, Zustimmung, Widerruf und erneute Zustimmung.
+Nach dem Löschen des lokalen Testkontos blieb kein Einwilligungsdatensatz zurück.
+Die Tests für Anmeldung, Offline-Einkauf und erneute Synchronisierung bestanden gegen die lokale Datenbank.
+
+Folgende Prüfungen stehen für die Store-Version aus.
 
 1. Teste eine erfolgreiche KI-Antwort mit gültigem Abo und Einwilligung.
 2. Prüfe das Speichern und den Widerruf in der produktiven Datenbank mit einem separaten Testkonto.
@@ -52,7 +58,8 @@ Trenne den Testzugang von der Sandbox-Freigabe oder beschränke ihn vor dem Star
 
 ## Vor der Einreichung prüfen
 
-Der Accountinhaber muss die aktualisierte Vereinbarung für kostenpflichtige Apps prüfen. Bankkonto und Steuerformulare sind aktiv.
+Der Vertrag für kostenpflichtige Apps ist aktiv. Apple bietet dem Accountinhaber eine neue Fassung an.
+Bankkonto, Steuerformulare und der Eintrag zum Gesetz über digitale Dienste sind aktiv. Apple meldet offene DAC7-Angaben.
 Grundpreis, Länder, Kontakt für die App-Prüfung und Inhaltsrechte bleiben offen.
 
 - [ ] Gleiche die installierte App mit dem Store-Eintrag und den Abo-Texten ab.
@@ -62,7 +69,7 @@ Grundpreis, Länder, Kontakt für die App-Prüfung und Inhaltsrechte bleiben off
 - [ ] Prüfe Mitgliedschaft, Verträge, Steuerdaten, Bankverbindung, Händlerstatus, Vertriebsgebiete und Lizenzmodell.
 - [ ] Prüfe Rechte für Prospekte, Bilder und Rezepte sowie Exportfragen. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
-- [ ] Prüfe Preise, Laufzeiten, Lokalisierungen und Prüfbilder. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
+- [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
 - [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
 - [ ] Ergänze den Review-Kontakt einschließlich Telefonnummer. Teste das Konto erneut vor der Einreichung.
 - [ ] Prüfe den freigegebenen Produktionsstand auf einem iPhone. Teste Anmeldung, Offline-Synchronisation, Berechtigungen und Pflichtlinks.

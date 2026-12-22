@@ -22,6 +22,7 @@ import {
   DEFAULT_MEDIA_FALLBACK,
   type GatewayProvider,
   GROQ_ALLOWED_MODELS,
+  modelTestEnabled,
   PROVIDER_DEFAULT_MODELS,
 } from './config.ts';
 import { createGroqAudioTranscriber, createProviderCompleter } from './providers.ts';
@@ -1297,9 +1298,7 @@ const handler = createAiGatewayHandler({
   providerModels,
   providerDefaultModels,
   modelOverridesEnabled: isLocalSupabaseUrl(supabaseUrl),
-  // Dev-Werkzeug fam-ai-model-test: eigener Schalter, Standard aus.
-  modelTestingEnabled:
-    Deno.env.get('AI_ALLOW_SANDBOX_ENTITLEMENTS')?.trim().toLowerCase() === 'true',
+  modelTestingEnabled: modelTestEnabled(supabaseUrl, Deno.env.get('AI_ALLOW_LOCAL_MODEL_TESTS')),
   modelTestModels: providerModels,
   mediaFallback: {
     ...DEFAULT_MEDIA_FALLBACK,

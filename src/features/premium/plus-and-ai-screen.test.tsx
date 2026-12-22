@@ -89,7 +89,16 @@ describe('PlusAndAiScreen', () => {
     mockPresentCustomerCenter.mockResolvedValue(undefined);
     mockRefresh.mockResolvedValue(undefined);
     (packagesForEntitlement as jest.Mock).mockReset();
-    (packagesForEntitlement as jest.Mock).mockResolvedValue([]);
+    (packagesForEntitlement as jest.Mock).mockResolvedValue([
+      {
+        identifier: '$rc_annual',
+        product: { price: 44.99, priceString: '44,99 €', currencyCode: 'EUR' },
+      },
+      {
+        identifier: '$rc_monthly',
+        product: { price: 4.99, priceString: '4,99 €', currencyCode: 'EUR' },
+      },
+    ]);
     (buyPackage as jest.Mock).mockReset();
     (restorePurchases as jest.Mock).mockReset();
   });
@@ -114,7 +123,7 @@ describe('PlusAndAiScreen', () => {
       flexDirection: 'row',
       minHeight: 76,
     });
-    expect(screen.getByRole('button', { name: 'Jahresabo für 49,99 € starten' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Jahresabo für 44,99 € starten' })).toBeOnTheScreen();
     expect(screen.queryByText('Auf KI upgraden')).not.toBeOnTheScreen();
   });
 
@@ -127,19 +136,61 @@ describe('PlusAndAiScreen', () => {
     expect(screen.getByRole('button', { name: 'Monatsabo für 4,99 € starten' })).toBeOnTheScreen();
   });
 
-  it('zeigt bei fehlendem Store-Package eine Nicht-verfügbar-Meldung', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
+  it('zeigt beide fehlenden Laufzeiten und lädt nur echte Preise nach', async () => {
+    (packagesForEntitlement as jest.Mock).mockResolvedValueOnce([]);
     const user = userEvent.setup();
     await renderScreen('plus');
+    for (const title of ['Jahresabo', 'Monatsabo']) {
+      expect(screen.getByRole('radio', { name: `${title}, Nicht verfügbar` })).toBeDisabled();
+    }
+    expect(screen.queryByText(/€|Ersparnis/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Käufe wiederherstellen' })).toBeEnabled();
+    await user.press(screen.getByRole('button', { name: 'Preise erneut laden' }));
+    expect(screen.getByRole('button', { name: 'Jahresabo für 44,99 € starten' })).toBeEnabled();
+    expect(buyPackage).not.toHaveBeenCalled();
+  });
 
-    await user.press(screen.getByRole('button', { name: 'Jahresabo für 49,99 € starten' }));
+  it('bietet bei nur einem Monatsprodukt keinen Jahresrabatt an', async () => {
+    (packagesForEntitlement as jest.Mock).mockResolvedValueOnce([
+      {
+        identifier: '$rc_monthly',
+        product: { price: 8.99, priceString: '8,99 €', currencyCode: 'EUR' },
+      },
+    ]);
+    await renderScreen('ai');
+    expect(screen.getByRole('radio', { name: 'Jahresabo, Nicht verfügbar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Monatsabo für 8,99 € starten' })).toBeEnabled();
+    expect(screen.queryByText(/Ersparnis/)).toBeNull();
+  });
 
-    await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Nicht verfügbar',
-        'Käufe sind in dieser Umgebung nicht verfügbar oder noch nicht im Store eingerichtet.',
-      ),
+  it('verwirft eine verspätete Antwort des vorherigen Tabs', async () => {
+    let finishPlus: () => void = () => {
+      throw new Error('Plus did not load');
+    };
+    (packagesForEntitlement as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishPlus = () =>
+            resolve([
+              {
+                identifier: '$rc_annual',
+                product: { price: 44.99, priceString: '44,99 €', currencyCode: 'EUR' },
+              },
+            ]);
+        }),
     );
+    (packagesForEntitlement as jest.Mock).mockResolvedValueOnce([
+      {
+        identifier: '$rc_annual',
+        product: { price: 74.99, priceString: '74,99 €', currencyCode: 'EUR' },
+      },
+    ]);
+    const user = userEvent.setup();
+    await renderScreen('plus');
+    await user.press(screen.getByRole('tab', { name: 'KI' }));
+    await act(async () => finishPlus());
+    expect(screen.getByRole('button', { name: 'Jahresabo für 74,99 € starten' })).toBeEnabled();
+    expect(screen.queryByText('44,99 €')).toBeNull();
   });
 
   it('zeigt mit aktivem Plus die Verwalten-Variante und einen KI-Upgrade-Hinweis', async () => {
@@ -343,7 +394,7 @@ describe('PlusAndAiScreen', () => {
 
     await renderScreen('plus');
 
-    const buyButton = screen.getByRole('button', { name: 'Jahresabo für 49,99 € starten' });
+    const buyButton = screen.getByRole('button', { name: 'Preise werden geladen' });
     expect(buyButton).toBeDisabled();
     expect(buyButton).toBeBusy();
   });
@@ -357,7 +408,7 @@ describe('PlusAndAiScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Käufe wiederherstellen' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Käufe wiederherstellen' })).toBeBusy();
-    expect(screen.getByRole('button', { name: 'Jahresabo für 49,99 € starten' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Jahresabo für 44,99 € starten' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Jahresabo/ })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Monatsabo/ })).toBeDisabled();
   });

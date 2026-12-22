@@ -1,3 +1,9 @@
+import { isLocalSupabaseUrl } from '../_shared/revenuecat-environment.ts';
+
+export function modelTestEnabled(supabaseUrl: string, optIn: string | undefined) {
+  return isLocalSupabaseUrl(supabaseUrl) && optIn?.trim().toLowerCase() === 'true';
+}
+
 export type GatewayProvider = 'openrouter' | 'groq';
 
 export const DEFAULT_AI_GATEWAY_PROVIDER: GatewayProvider = 'groq';

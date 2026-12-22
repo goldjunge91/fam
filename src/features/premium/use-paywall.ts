@@ -19,6 +19,8 @@ import { type ExtractedPaywallPlans, extractPaywallPlans, type PlanPeriod } from
 import { syncRevenueCatAiEntitlement } from './revenuecat-entitlement-sync';
 import type { PaywallTier } from './types';
 
+const EMPTY_PACKAGES: PurchasesPackage[] = [];
+
 export interface PaywallActivationStatus {
   aiEntitlementSynced: boolean | null;
   householdEntitlementActive: boolean | null;
@@ -47,6 +49,7 @@ export interface UsePaywallResult {
   setSelectedPeriod: (period: PlanPeriod) => void;
   selectedPackage: PurchasesPackage | null;
   isLoadingPackages: boolean;
+  retryPackages: () => void;
   isPurchasing: boolean;
   isRestoring: boolean;
   buySelectedPlan: () => Promise<PaywallPurchaseOutcome>;
@@ -66,39 +69,49 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
   const activeHouseholdId = activeHouseholdContext?.activeHouseholdId ?? null;
   const userId = session?.user.id;
 
-  const [packages, setPackages] = useState<PurchasesPackage[]>([]);
-  const [isLoadingPackages, setIsLoadingPackages] = useState(true);
-  const [selectedPeriod, setSelectedPeriod] = useState<PlanPeriod>('yearly');
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    tier: PaywallTier;
+    attempt: number;
+    packages: PurchasesPackage[];
+  }>();
+  const [preferredPeriod, setSelectedPeriod] = useState<PlanPeriod>('yearly');
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
 
   const entitlementId = tier === 'plus' ? ENTITLEMENT_IDS.PLUS : ENTITLEMENT_IDS.AI;
 
-  const fetchPackages = useCallback(async () => {
-    setIsLoadingPackages(true);
-    setPackages([]);
-    try {
-      const pkgs = await packagesForEntitlement(entitlementId);
-      setPackages(pkgs);
-    } catch (err) {
-      debugWarn('[usePaywall] Packages konnten nicht geladen werden:', err);
-    } finally {
-      setIsLoadingPackages(false);
-    }
-  }, [entitlementId]);
-
   useEffect(() => {
-    fetchPackages();
-  }, [fetchPackages]);
+    let active = true;
+    async function load() {
+      let packages: PurchasesPackage[] = [];
+      try {
+        packages = await packagesForEntitlement(entitlementId);
+      } catch (err) {
+        debugWarn('[usePaywall] Packages konnten nicht geladen werden:', err);
+      }
+      if (active) setLoaded({ tier, attempt, packages });
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [tier, entitlementId, attempt]);
 
+  const current = loaded?.tier === tier && loaded.attempt === attempt ? loaded : null;
+  const packages = current?.packages ?? EMPTY_PACKAGES;
+  const isLoadingPackages = !current;
   const plans = useMemo(
     () => extractPaywallPlans(packages, t, i18n.language),
     [i18n.language, packages, t],
   );
 
-  const selectedPackage = useMemo(() => {
-    return selectedPeriod === 'yearly' ? plans.yearly.package : plans.monthly.package;
-  }, [selectedPeriod, plans]);
+  const selectedPeriod = plans[preferredPeriod].package
+    ? preferredPeriod
+    : plans.monthly.package
+      ? 'monthly'
+      : 'yearly';
+  const selectedPackage = plans[selectedPeriod].package;
 
   const synchronizeActivation = useCallback(
     async (customerInfo: CustomerInfo): Promise<PaywallActivationStatus> => {
@@ -209,6 +222,7 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
     setSelectedPeriod,
     selectedPackage,
     isLoadingPackages,
+    retryPackages: () => setAttempt((value) => value + 1),
     isPurchasing,
     isRestoring,
     buySelectedPlan,

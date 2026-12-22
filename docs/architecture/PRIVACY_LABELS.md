@@ -59,7 +59,7 @@ Prüfe auch den Personenbezug von Gerätekennung und Werbedaten gegenüber dem A
 
 - Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
 - `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
-- Das produktive Gateway 138 prüft seit dem 21. Dezember 2026 die Einwilligung vor externen KI-Aufrufen.
+- Gateway 140 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
 - Das Manifest nennt die Google-Anzeigenserver `googleads.g.doubleclick.net` und `pubads.g.doubleclick.net`.
 - Prüfe die tatsächlichen Ziele und das Anzeigenverhalten mit und ohne Tracking-Erlaubnis am Release-Kandidaten.
 - Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
@@ -78,6 +78,23 @@ Prüfe auch den Personenbezug von Gerätekennung und Werbedaten gegenüber dem A
 - Aptabase ist standardmäßig aus. Sentry deaktiviert die automatische Übermittlung personenbezogener Standarddaten.
 - Prüfe auf einem iPhone beim Erststart, bei Zustimmung, Ablehnung und Widerruf die tatsächlichen Netzwerkziele und Kennungen.
 - Prüfe die AdMob-Konsole und vergleiche die Befunde mit Manifest, Website und Apples Formular. Die Simulatorgalerie nutzt keine Werbung.
+
+### Abgleich vom 22. Dezember 2026
+
+Die Produktionskonfiguration enthält die Schlüssel für RevenueCat, PostHog und Sentry. Sie aktiviert Werbung.
+Der Simulatorlauf verwendete lokale Daten und deaktivierte Werbung und Analyse.
+
+| Bereich | Geprüftes Verhalten | Grenze der Prüfung |
+| --- | --- | --- |
+| [Werbung](../../src/features/ads/ads-consent.ts) | Google prüft die Anzeigenfreigabe. Unter iOS berücksichtigt die App die Einwilligung vor der Tracking-Abfrage. | Ein positiver Google-Status ersetzt keine Tracking-Erlaubnis. Prüfe Geräteverkehr und Google-Konfiguration separat. |
+| [Analyse](../../src/features/app-shell/posthog-identity-sync.tsx) | Nach Zustimmung erhält PostHog die Konto-ID und die E-Mail-Adresse für Funktionsfreigaben. Aptabase bleibt standardmäßig deaktiviert. | Ein hinterlegter Schlüssel allein belegt keine Übertragung. |
+| [Fehlerdiagnose](../../src/lib/observability/providers/sentry.ts) | Sentry deaktiviert Sitzungsaufnahmen und automatische personenbezogene Standarddaten. Die Produktionskonfiguration erfasst 20 Prozent der Leistungsmessungen. | Prüfe tatsächliche Fehlerinhalte im Zielsystem. |
+| [Standort](../../src/features/brochures/hooks/use-brochure-postal-code.ts) | Die App ermittelt optional eine Postleitzahl aus Koordinaten oder akzeptiert eine manuelle Eingabe. | Die Website nennt den ungefähren Standort. Sie nennt die manuelle Postleitzahl nicht ausdrücklich. |
+| [KI](../../src/features/ai-consent/ai-consent.ts) | Zwei getrennte lokale Sitzungen bestätigten den Widerruf. Die Kontolöschung entfernte den Einwilligungsdatensatz. | Kein externer Modellaufruf mit persönlichen Daten. |
+| [Datenexport](../../src/features/settings/data-export.ts) | Tests prüfen den Export der Einwilligung einschließlich Widerruf. | Ein vollständiger Export der Store-Version steht aus. |
+
+Die [Datenschutzerklärung](https://scrappy.tozzi-test.de/datenschutz#ki) enthält den KI-Abschnitt und die geprüften Anbieter.
+Die 17 Angaben bei Apple bleiben im Entwurf. Die abschließende Geräteprüfung und Freigabe stehen aus.
 
 ## 3. Apple App Store Connect: App-Informationen & App Review Notes
 

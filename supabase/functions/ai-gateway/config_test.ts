@@ -6,12 +6,23 @@ import {
   DEFAULT_AI_GATEWAY_PROVIDER,
   DEFAULT_MEDIA_FALLBACK,
   GROQ_TRANSCRIPTION_PROFILE,
+  modelTestEnabled,
   PROVIDER_DEFAULT_MODELS,
   resolveAiGatewayFlowConfig,
   SHARED_COMPLETION_MAX_TOKENS,
 } from './config.ts';
 
 const FLOW_NAMES = Object.values(AI_GATEWAY_FLOWS);
+
+Deno.test('model tests require both a local stack and explicit opt-in', () => {
+  assertEquals(modelTestEnabled('https://project.supabase.co', 'true'), false);
+  assertEquals(modelTestEnabled('https://localhost.example.com', 'true'), false);
+  assertEquals(modelTestEnabled('invalid', 'true'), false);
+  assertEquals(modelTestEnabled('http://kong:8000', undefined), false);
+  assertEquals(modelTestEnabled('http://localhost:54321', 'false'), false);
+  assertEquals(modelTestEnabled('http://kong:8000', 'true'), true);
+  assertEquals(modelTestEnabled('http://127.0.0.1:54321', ' TRUE '), true);
+});
 
 Deno.test('uses Groq with Qwen as the gateway default', () => {
   assertEquals(DEFAULT_AI_GATEWAY_PROVIDER, 'groq');

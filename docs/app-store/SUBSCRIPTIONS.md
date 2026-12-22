@@ -33,32 +33,34 @@ Die Beschreibungen gelten jeweils für beide Laufzeiten.
 | AI | de-DE | KI-Rezepte und smarte Vorschläge | KI-Rezeptideen passend zu euren Vorräten |
 | AI | en-US | AI recipes and smart suggestions | AI recipe ideas based on your pantry |
 
-## Review Notes für Apple
+## Prüfbilder und Prüfhinweise
 
-Alle vier Hinweise sind aktuell leer. Kopiere den passenden Abschnitt für beide Laufzeiten der jeweiligen Gruppe.
+Am 22. Dezember 2026 bestätigte der erneute Abruf für alle vier Abos den Apple-Status `READY_TO_SUBMIT`.
+Die vier Prüfsummen und englischen Prüfhinweise stimmen mit dem freigegebenen Entwurf überein.
+Preise, Verfügbarkeit und Lokalisierungen blieben unverändert. Kein Produkt ging zur Prüfung.
 
-### Scrappy Plus
+Die Bilder stammen aus der installierten App im iPhone-17-Pro-Max-Simulator.
+Der US-Store lieferte die Preise. Jedes Bild hat 1320 × 2868 Pixel und keinen Alphakanal.
 
-Sign in with the review account in App Review Information. Open Settings, select Plus & AI, then select Plus.
-Choose the monthly or yearly plan. The subscription unlocks guided cooking and shopping from recipes for the active household.
-Open a recipe to try guided cooking. Restore purchases is on the subscription screen.
-Scrappy AI is a separate subscription.
+| Prüfbild | Geladener Preis | Aktive Auswahl |
+| --- | --- | --- |
+| [Plus monatlich](../../screenshots/app-store/review/subscriptions/fam_plus_monthly.png) | 3,99 USD | Monatsabo |
+| [Plus jährlich](../../screenshots/app-store/review/subscriptions/fam_plus_yearly.png) | 39,99 USD | Jahresabo |
+| [KI monatlich](../../screenshots/app-store/review/subscriptions/fam_ai_monthly.png) | 7,99 USD | Monatsabo |
+| [KI jährlich](../../screenshots/app-store/review/subscriptions/fam_ai_yearly.png) | 69,99 USD | Jahresabo |
 
-### Scrappy AI
+Die englischen Prüfhinweise nennen pro Produkt die Anmeldung, Laufzeit, Haushaltsfreigabe und Wiederherstellung.
+Plus erklärt den Kochmodus und das Einkaufen. KI erklärt die Zustimmung, den Widerruf und den Assistenten.
 
-Sign in with the review account in App Review Information. Open Settings, select Plus & AI, then select AI.
-Choose the monthly or yearly plan. The subscription provides AI recipe suggestions for the active household.
-Enable AI features in Settings > Privacy before trying the assistant. Each user controls their own consent.
-Withdrawing consent stops external AI requests. It does not cancel the subscription.
-Restore purchases is on the subscription screen. Scrappy Plus is separate.
+## Funktionsprüfung
+
+- Ohne Store-Pakete bleiben beide Laufzeiten sichtbar. Die App zeigt „Nicht verfügbar“ und bietet „Preise erneut laden“ an.
+- Ein einzelnes verfügbares Paket bleibt kaufbar. Ein Rabatt setzt zwei vergleichbare Preise derselben Währung voraus.
+- Der RevenueCat-Teststore bestätigte den monatlichen KI-Testkauf. Die Wiederherstellung aktivierte das Abo im lokalen Haushalt.
+- Die lokale Synchronisierung benötigt die laufende Funktion `revenuecat-entitlement-sync`.
+- Apple verlangte im Simulator bei der Wiederherstellung eine Anmeldung. Die Prüfung mit einem Apple-Sandbox-Konto bleibt offen.
 
 ## Vor der Einreichung
 
-- Alle vier Prüfdateien haben 13.815 Byte und dieselbe Prüfsumme `169d482b4de5ea044be2d4298c23a92e`.
-- RevenueCat liefert die Dateiinformationen. Prüfe das Motiv direkt bei Apple. Die Prüfsumme belegt keine inhaltliche Eignung.
-- Zeige pro Produkt den richtigen Reiter, die gewählte Laufzeit und den geladenen Apple-Preis.
-- Ohne Store-Pakete zeigt die App Ersatzpreise von 49,99 € jährlich und 4,99 € monatlich für beide Gruppen.
-- Verwende diese Ansicht nicht für die Prüfung. Prüfe die Preisanzeige bei fehlenden Paketen vor der Freigabe.
-- Teste Kauf, Wiederherstellung und Haushaltszugriff in Apples Testumgebung. Die Produktzuordnung allein belegt keinen erfolgreichen Kauf.
+- Teste Kauf, Wiederherstellung und Haushaltszugriff für beide Gruppen mit der finalen Store-Version.
 - Ordne die ersten Abos gemäß [Apples Anleitung](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase) der App-Version zu.
-- Prüfe die produktspezifischen Hinweise und Bilder separat. Die App-Prüfhinweise stehen bereits im Versionsentwurf.
