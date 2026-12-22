@@ -51,6 +51,16 @@ describe('website worker legal variable injection', () => {
     expect(await res.text()).not.toContain('{{LEGAL_NAME}}');
   });
 
+  it('explains manual postal codes and the free tier without advertising', () => {
+    const policy = fs.readFileSync(path.join(__dirname, 'datenschutz.html'), 'utf8');
+    const terms = fs.readFileSync(path.join(__dirname, 'agb.html'), 'utf8');
+    expect(policy).toContain('Postleitzahl selbst eingeben');
+    expect(policy).toContain('sendet sie an unseren Server');
+    expect(policy).toContain('Werbung deaktiviert');
+    expect(terms).toContain('Basisfunktionen ohne Abo');
+    expect(terms).not.toContain('Werbefreiheit');
+  });
+
   it('injects escaped legal variables on clean and .html legal paths', async () => {
     const assets = createMockAssets();
     const res = await worker.fetch(new Request('https://scrappy.tozzi-test.de/datenschutz'), {

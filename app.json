@@ -153,26 +153,16 @@
           },
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
-            "NSPrivacyCollectedDataTypeLinked": false,
-            "NSPrivacyCollectedDataTypeTracking": true,
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [
-              "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
-            ]
-          },
-          {
-            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeAdvertisingData",
-            "NSPrivacyCollectedDataTypeLinked": false,
-            "NSPrivacyCollectedDataTypeTracking": true,
-            "NSPrivacyCollectedDataTypePurposes": [
-              "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics"
             ]
           }
         ],
-        "NSPrivacyTracking": true,
-        "NSPrivacyTrackingDomains": [
-          "googleads.g.doubleclick.net",
-          "pubads.g.doubleclick.net"
-        ]
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": []
       }
     },
     "android": {
@@ -290,8 +280,7 @@
         {
           "androidAppId": "ca-app-pub-3823642106417448~9031192062",
           "iosAppId": "ca-app-pub-3823642106417448~8036856356",
-          "delayAppMeasurementInit": true,
-          "userTrackingUsageDescription": "Diese Kennung wird verwendet, um dir personalisierte Werbung bereitzustellen."
+          "delayAppMeasurementInit": true
         }
       ],
       [
@@ -323,12 +312,6 @@
           "image": "./assets/splash/fam_splash_icon.png",
           "imageWidth": 180,
           "resizeMode": "contain"
-        }
-      ],
-      [
-        "expo-tracking-transparency",
-        {
-          "userTrackingPermission": "Diese Kennung wird verwendet, um dir personalisierte Werbung bereitzustellen."
         }
       ],
       [

@@ -93,6 +93,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       ...(config.plugins ?? []),
+      [
+        'expo-tracking-transparency',
+        {
+          userTrackingPermission:
+            getUpdateChannel() === 'development'
+              ? 'Scrappy verwendet diese Kennung für personalisierte Testanzeigen.'
+              : false,
+        },
+      ],
       '@bacons/apple-targets',
       './plugins/withIosSimulatorArm64',
       ...mlKitOcrPlugins,

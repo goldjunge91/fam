@@ -13,7 +13,7 @@
 | Nutzungsbedingungen / AGB | `https://scrappy.tozzi-test.de/agb` | Apple Standard-EULA oder Link auf eigene AGB |
 | Kontolöschungs-URL (Google Play) | `https://scrappy.tozzi-test.de/support#konto` | Erklärt `Einstellungen -> Konto löschen` in der App |
 
-Cloudflare liefert die Betreiberangaben aus. Der Empfang im Support-Postfach bleibt ungeprüft.
+Cloudflare liefert die Betreiberangaben aus. Die Testmail steht im Versandordner. Der Empfang bleibt offen.
 
 ---
 
@@ -21,10 +21,11 @@ Cloudflare liefert die Betreiberangaben aus. Der Empfang im Support-Postfach ble
 
 Antwort auf Startfrage **"Do you or your third-party partners collect data from this app?"**: **Yes**.
 
-### Gespeicherter Entwurf in App Store Connect
+### Vorschlag für die werbefreie Store-Version
 
 Apple zeigt 17 ausgefüllte Datentypen. Die Veröffentlichung steht aus.
-Der Entwurf berücksichtigt zusätzlich die Datenschutzmanifeste der installierten iOS-Bibliotheken und die Supportfunktion.
+Der bisherige Apple-Entwurf enthält noch Werbezwecke. Die folgende Tabelle beschreibt die geplante Änderung.
+Prüfe insbesondere die Gerätekennung und die Daten der eingebundenen Bibliotheken am Gerät.
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
@@ -32,16 +33,16 @@ Der Entwurf berücksichtigt zusätzlich die Datenschutzmanifeste der installiert
 | **Contact Info -> Email Address** | Ja | Ja | Nein | App Functionality, Analytics | Supabase Auth, PostHog (optionale Feature-Flags) |
 | **Health & Fitness -> Health** | Ja | Ja | Nein | App Functionality (Ernährung und Gewicht) | `food_entries`, `weight_entries`, `user_goals` |
 | **Health & Fitness -> Fitness** | Ja | Ja | Nein | App Functionality (Training) | `supabase/schemas/19_workouts.sql` |
-| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | `expo-location`, Google Mobile Ads |
+| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality | Manuelle Postleitzahl oder `expo-location` |
 | **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality, Analytics | [RevenueCat](https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy) |
 | **Identifiers -> User ID** | Ja | Ja | Nein | App Functionality, Analytics (PostHog nur nach Opt-in) | Supabase Auth, RevenueCat, PostHog |
-| **Identifiers -> Device ID** | Ja | Ja | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising, Analytics | Google AdMob |
-| **Usage Data -> Advertising Data** | Ja | Ja | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising, Analytics | Google AdMob, RevenueCat |
-| **Usage Data -> Product Interaction** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | PostHog nach Zustimmung, Google Mobile Ads und UMP |
+| **Identifiers -> Device ID** | Ja | Ja | Nein | App Functionality, Analytics | Gerätekennung im Manifest. Geräteabgleich offen. |
+| **Usage Data -> Advertising Data** | Nein | Nein | Nein | Keine | Werbefunktionen im Store deaktiviert |
+| **Usage Data -> Product Interaction** | Ja | Ja | Nein | App Functionality, Analytics | PostHog nach Zustimmung |
 | **Usage Data -> Other Usage Data** | Ja | Ja | Nein | Analytics | PostHog nach Zustimmung |
-| **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry, Google Mobile Ads |
-| **Diagnostics -> Performance Data** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | Sentry und [Google](https://developers.google.com/admob/ios/privacy/data-disclosure) |
-| **Diagnostics -> Other Diagnostic Data** | Ja | Nein | Nein | App Functionality, Analytics, Third-Party Advertising | Sentry, Google Mobile Ads |
+| **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry |
+| **Diagnostics -> Performance Data** | Ja | Ja | Nein | App Functionality, Analytics | Sentry |
+| **Diagnostics -> Other Diagnostic Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry |
 | **User Content -> Customer Support** | Ja | Ja | Nein | App Functionality | [Feedback-Tickets](../../supabase/schemas/24_feedback.sql) |
 | **User Content -> Photos or Videos** | Ja (optional) | Ja | Nein | App Functionality (Rezeptbilder, Kassenbon-OCR) | Supabase Storage, KI-Rezeptimport |
 | **User Content -> Other User Content** | Ja | Ja | Nein | App Functionality (Vorräte, Einkaufslisten, Rezepte, Assistant-Eingaben und KI-Einwilligungsstatus) | `households`, `fridge_items`, `recipes`, `ai-gateway`, `ai_consents` |
@@ -49,9 +50,8 @@ Der Entwurf berücksichtigt zusätzlich die Datenschutzmanifeste der installiert
 **Datenverkauf:** Nein.
 
 Die Tabelle beschreibt den Entwurf. Sie ersetzt keine Messung der produktiven Datenflüsse.
-Googles Dokumentation nennt nutzerbezogene Leistungsdaten. Das lokale Google-Manifest markiert diese als nicht verknüpft.
-Der Entwurf berücksichtigt den möglichen Personenbezug. Prüfe ihn vor der Veröffentlichung mit der aktiven Anzeigenkonfiguration.
-Prüfe auch den Personenbezug von Gerätekennung und Werbedaten gegenüber dem App-Manifest.
+Vergleiche vor der Veröffentlichung das kombinierte Manifest mit dem tatsächlichen Netzwerkverkehr.
+Das [Google-SDK](https://developers.google.com/admob/ios/privacy/data-disclosure) bleibt eingebunden. Die App startet es im Store nicht.
 
 ---
 
@@ -59,37 +59,32 @@ Prüfe auch den Personenbezug von Gerätekennung und Werbedaten gegenüber dem A
 
 - Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
 - `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
-- Gateway 140 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
-- Das Manifest nennt die Google-Anzeigenserver `googleads.g.doubleclick.net` und `pubads.g.doubleclick.net`.
-- Prüfe die tatsächlichen Ziele und das Anzeigenverhalten mit und ohne Tracking-Erlaubnis am Release-Kandidaten.
+- Gateway 141 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
+- Das App-Manifest enthält keine Tracking-Domains. Die Produktionskonfiguration enthält keinen Text für eine Tracking-Abfrage.
+- Prüfe auf dem Gerät, ob Übertragungen an Anzeigenserver ausbleiben.
 - Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
 
-### Technische Prüfung vom 21. Dezember 2026
+### Technische Prüfung vom 22. Dezember 2026
 
-- Die Produktionsumgebung aktiviert Werbung. Sie deaktiviert erzwungenes Onboarding, Premium-Zugriff und Debug-Logs.
-- EAS liefert für `EXPO_PUBLIC_DEV_TOOLS` beide Wahrheitswerte. Der App-Code verlangt zusätzlich `__DEV__`. Bereinige den Widerspruch vor dem Release.
-- [AdMob](../../src/features/ads/ads-service.ts) wartet vor der Initialisierung auf Googles Freigabe für Anzeigenanfragen.
-- [Die Einwilligungslogik](../../src/features/ads/ads-consent.ts) nutzt bei Netzwerkfehlern die letzte bekannte Freigabe.
-- Bei unbestimmtem iOS-Status fragt die App nach Tracking, sofern die Prüfung zu Zweck 1 dies zulässt.
-- Eine Anzeigenfreigabe erlaubt allein kein Tracking. Bei Ablehnung können weiterhin Anzeigen erscheinen.
-- Einnahmen pro Anzeigenaufruf gehen bei konfiguriertem RevenueCat mit Werbeplatz, Kennung, Betrag und Währung an RevenueCat.
-- [Google](https://developers.google.com/admob/ios/privacy/data-disclosure) nennt auch ungefähren Standort, Interaktionen und Diagnosedaten. Prüfe Zwecke und Personenbezug dieser Kategorien.
+- EAS deaktiviert Werbung in allen drei Umgebungen. `EXPO_PUBLIC_DEV_TOOLS` ist in Produktion eindeutig ausgeschaltet.
+- [Die App](../../src/lib/config/env.ts) erlaubt Werbetests nur im Entwicklungsmodus.
+- [AdMob](../../src/features/ads/ads-service.ts) und [Werbeeinwilligungen](../../src/features/ads/ads-consent.ts) bleiben im Store inaktiv.
 - PostHog startet mit `defaultOptIn: false`. Die App aktiviert die Analyse nach Zustimmung. Sitzungsaufnahmen sind aus.
 - Aptabase ist standardmäßig aus. Sentry deaktiviert die automatische Übermittlung personenbezogener Standarddaten.
 - Prüfe auf einem iPhone beim Erststart, bei Zustimmung, Ablehnung und Widerruf die tatsächlichen Netzwerkziele und Kennungen.
-- Prüfe die AdMob-Konsole und vergleiche die Befunde mit Manifest, Website und Apples Formular. Die Simulatorgalerie nutzt keine Werbung.
+- Vergleiche die Gerätebefunde mit Manifest, Website und Apples Formular.
 
 ### Abgleich vom 22. Dezember 2026
 
-Die Produktionskonfiguration enthält die Schlüssel für RevenueCat, PostHog und Sentry. Sie aktiviert Werbung.
+Die Produktionskonfiguration enthält die Schlüssel für RevenueCat, PostHog und Sentry. Sie deaktiviert Werbung.
 Der Simulatorlauf verwendete lokale Daten und deaktivierte Werbung und Analyse.
 
 | Bereich | Geprüftes Verhalten | Grenze der Prüfung |
 | --- | --- | --- |
-| [Werbung](../../src/features/ads/ads-consent.ts) | Google prüft die Anzeigenfreigabe. Unter iOS berücksichtigt die App die Einwilligung vor der Tracking-Abfrage. | Ein positiver Google-Status ersetzt keine Tracking-Erlaubnis. Prüfe Geräteverkehr und Google-Konfiguration separat. |
+| [Werbung](../../src/features/ads/ads-consent.ts) | Tests bestätigen die Sperre von Einwilligungsdialogen und SDK-Start. | Die Freigabe am Gerät steht aus. |
 | [Analyse](../../src/features/app-shell/posthog-identity-sync.tsx) | Nach Zustimmung erhält PostHog die Konto-ID und die E-Mail-Adresse für Funktionsfreigaben. Aptabase bleibt standardmäßig deaktiviert. | Ein hinterlegter Schlüssel allein belegt keine Übertragung. |
 | [Fehlerdiagnose](../../src/lib/observability/providers/sentry.ts) | Sentry deaktiviert Sitzungsaufnahmen und automatische personenbezogene Standarddaten. Die Produktionskonfiguration erfasst 20 Prozent der Leistungsmessungen. | Prüfe tatsächliche Fehlerinhalte im Zielsystem. |
-| [Standort](../../src/features/brochures/hooks/use-brochure-postal-code.ts) | Die App ermittelt optional eine Postleitzahl aus Koordinaten oder akzeptiert eine manuelle Eingabe. | Die Website nennt den ungefähren Standort. Sie nennt die manuelle Postleitzahl nicht ausdrücklich. |
+| [Standort](../../src/features/brochures/hooks/use-brochure-postal-code.ts) | Die App ermittelt optional eine Postleitzahl aus Koordinaten oder akzeptiert eine manuelle Eingabe. | Die Website nennt die manuelle Eingabe, lokale Speicherung und Übertragung an den Server. |
 | [KI](../../src/features/ai-consent/ai-consent.ts) | Zwei getrennte lokale Sitzungen bestätigten den Widerruf. Die Kontolöschung entfernte den Einwilligungsdatensatz. | Kein externer Modellaufruf mit persönlichen Daten. |
 | [Datenexport](../../src/features/settings/data-export.ts) | Tests prüfen den Export der Einwilligung einschließlich Widerruf. | Ein vollständiger Export der Store-Version steht aus. |
 
@@ -125,7 +120,6 @@ You can withdraw consent on the same screen. The privacy link opens the AI secti
 Consent does not purchase a subscription.
 
 Open Plus & AI to review subscription options, restore purchases or manage a subscription.
-The free tier includes ads. Tracking permission is optional.
 Settings > Export creates a JSON file. Settings > Delete account starts permanent account deletion.
 ```
 
@@ -152,16 +146,16 @@ Settings > Export creates a JSON file. Settings > Delete account starts permanen
 | **Finanzinformationen -> Kaufverlauf** | Ja | Ja (RevenueCat zur Abo-Validierung) | Optional (nur bei Käufen) | App-Funktion, Betrugsprävention |
 | **Standort -> Ungefährer Standort** | Ja | Nein | Optional | App-Funktion (Prospekte in der Nähe) |
 | **Fotos und Videos -> Fotos** | Ja | Ja (KI-OCR bei Scan/Import) | Optional | App-Funktion |
-| **App-Aktivitäten -> App-Interaktionen** | Ja | Ja (PostHog nach Opt-in; AdMob für Anzeigen) | Optional (Steuerung unter Datenschutz) | Analyse, Werbung |
+| **App-Aktivitäten -> App-Interaktionen** | Ja | Ja (PostHog nach Opt-in) | Optional (Steuerung unter Datenschutz) | Analyse |
 | **App-Infos und Leistung -> Absturzprotokolle** | Ja | Ja (Sentry, `sendDefaultPii: false`) | Erforderlich (Stabilität) | Analyse / Fehlerdiagnose |
-| **Geräte- oder andere IDs** | Ja | Ja (Google AdMob) | Optional (über UMP-Consent) | Werbung oder Marketing |
+| **Geräte- oder andere IDs** | Ja | Prüfung am Gerät offen | Abhängig vom Dienst | App-Funktion und Analyse |
 
 ---
 
 ## 5. Google Play Console: App-Inhalte & Berechtigungen
 
 - **Datenschutzerklärung:** `https://scrappy.tozzi-test.de/datenschutz`
-- **Werbung:** **Ja, meine App enthält Werbung** (Google AdMob in der kostenlosen Version).
+- **Werbung:** Im Store deaktiviert.
 - **App-Zugriff:** **Alle oder einige Funktionen sind eingeschränkt (Login erforderlich)** -> Für Google Play einen getrennten Testzugang verwenden.
 - **Berechtigungen (falls von Play Console abgefragt):**
   - `CAMERA`: Barcodescan von Produkten, QR-Haushaltsbeitritt, Beleg-/Rezeptfotos (optional).
@@ -174,6 +168,6 @@ Settings > Export creates a JSON file. Settings > Delete account starts permanen
 - [x] Apple-Prüfkonto in Supabase einrichten und Anmeldung prüfen
 - [x] Zugangsdaten ausschließlich in den Anmeldefeldern für die App-Prüfung hinterlegen
 - [ ] Geräteprüfung mit dem endgültigen Stand abschließen
-- [ ] Consent-Nachrichten und Anbieter im Google-AdMob-Dashboard prüfen
+- [ ] Vor einer späteren Aktivierung die Einwilligungen und Anbieter im Google-AdMob-Dashboard prüfen
 - [ ] Gespeicherte Datenschutzangaben mit den produktiven Datenflüssen abgleichen und anschließend veröffentlichen
 - [x] Betreiberangaben als Cloudflare-Variablen hinterlegen und die öffentliche Ausgabe prüfen

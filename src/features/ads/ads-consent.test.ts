@@ -56,6 +56,16 @@ describe('ads consent', () => {
     mockRequestTrackingPermissions.mockReset();
   });
 
+  it('vermeidet Google und die Tracking-Abfrage bei ausgeschalteter Werbung', async () => {
+    process.env.EXPO_PUBLIC_ADS_ENABLED = 'false';
+    await expect(gatherAdsConsent()).resolves.toBe(false);
+    await expect(showAdsPrivacyOptions()).resolves.toBe(false);
+    expect(mockGatherConsent).not.toHaveBeenCalled();
+    expect(mockGetConsentInfo).not.toHaveBeenCalled();
+    expect(mockGetTrackingPermissions).not.toHaveBeenCalled();
+    expect(mockRequestTrackingPermissions).not.toHaveBeenCalled();
+  });
+
   afterAll(() => {
     if (originalAdsEnabled === undefined) {
       delete process.env.EXPO_PUBLIC_ADS_ENABLED;

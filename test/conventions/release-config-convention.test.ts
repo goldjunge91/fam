@@ -43,8 +43,13 @@ describe('Release configuration conventions', () => {
       'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_example\nEXPO_PUBLIC_REVENUECAT_IOS_API_KEY=appl_example';
     expect(checkProductionEnvironment(keys).problems).toHaveLength(1);
     expect(checkProductionEnvironment(url).problems).toHaveLength(2);
-    const valid = [url, keys].join('\n');
+    const valid = [url, keys, 'EXPO_PUBLIC_ADS_ENABLED=false'].join('\n');
+    expect(checkProductionEnvironment(valid.replace('false', 'true')).problems).toHaveLength(1);
     expect(checkProductionEnvironment(valid).problems).toEqual([]);
+    const conflicting = `${valid}\nEXPO_PUBLIC_DEV_TOOLS=true\nEXPO_PUBLIC_DEV_TOOLS=false`;
+    expect(checkProductionEnvironment(conflicting).problems).toEqual([
+      'EXPO_PUBLIC_DEV_TOOLS muss in Produktion ausgeschaltet bleiben.',
+    ]);
     expect(checkProductionEnvironment(valid.replace('appl_', 'test_')).problems).toHaveLength(1);
     expect(checkProductionEnvironment(valid.replace('https:', 'http:')).problems).toHaveLength(1);
   });
@@ -99,12 +104,10 @@ describe('Release configuration conventions', () => {
     });
     expect(dataTypes.has('NSPrivacyCollectedDataTypeCrashData')).toBe(true);
     expect(dataTypes.has('NSPrivacyCollectedDataTypePurchaseHistory')).toBe(true);
-    expect(dataTypes.get('NSPrivacyCollectedDataTypeDeviceID')).toBe(true);
-    expect(dataTypes.get('NSPrivacyCollectedDataTypeAdvertisingData')).toBe(true);
-    expect(manifests?.NSPrivacyTracking).toBe(true);
-    expect(manifests?.NSPrivacyTrackingDomains).toEqual(
-      expect.arrayContaining(['googleads.g.doubleclick.net', 'pubads.g.doubleclick.net']),
-    );
+    expect(dataTypes.get('NSPrivacyCollectedDataTypeDeviceID')).toBe(false);
+    expect(dataTypes.has('NSPrivacyCollectedDataTypeAdvertisingData')).toBe(false);
+    expect(manifests?.NSPrivacyTracking).toBe(false);
+    expect(manifests?.NSPrivacyTrackingDomains ?? []).toEqual([]);
     expect(dataTypes.has('NSPrivacyCollectedDataTypeHealthAndFitness')).toBe(false);
     for (const type of ['Health', 'Fitness', 'PhotosorVideos', 'OtherUserContent']) {
       expect(dataTypes.get(`NSPrivacyCollectedDataType${type}`)).toBe(false);

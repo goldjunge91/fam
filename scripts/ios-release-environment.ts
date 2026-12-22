@@ -1,10 +1,18 @@
 export function checkProductionEnvironment(output: string) {
+  const problems: string[] = [];
   const values = new Map<string, string>();
   for (const line of output.split(/\r?\n/)) {
     const match = /^(EXPO_PUBLIC_[A-Z_]+)=(.*)$/.exec(line);
-    if (match) values.set(match[1], match[2].trim());
+    if (!match) continue;
+    const value = match[2].trim();
+    values.set(match[1], value);
+    if (
+      ['EXPO_PUBLIC_ADS_ENABLED', 'EXPO_PUBLIC_DEV_TOOLS'].includes(match[1]) &&
+      !['false', '0'].includes(value.toLowerCase())
+    ) {
+      problems.push(`${match[1]} muss in Produktion ausgeschaltet bleiben.`);
+    }
   }
-  const problems: string[] = [];
   if (values.get('EXPO_PUBLIC_SUPABASE_URL') !== 'https://ivvebtqasotqpikuydov.supabase.co') {
     problems.push('EXPO_PUBLIC_SUPABASE_URL fehlt oder gehört zum falschen Projekt.');
   }

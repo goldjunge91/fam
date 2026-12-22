@@ -55,14 +55,14 @@ describe('ads override', () => {
     const devGlobal = globalThis as unknown as { __DEV__: boolean };
     const previousDev = devGlobal.__DEV__;
     process.env.EXPO_PUBLIC_ADS_ENABLED = 'true';
-    mockStorageData.set('dev.ads_enabled_override', 'false');
+    mockStorageData.set('dev.ads_enabled_override', 'true');
     devGlobal.__DEV__ = false;
     try {
       jest.isolateModules(() => {
         const mod = require('./ads-override') as typeof import('./ads-override');
-        expect(mod.getAdsEnabled()).toBe(true);
-        mod.useAdsOverrideStore.getState().setOverride(false);
-        expect(mod.getAdsEnabled()).toBe(true);
+        expect(mod.getAdsEnabled()).toBe(false);
+        mod.useAdsOverrideStore.getState().setOverride(true);
+        expect(mod.getAdsEnabled()).toBe(false);
       });
     } finally {
       devGlobal.__DEV__ = previousDev;

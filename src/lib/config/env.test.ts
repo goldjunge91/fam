@@ -128,9 +128,11 @@ describe('env.adsEnabled', () => {
     }
   });
 
-  it('ist ohne gesetzte Variable standardmaessig aktiviert', () => {
+  it('bleibt ohne ausdrückliche Aktivierung ausgeschaltet', () => {
     delete process.env.EXPO_PUBLIC_ADS_ENABLED;
-    expect(env.adsEnabled).toBe(true);
+    expect(env.adsEnabled).toBe(false);
+    process.env.EXPO_PUBLIC_ADS_ENABLED = ' ';
+    expect(env.adsEnabled).toBe(false);
   });
 
   it('laesst sich mit false oder 0 deaktivieren', () => {
@@ -344,9 +346,9 @@ describe('remaining environment settings', () => {
     expect(env.adMobBannerIdIos).toBe('custom-ios-banner');
   });
 
-  it('keeps ads enabled when the explicit setting is blank', () => {
+  it('keeps ads disabled when the explicit setting is blank', () => {
     process.env.EXPO_PUBLIC_ADS_ENABLED = '';
-    expect(env.adsEnabled).toBe(true);
+    expect(env.adsEnabled).toBe(false);
   });
 
   it('disables forcePremium, forceOnboarding and offFactsOffline when __DEV__ is false', () => {

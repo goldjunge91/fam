@@ -7,7 +7,7 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { ContentCard } from '@/components/ui/content-card';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
-import { showAdsPrivacyOptions } from '@/features/ads';
+import { showAdsPrivacyOptions, useAdsEnabled } from '@/features/ads';
 import { AiConsentSwitch } from '@/features/ai-consent/ai-consent-switch';
 import { getLegalUrls, openExternalUrl } from '@/lib/config/legal-urls';
 
@@ -39,6 +39,7 @@ export function PrivacyScreen() {
   const posthogConsent = useAnalyticsSettingsStore((state) => state.posthogConsent);
   const setPostHogConsent = useAnalyticsSettingsStore((state) => state.setPostHogConsent);
   const legalUrls = getLegalUrls();
+  const adsEnabled = useAdsEnabled();
 
   async function handleAdsPrivacyOptions() {
     if (privacyOptionsLoading) return;
@@ -72,7 +73,7 @@ export function PrivacyScreen() {
       back={{ label: t('settings.backToSettings'), href: '/settings' }}
       backStyle="icon">
       <View style={styles.sectionList}>
-        {SECTION_KEYS.map((key) => (
+        {SECTION_KEYS.filter((key) => key !== 'adsAndTracking' || adsEnabled).map((key) => (
           <ContentCard key={key}>
             {key === 'aiProcessing' ? (
               <AiConsentSwitch />
@@ -108,19 +109,21 @@ export function PrivacyScreen() {
             onPress={handlePostHogConsentChange}
           />
         </ContentCard>
-        <ContentCard>
-          <AccessibleHeading label={t('settings.groups.data.privacy.adsSettings.title')} />
-          <Txt variant="body" tone="secondary">
-            {t('settings.groups.data.privacy.adsSettings.description')}
-          </Txt>
-          <Button
-            title={t('settings.groups.data.privacy.adsSettings.openButton')}
-            variant="secondary"
-            size="sm"
-            loading={privacyOptionsLoading}
-            onPress={handleAdsPrivacyOptions}
-          />
-        </ContentCard>
+        {adsEnabled && (
+          <ContentCard>
+            <AccessibleHeading label={t('settings.groups.data.privacy.adsSettings.title')} />
+            <Txt variant="body" tone="secondary">
+              {t('settings.groups.data.privacy.adsSettings.description')}
+            </Txt>
+            <Button
+              title={t('settings.groups.data.privacy.adsSettings.openButton')}
+              variant="secondary"
+              size="sm"
+              loading={privacyOptionsLoading}
+              onPress={handleAdsPrivacyOptions}
+            />
+          </ContentCard>
+        )}
         <ContentCard>
           <AccessibleHeading label={t('settings.groups.data.privacy.legalLinks.title')} />
           <Txt variant="body" tone="secondary">

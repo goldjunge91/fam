@@ -91,6 +91,7 @@ export async function gatherAdsConsent(): Promise<boolean> {
 
 /** Öffnet die von Google verwalteten Privacy-Optionen erneut, falls verfügbar. */
 export async function showAdsPrivacyOptions(): Promise<boolean> {
+  if (!getAdsEnabled()) return false;
   const consentInfo = await AdsConsent.getConsentInfo();
   if (
     consentInfo.privacyOptionsRequirementStatus !==

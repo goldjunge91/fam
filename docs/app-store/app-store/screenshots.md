@@ -15,7 +15,7 @@ Allgemeine Regeln:
 - Nur fiktive Testdaten verwenden
 - Keine echten Namen, E-Mail-Adressen oder privaten Gesundheitsdaten
 - Auf jeder Seite warten, bis die Inhalte vollständig geladen sind
-- Die Free-Version verwenden. Werbung bleibt aktiviert, darf aber nicht absichtlich versteckt werden
+- Die kostenlose Store-Version verwenden. Werbung ist für diese Version deaktiviert.
 - Noch keine Marketing-Texte oder Figma-Geräterahmen hinzufügen
 - Jeden Screenshot als unveränderte PNG-Datei speichern
 - Keine Kompression und kein Zuschneiden

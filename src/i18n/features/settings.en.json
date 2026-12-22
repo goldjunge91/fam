@@ -1242,7 +1242,7 @@
           },
           "thirdParties": {
             "title": "Third-party services",
-            "body": "Open Food Facts: when scanning a barcode or searching for a product, the barcode/search term is sent to the public Open Food Facts API — without account or health data. Supabase hosts the database, authentication, and realtime sync. Google AdMob serves ads for the free version. RevenueCat handles purchase and subscription status. Sentry handles full error diagnosis. PostHog is enabled only after your consent. It then receives your email address solely to evaluate user-specific feature access, as well as a technical account ID and curated technical usage data. Your email is not sent as an analytics event. Household IDs, free-form error messages, and private/dynamic screen paths are excluded."
+            "body": "Open Food Facts: when scanning a barcode or searching for a product, the barcode/search term is sent to the public Open Food Facts API — without account or health data. Supabase hosts the database, authentication, and realtime sync. RevenueCat handles purchase and subscription status. Sentry handles full error diagnosis. PostHog is enabled only after your consent. It then receives your email address solely to evaluate user-specific feature access, as well as a technical account ID and curated technical usage data. Your email is not sent as an analytics event. Household IDs, free-form error messages, and private/dynamic screen paths are excluded."
           },
           "aiProcessing": {
             "title": "AI features",
@@ -1252,7 +1252,7 @@
           },
           "permissions": {
             "title": "Permissions",
-            "body": "Camera: barcode scanning and QR code join (optional, manual entry always works). Microphone: voice input in the shopping list (optional). Notifications: local reminder before a fridge item expires (optional). Location and photo library are only requested for their respective features. Raw audio is not stored or used for advertising."
+            "body": "Camera access lets you scan barcodes and QR codes. The microphone supports voice input. Notifications remind you about expiring items. For local flyers, enter a postal code or allow location access. The app saves the postal code and sends it to our server. You can allow photo access as needed. Raw audio is not stored or used for advertising."
           },
           "adsAndTracking": {
             "title": "Ads and tracking",

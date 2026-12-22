@@ -54,13 +54,9 @@ export const env = {
     return __DEV__ && isFlagEnabled(process.env.EXPO_PUBLIC_FORCE_PREMIUM);
   },
 
-  /**
-   * Schaltet Banner, Interstitials und die AdMob-SDK-Initialisierung global.
-   * Ohne Variable bleibt Werbung aus Kompatibilitätsgründen aktiviert.
-   */
+  // Im Store bleibt Werbung auch bei einer veralteten EAS-Konfiguration aus.
   get adsEnabled(): boolean {
-    const value = process.env.EXPO_PUBLIC_ADS_ENABLED?.trim().toLowerCase();
-    return value === undefined || value === '' || value === 'true' || value === '1';
+    return __DEV__ && isFlagEnabled(process.env.EXPO_PUBLIC_ADS_ENABLED);
   },
 
   get revenueCatApiKeyIos(): string | undefined {

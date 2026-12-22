@@ -4,6 +4,8 @@ Die Texte beschreiben die geplante iPhone-Version 1.0 auf Deutsch und Englisch. 
 
 | Feld | Wert |
 | --- | --- |
+| Verfügbarkeit | Deutschland und USA, keine automatische Erweiterung |
+| Grundpreis | 0,00 EUR und 0,00 USD. Plus und AI bleiben kostenpflichtig. |
 | App-ID | `6803078545` |
 | Bundle-ID | `com.goldjunge91.fam1` |
 | Name DE / EN | Scrappy / Scrappy Pantry & Meals |
@@ -44,7 +46,7 @@ Sammelt eure Rezepte und verteilt die Gerichte auf die Woche. So könnt ihr vor 
 Persönliche Daten bleiben privat
 Du kannst Kalorien, Nährwerte und Gewicht festhalten. Andere Haushaltsmitglieder sehen dein Ernährungstagebuch und deinen Gewichtsverlauf nicht.
 
-Die kostenlose Version enthält Werbung. Scrappy Plus bietet den geführten Kochmodus. Scrappy AI ist ein separates Abo. Externe KI-Dienste nutzen deine Angaben erst nach deiner Zustimmung. Du kannst diese unter Einstellungen > Datenschutz widerrufen.
+Scrappy Plus bietet den geführten Kochmodus. Scrappy AI ist ein separates Abo. Externe KI-Dienste nutzen deine Angaben erst nach deiner Zustimmung. Du kannst diese unter Einstellungen > Datenschutz widerrufen.
 
 Abos verlängern sich automatisch. Du kannst sie in deinem Apple Account verwalten oder kündigen.
 
@@ -85,7 +87,7 @@ Save your recipes and pick meals for each day. Check which ingredients you need 
 Keep your food diary private
 Track calories, nutrients and weight if you choose. Other household members can't see your food diary or weight history.
 
-The free version includes ads. Scrappy Plus includes guided cooking. Scrappy AI is a separate subscription. External AI services receive your data only with your permission. You can withdraw it in Settings > Privacy.
+Scrappy Plus includes guided cooking. Scrappy AI is a separate subscription. External AI services receive your data only with your permission. You can withdraw it in Settings > Privacy.
 
 Subscriptions renew automatically. Manage or cancel them in your App Store subscription settings.
 
@@ -114,7 +116,7 @@ Das zweite Argument `en` wählt den englischen Zielordner. Es übersetzt keine I
 | Bild | Motiv | Empfehlung |
 | --- | --- | --- |
 | 01-home | Startseite | Tagesübersicht mit Testdaten |
-| 02-brochures | Prospekte für 58135 | Bis zum [Rechtenachweis](CONTENT_RIGHTS.md) zurückhalten |
+| 02-brochures | Prospekte für 58135 | [Rechte bestätigt](CONTENT_RIGHTS.md), kein Bestandteil der aktuellen Galerie |
 | 03-inventory | Vorrat | Ablaufdaten prüfen |
 | 04-shopping-list | Einkauf | Listen und Kostenschätzung |
 | 05-meal-planner | Wochenplan | Gemeinsames Abendessen |
@@ -134,5 +136,5 @@ Prüfe das Symbol im Archiv. Das vorhandene native iOS-Symbol misst 1024 × 1024
 - [x] Altersfreigabe laut Fragebogen 13+, gemäß Abschnitt 3 der [AGB](https://scrappy.tozzi-test.de/agb) auf 16+ angehoben
 - [ ] Screenshots aus dem finalen Build erstellt
 - [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen
-- [ ] Plus, KI, Werbung und Gesundheits-/Trackingfunktionen korrekt beschrieben
+- [ ] Plus, KI und private Gesundheitsfunktionen mit der finalen Version abgleichen
 - [ ] Keine Aussagen zu nicht ausgelieferten KI- oder Zukunftsfunktionen

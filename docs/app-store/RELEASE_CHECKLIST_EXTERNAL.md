@@ -4,7 +4,7 @@ Das KI-Gateway ist aktiv. Vor der Einreichung von Version 1.0 fehlen noch Nachwe
 
 Stand 22. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
 
-Der Auftrag umfasst die 18 Punkte für den Store-Entwurf. Apple zeigt für [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
+Apple zeigt für [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
 Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die letzte Gateway-Prüfung erfolgte am 22. Dezember.
 
 ## Geprüfter Stand
@@ -13,22 +13,28 @@ Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die letzte Gat
 | --- | --- | --- |
 | Website | Erreichbar | [Startseite](https://scrappy.tozzi-test.de/), [Datenschutz](https://scrappy.tozzi-test.de/datenschutz#ki), [AGB](https://scrappy.tozzi-test.de/agb), [Support](https://scrappy.tozzi-test.de/support) und [Impressum](https://scrappy.tozzi-test.de/impressum) antworten mit HTTP 200. |
 | Betreiber | Hinterlegt | Cloudflare stellt die Betreiberangaben bereit. Seiten mit Anschrift senden `noindex`. |
-| Produktionskonfiguration | Geprüft | `bun run check:ios-release` prüft die Supabase-Adresse, Schlüsselformate und vier Pflichtseiten. |
+| Produktionskonfiguration | Geprüft | `bun run check:ios-release` prüft Werbeschalter, Entwicklerwerkzeuge, Supabase-Adresse, Schlüsselformate und vier Pflichtseiten. |
 | Datenbank | Aktiv | Migration `20261221025317` in Produktion. Zeilenschutz für `ai_consents` aktiv. Der Rechtecheck besteht. |
-| KI-Gateway | Aktiv | Version 140 mit JWT-Prüfung. Alle 18 Dateien stimmen mit dem geprüften Quellstand überein. |
+| KI-Gateway | Aktiv | Version 141 mit JWT-Prüfung. Alle 18 Dateien stimmen mit dem geprüften Quellstand überein. |
 | App-Name | Gespeichert | Scrappy auf Deutsch und Scrappy Pantry & Meals auf Englisch (USA). |
 | Abos | Gespeichert | [Zwei Gruppen und vier Produkte](SUBSCRIPTIONS.md) in beiden Sprachen. |
-| Drittinhalte | Freigaben offen | [Prospekte, Rezepte und Bilder](CONTENT_RIGHTS.md) vor der Einreichung klären. |
+| Drittinhalte | Bestätigt | Der Betreiber bestätigt die [Rechte](CONTENT_RIGHTS.md) für beide Länder. Apple hat die Erklärung gespeichert. |
+| Grundpreis | Kostenlos | Deutschland 0,00 EUR und USA 0,00 USD. Beide Preise bei Apple geprüft. |
+| Verfügbarkeit | Gespeichert | Nur Deutschland und USA. Vorbestellungen und automatische Erweiterung sind aus. |
+| Werbung | Deaktiviert | EAS und App-Code sperren Anzeigen im Store. Ältere Testversionen behalten ihren bisherigen Stand. |
+| Entwicklerwerkzeuge | Bereinigt | EAS liefert in Produktion nur `false`. Die Vorschau behält `true`. |
+| Anzeigenanbieter | Hinterlegt | [app-ads.txt](https://scrappy.tozzi-test.de/app-ads.txt) enthält die Google-Publisher-ID. Die App fordert keine Anzeigen an. |
+| Prüfkontakt | Vollständig | Name, E-Mail und Telefonnummer in den internen Apple-Feldern geprüft. |
 | Icon | Geprüft | Die PNG-Quelle enthält Transparenz. Das bereits erzeugte iOS-Icon hat 1024 × 1024 Pixel ohne Alphakanal. |
 | Datenschutz | Entwurf | [17 Datentypen](../architecture/PRIVACY_LABELS.md) und beide URLs gespeichert. Der Abgleich am Gerät und die Veröffentlichung stehen aus. |
-| Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern. |
+| Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern und Marketing-URL. Die Beschreibungen nennen keine Werbung mehr. |
 | Prüfkonto | Hinterlegt | Separater Haushalt, drei Einkaufsartikel und zwei Vorräte. Kein Abo und keine vorab erteilte KI-Freigabe. |
 | Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. |
 | App-Version | Älterer Upload | [TestFlight 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) enthält die aktuellen Änderungen nicht. |
 
 ## Freigabe für KI
 
-Die 250 gezielten Funktionstests bestanden. Fünf Prüfungen am produktiven Gateway bestätigten folgende Sperren.
+Alle 262 gezielten Tests für Gateway und Anbieter bestanden. Fünf Prüfungen am produktiven Gateway bestätigten folgende Sperren.
 
 | Anfrage | Antwort |
 | --- | --- |
@@ -58,20 +64,26 @@ Folgende Prüfungen stehen für die Store-Version aus.
 
 ## Vor der Einreichung prüfen
 
-Der Vertrag für kostenpflichtige Apps ist aktiv. Apple bietet dem Accountinhaber eine neue Fassung an.
-Bankkonto, Steuerformulare und der Eintrag zum Gesetz über digitale Dienste sind aktiv. Apple meldet offene DAC7-Angaben.
-Grundpreis, Länder, Kontakt für die App-Prüfung und Inhaltsrechte bleiben offen.
+Apple hat die Vertragsannahme bestätigt. Der Betreiber hat die DAC7-Angabe aktualisiert.
+Für die Testmail liegt ein Versandnachweis vor. Die Zustellung ist offen.
+
+### Export von Verschlüsselung
+
+Die App nutzt [SQLCipher](../../src/lib/db/local-client.ts) für die lokale Datenbank.
+Die [iOS-Konfiguration](../../app.json) setzt `ITSAppUsesNonExemptEncryption` auf `false`.
+Der Schlüssel allein belegt keine Ausnahme. Prüfe vor dem Upload die Einstufung für Deutschland und die USA.
+Nutze dafür [Apples Hinweise zur Exportkontrolle](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/).
 
 - [ ] Gleiche die installierte App mit dem Store-Eintrag und den Abo-Texten ab.
 - [ ] Prüfe die Erreichbarkeit des Support-Postfachs sowie Speicherfristen, Dienstleister und tatsächlich aktive Datenflüsse.
-- [ ] Prüfe AdMob, die Werbeeinwilligung und die Netzwerkziele mit und ohne iOS-Tracking-Erlaubnis.
+- [ ] Prüfe auf dem Gerät, ob Anzeigenanfragen und die Tracking-Abfrage ausbleiben.
 - [ ] Gleiche die Datenschutzantworten mit dem tatsächlichen Verhalten der App und aller eingebundenen Dienste ab.
 - [ ] Prüfe Mitgliedschaft, Verträge, Steuerdaten, Bankverbindung, Händlerstatus, Vertriebsgebiete und Lizenzmodell.
-- [ ] Prüfe Rechte für Prospekte, Bilder und Rezepte sowie Exportfragen. Die Altersfreigabe beträgt 16+.
+- [ ] Halte Nachweise zu den bestätigten Rechten bereit. Kläre die Exportfragen. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
 - [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
 - [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
-- [ ] Ergänze den Review-Kontakt einschließlich Telefonnummer. Teste das Konto erneut vor der Einreichung.
+- [ ] Teste das Prüfkonto erneut vor der Einreichung.
 - [ ] Prüfe den freigegebenen Produktionsstand auf einem iPhone. Teste Anmeldung, Offline-Synchronisation, Berechtigungen und Pflichtlinks.
 - [ ] Prüfe Apples Verarbeitungsstatus, Absturzmeldungen und die Zuordnung des Builds. Bestimme den Veröffentlichungszeitpunkt.
 - [ ] Hole separate Freigaben für Build, Upload, Einreichung und Veröffentlichung ein.

@@ -89,7 +89,7 @@ const variables = [
 const optionalVariables = [
   // Öffentliche PostHog-Clientwerte werden je EAS-Umgebung mit dem Build verteilt.
   { name: 'EXPO_PUBLIC_POSTHOG_API_KEY', visibility: 'plaintext' },
-  // Ohne diesen Wert bleibt Werbung in der App aus Kompatibilitätsgründen aktiviert.
+  // Nur Entwicklungsclients können Werbung ausdrücklich einschalten.
   { name: 'EXPO_PUBLIC_ADS_ENABLED', visibility: 'plaintext' },
 ];
 

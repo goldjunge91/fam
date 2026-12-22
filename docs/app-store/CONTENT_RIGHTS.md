@@ -1,6 +1,8 @@
 # Nutzungsrechte für Scrappy
 
-Für die Veröffentlichung fehlen überprüfbare Nachweise zu Prospekten und Rezeptinhalten. Diese Prüfung vom 21. Dezember 2026 belegt keine Freigabe.
+Der Betreiber bestätigte am 22. Dezember 2026 die Rechte für Prospekte, Rezepte und Bilder in Deutschland und den USA.
+App Store Connect hat die Erklärung zur Nutzung von Drittinhalten gespeichert.
+Die folgenden Befunde stammen aus der Prüfung vom 21. Dezember. Die Vereinbarungen lagen dabei nicht vor.
 
 ## Prospekte
 
@@ -12,9 +14,7 @@ Der [Import](../../scripts/scrapers/kaufda.ts) liest Prospektdaten und Seiten ü
 Die App zeigt diese Inhalte innerhalb der App. Dafür fehlt im geprüften Material eine ausdrückliche Erlaubnis.
 
 - Sichere die schriftliche Erlaubnis für Import, Speicherung, Anzeige, Logos und Store-Motive.
-- Ohne Freigabe bleibt als Alternative ein externer Link ohne übernommene Daten oder Vorschaubilder.
 - Prüfe auch die importierten Bestandsdaten. Ein gestoppter Import entfernt vorhandene Inhalte nicht.
-- Nimm das Motiv `02-brochures.png` in beiden Sprachen bis zur Klärung aus der Upload-Auswahl.
 
 ## Rezepttexte und Daten
 
@@ -24,7 +24,6 @@ Das öffentliche Repository allein begründet laut [GitHub](https://docs.github.
 
 - Kläre die Rechte an Texten, Übersetzungen, eingebundenen Drittquellen und größeren Datenbeständen.
 - Prüfe [§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html) für individuelle Texte und [§ 87b UrhG](https://www.gesetze-im-internet.de/urhg/__87b.html) für Datenbanken.
-- Verwende bis zur Klärung eigene Rezepte oder belegbar lizenzierte Inhalte.
 
 ## Rezeptbilder
 

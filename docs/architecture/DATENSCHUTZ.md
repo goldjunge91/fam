@@ -43,7 +43,8 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
 | Produktdaten | Barcode, Name, Nährwerte pro 100 g | Produktsuche und -anzeige | Nein (öffentliche Produktdatenbank, siehe unten) |
 | Geräte-/Diagnosedaten | Push-Token für lokale Erinnerungen, Sync-Zeitstempel | Ablauf-Benachrichtigungen, Offline-Synchronisation | Nein |
 | Nutzungs-/Diagnosedaten | App-/Produktinteraktionen, technische Geräte- und Build-Informationen, Fehler- und Absturzberichte | Produktverbesserung, Feature-Flags, Fehlerdiagnose und Stabilität | Nein — an Drittanbieter-SDKs übermittelt |
-| Werbe- und Kaufdaten | Werbe-/Gerätekennungen nach Einwilligung, Impressionen, Kauf- und Abo-Status | Werbung in der kostenlosen Version, Premium-Funktionen und Abrechnung | Nein |
+| Kaufdaten | Kauf- und Abo-Status | Premium-Funktionen und Abrechnung | Nein |
+| Postleitzahl | Manuelle Eingabe oder Ableitung aus dem Standort | Regionale Prospekte, lokale Speicherung und Übertragung an den Server | Nein |
 
 ## Drittdienste
 
@@ -56,15 +57,9 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
 - **Supabase** (supabase.com): Hostet Datenbank, Authentifizierung und
   Realtime-Synchronisation. Alle unter „Welche Daten verarbeitet werden"
   genannten Kategorien liegen dort.
-- **Google AdMob** (Google): Liefert Werbung in der kostenlosen Version.
-  Google kann abhängig von Region, Consent und iOS-ATT-Auswahl personalisierte,
-  nicht personalisierte oder eingeschränkte Werbung ausliefern. Die App holt
-  den Google-UMP-Consent vor der AdMob-Initialisierung ein und fragt auf iOS
-  die App-Tracking-Erlaubnis ab, bevor personalisierte Werbung möglich ist.
-- **RevenueCat** (revenuecat.com): Verarbeitet den Kauf- und Abo-Status für
-  Premium-Funktionen. Ad-Impression-Umsätze können zur Abo- und
-  Monetarisierungsanalyse an RevenueCat übermittelt werden. Die App sendet
-  keine Konto-E-Mail an RevenueCat. Für die serverseitige Haushaltszuordnung
+- Die geplante Store-Version zeigt keine Werbung und startet Google AdMob nicht.
+- **RevenueCat** (revenuecat.com) verarbeitet den Kauf- und Abo-Status für Premium-Funktionen.
+  Die App sendet keine Konto-E-Mail an RevenueCat. Für die serverseitige Haushaltszuordnung
   wird ein `household_id`-Subscriber-Attribut verwendet;
   eine RevenueCat-PostHog-Integration darf dieses Attribut nicht weitergeben.
 - **Sentry** (sentry.io): Empfängt Fehler-, Absturz- und technische
@@ -93,8 +88,7 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
   Wir speichern die aktuelle Version und den Zeitpunkt deiner Zustimmung sowie eines späteren Widerrufs.
   Wenn du dein Konto löschst, löschen wir auch diese Entscheidung.
 
-Es findet kein Verkauf von Daten statt. Die Entscheidung über personalisierte
-Werbung wird durch Google UMP und auf iOS zusätzlich durch ATT gesteuert.
+Wir verkaufen keine Daten.
 
 ## Berechtigungen auf dem Gerät
 
@@ -103,9 +97,8 @@ Werbung wird durch Google UMP und auf iOS zusätzlich durch ATT gesteuert.
 | Kamera | Barcode-Scan für Produkte, QR-Code-Scan für Haushaltsbeitritt, Rezept- und Kassenbonfotos | Ja - manuelle Eingabe geht immer |
 | Mikrofon & Spracherkennung | Spracheingabe für Einkaufslisten | Ja - Roh-Audio wird nicht dauerhaft gespeichert |
 | Benachrichtigungen | Lokale Erinnerung, wenn ein Kühlschrank-Artikel bald abläuft | Ja |
-| Standort | Prospekte und Märkte in der Nähe | Ja |
+| Standort | Prospekte und Märkte in der Nähe | Ja, alternativ Postleitzahl eingeben |
 | Fotomediathek | Rezept-Titelbild und Kassenbonbilder auswählen | Ja |
-| App-Tracking (iOS) | Personalisierte Werbung in der kostenlosen Version | Ja - ATT- und UMP-Auswahl |
 
 Kontakte, Kalender und Bewegungsdaten werden nicht angefordert.
 

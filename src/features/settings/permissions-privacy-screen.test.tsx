@@ -7,6 +7,7 @@ import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { PermissionsScreen } from '@/features/settings/permissions-screen';
 import { PrivacyScreen } from '@/features/settings/privacy-screen';
 
+const mockAdsEnabled = jest.fn(() => true);
 const mockShowAdsPrivacyOptions = jest.fn<Promise<boolean>, []>();
 const privacyOptionsButton = () =>
   screen.getByRole('button', {
@@ -103,6 +104,7 @@ jest.mock('@/constants/ui', () => {
 });
 
 jest.mock('@/features/ads', () => ({
+  useAdsEnabled: () => mockAdsEnabled(),
   showAdsPrivacyOptions: () => mockShowAdsPrivacyOptions(),
 }));
 jest.mock('@/features/settings/camera-permission-card', () => {
@@ -197,6 +199,26 @@ describe('PrivacyScreen', () => {
     expect(
       screen.getByText('settings.groups.data.privacy.posthogSettings.enabledDescription'),
     ).toBeOnTheScreen();
+  });
+
+  it('hides ad controls and tracking information when ads are off', async () => {
+    mockAdsEnabled.mockReturnValue(false);
+    try {
+      await renderPrivacy();
+      expect(
+        screen.queryByRole('header', {
+          name: 'settings.groups.data.privacy.sections.adsAndTracking.title',
+        }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', {
+          name: 'settings.groups.data.privacy.adsSettings.openButton',
+        }),
+      ).toBeNull();
+      expect(posthogConsentButton(false)).toBeOnTheScreen();
+    } finally {
+      mockAdsEnabled.mockReturnValue(true);
+    }
   });
 
   it('shows the privacy sections and opens the platform privacy options', async () => {
