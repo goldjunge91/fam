@@ -32,6 +32,8 @@ jest.mock('@/lib/analytics', () => ({
 
 jest.mock('@/lib/backend/revenuecat', () => ({
   ENTITLEMENT_IDS: { PLUS: 'Plus', AI: 'AI' },
+  hasEntitlement: (info: { entitlements?: { active?: Record<string, unknown> } }, id: string) =>
+    Boolean(info.entitlements?.active?.[id]),
   buyPackage: jest.fn(),
   packagesForEntitlement: jest.fn(),
   restorePurchases: jest.fn(),
@@ -149,7 +151,7 @@ describe('usePaywall', () => {
   it('stößt nach erfolgreichem Restore den schnellen Haushaltsabgleich an', async () => {
     mockRestorePurchases.mockResolvedValueOnce({
       ok: true,
-      customerInfo: {} as never,
+      customerInfo: { entitlements: { active: { AI: {} } } } as never,
     });
 
     const { result } = await renderHook(() => usePaywall('ai'));
@@ -174,5 +176,19 @@ describe('usePaywall', () => {
       userId: 'user-123',
       activeHouseholdId: 'hh-abc',
     });
+  });
+
+  it.each([
+    ['leere Berechtigungen', {}],
+    ['nur das andere Abo', { Plus: {} }],
+  ])('lehnt einen erfolgreichen Restore mit %s für KI ab', async (_label, active) => {
+    mockRestorePurchases.mockResolvedValueOnce({
+      ok: true,
+      customerInfo: { entitlements: { active } } as never,
+    });
+    const { result } = await renderHook(() => usePaywall('ai'));
+
+    await expect(act(async () => result.current.restore())).resolves.toEqual({ ok: false });
+    expect(mockPollHousehold).not.toHaveBeenCalled();
   });
 });

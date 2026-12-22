@@ -24,6 +24,7 @@ import {
   GROQ_ALLOWED_MODELS,
   modelTestEnabled,
   PROVIDER_DEFAULT_MODELS,
+  resolveMediaFallback,
 } from './config.ts';
 import { createGroqAudioTranscriber, createProviderCompleter } from './providers.ts';
 import { type AiUsageRecordInput, toAiUsageEvent } from './usage.ts';
@@ -1300,10 +1301,10 @@ const handler = createAiGatewayHandler({
   modelOverridesEnabled: isLocalSupabaseUrl(supabaseUrl),
   modelTestingEnabled: modelTestEnabled(supabaseUrl, Deno.env.get('AI_ALLOW_LOCAL_MODEL_TESTS')),
   modelTestModels: providerModels,
-  mediaFallback: {
-    ...DEFAULT_MEDIA_FALLBACK,
-    model: Deno.env.get('AI_GATEWAY_MEDIA_FALLBACK_MODEL') ?? DEFAULT_MEDIA_FALLBACK.model,
-  },
+  mediaFallback: resolveMediaFallback(
+    configuredProvider,
+    Deno.env.get('AI_GATEWAY_MEDIA_FALLBACK_MODEL') ?? DEFAULT_MEDIA_FALLBACK.model,
+  ),
 });
 
 if (import.meta.main) {

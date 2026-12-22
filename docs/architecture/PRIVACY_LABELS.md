@@ -21,11 +21,10 @@ Cloudflare liefert die Betreiberangaben aus. Die Testmail steht im Versandordner
 
 Antwort auf Startfrage **"Do you or your third-party partners collect data from this app?"**: **Yes**.
 
-### Vorschlag für die werbefreie Store-Version
+### Gespeicherter Entwurf für die werbefreie Store-Version
 
-Apple zeigt 17 ausgefüllte Datentypen. Die Veröffentlichung steht aus.
-Der bisherige Apple-Entwurf enthält noch Werbezwecke. Die folgende Tabelle beschreibt die geplante Änderung.
-Prüfe insbesondere die Gerätekennung und die Daten der eingebundenen Bibliotheken am Gerät.
+Apple zeigt 16 ausgefüllte Datentypen. Die Veröffentlichung steht aus.
+Der Entwurf enthält keine Werbedaten, Werbezwecke oder Tracking-Angaben.
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
@@ -33,10 +32,10 @@ Prüfe insbesondere die Gerätekennung und die Daten der eingebundenen Bibliothe
 | **Contact Info -> Email Address** | Ja | Ja | Nein | App Functionality, Analytics | Supabase Auth, PostHog (optionale Feature-Flags) |
 | **Health & Fitness -> Health** | Ja | Ja | Nein | App Functionality (Ernährung und Gewicht) | `food_entries`, `weight_entries`, `user_goals` |
 | **Health & Fitness -> Fitness** | Ja | Ja | Nein | App Functionality (Training) | `supabase/schemas/19_workouts.sql` |
-| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality | Manuelle Postleitzahl oder `expo-location` |
+| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality, Analytics | Postleitzahl für Prospekte. Optionale IP-Ortung durch PostHog. |
 | **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality, Analytics | [RevenueCat](https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy) |
 | **Identifiers -> User ID** | Ja | Ja | Nein | App Functionality, Analytics (PostHog nur nach Opt-in) | Supabase Auth, RevenueCat, PostHog |
-| **Identifiers -> Device ID** | Ja | Ja | Nein | App Functionality, Analytics | Gerätekennung im Manifest. Geräteabgleich offen. |
+| **Identifiers -> Device ID** | Ja | Ja | Nein | App Functionality, Analytics | Gerätekennung im aktuellen Manifest. Store-Prüfung offen. |
 | **Usage Data -> Advertising Data** | Nein | Nein | Nein | Keine | Werbefunktionen im Store deaktiviert |
 | **Usage Data -> Product Interaction** | Ja | Ja | Nein | App Functionality, Analytics | PostHog nach Zustimmung |
 | **Usage Data -> Other Usage Data** | Ja | Ja | Nein | Analytics | PostHog nach Zustimmung |
@@ -70,6 +69,8 @@ Das [Google-SDK](https://developers.google.com/admob/ios/privacy/data-disclosure
 - [Die App](../../src/lib/config/env.ts) erlaubt Werbetests nur im Entwicklungsmodus.
 - [AdMob](../../src/features/ads/ads-service.ts) und [Werbeeinwilligungen](../../src/features/ads/ads-consent.ts) bleiben im Store inaktiv.
 - PostHog startet mit `defaultOptIn: false`. Die App aktiviert die Analyse nach Zustimmung. Sitzungsaufnahmen sind aus.
+- [PostHog](https://posthog.com/docs/libraries/react-native) erlaubt standardmäßig die ungefähre Ortung per IP-Adresse. Die App deaktiviert diese Option nicht.
+- Das belegt keine Übertragung der eingegebenen Postleitzahl an PostHog.
 - Aptabase ist standardmäßig aus. Sentry deaktiviert die automatische Übermittlung personenbezogener Standarddaten.
 - Prüfe auf einem iPhone beim Erststart, bei Zustimmung, Ablehnung und Widerruf die tatsächlichen Netzwerkziele und Kennungen.
 - Vergleiche die Gerätebefunde mit Manifest, Website und Apples Formular.
@@ -81,7 +82,7 @@ Der Simulatorlauf verwendete lokale Daten und deaktivierte Werbung und Analyse.
 
 | Bereich | Geprüftes Verhalten | Grenze der Prüfung |
 | --- | --- | --- |
-| [Werbung](../../src/features/ads/ads-consent.ts) | Tests bestätigen die Sperre von Einwilligungsdialogen und SDK-Start. | Die Freigabe am Gerät steht aus. |
+| [Werbung](../../src/features/ads/ads-consent.ts) | Tests bestätigen die Sperre von Einwilligungsdialogen und SDK-Start. | Im Simulator keine Tracking-Abfrage beobachtet. |
 | [Analyse](../../src/features/app-shell/posthog-identity-sync.tsx) | Nach Zustimmung erhält PostHog die Konto-ID und die E-Mail-Adresse für Funktionsfreigaben. Aptabase bleibt standardmäßig deaktiviert. | Ein hinterlegter Schlüssel allein belegt keine Übertragung. |
 | [Fehlerdiagnose](../../src/lib/observability/providers/sentry.ts) | Sentry deaktiviert Sitzungsaufnahmen und automatische personenbezogene Standarddaten. Die Produktionskonfiguration erfasst 20 Prozent der Leistungsmessungen. | Prüfe tatsächliche Fehlerinhalte im Zielsystem. |
 | [Standort](../../src/features/brochures/hooks/use-brochure-postal-code.ts) | Die App ermittelt optional eine Postleitzahl aus Koordinaten oder akzeptiert eine manuelle Eingabe. | Die Website nennt die manuelle Eingabe, lokale Speicherung und Übertragung an den Server. |
@@ -89,7 +90,17 @@ Der Simulatorlauf verwendete lokale Daten und deaktivierte Werbung und Analyse.
 | [Datenexport](../../src/features/settings/data-export.ts) | Tests prüfen den Export der Einwilligung einschließlich Widerruf. | Ein vollständiger Export der Store-Version steht aus. |
 
 Die [Datenschutzerklärung](https://scrappy.tozzi-test.de/datenschutz#ki) enthält den KI-Abschnitt und die geprüften Anbieter.
-Die 17 Angaben bei Apple bleiben im Entwurf. Die abschließende Geräteprüfung und Freigabe stehen aus.
+### Geräteabgleich vom 22. Dezember 2026
+
+- Das verbundene iPhone zeigte in Version 0.0.6 (151) noch den bisherigen Hinweis auf AdMob.
+- Der KI-Direktlink zeigte dort Plus. Die installierte Version enthält die späteren Korrekturen nicht.
+- Im iPhone-12-mini-Simulator öffnete der aktuelle JavaScript-Stand Datenschutz, Plus und KI getrennt.
+- Die KI-Einwilligung war verfügbar. PostHog war deaktiviert. Es erschien weder eine Werbeoption noch eine Tracking-Abfrage.
+- Die iOS-Netzwerkprotokolle der App zeigten beim Test lokale Verbindungen und RevenueCat. Keine der geprüften Werbedomänen erschien.
+- Der Test nutzte lokale Supabase-Daten und keine Schlüssel für Sentry oder PostHog. Die Protokolle erfassen nicht jeden Zielhost.
+- Die installierte Simulator-App 0.0.6 (1) enthält 35 Datenschutzmanifeste. App und Google-Werbebibliothek deklarieren noch Tracking für die Gerätekennung.
+- Das App-Manifest dieser Installation nennt außerdem Werbedaten. Die [aktuelle Konfiguration](../../app.json) entfernt beide Tracking-Angaben.
+- Die Angaben einer Bibliothek allein belegen keine Übertragung. Prüfe das kombinierte Manifest und die Verbindungen der endgültigen Store-Version.
 
 ## 3. Apple App Store Connect: App-Informationen & App Review Notes
 

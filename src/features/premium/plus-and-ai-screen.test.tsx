@@ -57,6 +57,8 @@ jest.mock('@/features/premium/revenuecat-entitlement-sync', () => ({
 
 jest.mock('@/lib/backend/revenuecat', () => ({
   ENTITLEMENT_IDS: { PLUS: 'Plus', AI: 'AI' },
+  hasEntitlement: (info: { entitlements?: { active?: Record<string, unknown> } }, id: string) =>
+    Boolean(info.entitlements?.active?.[id]),
   restorePurchases: jest.fn(),
   packagesForEntitlement: jest.fn().mockResolvedValue([]),
   isPurchasesConfigured: () => false,
@@ -362,7 +364,7 @@ describe('PlusAndAiScreen', () => {
     });
     (restorePurchases as jest.Mock).mockResolvedValue({
       ok: true,
-      customerInfo: {},
+      customerInfo: { entitlements: { active: { Plus: {} } } },
     });
     mockPollHousehold.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
@@ -402,7 +404,7 @@ describe('PlusAndAiScreen', () => {
     const alertSpy = jest.spyOn(Alert, 'alert');
     (restorePurchases as jest.Mock).mockResolvedValueOnce({
       ok: true,
-      customerInfo: {},
+      customerInfo: { entitlements: { active: { AI: {} } } },
     });
     mockPollHousehold.mockResolvedValueOnce(false);
 
@@ -421,6 +423,26 @@ describe('PlusAndAiScreen', () => {
         ],
       ),
     );
+  });
+
+  it('meldet keine Käufe, wenn Restore keine passende aktive Berechtigung findet', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    (restorePurchases as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      customerInfo: { entitlements: { active: { Plus: {} } } },
+    });
+    const user = userEvent.setup();
+    await renderScreen('ai');
+
+    await user.press(screen.getByRole('button', { name: 'Käufe wiederherstellen' }));
+
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith(
+        'Wiederherstellen fehlgeschlagen',
+        'Keine aktiven Käufe gefunden.',
+      ),
+    );
+    expect(mockPollHousehold).not.toHaveBeenCalled();
   });
 
   it('meldet Laden als busy und blockiert den Kauf-CTA', async () => {

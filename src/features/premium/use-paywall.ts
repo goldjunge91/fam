@@ -9,6 +9,7 @@ import { trackAnalyticsEvent } from '@/lib/analytics';
 import {
   buyPackage,
   ENTITLEMENT_IDS,
+  hasEntitlement,
   type PurchaseOutcome,
   packagesForEntitlement,
   restorePurchases,
@@ -197,6 +198,10 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
     try {
       const result = await restorePurchases();
       if (result.ok) {
+        if (!hasEntitlement(result.customerInfo, entitlementId)) {
+          trackAnalyticsEvent('purchase.restore.failed', { error_code: 'no_active_entitlement' });
+          return { ok: false };
+        }
         trackAnalyticsEvent('purchase.restore.completed');
         await refresh();
         const activation = await synchronizeActivation(result.customerInfo);
@@ -213,7 +218,7 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
     } finally {
       setIsRestoring(false);
     }
-  }, [isRestoring, refresh, synchronizeActivation]);
+  }, [entitlementId, isRestoring, refresh, synchronizeActivation]);
 
   return {
     packages,

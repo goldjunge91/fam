@@ -130,9 +130,10 @@ Prüfe das Symbol im Archiv. Das vorhandene native iOS-Symbol misst 1024 × 1024
 
 ## Abgleich mit App Store Connect
 
-- [x] Name, Untertitel, Beschreibung und Keywords gespeichert
+- [x] Name, Untertitel, Beschreibung, Werbetext und Keywords gespeichert
 - [x] Deutsche und englische Fassung geprüft
-- [x] Datenschutz- und Support-URL festgelegt und am 21. Dezember 2026 geprüft
+- [x] Datenschutz- und Support-URL am 22. Dezember 2026 in beiden Sprachen geprüft
+- [x] `bun run check:ios-release:store` prüft Pflichtfelder beider Sprachen. Der Werbetext bleibt optional.
 - [x] Altersfreigabe laut Fragebogen 13+, gemäß Abschnitt 3 der [AGB](https://scrappy.tozzi-test.de/agb) auf 16+ angehoben
 - [ ] Screenshots aus dem finalen Build erstellt
 - [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen

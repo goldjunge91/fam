@@ -42,6 +42,13 @@ export const DEFAULT_MEDIA_FALLBACK = {
   model: 'qwen/qwen3.8-flash',
 } as const satisfies { provider: GatewayProvider; model: string };
 
+export function resolveMediaFallback(
+  provider: GatewayProvider,
+  model: string = DEFAULT_MEDIA_FALLBACK.model,
+) {
+  return provider === 'groq' ? undefined : { provider: 'openrouter' as const, model };
+}
+
 export const GROQ_TRANSCRIPTION_PROFILE = {
   provider: 'groq',
   model: 'whisper-large-v3-turbo',

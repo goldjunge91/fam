@@ -9,6 +9,7 @@ import {
   modelTestEnabled,
   PROVIDER_DEFAULT_MODELS,
   resolveAiGatewayFlowConfig,
+  resolveMediaFallback,
   SHARED_COMPLETION_MAX_TOKENS,
 } from './config.ts';
 
@@ -27,6 +28,11 @@ Deno.test('model tests require both a local stack and explicit opt-in', () => {
 Deno.test('uses Groq with Qwen as the gateway default', () => {
   assertEquals(DEFAULT_AI_GATEWAY_PROVIDER, 'groq');
   assertEquals(PROVIDER_DEFAULT_MODELS[DEFAULT_AI_GATEWAY_PROVIDER], 'qwen/qwen3.8-27b');
+});
+
+Deno.test('does not configure an OpenRouter fallback when Groq is the active provider', () => {
+  assertEquals(resolveMediaFallback('groq'), undefined);
+  assertEquals(resolveMediaFallback('openrouter'), DEFAULT_MEDIA_FALLBACK);
 });
 
 Deno.test('defines one named profile for every gateway completion flow', () => {

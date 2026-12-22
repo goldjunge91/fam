@@ -868,28 +868,22 @@ Deno.test('applies the local provider and model selection to the regular assista
   }]);
 });
 
-Deno.test('uses OpenRouter media fallback for Groq sources the selected model cannot accept', async () => {
-  const { handler, calls } = setup({
-    modelOverridesEnabled: true,
-    providerContent: JSON.stringify(RECIPE_IMPORT_RESULT),
+Deno.test('rejects unsupported Groq recipe media before booking an AI call', async () => {
+  const { handler, calls, bookings } = setup({
+    defaultProvider: 'groq',
+    mediaFallback: null,
   });
   const response = await handler(request({
     skill: 'fam-recipe-import',
     householdId: 'household-1',
     sourceType: 'pdf',
     attachments: [{ filename: 'recipe.pdf', mimeType: 'application/pdf', data: 'aGVsbG8=' }],
-    provider: 'groq',
-    model: 'openai/gpt-oss-120b',
   }));
 
-  assertEquals(response.status, 200);
-  const body = await response.json();
-  assertEquals(body.provider, 'openrouter');
-  assertEquals(body.model, 'qwen/qwen3.8-flash');
-  assertEquals(calls[0]?.provider, 'openrouter');
-  assertEquals(calls[0]?.model, 'qwen/qwen3.8-flash');
-  assertEquals(calls[0]?.flow, AI_GATEWAY_FLOWS.recipeImport);
-  assertEquals(calls[0]?.maxTokens, SHARED_COMPLETION_MAX_TOKENS);
+  assertEquals(response.status, 400);
+  assertEquals(await response.json(), { error: 'model_unsupported_input' });
+  assertEquals(calls, []);
+  assertEquals(bookings, []);
 });
 
 Deno.test('rejects provider and model overrides outside the local developer gateway', async () => {

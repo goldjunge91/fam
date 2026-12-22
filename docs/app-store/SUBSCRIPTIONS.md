@@ -1,7 +1,7 @@
 # Abos für Scrappy 1.0
 
 Am 22. Dezember 2026 hat Apple die Anzeigenamen und Beschreibungen aller vier Produkte in beiden Sprachen gespeichert.
-Preise und Produktkennungen bleiben unverändert. Kein Produkt ging zur Prüfung.
+Die vier aktiven Produktkennungen und Preise bleiben unverändert. Kein Produkt ging zur Prüfung.
 
 ## Abgleich vom 21. Dezember 2026
 
@@ -17,7 +17,10 @@ Beide verwenden `$rc_monthly` und `$rc_annual`. Die Berechtigungen heißen `Plus
 | `fam_ai_yearly` | 74,99 € jährlich | Fam AI Jährlich / Fam AI Yearly | Scrappy AI jährlich / Scrappy AI Yearly |
 
 Die Gruppen behalten ihre internen Namen. Beide Sprachen verwenden die neuen Gruppennamen.
-Das zusätzliche Produkt `ai_monatlich` gehört nicht zu den vier Paketen und blieb unverändert.
+Apple hat das ungenutzte Produkt `ai_monatlich` dauerhaft gelöscht. Die [Produktkennung](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information) bleibt gesperrt.
+Monats- und Jahresabo stehen in jeder Gruppe gemeinsam auf Stufe 1.
+Alle vier Produkte erlauben nur Deutschland und die USA. Die automatische Freigabe neuer Länder ist aus.
+Die Haushaltsfreigabe in Scrappy funktioniert unabhängig von Apples Familienfreigabe.
 
 | Gruppe | Bisher | Gespeichert |
 | --- | --- | --- |
@@ -37,7 +40,7 @@ Die Beschreibungen gelten jeweils für beide Laufzeiten.
 
 Am 22. Dezember 2026 bestätigte der erneute Abruf für alle vier Abos den Apple-Status `READY_TO_SUBMIT`.
 Die vier Prüfsummen und englischen Prüfhinweise stimmen mit dem freigegebenen Entwurf überein.
-Preise, Verfügbarkeit und Lokalisierungen blieben unverändert. Kein Produkt ging zur Prüfung.
+Beide Sprachen und die Preise blieben beim Abgleich der Prüfbilder unverändert. Kein Produkt ging zur Prüfung.
 
 Die Bilder stammen aus der installierten App im iPhone-17-Pro-Max-Simulator.
 Der US-Store lieferte die Preise. Jedes Bild hat 1320 × 2868 Pixel und keinen Alphakanal.
@@ -58,7 +61,8 @@ Plus erklärt den Kochmodus und das Einkaufen. KI erklärt die Zustimmung, den W
 - Ein einzelnes verfügbares Paket bleibt kaufbar. Ein Rabatt setzt zwei vergleichbare Preise derselben Währung voraus.
 - Der RevenueCat-Teststore bestätigte den monatlichen KI-Testkauf. Die Wiederherstellung aktivierte das Abo im lokalen Haushalt.
 - Die lokale Synchronisierung benötigt die laufende Funktion `revenuecat-entitlement-sync`.
-- Apple verlangte im Simulator bei der Wiederherstellung eine Anmeldung. Die Prüfung mit einem Apple-Sandbox-Konto bleibt offen.
+- Apple verlangte im iPhone-12-mini-Simulator erneut die Anmeldung. Nach Abbruch ohne aktives Abo erschien „Keine aktiven Käufe gefunden.“
+- Scrappy prüft vor der Erfolgsmeldung die aktive Berechtigung der gewählten Gruppe. Die vollständige Apple-Sandbox-Prüfung bleibt offen.
 
 ## Vor der Einreichung
 
