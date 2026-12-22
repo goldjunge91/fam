@@ -104,7 +104,7 @@
     "submit": "Hand off to Chef-Koch",
     "empty": "No suitable ingredients in the pantry.",
     "noHousehold": "Choose a household first.",
-    "noAi": "Chef-Koch requires an active Fam AI subscription.",
+    "noAi": "Chef-Koch requires an active Scrappy AI subscription.",
     "expiry": {
       "none": "no expiry date",
       "today": "today",

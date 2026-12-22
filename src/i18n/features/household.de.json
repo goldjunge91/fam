@@ -115,7 +115,7 @@
     "hideQr": "QR-Code ausblenden",
     "showQr": "QR-Code anzeigen",
     "share": "Code / Link teilen",
-    "shareMessage": "Tritt unserem Haushalt \"{{household}}\" in Fam bei!\n\nEinladungs-Code: {{code}}\nLink: {{url}}",
+    "shareMessage": "Tritt unserem Haushalt \"{{household}}\" in Scrappy bei!\n\nEinladungs-Code: {{code}}\nLink: {{url}}",
     "active": "Aktive Einladungen",
     "none": "Keine aktiven Einladungen vorhanden.",
     "validUntil": "Gültig bis {{date}} · {{uses}}/{{maxUses}} genutzt",

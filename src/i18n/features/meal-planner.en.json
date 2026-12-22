@@ -73,7 +73,7 @@
     "retry": "Try again",
     "loadError": "Missing ingredients could not be loaded.",
     "updateError": "Missing ingredients could not be updated.",
-    "plusHint": "fam compares the whole week's needs with your pantry and adds only missing items to the shopping list.",
+    "plusHint": "Scrappy compares the whole week's needs with your pantry and adds only missing items to the shopping list.",
     "plus": "See Plus",
     "allCovered": "Nothing is missing from the planned recipes. Your pantry is enough.",
     "assignAllStore": "Assign one store to all",

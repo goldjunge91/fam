@@ -61,7 +61,7 @@ function messageDetail(overrides: Record<string, unknown> = {}) {
   return {
     id: 'recovery-message',
     received: '2026-11-18T12:00:05.000Z',
-    subject: 'Setze dein Passwort für fam zurück',
+    subject: 'Setze dein Passwort für Scrappy zurück',
     to: [{ email: recipient }],
     ...overrides,
   };

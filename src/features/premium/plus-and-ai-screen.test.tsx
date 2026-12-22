@@ -224,7 +224,7 @@ describe('PlusAndAiScreen', () => {
 
     expect(alertSpy).toHaveBeenCalledWith(
       'Erfolgreich',
-      'Fam Plus ist jetzt für deinen Haushalt aktiv!',
+      'Scrappy Plus ist jetzt für deinen Haushalt aktiv!',
       [{ text: 'Fertig', onPress: expect.any(Function) }],
     );
     const buttons = alertSpy.mock.calls.at(-1)?.[2];
@@ -254,7 +254,7 @@ describe('PlusAndAiScreen', () => {
 
     expect(alertSpy).toHaveBeenCalledWith(
       'Erfolgreich',
-      'Fam KI ist jetzt für deinen Haushalt aktiv!',
+      'Scrappy AI ist jetzt für deinen Haushalt aktiv!',
       [{ text: 'Fertig', onPress: expect.any(Function) }],
     );
     const buttons = alertSpy.mock.calls.at(-1)?.[2];
@@ -286,7 +286,7 @@ describe('PlusAndAiScreen', () => {
     await waitFor(() =>
       expect(alertSpy).toHaveBeenCalledWith(
         'Haushaltsfreigabe noch nicht aktiv',
-        'Dein Fam-Plus-Abo wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.',
+        'Dein Abo für Scrappy Plus wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.',
         [
           { text: 'Später', style: 'cancel' },
           { text: 'Erneut versuchen', onPress: expect.any(Function) },
@@ -305,7 +305,7 @@ describe('PlusAndAiScreen', () => {
     await waitFor(() =>
       expect(alertSpy).toHaveBeenLastCalledWith(
         'Erfolgreich',
-        'Fam Plus ist jetzt für deinen Haushalt aktiv!',
+        'Scrappy Plus ist jetzt für deinen Haushalt aktiv!',
         [{ text: 'Fertig', onPress: expect.any(Function) }],
       ),
     );

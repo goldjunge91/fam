@@ -1,4 +1,17 @@
 {
+  "promo": {
+    "bothTitle": "Plus & KI sind aktiv",
+    "plusTitle": "Plus ist aktiv",
+    "aiTitle": "KI ist aktiv",
+    "title": "Plus & KI für den ganzen Haushalt",
+    "bothHint": "Alle Mitglieder profitieren von allen Funktionen.",
+    "plusHint": "KI-Rezeptvorschläge sind als Upgrade verfügbar.",
+    "aiHint": "Plus ergänzt euer KI-Abo um weitere Automationen.",
+    "hint": "Kochmodus, KI-Vorschläge und weitere Automationen.",
+    "manageForced": "Abo verwalten (erzwungen)",
+    "manage": "Abo verwalten",
+    "show": "Plus & KI ansehen"
+  },
   "tabs": {
     "plus": "Plus",
     "ai": "KI"
@@ -64,10 +77,10 @@
     "yearlyCta": "Jahresabo für {{price}} starten",
     "monthlyCta": "Monatsabo für {{price}} starten",
     "successTitle": "Erfolgreich",
-    "successPlus": "Fam Plus ist jetzt für deinen Haushalt aktiv!",
-    "successAi": "Fam KI ist jetzt für deinen Haushalt aktiv!",
+    "successPlus": "Scrappy Plus ist jetzt für deinen Haushalt aktiv!",
+    "successAi": "Scrappy AI ist jetzt für deinen Haushalt aktiv!",
     "pendingTitle": "Haushaltsfreigabe noch nicht aktiv",
-    "pendingPlus": "Dein Fam-Plus-Abo wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.",
+    "pendingPlus": "Dein Abo für Scrappy Plus wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.",
     "pendingAi": "Dein KI-Abo wurde gefunden, aber die Freigabe für den Haushalt ist noch nicht aktiv. Du kannst es jetzt erneut versuchen.",
     "later": "Später",
     "retry": "Erneut versuchen",

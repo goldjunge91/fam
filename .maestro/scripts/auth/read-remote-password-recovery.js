@@ -2,6 +2,7 @@
 // credentials or recovery value in Maestro logs.
 var MAILOSAUR_API_URL = 'https://mailosaur.com/api/messages';
 var RECOVERY_SUBJECT_VARIANTS = [
+  'Setze dein Passwort für Scrappy zurück',
   'Setze dein Passwort zurück',
   'Setze dein Passwort für fam zurück',
   'Reset your password',

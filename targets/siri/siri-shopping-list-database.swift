@@ -134,27 +134,27 @@ enum SiriShoppingDatabaseError: Error, CustomLocalizedStringResourceConvertible 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .appGroupUnavailable:
-            "fam kann den gemeinsamen Speicher nicht öffnen. Installiere die aktuelle fam-App und öffne sie einmal."
+            "Scrappy kann den gemeinsamen Speicher nicht öffnen. Installiere die aktuelle Scrappy-App und öffne sie einmal."
         case .databaseUnavailable:
-            "Die lokale Einkaufsliste ist noch nicht bereit. Öffne fam einmal und versuche es erneut."
+            "Die lokale Einkaufsliste ist noch nicht bereit. Öffne Scrappy einmal und versuche es erneut."
         case .databaseKeyUnavailable:
-            "Der Schlüssel für die lokale Einkaufsliste ist nicht verfügbar. Öffne fam einmal und versuche es erneut."
+            "Der Schlüssel für die lokale Einkaufsliste ist nicht verfügbar. Öffne Scrappy einmal und versuche es erneut."
         case .keychain:
-            "Der sichere Zugriff auf die Einkaufsliste ist fehlgeschlagen. Öffne fam einmal und versuche es erneut."
+            "Der sichere Zugriff auf die Einkaufsliste ist fehlgeschlagen. Öffne Scrappy einmal und versuche es erneut."
         case .journalModeNotWal:
-            "Die lokale Einkaufsliste konnte nicht sicher geöffnet werden. Öffne fam einmal und versuche es erneut."
+            "Die lokale Einkaufsliste konnte nicht sicher geöffnet werden. Öffne Scrappy einmal und versuche es erneut."
         case .missingActiveHousehold:
-            "Melde dich in fam an und wähle einen aktiven Haushalt aus."
+            "Melde dich in Scrappy an und wähle einen aktiven Haushalt aus."
         case .storeNotFound:
-            "Diese Einkaufsliste wurde im aktiven Haushalt nicht gefunden. Prüfe den Namen in fam."
+            "Diese Einkaufsliste wurde im aktiven Haushalt nicht gefunden. Prüfe den Namen in Scrappy."
         case .ambiguousStore:
-            "Mehrere Einkaufslisten haben diesen Namen. Benenne sie in fam eindeutig und versuche es erneut."
+            "Mehrere Einkaufslisten haben diesen Namen. Benenne sie in Scrappy eindeutig und versuche es erneut."
         case .invalidItemList:
             "Bitte nenne einen oder mehrere Artikel. Trenne mehrere Artikel mit Komma, Semikolon oder und, zum Beispiel Milch, Brot und Käse."
         case .invalidItem:
             "Bitte nenne einen gültigen Artikel."
         case let .sqlite(operation, _):
-            "Die Einkaufsliste konnte nicht gespeichert werden (SQLite \(operation)). Öffne fam einmal und versuche es erneut."
+            "Die Einkaufsliste konnte nicht gespeichert werden (SQLite \(operation)). Öffne Scrappy einmal und versuche es erneut."
         }
     }
 }

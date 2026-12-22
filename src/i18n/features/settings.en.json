@@ -27,7 +27,7 @@
   },
   "developer": {
     "notificationTest": {
-      "title": "🔔 Test notification (Fam App)",
+      "title": "🔔 Test notification (Scrappy App)",
       "body": "Local push notifications are working.",
       "sent": "Test notification sent successfully!",
       "webUnsupported": "Notifications are not supported in the web browser.",
@@ -131,7 +131,7 @@
     "micGrantedMessage": "Speech input can use the microphone.",
     "micDeniedTitle": "Microphone access not granted",
     "micAskAgainMessage": "iOS has not granted access yet. Tap again to open the permission prompt.",
-    "micSettingsMessage": "Permission was permanently denied. Open iOS Settings and allow microphone access for fam.",
+    "micSettingsMessage": "Permission was permanently denied. Open iOS Settings and allow microphone access for Scrappy.",
     "openSettings": "Open Settings",
     "micUnavailableTitle": "Microphone permission unavailable",
     "micUnavailableMessage": "This build does not provide the native Speech module.",
@@ -483,7 +483,7 @@
       "resultMetrics": "{{duration}} ms{{usage}}",
       "tokenCount": "{{count}} tokens",
       "models": {
-        "glmFlash": "Fast and approved for all fam AI workflows",
+        "glmFlash": "Fast and approved for all Scrappy AI workflows",
         "qwenFlash": "Fast, with image processing",
         "gemma26b": "Compact multimodal model",
         "gemma31b": "Larger multimodal model",
@@ -797,7 +797,7 @@
       },
       "reanimated": {
         "title": "Reanimated and worklets",
-        "brandSample": "fam",
+        "brandSample": "Scrappy",
         "contract": "Animations and gestures stay temporary. Calculations run on the UI thread. State changes return to React Native as needed.",
         "source": "react-native-reanimated 4 · react-native-worklets",
         "basics": "Motion basics",
@@ -883,7 +883,7 @@
           "typeSamples": {
             "calories": "1,420 kcal",
             "weeklyShop": "Weekly shop",
-            "brand": "fam",
+            "brand": "Scrappy",
             "inventory": "Pantry",
             "storageLocations": "Storage locations",
             "productCount": "12 items in the fridge",

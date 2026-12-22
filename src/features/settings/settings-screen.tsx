@@ -146,7 +146,7 @@ export function SettingsScreen() {
 
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
   const buildNumber = Application.nativeBuildVersion;
-  const versionLabel = buildNumber ? `fam v${version} (${buildNumber})` : `fam v${version}`;
+  const versionLabel = `${t('common.app.name')} v${version}${buildNumber ? ` (${buildNumber})` : ''}`;
 
   return (
     <HubScreen

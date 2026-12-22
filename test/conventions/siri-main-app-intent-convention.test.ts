@@ -227,19 +227,21 @@ describe('Siri extension intent convention', () => {
       expo: {
         ios: {
           infoPlist: {
-            CFBundleSpokenName: 'Famm',
+            CFBundleDisplayName: 'Scrappy',
+            CFBundleName: 'Scrappy',
+            CFBundleSpokenName: 'Scrappy',
             INAlternativeAppNames: [
               {
-                INAlternativeAppName: 'Fam App',
-                INAlternativeAppNamePronunciationHint: 'Famm App',
+                INAlternativeAppName: 'Scrappy App',
+                INAlternativeAppNamePronunciationHint: 'Scrappy App',
               },
               {
-                INAlternativeAppName: 'Fam Einkauf',
-                INAlternativeAppNamePronunciationHint: 'Famm Einkauf',
+                INAlternativeAppName: 'Scrappy Einkauf',
+                INAlternativeAppNamePronunciationHint: 'Scrappy Einkauf',
               },
               {
-                INAlternativeAppName: 'Fam Liste',
-                INAlternativeAppNamePronunciationHint: 'Famm Liste',
+                INAlternativeAppName: 'Scrappy Liste',
+                INAlternativeAppNamePronunciationHint: 'Scrappy Liste',
               },
             ],
           },
@@ -273,11 +275,11 @@ describe('Siri extension intent convention', () => {
     }
   });
 
-  it('uses the generated Famm display name without duplicating app-level Siri names', () => {
+  it('uses the generated Scrappy display name without duplicating app-level Siri names', () => {
     const targetConfig = fs.readFileSync(SIRI_TARGET_CONFIG_PATH, 'utf8');
     const extensionInfo = fs.readFileSync(SIRI_INFO_PLIST_PATH, 'utf8');
 
-    expect(targetConfig).toMatch(/type:\s*"app-intent"[\s\S]*displayName:\s*"Famm"/u);
+    expect(targetConfig).toMatch(/type:\s*"app-intent"[\s\S]*displayName:\s*"Scrappy"/u);
     expect(targetConfig).not.toContain('displayName: "siri"');
     expect(extensionInfo).toContain('<key>EXAppExtensionAttributes</key>');
     expect(extensionInfo).not.toMatch(

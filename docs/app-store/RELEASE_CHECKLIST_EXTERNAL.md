@@ -1,8 +1,11 @@
 # Scrappy für iOS veröffentlichen
 
-Die Vorbereitung für Version 0.0.6 ist lokal abgeschlossen. Die Freigabe zur Einreichung steht aus.
+Das KI-Gateway ist aktiv. Vor der Einreichung von Version 1.0 fehlen noch Nachweise und die Apple-Prüfung.
 
-Stand 21. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+Stand 22. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+
+Der Auftrag umfasst die 18 Punkte für den Store-Entwurf. Apple zeigt für [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
+Die Veröffentlichung erfolgt manuell. Kein Build ist zugeordnet. Die technischen Backend-Prüfungen stammen vom 21. Dezember.
 
 ## Geprüfter Stand
 
@@ -12,18 +15,36 @@ Stand 21. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com
 | Betreiber | Hinterlegt | Cloudflare stellt die Betreiberangaben bereit. Seiten mit Anschrift senden `noindex`. |
 | Produktionskonfiguration | Geprüft | `bun run check:ios-release` prüft die Supabase-Adresse, Schlüsselformate und vier Pflichtseiten. |
 | Datenbank | Aktiv | Migration `20261221025317` in Produktion. Zeilenschutz für `ai_consents` aktiv. Der Rechtecheck besteht. |
-| KI-Gateway | Lokal vorbereitet | Produktion nutzt noch Version 137 ohne die neue Einwilligungsprüfung. |
-| Datenschutz | Lokal ergänzt | [Ausfüllhilfe](../architecture/PRIVACY_LABELS.md) und [Manifest](../../app.json) berücksichtigen Namen. Der persönliche Export enthält die letzte KI-Einwilligung. |
-| Store-Texte | Vorbereitet | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit Kurztexten, Beschreibungen, Keywords und Links. |
-| Prüfkonto | Anmeldung geprüft | Separater Haushalt, drei Einkaufsartikel und zwei Vorräte. Kein Abo und keine vorab erteilte KI-Freigabe. |
-| Prüfhinweise | Vorbereitet | [Englische Hinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) ohne Anmeldedaten. |
+| KI-Gateway | Aktiv | Version 138 mit JWT-Prüfung. Alle 18 Dateien stimmen mit dem geprüften Quellstand überein. |
+| App-Name | Gespeichert | Scrappy auf Deutsch und Scrappy Pantry & Meals auf Englisch (USA). |
+| Abos | Gespeichert | [Zwei Gruppen und vier Produkte](SUBSCRIPTIONS.md) in beiden Sprachen. |
+| Drittinhalte | Freigaben offen | [Prospekte, Rezepte und Bilder](CONTENT_RIGHTS.md) vor der Einreichung klären. |
+| Icon | Geprüft | Die PNG-Quelle enthält Transparenz. Das bereits erzeugte iOS-Icon hat 1024 × 1024 Pixel ohne Alphakanal. |
+| Datenschutz | Entwurf | [17 Datentypen](../architecture/PRIVACY_LABELS.md) und beide URLs gespeichert. Der Abgleich am Gerät und die Veröffentlichung stehen aus. |
+| Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern. |
+| Prüfkonto | Hinterlegt | Separater Haushalt, drei Einkaufsartikel und zwei Vorräte. Kein Abo und keine vorab erteilte KI-Freigabe. |
+| Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. |
 | App-Version | Älterer Upload | [TestFlight 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) enthält die aktuellen Änderungen nicht. |
 
 ## Freigabe für KI
 
-1. Prüfe, dass die App die Einwilligung in der produktiven Datenbank speichern und widerrufen kann.
-2. Plane die Umstellung für ältere App-Versionen. Sie können keine Einwilligung speichern.
-3. Aktiviere das vorbereitete Gateway erst nach separater Freigabe. Die Website beschreibt bereits den Zielzustand.
+Die 250 gezielten Funktionstests bestanden. Fünf Prüfungen am produktiven Gateway bestätigten folgende Sperren.
+
+| Anfrage | Antwort |
+| --- | --- |
+| Fehlende Anmeldung | 401 `missing_authorization` |
+| Ungültige Eingabe | 400 `invalid_request` |
+| Fremder Haushalt | 403 `household_forbidden` |
+| Assistent ohne KI-Abo | 403 `ai_entitlement_missing` |
+| Modelltest ohne Einwilligung | 403 `ai_consent_required` |
+
+Die Live-Prüfung enthielt keinen kostenpflichtigen Anbieteraufruf. Der Modelltest erreicht auf Produktion die Einwilligungsprüfung.
+Der [Handler](../../supabase/functions/ai-gateway/handler.ts) verlangt für diesen Test kein KI-Abo.
+Trenne den Testzugang von der Sandbox-Freigabe oder beschränke ihn vor dem Start auf lokale Instanzen.
+
+1. Teste eine erfolgreiche KI-Antwort mit gültigem Abo und Einwilligung.
+2. Prüfe das Speichern und den Widerruf in der produktiven Datenbank mit einem separaten Testkonto.
+3. Ältere App-Versionen können keine Einwilligung speichern. Informiere die Testgruppe vor weiteren KI-Tests.
 4. Prüfe ein Konto auf zwei Geräten. Widerrufe auf Gerät A und starte eine Anfrage auf Gerät B.
 5. Prüfe die Ablehnung ohne Datenweitergabe und die Erstattung bereits gebuchter Guthaben.
 6. Prüfe, dass strukturierte Webseitenrezepte ohne externe KI funktionieren. Teste danach die erneute Zustimmung.
@@ -31,25 +52,31 @@ Stand 21. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com
 
 ## Vor der Einreichung prüfen
 
-Der Zugang zu App Store Connect verlangt eine Anmeldung. Die folgenden Punkte brauchen noch einen Nachweis.
+Der Accountinhaber muss die aktualisierte Vereinbarung für kostenpflichtige Apps prüfen. Bankkonto und Steuerformulare sind aktiv.
+Grundpreis, Länder, Kontakt für die App-Prüfung und Inhaltsrechte bleiben offen.
 
-- [ ] Gleiche den Namen Scrappy mit dem Store-Eintrag, dem installierten App-Namen und den Abo-Texten ab. Die App-Konfiguration nennt noch `fam`.
+- [ ] Gleiche die installierte App mit dem Store-Eintrag und den Abo-Texten ab.
 - [ ] Prüfe die Erreichbarkeit des Support-Postfachs sowie Speicherfristen, Dienstleister und tatsächlich aktive Datenflüsse.
 - [ ] Prüfe AdMob, die Werbeeinwilligung und die Netzwerkziele mit und ohne iOS-Tracking-Erlaubnis.
 - [ ] Gleiche die Datenschutzantworten mit dem tatsächlichen Verhalten der App und aller eingebundenen Dienste ab.
 - [ ] Prüfe Mitgliedschaft, Verträge, Steuerdaten, Bankverbindung, Händlerstatus, Vertriebsgebiete und Lizenzmodell.
-- [ ] Prüfe Rechte für Prospekte, Bilder und Rezepte. Beantworte Altersfreigabe und Exportfragen anhand des App-Standes.
+- [ ] Prüfe Rechte für Prospekte, Bilder und Rezepte sowie Exportfragen. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
 - [ ] Prüfe Preise, Laufzeiten, Lokalisierungen und Prüfbilder. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
-- [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Aktualisiere die fünf deutschen Motive und ergänze englische Screenshots.
-- [ ] Übertrage Texte, Kontakt, Prüfhinweise und Zugangsdaten in die vorgesehenen Apple-Felder. Teste das Konto erneut vor der Einreichung.
+- [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
+- [ ] Ergänze den Review-Kontakt einschließlich Telefonnummer. Teste das Konto erneut vor der Einreichung.
 - [ ] Prüfe den freigegebenen Produktionsstand auf einem iPhone. Teste Anmeldung, Offline-Synchronisation, Berechtigungen und Pflichtlinks.
 - [ ] Prüfe Apples Verarbeitungsstatus, Absturzmeldungen und die Zuordnung des Builds. Bestimme den Veröffentlichungszeitpunkt.
 - [ ] Hole separate Freigaben für Build, Upload, Einreichung und Veröffentlichung ein.
 
 ## Apple-Quellen
 
-Am 21. Dezember 2026 geprüft.
+Am 22. Dezember 2026 geprüft.
+
+- [Produktseite](https://developer.apple.com/app-store/product-page/)
+- [Bildgrößen](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+- [Altersfreigaben](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+- [Vorgaben zur Einreichung](https://developer.apple.com/app-store/submitting/)
 
 - [App Review und Zugriff für Prüfende](https://developer.apple.com/app-store/review/guidelines/)
 - [Datentypen und eingesetzte Dienste](https://developer.apple.com/app-store/app-privacy-details/)

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Aufruf: METRO_PORT=8081 scripts/capture-screenshots.sh [Simulator-UDID]
+# Aufruf: METRO_PORT=8081 scripts/capture-screenshots.sh [Simulator-UDID] [de|en]
+# Stelle die App vorher auf die gewünschte Sprache. Der Parameter wählt den Zielordner.
 # Voraussetzung: gestarteter Pro Max mit installiertem Dev-Client, angemeldetem
 # Demohaushalt und mindestens einem synchronisierten Rezept.
 # Die Tour in src/lib/devtools/screenshots.ts bestimmt die Bildnamen.
@@ -7,7 +8,11 @@ set -euo pipefail
 
 BUNDLE="com.goldjunge91.fam1"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$REPO/screenshots"
+case "${2:-de}" in
+de) OUT="$REPO/screenshots" ;;
+en) OUT="$REPO/screenshots/app-store/raw/en/iphone-17-pro-max" ;;
+*) echo "Sprache muss de oder en sein." >&2; exit 1 ;;
+esac
 PORT="${METRO_PORT:-8081}"
 UDID="${1:-}"
 

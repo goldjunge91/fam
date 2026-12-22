@@ -89,7 +89,7 @@ jest.mock('react-i18next', () => ({
         'dashboard.chefKoch.submit': 'An Chef-Koch übergeben',
         'dashboard.chefKoch.empty': 'Keine passenden Lebensmittel im Vorrat.',
         'dashboard.chefKoch.noHousehold': 'Wähle zuerst einen Haushalt aus.',
-        'dashboard.chefKoch.noAi': 'Für Chef-Koch ist ein aktives Fam KI-Abo erforderlich.',
+        'dashboard.chefKoch.noAi': 'Für Chef-Koch ist ein aktives Abo für Scrappy AI erforderlich.',
         'dashboard.chefKoch.expiredWarning.title': 'MHD überschritten',
         'dashboard.chefKoch.expiredWarning.cancel': 'Zurück',
         'dashboard.chefKoch.expiredWarning.continue': 'Trotzdem fortfahren',
@@ -278,7 +278,7 @@ describe('ChefKochScreen', () => {
     mockHasAI = false;
     await render(<ChefKochScreen />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/aktives Fam KI-Abo/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/aktives Abo für Scrappy AI/);
     expect(screen.queryByRole('button', { name: 'An Chef-Koch übergeben' })).not.toBeOnTheScreen();
   });
 

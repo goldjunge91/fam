@@ -242,7 +242,7 @@ describe('AiModelTestScreen', () => {
       await render(<AiModelTestScreen />);
 
       expect(screen.getByText('Test AI model')).toBeOnTheScreen();
-      expect(screen.getByText(/Fast and approved for all fam AI workflows/u)).toBeOnTheScreen();
+      expect(screen.getByText(/Fast and approved for all Scrappy AI workflows/u)).toBeOnTheScreen();
       expect(screen.getByLabelText('Test prompt')).toHaveDisplayValue(
         'Suggest a quick dinner with potatoes and lentils.',
       );

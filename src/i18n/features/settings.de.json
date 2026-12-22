@@ -27,7 +27,7 @@
   },
   "developer": {
     "notificationTest": {
-      "title": "🔔 Test-Benachrichtigung (Fam App)",
+      "title": "🔔 Test-Benachrichtigung (Scrappy App)",
       "body": "Lokale Push-Benachrichtigungen funktionieren.",
       "sent": "Test-Benachrichtigung wurde erfolgreich gesendet!",
       "webUnsupported": "Benachrichtigungen werden im Web-Browser nicht unterstützt.",
@@ -131,7 +131,7 @@
     "micGrantedMessage": "Die Spracheingabe kann das Mikrofon verwenden.",
     "micDeniedTitle": "Mikrofon nicht freigegeben",
     "micAskAgainMessage": "iOS hat den Zugriff noch nicht freigegeben. Tippe erneut, um die Abfrage zu öffnen.",
-    "micSettingsMessage": "Die Berechtigung wurde dauerhaft abgelehnt. Öffne die iOS-Einstellungen und erlaube den Mikrofonzugriff für fam.",
+    "micSettingsMessage": "Die Berechtigung wurde dauerhaft abgelehnt. Öffne die iOS-Einstellungen und erlaube den Mikrofonzugriff für Scrappy.",
     "openSettings": "Einstellungen öffnen",
     "micUnavailableTitle": "Mikrofonberechtigung nicht verfügbar",
     "micUnavailableMessage": "Der aktuelle Build stellt das native Speech-Modul nicht bereit.",
@@ -483,7 +483,7 @@
       "resultMetrics": "{{duration}} ms{{usage}}",
       "tokenCount": "{{count}} Tokens",
       "models": {
-        "glmFlash": "Schnell und für alle fam-KI-Abläufe freigegeben",
+        "glmFlash": "Schnell und für alle Scrappy-KI-Abläufe freigegeben",
         "qwenFlash": "Schnell mit Bildverarbeitung",
         "gemma26b": "Kompaktes multimodales Modell",
         "gemma31b": "Größeres multimodales Modell",
@@ -797,7 +797,7 @@
       },
       "reanimated": {
         "title": "Reanimated und Worklets",
-        "brandSample": "fam",
+        "brandSample": "Scrappy",
         "contract": "Animationen und Gesten bleiben temporär. Berechnungen laufen auf dem UI-Thread. Zustandsänderungen wechseln gezielt zu React Native.",
         "source": "react-native-reanimated 4 · react-native-worklets",
         "basics": "Motion Basics",
@@ -883,7 +883,7 @@
           "typeSamples": {
             "calories": "1.420 kcal",
             "weeklyShop": "Wocheneinkauf",
-            "brand": "fam",
+            "brand": "Scrappy",
             "inventory": "Vorrat",
             "storageLocations": "Lagerorte",
             "productCount": "12 Produkte im Kühlschrank",

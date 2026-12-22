@@ -85,7 +85,11 @@
   "card": {
     "minutes": "{{count}} Min",
     "servings": "{{count}} Portionen",
+    "servings_one": "{{count}} Portion",
+    "servings_other": "{{count}} Portionen",
     "servingsShort": "{{count}} Port.",
+    "servingsShort_one": "{{count}} Port.",
+    "servingsShort_other": "{{count}} Port.",
     "default": "Rezept",
     "community": "Community",
     "discover": "Entdecke dieses Rezept",
@@ -286,7 +290,7 @@
   "shopping": {
     "missingTitle": "Fehlende Zutaten",
     "plusTitle": "Mit Plus einkaufen",
-    "plusHint": "fam vergleicht die Rezeptzutaten mit deinem Vorrat und übernimmt nur Fehlendes in die Einkaufsliste.",
+    "plusHint": "Scrappy vergleicht die Rezeptzutaten mit deinem Vorrat und übernimmt nur Fehlendes in die Einkaufsliste.",
     "plusAction": "Plus ansehen",
     "allCovered": "Dein Vorrat deckt alle Zutaten für {{count}} Portion ab.",
     "allCovered_other": "Dein Vorrat deckt alle Zutaten für {{count}} Portionen ab.",

@@ -1,6 +1,6 @@
 # App-Store- & Play-Store-Formulare: App Privacy & Data Safety
 
-> Stand 21. Dezember 2026. Prüfe die Angaben vor der Einreichung mit den tatsächlich eingesetzten Diensten.
+> Stand 22. Dezember 2026. Prüfe die Angaben vor der Einreichung mit den tatsächlich eingesetzten Diensten.
 > Maßgebliche Quellen: [DATENSCHUTZ.md](DATENSCHUTZ.md), [app.json](../../app.json) (`NSPrivacyCollectedDataTypes`), [legal-urls.ts](../../src/lib/config/legal-urls.ts).
 
 ## 1. URLs für App Store Connect & Google Play Console
@@ -21,27 +21,37 @@ Cloudflare liefert die Betreiberangaben aus. Der Empfang im Support-Postfach ble
 
 Antwort auf Startfrage **"Do you or your third-party partners collect data from this app?"**: **Yes**.
 
-### Einzutragende Datentypen (abgestimmt mit `app.json`)
+### Gespeicherter Entwurf in App Store Connect
+
+Apple zeigt 17 ausgefüllte Datentypen. Die Veröffentlichung steht aus.
+Der Entwurf berücksichtigt zusätzlich die Datenschutzmanifeste der installierten iOS-Bibliotheken und die Supportfunktion.
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
 | **Contact Info -> Name** | Ja | Ja | Nein | App Functionality (Profil und Zuordnung im Haushalt) | Apple-Anmeldung mit Vor- und Nachname, Anzeigename, verwaltete Kinderprofile |
-| **Contact Info -> Email Address** | Ja | Ja | Nein | App Functionality (Auth, Kontowiederherstellung, optionale Feature-Flags nach Opt-in) | Supabase Auth, PostHog (Opt-in) |
+| **Contact Info -> Email Address** | Ja | Ja | Nein | App Functionality, Analytics | Supabase Auth, PostHog (optionale Feature-Flags) |
 | **Health & Fitness -> Health** | Ja | Ja | Nein | App Functionality (Ernährung und Gewicht) | `food_entries`, `weight_entries`, `user_goals` |
 | **Health & Fitness -> Fitness** | Ja | Ja | Nein | App Functionality (Training) | `supabase/schemas/19_workouts.sql` |
-| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality (Prospekte und Märkte in der Nähe) | `expo-location` |
-| **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality (Plus-/AI-Abos, Restore Purchases) | RevenueCat |
+| **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | `expo-location`, Google Mobile Ads |
+| **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality, Analytics | [RevenueCat](https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy) |
 | **Identifiers -> User ID** | Ja | Ja | Nein | App Functionality, Analytics (PostHog nur nach Opt-in) | Supabase Auth, RevenueCat, PostHog |
-| **Identifiers -> Device ID** | Ja | Nein | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising | Google AdMob (UMP + ATT) |
-| **Usage Data -> Advertising Data** | Ja | Nein | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising | Google AdMob |
-| **Usage Data -> Product Interaction** | Ja (nach Opt-in) | Ja (nach Opt-in) | Nein | Analytics | PostHog (`Einstellungen -> Datenschutz`) |
-| **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality (Stabilität; `sendDefaultPii: false`) | Sentry (`sentry.ts`) |
+| **Identifiers -> Device ID** | Ja | Ja | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising, Analytics | Google AdMob |
+| **Usage Data -> Advertising Data** | Ja | Ja | **Ja** (bei ATT-Zustimmung) | Third-Party Advertising, Analytics | Google AdMob, RevenueCat |
+| **Usage Data -> Product Interaction** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | PostHog nach Zustimmung, Google Mobile Ads und UMP |
+| **Usage Data -> Other Usage Data** | Ja | Ja | Nein | Analytics | PostHog nach Zustimmung |
+| **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry, Google Mobile Ads |
+| **Diagnostics -> Performance Data** | Ja | Ja | Nein | App Functionality, Analytics, Third-Party Advertising | Sentry und [Google](https://developers.google.com/admob/ios/privacy/data-disclosure) |
+| **Diagnostics -> Other Diagnostic Data** | Ja | Nein | Nein | App Functionality, Analytics, Third-Party Advertising | Sentry, Google Mobile Ads |
+| **User Content -> Customer Support** | Ja | Ja | Nein | App Functionality | [Feedback-Tickets](../../supabase/schemas/24_feedback.sql) |
 | **User Content -> Photos or Videos** | Ja (optional) | Ja | Nein | App Functionality (Rezeptbilder, Kassenbon-OCR) | Supabase Storage, KI-Rezeptimport |
 | **User Content -> Other User Content** | Ja | Ja | Nein | App Functionality (Vorräte, Einkaufslisten, Rezepte, Assistant-Eingaben und KI-Einwilligungsstatus) | `households`, `fridge_items`, `recipes`, `ai-gateway`, `ai_consents` |
 
 **Datenverkauf:** Nein.
 
-**Tracking-Einstellung (`Used for Tracking`):** Ausschließlich **Device ID** und **Advertising Data** über Google AdMob (gesteuert durch UMP-Consent und iOS App Tracking Transparency).
+Die Tabelle beschreibt den Entwurf. Sie ersetzt keine Messung der produktiven Datenflüsse.
+Googles Dokumentation nennt nutzerbezogene Leistungsdaten. Das lokale Google-Manifest markiert diese als nicht verknüpft.
+Der Entwurf berücksichtigt den möglichen Personenbezug. Prüfe ihn vor der Veröffentlichung mit der aktiven Anzeigenkonfiguration.
+Prüfe auch den Personenbezug von Gerätekennung und Werbedaten gegenüber dem App-Manifest.
 
 ---
 
@@ -49,14 +59,29 @@ Antwort auf Startfrage **"Do you or your third-party partners collect data from 
 
 - Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
 - `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
-- Die vorbereitete Gateway-Version prüft die Einwilligung vor externen KI-Aufrufen. Die produktive Version 137 enthält diese Prüfung noch nicht.
+- Das produktive Gateway 138 prüft seit dem 21. Dezember 2026 die Einwilligung vor externen KI-Aufrufen.
 - Das Manifest nennt die Google-Anzeigenserver `googleads.g.doubleclick.net` und `pubads.g.doubleclick.net`.
 - Prüfe die tatsächlichen Ziele und das Anzeigenverhalten mit und ohne Tracking-Erlaubnis am Release-Kandidaten.
 - Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
 
+### Technische Prüfung vom 21. Dezember 2026
+
+- Die Produktionsumgebung aktiviert Werbung. Sie deaktiviert erzwungenes Onboarding, Premium-Zugriff und Debug-Logs.
+- EAS liefert für `EXPO_PUBLIC_DEV_TOOLS` beide Wahrheitswerte. Der App-Code verlangt zusätzlich `__DEV__`. Bereinige den Widerspruch vor dem Release.
+- [AdMob](../../src/features/ads/ads-service.ts) wartet vor der Initialisierung auf Googles Freigabe für Anzeigenanfragen.
+- [Die Einwilligungslogik](../../src/features/ads/ads-consent.ts) nutzt bei Netzwerkfehlern die letzte bekannte Freigabe.
+- Bei unbestimmtem iOS-Status fragt die App nach Tracking, sofern die Prüfung zu Zweck 1 dies zulässt.
+- Eine Anzeigenfreigabe erlaubt allein kein Tracking. Bei Ablehnung können weiterhin Anzeigen erscheinen.
+- Einnahmen pro Anzeigenaufruf gehen bei konfiguriertem RevenueCat mit Werbeplatz, Kennung, Betrag und Währung an RevenueCat.
+- [Google](https://developers.google.com/admob/ios/privacy/data-disclosure) nennt auch ungefähren Standort, Interaktionen und Diagnosedaten. Prüfe Zwecke und Personenbezug dieser Kategorien.
+- PostHog startet mit `defaultOptIn: false`. Die App aktiviert die Analyse nach Zustimmung. Sitzungsaufnahmen sind aus.
+- Aptabase ist standardmäßig aus. Sentry deaktiviert die automatische Übermittlung personenbezogener Standarddaten.
+- Prüfe auf einem iPhone beim Erststart, bei Zustimmung, Ablehnung und Widerruf die tatsächlichen Netzwerkziele und Kennungen.
+- Prüfe die AdMob-Konsole und vergleiche die Befunde mit Manifest, Website und Apples Formular. Die Simulatorgalerie nutzt keine Werbung.
+
 ## 3. Apple App Store Connect: App-Informationen & App Review Notes
 
-- **Altersfreigabe:** In-App-Konten, Nutzerinhalte (Rezepte/Webseitenimport), Werbung (AdMob), Abonnements (`Plus` / AI-Credits). Keine Gewalt-, Glücksspiel- oder expliziten Inhalte.
+- Apple berechnete 13+. Die [Nutzungsbedingungen](../../website/agb.html) erlauben die Registrierung ab 16 Jahren. Der Store-Entwurf nutzt 16+.
 - **Sign in with Apple (Guideline 4.8):** Natives Apple-Login mit 1:1 HIG Logo-Only-Button sowie vollständigem Token-Widerruf (`/auth/revoke`) in `delete-account` bei Kontolöschung (Guideline 5.1.1(v)).
 - **Abonnements (Guideline 3.1.2):** Laufzeit, Preis, automatische Verlängerung, Kündigungsfrist und Links zu Datenschutz/AGB stehen sichtbar im Paywall- und Plus-Bereich.
 
@@ -68,7 +93,7 @@ Das Prüfkonto nutzt einen eigenen Haushalt mit drei Einkaufsartikeln und zwei V
 - Das Konto hat kein kostenpflichtiges Abo und keine vorab erteilte KI-Einwilligung.
 - Prüfe vor dem Einreichen den Zugang zu den Abos über Apples Testkäufe und den vollständigen Ablauf im Store-Build.
 - Teste die Kontolöschung mit einem separaten Wegwerfkonto. Das Prüfkonto muss während der Prüfung erreichbar bleiben.
-- Verwende den folgenden Text erst nach Aktivierung und Prüfung des neuen Gateways.
+- Prüfe die Anleitung im endgültigen Store-Build. Das Prüfkonto hat anfangs weder ein Abo noch eine KI-Einwilligung.
 
 ```text
 Sign in with the email address and password in the sign-in fields. No email code is required.
@@ -130,7 +155,8 @@ Settings > Export creates a JSON file. Settings > Delete account starts permanen
 ## 6. Offene Betreiber-Schritte vor Store-Einreichung
 
 - [x] Apple-Prüfkonto in Supabase einrichten und Anmeldung prüfen
-- [ ] Zugangsdaten in App Store Connect eintragen und Geräteprüfung abschließen
+- [x] Zugangsdaten ausschließlich in den Anmeldefeldern für die App-Prüfung hinterlegen
+- [ ] Geräteprüfung mit dem endgültigen Stand abschließen
 - [ ] Consent-Nachrichten und Anbieter im Google-AdMob-Dashboard prüfen
-- [ ] Store-Fragebögen mit den geprüften Produktionsdaten abgleichen und ausfüllen
+- [ ] Gespeicherte Datenschutzangaben mit den produktiven Datenflüssen abgleichen und anschließend veröffentlichen
 - [x] Betreiberangaben als Cloudflare-Variablen hinterlegen und die öffentliche Ausgabe prüfen

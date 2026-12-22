@@ -350,7 +350,7 @@ describe('RecipeImportScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Text einfügen' }));
 
     expect(screen.getByRole('header', { name: 'Text einfügen' })).toBeOnTheScreen();
-    expect(screen.queryByText('fam')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Scrappy')).not.toBeOnTheScreen();
     expect(screen.queryByText('Text einfügen')).not.toBeOnTheScreen();
   });
 

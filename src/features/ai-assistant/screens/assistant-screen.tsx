@@ -737,7 +737,7 @@ export function AssistantScreen() {
       behavior={getAssistantKeyboardBehavior(Platform.OS)}>
       <HubScreen
         header={{
-          title: 'fam',
+          title: t('common.app.name'),
           leading: (
             <BackButton label={t('aiAssistant.screen.back')} href="/(app)" variant="header" />
           ),

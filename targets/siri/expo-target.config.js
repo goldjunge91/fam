@@ -1,7 +1,7 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = config => ({
   type: "app-intent",
-  displayName: "Famm",
+  displayName: "Scrappy",
   deploymentTarget: "17.0",
   entitlements: {
     "com.apple.security.application-groups":

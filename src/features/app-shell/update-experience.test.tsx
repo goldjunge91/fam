@@ -68,12 +68,14 @@ describe('UpdateExperience', () => {
   it('shows and dismisses its config-enabled preview even when OTA updates are disabled', async () => {
     await render(<UpdateExperience />);
 
-    expect(screen.getByRole('header', { name: 'Fam wird gerade aktualisiert.' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('header', { name: 'Scrappy wird gerade aktualisiert.' }),
+    ).toBeOnTheScreen();
 
     const user = userEvent.setup();
-    await user.press(screen.getByRole('button', { name: 'Update weiterladen und Fam öffnen' }));
+    await user.press(screen.getByRole('button', { name: 'Update weiterladen und Scrappy öffnen' }));
 
-    expect(screen.queryByText('Fam wird gerade aktualisiert.')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Scrappy wird gerade aktualisiert.')).not.toBeOnTheScreen();
   });
 
   it.each([
@@ -112,7 +114,7 @@ describe('UpdateExperience', () => {
     expect(screen.getByText('···')).toBeOnTheScreen();
     expect(screen.getByText('Verbesserungen werden geladen')).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Update weiterladen und Fam öffnen' }),
+      screen.getByRole('button', { name: 'Update weiterladen und Scrappy öffnen' }),
     ).toBeOnTheScreen();
   });
 
@@ -129,14 +131,16 @@ describe('UpdateExperience', () => {
 
     await render(<UpdateExperience />);
 
-    expect(screen.getByRole('header', { name: 'Fam ist bereit.' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Scrappy ist bereit.' })).toBeOnTheScreen();
     expect(screen.getByText('100%')).toBeOnTheScreen();
-    const restart = screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' });
+    const restart = screen.getByRole('button', {
+      name: 'Scrappy jetzt mit dem Update neu starten',
+    });
     await user.press(restart);
     expect(mockReloadAsync).toHaveBeenCalledTimes(1);
 
     await user.press(screen.getByRole('button', { name: 'Später' }));
-    expect(screen.queryByText('Fam ist bereit.')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Scrappy ist bereit.')).not.toBeOnTheScreen();
   });
 
   it('shows an error after a failed reload and lets the user retry', async () => {
@@ -151,19 +155,23 @@ describe('UpdateExperience', () => {
     const user = userEvent.setup();
 
     await render(<UpdateExperience />);
-    await user.press(screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }));
+    await user.press(
+      screen.getByRole('button', { name: 'Scrappy jetzt mit dem Update neu starten' }),
+    );
 
     expect(
       await screen.findByRole('header', { name: 'Das Update wartet noch.' }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Update angehalten')).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }),
+      screen.getByRole('button', { name: 'Scrappy jetzt mit dem Update neu starten' }),
     ).toHaveTextContent('Erneut versuchen');
 
-    await user.press(screen.getByRole('button', { name: 'Fam jetzt mit dem Update neu starten' }));
+    await user.press(
+      screen.getByRole('button', { name: 'Scrappy jetzt mit dem Update neu starten' }),
+    );
     expect(mockReloadAsync).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('header', { name: 'Fam ist bereit.' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Scrappy ist bereit.' })).toBeOnTheScreen();
   });
 
   it('hides OTA updates without the manifest opt-in or an active update', async () => {
@@ -173,7 +181,7 @@ describe('UpdateExperience', () => {
     mockUpdateState.isUpdateAvailable = true;
     const view = await render(<UpdateExperience />);
 
-    expect(screen.queryByText('Fam wird gerade aktualisiert.')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Scrappy wird gerade aktualisiert.')).not.toBeOnTheScreen();
 
     mockUpdateState.availableUpdate = {
       updateId: 'approved-but-idle',
@@ -182,7 +190,7 @@ describe('UpdateExperience', () => {
     mockUpdateState.isUpdateAvailable = false;
     await view.rerender(<UpdateExperience />);
 
-    expect(screen.queryByText('Fam wird gerade aktualisiert.')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Scrappy wird gerade aktualisiert.')).not.toBeOnTheScreen();
   });
 
   it('shows a download error without progress text', async () => {

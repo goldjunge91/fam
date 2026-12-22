@@ -1,6 +1,6 @@
 {
   "screen": {
-    "brand": "fam",
+    "brand": "Scrappy",
     "title": "Add recipe",
     "subtitle": "Paste a recipe link or choose another source.",
     "recipeLink": "Recipe link",
@@ -22,7 +22,7 @@
     "selectPhotos": "Choose photos",
     "selectPdf": "Choose PDF",
     "selectVideo": "Choose video from Photos",
-    "videoHint": "Save the reel to Photos with your shortcut first. fam extracts up to five useful video frames for the recipe draft.",
+    "videoHint": "Save the reel to Photos with your shortcut first. Scrappy extracts up to five useful video frames for the recipe draft.",
     "mediaHint": "Up to five photos or one PDF up to {{size}} MB. Videos are imported as still images.",
     "aiCredit": "AI analysis: 1 credit.",
     "creditUsage": "Used: {{used}}/{{limit}} this month.",

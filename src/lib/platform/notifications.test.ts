@@ -293,7 +293,7 @@ it('localizes the test notification for the active app language', async () => {
     expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         content: expect.objectContaining({
-          title: '🔔 Test notification (Fam App)',
+          title: '🔔 Test notification (Scrappy App)',
           body: 'Local push notifications are working.',
         }),
       }),

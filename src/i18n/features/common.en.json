@@ -106,9 +106,9 @@
     }
   },
   "app": {
-    "name": "fam",
+    "name": "Scrappy",
     "startPreparing": "Preparing the app",
-    "splashLoading": "fam is loading"
+    "splashLoading": "Scrappy is loading"
   },
   "profile": {
     "open": "Open profile",
@@ -147,11 +147,11 @@
   },
   "update": {
     "errorHeading": "The update is waiting.",
-    "readyHeading": "Fam is ready.",
-    "downloadingHeading": "Fam is updating.",
-    "errorMessage": "The download or restart could not finish. You can keep using Fam and try again later.",
-    "readyMessage": "Restart Fam to apply the improvements. Your lists stay safe.",
-    "downloadingMessage": "The update is downloading in the background. You can close this view and keep working in Fam.",
+    "readyHeading": "Scrappy is ready.",
+    "downloadingHeading": "Scrappy is updating.",
+    "errorMessage": "The download or restart could not finish. You can keep using Scrappy and try again later.",
+    "readyMessage": "Restart Scrappy to apply the improvements. Your lists stay safe.",
+    "downloadingMessage": "The update is downloading in the background. You can close this view and keep working in Scrappy.",
     "errorProgress": "Update paused",
     "readyProgress": "Ready to restart",
     "loadingProgress": "Loading improvements",
@@ -159,11 +159,11 @@
     "errorEyebrow": "UPDATE PAUSED",
     "readyEyebrow": "UPDATE READY",
     "downloadingEyebrow": "JUST A MOMENT",
-    "restartAccessibility": "Restart Fam with the update now",
-    "continueAccessibility": "Continue downloading the update and open Fam",
+    "restartAccessibility": "Restart Scrappy with the update now",
+    "continueAccessibility": "Continue downloading the update and open Scrappy",
     "retry": "Try again",
     "restart": "Restart now",
-    "continue": "Continue in Fam",
+    "continue": "Continue in Scrappy",
     "later": "Later",
     "ringLabel": "OTA update"
   },

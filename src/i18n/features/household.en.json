@@ -115,7 +115,7 @@
     "hideQr": "Hide QR code",
     "showQr": "Show QR code",
     "share": "Share code / link",
-    "shareMessage": "Join our household \"{{household}}\" in Fam!\n\nInvitation code: {{code}}\nLink: {{url}}",
+    "shareMessage": "Join our household \"{{household}}\" in Scrappy!\n\nInvitation code: {{code}}\nLink: {{url}}",
     "active": "Active invitations",
     "none": "No active invitations.",
     "validUntil": "Valid until {{date}} · {{uses}}/{{maxUses}} used",

@@ -106,9 +106,9 @@
     }
   },
   "app": {
-    "name": "fam",
+    "name": "Scrappy",
     "startPreparing": "Start wird vorbereitet",
-    "splashLoading": "fam wird geladen"
+    "splashLoading": "Scrappy wird geladen"
   },
   "profile": {
     "open": "Profil öffnen",
@@ -147,11 +147,11 @@
   },
   "update": {
     "errorHeading": "Das Update wartet noch.",
-    "readyHeading": "Fam ist bereit.",
-    "downloadingHeading": "Fam wird gerade aktualisiert.",
-    "errorMessage": "Der Download oder Neustart konnte nicht abgeschlossen werden. Du kannst Fam weiter nutzen und es später erneut versuchen.",
-    "readyMessage": "Starte Fam neu, um die Verbesserungen zu übernehmen. Deine Listen bleiben erhalten.",
-    "downloadingMessage": "Das Update wird im Hintergrund geladen. Du kannst die Ansicht schließen und in Fam weiterarbeiten.",
+    "readyHeading": "Scrappy ist bereit.",
+    "downloadingHeading": "Scrappy wird gerade aktualisiert.",
+    "errorMessage": "Der Download oder Neustart konnte nicht abgeschlossen werden. Du kannst Scrappy weiter nutzen und es später erneut versuchen.",
+    "readyMessage": "Starte Scrappy neu, um die Verbesserungen zu übernehmen. Deine Listen bleiben erhalten.",
+    "downloadingMessage": "Das Update wird im Hintergrund geladen. Du kannst die Ansicht schließen und in Scrappy weiterarbeiten.",
     "errorProgress": "Update angehalten",
     "readyProgress": "Bereit zum Neustart",
     "loadingProgress": "Verbesserungen werden geladen",
@@ -159,11 +159,11 @@
     "errorEyebrow": "UPDATE ANGEHALTEN",
     "readyEyebrow": "UPDATE BEREIT",
     "downloadingEyebrow": "EIN MOMENT NOCH",
-    "restartAccessibility": "Fam jetzt mit dem Update neu starten",
-    "continueAccessibility": "Update weiterladen und Fam öffnen",
+    "restartAccessibility": "Scrappy jetzt mit dem Update neu starten",
+    "continueAccessibility": "Update weiterladen und Scrappy öffnen",
     "retry": "Erneut versuchen",
     "restart": "Jetzt neu starten",
-    "continue": "Weiter in Fam",
+    "continue": "Weiter in Scrappy",
     "later": "Später",
     "ringLabel": "OTA-Update"
   },

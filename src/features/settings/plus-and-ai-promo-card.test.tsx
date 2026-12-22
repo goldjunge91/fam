@@ -1,4 +1,5 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
 import { PlusAndAiPromoCard } from './plus-and-ai-promo-card';
 
 let mockPremium = { hasPlus: false, hasAI: false, isForced: false };
@@ -107,6 +108,19 @@ describe('PlusAndAiPromoCard', () => {
     ).toBeOnTheScreen();
     if (premium.hasPlus || premium.hasAI) {
       expect(screen.getByRole('text', { name: title })).toHaveStyle({ color: '#fffaf4' });
+    }
+  });
+
+  it('shows the offer in English when the app language is English', async () => {
+    const previous = i18n.language;
+    await i18n.changeLanguage('en');
+    try {
+      await render(<PlusAndAiPromoCard />);
+      expect(screen.getByText('View Plus & AI')).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage(previous);
+      });
     }
   });
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "fam",
     "slug": "fam",
-    "version": "0.0.6",
+    "version": "1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon-fam-v4-pantry.png",
     "scheme": "fam",
@@ -15,19 +15,21 @@
       "deploymentTarget": "17.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleSpokenName": "Famm",
+        "CFBundleDisplayName": "Scrappy",
+        "CFBundleName": "Scrappy",
+        "CFBundleSpokenName": "Scrappy",
         "INAlternativeAppNames": [
           {
-            "INAlternativeAppName": "Fam App",
-            "INAlternativeAppNamePronunciationHint": "Famm App"
+            "INAlternativeAppName": "Scrappy App",
+            "INAlternativeAppNamePronunciationHint": "Scrappy App"
           },
           {
-            "INAlternativeAppName": "Fam Einkauf",
-            "INAlternativeAppNamePronunciationHint": "Famm Einkauf"
+            "INAlternativeAppName": "Scrappy Einkauf",
+            "INAlternativeAppNamePronunciationHint": "Scrappy Einkauf"
           },
           {
-            "INAlternativeAppName": "Fam Liste",
-            "INAlternativeAppNamePronunciationHint": "Famm Liste"
+            "INAlternativeAppName": "Scrappy Liste",
+            "INAlternativeAppNamePronunciationHint": "Scrappy Liste"
           }
         ]
       },
@@ -280,7 +282,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "fam verwendet deinen Standort, um Prospekte in deiner Nähe zu zeigen."
+          "locationWhenInUsePermission": "Scrappy verwendet deinen Standort, um Prospekte in deiner Nähe zu zeigen."
         }
       ],
       [

@@ -85,7 +85,11 @@
   "card": {
     "minutes": "{{count}} min",
     "servings": "{{count}} servings",
+    "servings_one": "{{count}} serving",
+    "servings_other": "{{count}} servings",
     "servingsShort": "{{count}} servings",
+    "servingsShort_one": "{{count}} serving",
+    "servingsShort_other": "{{count}} servings",
     "default": "Recipe",
     "community": "Community",
     "discover": "Discover this recipe",
@@ -286,7 +290,7 @@
   "shopping": {
     "missingTitle": "Missing ingredients",
     "plusTitle": "Shop with Plus",
-    "plusHint": "fam compares the recipe ingredients with your pantry and adds only what is missing to the shopping list.",
+    "plusHint": "Scrappy compares the recipe ingredients with your pantry and adds only what is missing to the shopping list.",
     "plusAction": "See Plus",
     "allCovered": "Your pantry covers all ingredients for {{count}} serving.",
     "allCovered_other": "Your pantry covers all ingredients for {{count}} servings.",

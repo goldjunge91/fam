@@ -1,4 +1,17 @@
 {
+  "promo": {
+    "bothTitle": "Plus & AI are active",
+    "plusTitle": "Plus is active",
+    "aiTitle": "AI is active",
+    "title": "Plus & AI for your household",
+    "bothHint": "All household members have access to every feature.",
+    "plusHint": "Add Scrappy AI for recipe suggestions.",
+    "aiHint": "Add Scrappy Plus for more automation.",
+    "hint": "Guided cooking, AI suggestions and more.",
+    "manageForced": "Manage subscription (forced)",
+    "manage": "Manage subscription",
+    "show": "View Plus & AI"
+  },
   "tabs": {
     "plus": "Plus",
     "ai": "AI"
@@ -65,10 +78,10 @@
     "yearlyCta": "Start annual plan for {{price}}",
     "monthlyCta": "Start monthly plan for {{price}}",
     "successTitle": "Success",
-    "successPlus": "Fam Plus is now active for your household!",
-    "successAi": "Fam AI is now active for your household!",
+    "successPlus": "Scrappy Plus is now active for your household!",
+    "successAi": "Scrappy AI is now active for your household!",
     "pendingTitle": "Household access is not active yet",
-    "pendingPlus": "Your Fam Plus subscription was found, but household access is not active yet. You can try again now.",
+    "pendingPlus": "Your Scrappy Plus subscription was found, but household access is not active yet. You can try again now.",
     "pendingAi": "Your AI subscription was found, but household access is not active yet. You can try again now.",
     "later": "Later",
     "retry": "Try again",

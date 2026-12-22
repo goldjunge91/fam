@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { radius, space } from '@/components/theme/index';
@@ -9,31 +10,32 @@ import { usePremium } from '@/features/premium/premium-provider';
 export function PlusAndAiPromoCard() {
   const { colors } = useTheme();
   const { hasPlus, hasAI, isForced } = usePremium();
+  const { t } = useTranslation();
 
   const title =
     hasPlus && hasAI
-      ? 'Plus & KI sind aktiv'
+      ? t('premium.promo.bothTitle')
       : hasPlus
-        ? 'Plus ist aktiv'
+        ? t('premium.promo.plusTitle')
         : hasAI
-          ? 'KI ist aktiv'
-          : 'Plus & KI für den ganzen Haushalt';
+          ? t('premium.promo.aiTitle')
+          : t('premium.promo.title');
 
   const subtitle =
     hasPlus && hasAI
-      ? 'Alle Mitglieder profitieren von allen Funktionen.'
+      ? t('premium.promo.bothHint')
       : hasPlus
-        ? 'KI-Rezeptvorschläge sind als Upgrade verfügbar.'
+        ? t('premium.promo.plusHint')
         : hasAI
-          ? 'Plus ergänzt euer KI-Abo um weitere Automationen.'
-          : 'Kochmodus, KI-Vorschläge und weitere Automationen.';
+          ? t('premium.promo.aiHint')
+          : t('premium.promo.hint');
 
   const actionLabel =
     hasPlus || hasAI
       ? isForced
-        ? 'Abo verwalten (erzwungen)'
-        : 'Abo verwalten'
-      : 'Plus & KI ansehen';
+        ? t('premium.promo.manageForced')
+        : t('premium.promo.manage')
+      : t('premium.promo.show');
   const accessibilityLabel =
     hasPlus || hasAI ? `${title}. ${actionLabel}` : `${title}. ${subtitle} ${actionLabel}`;
 

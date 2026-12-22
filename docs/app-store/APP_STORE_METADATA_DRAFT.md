@@ -1,13 +1,14 @@
 # Scrappy für den App Store
 
-Die Texte beschreiben die geplante iPhone-Version 0.0.6 auf Deutsch und Englisch. Die Veröffentlichung in App Store Connect steht aus.
+Die Texte beschreiben die geplante iPhone-Version 1.0 auf Deutsch und Englisch. Die Veröffentlichung in App Store Connect steht aus.
 
 | Feld | Wert |
 | --- | --- |
 | App-ID | `6803078545` |
 | Bundle-ID | `com.goldjunge91.fam1` |
-| Name | Scrappy |
-| Kategorie als Vorschlag | Essen und Trinken / Food & Drink |
+| Name DE / EN | Scrappy / Scrappy Pantry & Meals |
+| Hauptkategorie | Essen und Trinken / Food & Drink |
+| Zweite Kategorie | Produktivität / Productivity |
 | Support | https://scrappy.tozzi-test.de/support |
 | Marketing | https://scrappy.tozzi-test.de |
 | Datenschutz | https://scrappy.tozzi-test.de/datenschutz |
@@ -21,7 +22,7 @@ Scrappy
 
 ### Untertitel
 
-Einkauf, Vorrat und Essensplan
+Haushalt, Einkauf & Rezepte
 
 ### Werbetext
 
@@ -43,7 +44,7 @@ Sammelt eure Rezepte und verteilt die Gerichte auf die Woche. So könnt ihr vor 
 Persönliche Daten bleiben privat
 Du kannst Kalorien, Nährwerte und Gewicht festhalten. Andere Haushaltsmitglieder sehen dein Ernährungstagebuch und deinen Gewichtsverlauf nicht.
 
-Die kostenlose Version enthält Werbung. Plus bietet unter anderem den geführten Kochmodus. Für KI-Funktionen gibt es ein separates Abo. Externe KI-Dienste nutzen deine Angaben erst nach deiner Zustimmung. Du kannst diese unter Einstellungen > Datenschutz widerrufen.
+Die kostenlose Version enthält Werbung. Scrappy Plus bietet den geführten Kochmodus. Scrappy AI ist ein separates Abo. Externe KI-Dienste nutzen deine Angaben erst nach deiner Zustimmung. Du kannst diese unter Einstellungen > Datenschutz widerrufen.
 
 Abos verlängern sich automatisch. Du kannst sie in deinem Apple Account verwalten oder kündigen.
 
@@ -58,11 +59,11 @@ Haushalt,Einkaufsliste,Rezepte,Kühlschrank,Wochenplan,Kochen,Barcode,Kalorien,N
 
 ### Name
 
-Scrappy
+Scrappy Pantry & Meals
 
 ### Subtitle
 
-Groceries, pantry & meal plans
+Shopping lists & weekly plans
 
 ### Promotional text
 
@@ -84,9 +85,9 @@ Save your recipes and pick meals for each day. Check which ingredients you need 
 Keep your food diary private
 Track calories, nutrients and weight if you choose. Other household members can't see your food diary or weight history.
 
-The free version includes ads. Plus includes guided cooking. AI features are available through a separate subscription. External AI services receive your data only with your permission. You can withdraw it in Settings > Privacy.
+The free version includes ads. Scrappy Plus includes guided cooking. Scrappy AI is a separate subscription. External AI services receive your data only with your permission. You can withdraw it in Settings > Privacy.
 
-Subscriptions renew automatically. Manage or cancel them in your Apple Account.
+Subscriptions renew automatically. Manage or cancel them in your App Store subscription settings.
 
 Terms of use https://scrappy.tozzi-test.de/agb
 Privacy policy https://scrappy.tozzi-test.de/datenschutz
@@ -97,42 +98,40 @@ shopping,list,fridge,recipes,household,cooking,barcode,groceries,freezer,calorie
 
 ## Freigabe
 
-- Prüfe die Verfügbarkeit des Namens in App Store Connect. Die App-Konfiguration nennt noch `fam`.
-- Prüfe die Abo-Texte mit den aktiven Produkten. Gleiche die Lizenzangaben mit der gewählten Lizenz ab.
-- Verwende die KI-Texte erst nach dem gemeinsamen Test von App und Gateway.
-- Übertrage die [Prüfhinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) getrennt von den Zugangsdaten.
+- Apple hat beide Namen am 22. Dezember 2026 gespeichert. Der kurze Name war auf Englisch bereits vergeben.
+- Der iOS-Anzeigename lautet Scrappy. Die technische Projektkennung bleibt `fam`.
+- Prüfe die [Abo-Texte und Apple-Prüfhinweise](SUBSCRIPTIONS.md). Gleiche die Lizenzangaben mit der gewählten Lizenz ab.
+- Prüfe die KI-Texte vor der Einreichung mit App und Gateway.
+- Der Entwurf enthält die [Prüfhinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) getrennt von den Zugangsdaten.
 
-## Screenshot-Arbeitsentwurf
+## Screenshot-Auswahl
 
-Die finale Reihe wird aus dem finalen TestFlight-Build erstellt. Vorhandene Demo-Daten
-müssen erkennbar Testdaten sein und dürfen keine privaten Daten enthalten.
+Die deutsche Galerie liegt in [screenshots](../../screenshots/).
+Die englische Galerie liegt im [Sprachordner](../../screenshots/app-store/raw/en/iphone-17-pro-max/).
+Das [Skript](../../scripts/capture-screenshots.sh) nimmt die aktuelle App-Sprache auf.
+Das zweite Argument `en` wählt den englischen Zielordner. Es übersetzt keine Inhalte.
 
-| Reihenfolge | Motiv | Deutscher Text | English text | Quelle/Status |
-| --- | --- | --- | --- | --- |
-| 1 | Dashboard | `Alles für euren Haushalt im Blick` | `Your household at a glance` | `screenshots/dashboard_first_page_1-2.png`; neu exportieren |
-| 2 | Einkauf | `Gemeinsam einkaufen, nichts vergessen` | `Shop together, forget nothing` | `screenshots/einkaufen_third_page_hauptansicht_alle_maerkte.png`; neu exportieren |
-| 3 | Vorrat | `Vorrat und Ablaufdaten im Blick` | `Know what is in your pantry` | `screenshots/vorrats_hauptansicht.png`; neu exportieren |
-| 4 | Rezepte aus dem Vorrat | `Passende Rezepte aus eurem Vorrat` | `Find recipes for what you have` | `screenshots/rezepte_second_page.png`; gegen finalen Build prüfen |
-| 5 | Privates Tracking | `Persönliche Ernährung privat erfassen` | `Track nutrition privately` | Nur verwenden, wenn das Motiv zur aktuellen UI passt |
+| Bild | Motiv | Empfehlung |
+| --- | --- | --- |
+| 01-home | Startseite | Tagesübersicht mit Testdaten |
+| 02-brochures | Prospekte für 58135 | Bis zum [Rechtenachweis](CONTENT_RIGHTS.md) zurückhalten |
+| 03-inventory | Vorrat | Ablaufdaten prüfen |
+| 04-shopping-list | Einkauf | Listen und Kostenschätzung |
+| 05-meal-planner | Wochenplan | Gemeinsames Abendessen |
+| 06-recipes | Rezepte | Auswahl mit sichtbaren Rezepten bevorzugen |
+| 08-recipe-detail | Rezeptdetails | Portionsanzeige und Zutaten |
 
-Der vorhandene dunkle Tracking-Screenshot wird nicht als Hauptmotiv verwendet, weil er
-visuell nicht zur aktuellen App-Oberfläche passt.
+Die Aufnahmen stammen aus dem vorhandenen Entwicklungsclient mit lokalen Beispieldaten ohne Werbung.
+Die [Medienverwaltung](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight/media-manager/iphone) enthält je sechs Originalbilder mit 1320 × 2868 Pixeln ohne Prospektmotiv.
+Apple übernimmt sie für das mittlere Display. Vergleiche die Motive vor der Einreichung mit der endgültigen App.
+Prüfe das Symbol im Archiv. Das vorhandene native iOS-Symbol misst 1024 × 1024 Pixel und enthält keinen Alphakanal.
 
-## Asset-Status
+## Abgleich mit App Store Connect
 
-- Icon-Vektorquelle: `assets/images/icon-fam-v4-pantry.svg`
-- Raster-Icon: `assets/images/icon-fam-v4-pantry.png`
-- Splash-Asset: `assets/splash/fam_splash_icon.png`
-- Screenshot-Arbeitsmaterial: `docs/app-store/app-store/final/de/iphone-17-pro-max/`
-- Fünf deutsche Entwürfe mit 1320 × 2868 Pixeln. Englische Aufnahmen fehlen.
-- Vor dem Upload: neue Screenshots mit dem finalen `fam1`-TestFlight-Build erzeugen
-
-## Finaler Abgleich vor App Store Connect
-
-- [ ] Name, Untertitel, Beschreibung und Keywords freigegeben
-- [ ] Deutsche und englische Fassung geprüft
+- [x] Name, Untertitel, Beschreibung und Keywords gespeichert
+- [x] Deutsche und englische Fassung geprüft
 - [x] Datenschutz- und Support-URL festgelegt und am 21. Dezember 2026 geprüft
-- [ ] Altersfreigabe-Fragebogen beantwortet
+- [x] Altersfreigabe laut Fragebogen 13+, gemäß Abschnitt 3 der [AGB](https://scrappy.tozzi-test.de/agb) auf 16+ angehoben
 - [ ] Screenshots aus dem finalen Build erstellt
 - [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen
 - [ ] Plus, KI, Werbung und Gesundheits-/Trackingfunktionen korrekt beschrieben

@@ -189,25 +189,30 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.sm,
     marginTop: theme.space.xl,
   },
+  ingredientHeaderStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    paddingVertical: theme.space.sm,
+  },
   stepper: {
-    width: rs(156),
-    height: rs(44),
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: rs(44),
     borderRadius: theme.radius.sm,
     flexDirection: 'row',
     alignItems: 'center',
   },
   stepperButtonContainer: {
-    width: rs(44),
-    height: rs(44),
+    minWidth: theme.controlSizes.touchTarget,
   },
   stepperButton: {
-    width: '100%',
-    height: '100%',
+    minHeight: theme.controlSizes.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },
   servings: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     textAlign: 'center',
   },
   missingButton: {
@@ -814,8 +819,10 @@ export function RecipeDetailScreen() {
 
             {/* Zutaten-Kopf mit Portionsrechner-Stepper (+ / -) */}
             <View
+              testID="recipe-ingredient-header"
               style={[
                 styles.ingredientHeaderRow,
+                useStackedLayout && styles.ingredientHeaderStacked,
                 { borderBottomColor: colors.border, borderBottomWidth: 1 },
               ]}>
               <AccessibleHeading label={t('recipes.detail.ingredients')} />

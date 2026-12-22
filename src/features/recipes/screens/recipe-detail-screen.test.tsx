@@ -3,9 +3,17 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import { Alert, Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { controlSizes } from '@/components/theme/index';
+import { i18n } from '@/i18n';
 import type { RecipeRating } from '../domain/recipe-ratings';
 import type { RecipeDetail } from '../hooks/use-recipes';
 import { RecipeDetailScreen } from './recipe-detail-screen';
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 812, scale: 3, fontScale: mockFontScale }),
+}));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
@@ -134,7 +142,7 @@ jest.mock('../components/recipe-shopping-sheet', () => ({
     return React.createElement(
       NativeView,
       null,
-      React.createElement(NativeText, null, `${detail.recipe.title}: ${servings} Portionen`),
+      React.createElement(NativeText, null, `${detail.recipe.title}: ${servings}`),
       React.createElement(
         NativePressable,
         { accessibilityRole: 'button', onPress: onClose },
@@ -176,6 +184,7 @@ async function renderScreen() {
 }
 
 beforeEach(() => {
+  mockFontScale = 1;
   mockCurrentDetail = mockDetail;
   mockIsLoading = false;
   mockFavorite = false;
@@ -272,6 +281,32 @@ describe('RecipeDetailScreen', () => {
     expect(screen.getByText('Rezept wird geladen…')).toBeOnTheScreen();
   });
 
+  it('selects singular and plural servings in English', async () => {
+    const t = i18n.getFixedT('en');
+    expect(t('recipes.card.servings', { count: 1 })).toBe('1 serving');
+    expect(t('recipes.card.servings', { count: 2 })).toBe('2 servings');
+    expect(t('recipes.card.servingsShort', { count: 1 })).toBe('1 serving');
+  });
+
+  it('gibt dem Portionsregler bei großer Schrift eine eigene Zeile', async () => {
+    mockFontScale = 2;
+    const user = userEvent.setup();
+    await renderScreen();
+
+    expect(screen.getByTestId('recipe-ingredient-header')).toHaveStyle({
+      flexDirection: 'column',
+      alignItems: 'stretch',
+    });
+    for (const name of ['Weniger Portionen', 'Mehr Portionen']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveStyle({ minHeight: controlSizes.touchTarget });
+      expect(button).not.toHaveStyle({ height: '100%' });
+    }
+    expect(screen.getByText('1 Portion')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Mehr Portionen' }));
+    expect(screen.getByText('2 Portionen')).toBeOnTheScreen();
+  });
+
   it('skaliert Zutaten, öffnet beide Sheets, Favoriten und den Kochmodus', async () => {
     const user = userEvent.setup();
     mockFavorite = true;
@@ -280,7 +315,8 @@ describe('RecipeDetailScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Aus Favoriten entfernen' })).toBeOnTheScreen();
     expect(screen.getByText('100 kcal')).toBeOnTheScreen();
-    expect(screen.getByText('1 Portionen')).toBeOnTheScreen();
+    expect(screen.getByTestId('recipe-ingredient-header')).toHaveStyle({ flexDirection: 'row' });
+    expect(screen.getByText('1 Portion')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Mehr Portionen' }));
     expect(screen.getByText('2 Portionen')).toBeOnTheScreen();
@@ -288,12 +324,12 @@ describe('RecipeDetailScreen', () => {
     expect(screen.getByText('200 Gramm (g)')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Weniger Portionen' }));
     await user.press(screen.getByRole('button', { name: 'Weniger Portionen' }));
-    expect(screen.getByText('1 Portionen')).toBeOnTheScreen();
+    expect(screen.getByText('1 Portion')).toBeOnTheScreen();
 
     await user.press(
       screen.getByRole('button', { name: 'Fehlende Zutaten zur Einkaufsliste hinzufügen' }),
     );
-    expect(screen.getByText('Geröstetes Ofengemüse: 1 Portionen')).toBeOnTheScreen();
+    expect(screen.getByText('Geröstetes Ofengemüse: 1')).toBeOnTheScreen();
     await user.press(screen.getByText('Einkaufsliste schließen'));
 
     await user.press(screen.getByRole('tab', { name: 'Bewertungen' }));

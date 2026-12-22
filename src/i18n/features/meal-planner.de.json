@@ -73,7 +73,7 @@
     "retry": "Erneut versuchen",
     "loadError": "Fehlende Zutaten konnten nicht geladen werden.",
     "updateError": "Fehlende Zutaten konnten nicht aktualisiert werden.",
-    "plusHint": "fam vergleicht den Bedarf des ganzen Wochenplans mit eurem Vorrat und übernimmt nur Fehlendes in die Einkaufsliste.",
+    "plusHint": "Scrappy vergleicht den Bedarf des ganzen Wochenplans mit eurem Vorrat und übernimmt nur Fehlendes in die Einkaufsliste.",
     "plus": "Plus ansehen",
     "allCovered": "Für die geplanten Rezepte fehlt nichts – der Vorrat reicht.",
     "assignAllStore": "Allen einen Markt zuweisen",

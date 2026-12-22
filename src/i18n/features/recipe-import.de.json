@@ -1,6 +1,6 @@
 {
   "screen": {
-    "brand": "fam",
+    "brand": "Scrappy",
     "title": "Rezept hinzufügen",
     "subtitle": "Rezeptlink einfügen oder eine andere Quelle wählen.",
     "recipeLink": "Rezeptlink",
@@ -22,7 +22,7 @@
     "selectPhotos": "Fotos auswählen",
     "selectPdf": "PDF auswählen",
     "selectVideo": "Video aus Fotos auswählen",
-    "videoHint": "Speichere das Reel zuerst mit deinem Shortcut in Fotos. fam liest bis zu fünf aussagekräftige Videobilder für den Rezeptentwurf aus.",
+    "videoHint": "Speichere das Reel zuerst mit deinem Shortcut in Fotos. Scrappy liest bis zu fünf aussagekräftige Videobilder für den Rezeptentwurf aus.",
     "mediaHint": "Bis zu fünf Fotos oder ein PDF mit maximal {{size}} MB. Videos werden als Standbilder importiert.",
     "aiCredit": "KI-Auswertung: 1 Credit.",
     "creditUsage": "Verbraucht: {{used}}/{{limit}} diesen Monat.",

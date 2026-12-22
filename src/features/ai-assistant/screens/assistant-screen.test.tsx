@@ -595,7 +595,7 @@ describe('AssistantScreen', () => {
     await renderAssistant();
 
     const keyboardAvoidance = screen.getByTestId('assistant-keyboard-avoidance');
-    expect(keyboardAvoidance).toContainElement(screen.getByText('fam'));
+    expect(keyboardAvoidance).toContainElement(screen.getByText('Scrappy'));
     expect(keyboardAvoidance).toContainElement(screen.getByTestId('assistant-message-list'));
     expect(keyboardAvoidance).toContainElement(
       screen.getByRole('button', { name: 'Nachricht senden' }),
@@ -884,7 +884,7 @@ describe('AssistantScreen', () => {
     await waitFor(() =>
       expect(Alert.alert).toHaveBeenCalledWith(
         'Kein aktives KI-Abo gefunden',
-        'Mit deiner Apple-ID wurde kein aktives fam-KI-Abo gefunden.',
+        'Mit deiner Apple-ID wurde kein aktives Abo für Scrappy AI gefunden.',
       ),
     );
     expect(mockSyncEntitlement).not.toHaveBeenCalled();
@@ -1560,7 +1560,7 @@ describe('AssistantScreen', () => {
 
   it('sends messages without another prompt when consent is active', async () => {
     await renderAssistant();
-    expect(screen.getByText('fam')).toBeOnTheScreen();
+    expect(screen.getByText('Scrappy')).toBeOnTheScreen();
     expect(screen.queryByText('Deine Essensplanung')).not.toBeOnTheScreen();
     expect(screen.queryByText(/Datenverarbeitung freigeben/u)).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Anhang hinzufügen' })).toBeOnTheScreen();

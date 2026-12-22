@@ -104,7 +104,7 @@
     "submit": "An Chef-Koch übergeben",
     "empty": "Keine passenden Lebensmittel im Vorrat.",
     "noHousehold": "Wähle zuerst einen Haushalt aus.",
-    "noAi": "Für Chef-Koch ist ein aktives Fam KI-Abo erforderlich.",
+    "noAi": "Für Chef-Koch ist ein aktives Abo für Scrappy AI erforderlich.",
     "expiry": {
       "none": "ohne MHD",
       "today": "heute",
