@@ -80,8 +80,8 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 interface PlusAndAiScreenProps {
-  /** Tier, mit dem der Screen geoeffnet wurde — entscheidet der jeweilige Einstiegspunkt. */
-  initialTier: PaywallTier;
+  tier: PaywallTier;
+  onTierChange: (tier: PaywallTier) => void;
 }
 
 /**
@@ -91,10 +91,9 @@ interface PlusAndAiScreenProps {
  * Tab-Tier bereits aktiv und das andere noch nicht, wirbt ein Upgrade-Banner additiv
  * dafuer (Plus und AI sind unabhaengige Entitlements, keines enthaelt das andere).
  */
-export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
+export function PlusAndAiScreen({ tier, onTierChange }: PlusAndAiScreenProps) {
   const { t } = useTranslation();
   const { hasPlus, hasAI, isForced, refresh } = usePremium();
-  const [tier, setTier] = useState<PaywallTier>(initialTier);
   const [managing, setManaging] = useState(false);
 
   const owned = tier === 'plus' ? hasPlus : hasAI;
@@ -192,7 +191,7 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
           label={t('premium.screen.tier')}
           options={tierOptions}
           selected={tier}
-          onSelect={setTier}
+          onSelect={onTierChange}
           selectionRole="tab"
           appearance="surface"
         />
@@ -258,7 +257,7 @@ export function PlusAndAiScreen({ initialTier }: PlusAndAiScreenProps) {
                 <Button
                   title={t('premium.screen.switchTo', { tier: otherContent.tabLabel })}
                   variant="secondary"
-                  onPress={() => setTier(otherTier)}
+                  onPress={() => onTierChange(otherTier)}
                 />
               </>
             ) : null}

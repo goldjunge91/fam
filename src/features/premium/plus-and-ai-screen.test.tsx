@@ -2,10 +2,10 @@ import { act, render, screen, userEvent, waitFor } from '@testing-library/react-
 import { router } from 'expo-router';
 import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import PlusAndAiRoute from '@/app/settings/plus-and-ai';
 import { rs } from '@/components/theme/index';
 import { pollHouseholdUntilEntitlementActive } from '@/features/premium/household-entitlement-sync';
 import { presentCustomerCenter } from '@/features/premium/paywall';
-import { PlusAndAiScreen } from '@/features/premium/plus-and-ai-screen';
 import { syncRevenueCatAiEntitlement } from '@/features/premium/revenuecat-entitlement-sync';
 import { buyPackage, packagesForEntitlement, restorePurchases } from '@/lib/backend/revenuecat';
 
@@ -63,20 +63,35 @@ jest.mock('@/lib/backend/revenuecat', () => ({
   buyPackage: jest.fn(),
 }));
 
+let mockTier: string | undefined;
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({ tier: mockTier }),
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+    setParams: jest.fn(({ tier }: { tier: string }) => {
+      mockTier = tier;
+    }),
+  },
 }));
 
-function renderScreen(initialTier: 'plus' | 'ai' = 'plus') {
-  return render(
+function PremiumRoute() {
+  return (
     <SafeAreaProvider
       initialMetrics={{
         frame: { x: 0, y: 0, width: 390, height: 844 },
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}>
-      <PlusAndAiScreen initialTier={initialTier} />
-    </SafeAreaProvider>,
+      <PlusAndAiRoute />
+    </SafeAreaProvider>
   );
+}
+
+function renderScreen(initialTier: 'plus' | 'ai' = 'plus') {
+  mockTier = initialTier;
+  return render(<PremiumRoute />);
 }
 
 describe('PlusAndAiScreen', () => {
@@ -188,6 +203,7 @@ describe('PlusAndAiScreen', () => {
     const user = userEvent.setup();
     await renderScreen('plus');
     await user.press(screen.getByRole('tab', { name: 'KI' }));
+    await screen.rerender(<PremiumRoute />);
     await act(async () => finishPlus());
     expect(screen.getByRole('button', { name: 'Jahresabo für 74,99 € starten' })).toBeEnabled();
     expect(screen.queryByText('44,99 €')).toBeNull();
@@ -232,14 +248,33 @@ describe('PlusAndAiScreen', () => {
     expect(screen.getByText('KI-Rezeptvorschläge')).toBeOnTheScreen();
   });
 
+  it('folgt Direktlinks in der geöffneten Ansicht und verwendet ohne Angabe Plus', async () => {
+    await renderScreen('plus');
+    mockTier = 'ai';
+    await screen.rerender(<PremiumRoute />);
+    expect(screen.getByRole('tab', { name: 'KI' })).toBeSelected();
+    expect(screen.getByText('KI-Rezeptvorschläge')).toBeOnTheScreen();
+
+    mockTier = undefined;
+    await screen.rerender(<PremiumRoute />);
+    expect(screen.getByRole('tab', { name: 'Plus' })).toBeSelected();
+    expect(screen.getByText('Geführter Kochmodus')).toBeOnTheScreen();
+  });
+
   it('wechselt per Segmented Tab das aktive Tier', async () => {
     const user = userEvent.setup();
     await renderScreen('plus');
 
     await user.press(screen.getByRole('tab', { name: 'KI' }));
-
+    expect(router.setParams).toHaveBeenCalledWith({ tier: 'ai' });
+    await screen.rerender(<PremiumRoute />);
     expect(screen.getByRole('header', { name: 'Kochen mit KI' })).toBeOnTheScreen();
     expect(screen.queryByText('Geführter Kochmodus')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('tab', { name: 'Plus' }));
+    expect(router.setParams).toHaveBeenLastCalledWith({ tier: 'plus' });
+    await screen.rerender(<PremiumRoute />);
+    expect(screen.getByText('Geführter Kochmodus')).toBeOnTheScreen();
   });
 
   it('wechselt per Upgrade-Button das aktive Tier', async () => {
@@ -248,6 +283,7 @@ describe('PlusAndAiScreen', () => {
     await renderScreen('plus');
 
     await user.press(screen.getByRole('button', { name: 'Zum KI-Tab wechseln' }));
+    await screen.rerender(<PremiumRoute />);
 
     expect(screen.getByRole('tab', { name: 'KI', selected: true })).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Kochen mit KI' })).toBeOnTheScreen();

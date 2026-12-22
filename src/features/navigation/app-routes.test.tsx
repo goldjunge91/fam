@@ -16,7 +16,7 @@ const mockAddItemModal = jest.fn(
 );
 const mockSiriRequestHandler = jest.fn((_props: { itemParam: string | string[] }) => null);
 const mockBrochureViewer = jest.fn((_props: { brochureId: string }) => null);
-const mockPlusAndAiScreen = jest.fn((_props: { initialTier: 'ai' | 'plus' }) => null);
+const mockPlusAndAiScreen = jest.fn((_props: { tier: 'ai' | 'plus' }) => null);
 
 jest.doMock('expo-router', () => ({
   Redirect: mockRedirect,
@@ -130,10 +130,10 @@ describe('Expo route wrappers', () => {
   it('selects the requested premium tier and defaults to plus', async () => {
     mockRouteParams.tier = 'ai';
     await render(<PlusAndAiRoute />);
-    expect(mockPlusAndAiScreen).toHaveBeenCalledWith({ initialTier: 'ai' }, undefined);
+    expect(mockPlusAndAiScreen.mock.calls.at(-1)?.[0].tier).toBe('ai');
 
     mockRouteParams.tier = 'unknown';
     await render(<PlusAndAiRoute />);
-    expect(mockPlusAndAiScreen).toHaveBeenLastCalledWith({ initialTier: 'plus' }, undefined);
+    expect(mockPlusAndAiScreen.mock.calls.at(-1)?.[0].tier).toBe('plus');
   });
 });
