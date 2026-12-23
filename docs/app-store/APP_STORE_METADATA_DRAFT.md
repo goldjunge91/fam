@@ -1,11 +1,12 @@
 # Scrappy für den App Store
 
 Die Texte beschreiben die geplante iPhone-Version 1.0 auf Deutsch und Englisch. Die Veröffentlichung in App Store Connect steht aus.
+Der englische Text ist eine Store-Lokalisierung. Der geplante Vertriebsmarkt bleibt Deutschland.
 
 | Feld | Wert |
 | --- | --- |
-| Verfügbarkeit | Deutschland und USA, keine automatische Erweiterung |
-| Grundpreis | 0,00 EUR und 0,00 USD. Plus und AI bleiben kostenpflichtig. |
+| Verfügbarkeit | Nur Deutschland. Keine automatische Erweiterung. |
+| Grundpreis | Deutschland 0,00 EUR. Plus und AI bleiben kostenpflichtig. |
 | App-ID | `6803078545` |
 | Bundle-ID | `com.goldjunge91.fam1` |
 | Name DE / EN | Scrappy / Scrappy Pantry & Meals |
