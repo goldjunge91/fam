@@ -32,7 +32,7 @@ ASC zeigte Builds der App-Version 0.0.6. Ein geeigneter 1.0-Build ist nicht bele
 | Prüfkonto | Remote geprüft | Anmeldung bei Supabase Produktion war historisch erfolgreich. Das Konto hat kein KI-Abo und keine aktive KI-Einwilligung. Es gab keinen erneuten Login und keine Kontosuche. Für einen Groq-Erfolg fehlt ein separates, autorisiertes QA-Konto mit aktivem KI-Abo und echter Zustimmung. |
 | Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. Review Notes wurden per API gezielt auf Groq korrigiert; Loginfelder blieben unverändert. |
 | App-Version | Älterer Upload | [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) zeigt auf dem iPhone noch den AdMob-Hinweis und beim KI-Direktlink Plus. Er gehört zu App-Version 0.0.6. |
-| Verträge und Händlerstatus | Teilweise geprüft | Der letzte sichtbare Business-Read zeigte Verträge, Bankstatus und Steuerformulare aktiv. Die DSA-Händlerzeile ließ sich darin nicht erkennen. Der frühere Checklisten-Eintrag „aktiv“ ist kein aktueller DSA-Nachweis. |
+| Verträge und Händlerstatus | Live geprüft | Die ASC-Geschäftsansicht zeigt kostenlose und kostenpflichtige Verträge sowie Bank- und Steuerstatus als aktiv. Die DSA-Zeile zeigt „Aktiv“ für 27 EU-Länder/Regionen, zuletzt aktualisiert am 19. Aug. 2026. Keine Erklärungsdaten wurden geöffnet oder geändert. |
 | Apple Sandbox | DEU | Ein vorhandener Sandbox-Testender ist Deutschland zugeordnet. Das belegt keine tatsächliche Storefront in der App. Es gab keinen neuen Kauf. |
 
 ### KI-Prüfung mit einem getrennten QA-Konto
@@ -163,7 +163,7 @@ Guideline 5.1.2 verlangt vor Weitergabe personenbezogener Daten an Drittanbieter
 
 ### DSA-Händlerstatus für Deutschland
 
-Apple verlangt eine bestätigte Händlererklärung, bevor eine App in der EU eingereicht oder verteilt wird. Apple sagt, dass es den Händlerstatus nicht selbst bestimmen kann. Der erneute Business-Read zeigte einen Ladefehler; der app-spezifische Compliance-Read leitete zur Anmeldung zurück. Es gab keinen aktuellen DSA-Statuswert. Der frühere Status „aktiv“ bleibt historisch. Der Betreiber muss den konkreten DSA-Status in App Store Connect vor dem Einreichen selbst bestätigen.
+Apple verlangt eine Händlererklärung für EU-Vertrieb und kann den Händlerstatus nicht selbst bestimmen. Die angemeldete ASC-Geschäftsansicht zeigt den DSA-Status als „Aktiv“ für 27 EU-Länder/Regionen, zuletzt aktualisiert am 19. Aug. 2026. Der öffentliche ASC-API-Read für DE meldet `CANNOT_SELL` und `AVAILABLE_FOR_SALE_UNRELEASED_APP`; die Version 1.0 ist noch nicht veröffentlicht. Der API-Status beschreibt daher die noch nicht veröffentlichte App und ersetzt nicht den sichtbaren Business-Status. Vor dem Einreichen die DSA-Zeile erneut lesen.
 
 ### Abschließende Prüfungen
 
@@ -172,7 +172,7 @@ Apple verlangt eine bestätigte Händlererklärung, bevor eine App in der EU ein
 - [ ] Prüfe auf dem Gerät, ob Anzeigenanfragen und die Tracking-Abfrage ausbleiben.
 - [ ] Gleiche die Datenschutzantworten mit dem tatsächlichen Verhalten der App und aller eingebundenen Dienste ab.
 - [x] Prüfe Vertrags-, Bank- und Steuerstatus. Der letzte sichtbare Read zeigte diese Statuswerte aktiv.
-- [ ] Bestätige den deutschen DSA-Händlerstatus in App Store Connect. Die aktuelle Oberfläche lieferte einen Ladefehler.
+- [x] Lies den DSA-Händlerstatus in App Store Connect. Er steht auf „Aktiv“ für 27 EU-Länder/Regionen; zuletzt aktualisiert am 19. Aug. 2026. Vor dem Einreichen erneut kontrollieren.
 - [ ] Halte Nachweise zu den bestätigten Rechten bereit. Kläre die Exportfragen. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
 - [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
