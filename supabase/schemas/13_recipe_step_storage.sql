@@ -8,13 +8,11 @@
 -- verlinkten Projekt einmalig manuell angelegt werden.
 --
 -- Storage-Policies werden mit `bun run db:diff --schema storage` erfasst.
--- Die generierte Migration 20261223033705 sperrt neue Uploads und Ersetzungen.
 -- `supabase/tests/10_recipes.test.sql` prueft die wirksamen Policies.
 --
 -- Pfadkonvention: `<household_id>/<step_id>.<ext>` fuer Haushaltsbilder;
 -- Katalogbilder liegen im separaten `recipe-catalog`-Bucket.
--- Fuer Release 1.0 bleiben bestehende Bilder lesbar und loeschbar.
--- Neue Uploads und Ersetzungen sind bis zu einer Vorpruefung gesperrt.
+-- Nur aktive Mitglieder schreiben in den Ordner ihres Haushalts.
 
 create policy recipe_step_images_select on storage.objects
   for select to authenticated
@@ -24,6 +22,24 @@ create policy recipe_step_images_select on storage.objects
       (storage.foldername(name))[1] = 'catalog'
       or (select private.is_household_member(((storage.foldername(name))[1])::uuid))
     )
+  );
+
+create policy recipe_step_images_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'recipe-step-images'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
+  );
+
+create policy recipe_step_images_update on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'recipe-step-images'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
+  )
+  with check (
+    bucket_id = 'recipe-step-images'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
   );
 
 create policy recipe_step_images_delete on storage.objects

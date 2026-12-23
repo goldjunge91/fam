@@ -199,7 +199,20 @@ describe('useCopyCatalogRecipeMutation', () => {
     expect(mockAddRecipe).toHaveBeenCalledWith(expect.objectContaining({ cover_image_path: null }));
   });
 
-  it('kopiert Gruppen, Zutaten und Schritte ohne neue Bilddateien in den Haushalt', async () => {
+  it('verwendet vorhandene Vorlagenbilder ohne neue Kopie', async () => {
+    const { result } = await renderHook(() => useCopyCatalogRecipeMutation(), { wrapper });
+    const source = validSource({ recipe: { ...detail.recipe, external_id: 'template:meal' } });
+    await act(async () => {
+      await result.current.mutateAsync(source);
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockAddRecipe).toHaveBeenCalledWith(
+      expect.objectContaining({ cover_image_path: 'templates/meal.jpg' }),
+    );
+    expect(mockStorageFrom).not.toHaveBeenCalled();
+  });
+
+  it('kopiert Gruppen, Zutaten, Schritte und verknüpfte Bilder in den Haushalt', async () => {
     queryClient.setQueryData(['recipes', 'household-1'], []);
     queryClient.setQueryData(['recipe-detail', 'household-recipe-1'], {});
     const { result } = await renderHook(() => useCopyCatalogRecipeMutation(), { wrapper });
@@ -320,9 +333,25 @@ describe('useCopyCatalogRecipeMutation', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockStorageCopy).not.toHaveBeenCalled();
-    expect(mockUpdateRecipe).not.toHaveBeenCalled();
-    expect(mockUpdateStep).not.toHaveBeenCalled();
+    expect(mockStorageFrom).toHaveBeenCalledWith('recipe-catalog');
+    expect(mockStorageCopy).toHaveBeenNthCalledWith(
+      1,
+      'catalog/meal.jpg',
+      'household-1/household-recipe-1.jpg',
+      { destinationBucket: 'recipe-covers' },
+    );
+    expect(mockStorageCopy).toHaveBeenNthCalledWith(
+      2,
+      'catalog/step.jpg',
+      'household-1/step-0.jpg',
+      { destinationBucket: 'recipe-step-images' },
+    );
+    expect(mockUpdateRecipe).toHaveBeenCalledWith(
+      expect.objectContaining({ cover_image_path: 'household-1/household-recipe-1.jpg' }),
+    );
+    expect(mockUpdateStep).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'step-0', image_path: 'household-1/step-0.jpg' }),
+    );
     expect(mockAddComponent).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ name: 'Hauptgruppe', serving_grams: 85 }),
@@ -354,6 +383,36 @@ describe('useCopyCatalogRecipeMutation', () => {
     );
   });
 
+  it('entfernt nur das neue Rezept und sein Titelbild bei einem fehlenden Schrittbild', async () => {
+    const source = validSource({
+      recipe: {
+        ...detail.recipe,
+        external_id: 'catalog:meal',
+        cover_image_path: 'catalog/meal.jpg',
+      },
+      images: [{ ...detail.images[0], storage_path: 'catalog/meal.jpg', source_url: null }],
+      steps: [
+        { id: 'step-1', recipe_id: 'catalog-1', position: 0, text: 'Mix', timer_minutes: null },
+      ],
+      stepImages: [{ step_id: 'step-1', storage_path: 'catalog/step.jpg', position: 0 }],
+    });
+
+    mockStorageCopy
+      .mockResolvedValueOnce({ data: { path: 'household-1/cover.jpg' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error('step image missing') });
+    const { result } = await renderHook(() => useCopyCatalogRecipeMutation(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync(source)).rejects.toThrow('step image missing');
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(mockDeleteRecipe).toHaveBeenCalledWith({
+      id: 'household-recipe-1',
+      household_id: 'household-1',
+    });
+    expect(mockStorageRemove).toHaveBeenCalledTimes(1);
+    expect(mockStorageRemove).toHaveBeenCalledWith(['household-1/household-recipe-1.jpg']);
+  });
+
   it.each([
     ['a missing household', null, 'user-1'],
     ['a missing user', 'household-1', null],
@@ -365,6 +424,7 @@ describe('useCopyCatalogRecipeMutation', () => {
     await act(async () => {
       await expect(result.current.mutateAsync(detail)).rejects.toThrow('Kein aktiver Haushalt.');
     });
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockAddRecipe).not.toHaveBeenCalled();
   });
 
@@ -447,6 +507,7 @@ describe('useCopyCatalogRecipeMutation', () => {
     await act(async () => {
       await expect(result.current.mutateAsync(invalidDetail)).rejects.toThrow(message);
     });
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockAddRecipe).not.toHaveBeenCalled();
   });
 });

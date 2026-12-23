@@ -1,12 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { purgeAssistantThreadsForHouseholds } from '@/features/ai-assistant/data/assistant-storage';
 import { householdsQueryKey } from '@/features/household/query-keys';
 import { getSupabase, serverClock } from '@/lib/backend/supabase/remote-client';
 import { getDatabase } from '@/lib/db/local-client';
 import { debugLog, debugWarn } from '@/lib/observability/debug-log';
-import { removeLostHouseholdQueries } from '@/lib/sync/household-access-cleanup';
+import {
+  purgeLostHouseholdCaches,
+  removeLostHouseholdQueries,
+} from '@/lib/sync/household-access-cleanup';
 import { startNetworkReconnectTrigger } from '@/lib/sync/network-trigger';
 import { type PullOutcome, pullHousehold } from '@/lib/sync/pull';
 import { beginAccountSyncRun, registerAccountSyncStopper } from '@/lib/sync/remote-sync-gate';
@@ -99,7 +101,7 @@ export async function triggerHouseholdsPull(
           clockCeilingMs: clockCeiling(serverClock, Date.now()),
           serverNowMs: serverClock.serverNowMs,
           onHouseholdAccessLost: async (householdIds) => {
-            await purgeAssistantThreadsForHouseholds(userId, householdIds);
+            await purgeLostHouseholdCaches(userId, householdIds);
             if (queryClient) removeLostHouseholdQueries(queryClient, householdIds);
           },
         });

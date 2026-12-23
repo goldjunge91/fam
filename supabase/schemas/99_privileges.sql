@@ -227,6 +227,7 @@ grant usage on schema private to authenticated;
 grant usage on schema private to service_role;
 
 grant execute on function private.is_household_member(uuid) to authenticated;
+grant execute on function private.can_write_recipe_image(text) to authenticated;
 grant execute on function private.is_household_admin(uuid) to authenticated;
 
 -- Postgres vergibt EXECUTE auf neue Funktionen per Default an PUBLIC, und
@@ -234,6 +235,7 @@ grant execute on function private.is_household_admin(uuid) to authenticated;
 -- wenn ihm die Schema-USAGE fehlt und der Aufruf daran scheitern wuerde.
 -- Zwei Schichten sind hier billiger als die Diskussion, ob eine reicht.
 revoke execute on function private.is_household_member(uuid) from public, anon;
+revoke execute on function private.can_write_recipe_image(text) from public, anon;
 revoke execute on function private.is_household_admin(uuid) from public, anon;
 
 -- Trigger-Funktionen ruft niemand direkt auf; sie laufen unter den Rechten des

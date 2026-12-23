@@ -3,7 +3,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { useAddProductMutation } from '@/features/inventory/use-product-mutations';
-import { RECIPE_IMAGE_WRITES_ENABLED } from '@/features/recipes/data/household-recipe-images';
 import {
   calculateServingNutrition,
   type NutritionTotal,
@@ -507,12 +506,7 @@ export function useCopyCatalogRecipeMutation() {
         };
 
         let coverPath = sourceCoverPath;
-        if (
-          RECIPE_IMAGE_WRITES_ENABLED &&
-          coverPath &&
-          !isReusableTemplateCover &&
-          isCatalogStoragePath(coverPath)
-        ) {
+        if (coverPath && !isReusableTemplateCover && isCatalogStoragePath(coverPath)) {
           coverPath = await copyAsset(
             'recipe-catalog',
             coverPath,
@@ -619,7 +613,7 @@ export function useCopyCatalogRecipeMutation() {
           });
           stepIds.set(step.id, created.id);
           const stepImage = detail.stepImages.find((image) => image.step_id === step.id);
-          if (RECIPE_IMAGE_WRITES_ENABLED && stepImage) {
+          if (stepImage) {
             const imagePath = await copyAsset(
               'recipe-catalog',
               stepImage.storage_path,

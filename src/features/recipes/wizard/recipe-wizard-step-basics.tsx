@@ -11,7 +11,6 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { MIN_TOUCH_SIZE, Press, TextField, Txt } from '@/constants/ui';
 import { ProductSearchDropdown } from '@/features/inventory/product-search-dropdown';
 import type { CatalogProduct } from '@/features/product-search/types';
-import { RECIPE_IMAGE_WRITES_ENABLED } from '@/features/recipes/data/household-recipe-images';
 import type { RecipeFormValues } from '@/lib/db/zod/recipe-form-schema.zod';
 import { getUnitOptions } from '@/lib/units';
 import { IngredientMappingEditor } from '../components/ingredient-mapping-editor';
@@ -48,9 +47,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   coverActionText: {
     marginTop: theme.space.lg,
-  },
-  uploadNotice: {
-    marginBottom: theme.space.lg,
   },
   fieldGroup: {
     marginBottom: theme.space.lg,
@@ -256,45 +252,30 @@ export function RecipeWizardStepBasics({
 
       {mode === 'details' ? (
         <>
-          {RECIPE_IMAGE_WRITES_ENABLED ? (
-            <Press
-              style={[styles.cover, { backgroundColor: colors.backgroundElement }]}
-              onPress={onPickCover}>
-              {coverPreviewUri ? (
-                <Image
-                  source={{ uri: coverPreviewUri }}
-                  // expo-image benötigt absoluteFill inline
-                  style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-                  contentFit="cover"
-                />
-              ) : (
-                <View style={styles.coverPlaceholder}>
-                  <View style={[styles.coverIcon, { backgroundColor: colors.accent }]}>
-                    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                      <Path d="M8 5v14l11-7z" fill={colors.onAccent} />
-                    </Svg>
-                  </View>
-                  <Txt variant="body" weight="500" style={styles.coverActionText}>
-                    {t('recipes.wizard.coverAdd')}
-                  </Txt>
-                </View>
-              )}
-            </Press>
-          ) : coverPreviewUri ? (
-            <View style={[styles.cover, { backgroundColor: colors.backgroundElement }]}>
+          {/* Titelbild */}
+          <Press
+            style={[styles.cover, { backgroundColor: colors.backgroundElement }]}
+            onPress={onPickCover}>
+            {coverPreviewUri ? (
               <Image
                 source={{ uri: coverPreviewUri }}
                 // expo-image benötigt absoluteFill inline
                 style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
                 contentFit="cover"
               />
-            </View>
-          ) : null}
-          {!RECIPE_IMAGE_WRITES_ENABLED ? (
-            <Txt variant="label" tone="secondary" style={styles.uploadNotice}>
-              {t('recipes.wizard.imageUploadUnavailable')}
-            </Txt>
-          ) : null}
+            ) : (
+              <View style={styles.coverPlaceholder}>
+                <View style={[styles.coverIcon, { backgroundColor: colors.accent }]}>
+                  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+                    <Path d="M8 5v14l11-7z" fill={colors.onAccent} />
+                  </Svg>
+                </View>
+                <Txt variant="body" weight="500" style={styles.coverActionText}>
+                  {t('recipes.wizard.coverAdd')}
+                </Txt>
+              </View>
+            )}
+          </Press>
 
           <View style={styles.fieldGroup}>
             <Txt variant="body" weight="700" style={styles.fieldLabel}>

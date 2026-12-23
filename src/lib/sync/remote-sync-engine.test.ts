@@ -81,6 +81,52 @@ describe('syncHousehold', () => {
       mockPushOutbox.mock.invocationCallOrder[0],
     );
   });
+
+  it('bereinigt auch einen erst nach dem Push erkannten Rechteverlust', async () => {
+    const scopedDb = {
+      getAllAsync: jest.fn(async () => [{ id: 'household-a' }]),
+    } as unknown as SqlDatabase;
+    const onHouseholdAccessLost = jest.fn().mockResolvedValue(undefined);
+    mockPullHousehold.mockResolvedValueOnce([]).mockImplementationOnce(async (input) => {
+      await input.onHouseholdAccessLost(['household-a']);
+      return [];
+    });
+    mockClearDiskCache.mockRejectedValueOnce(new Error('disk unavailable'));
+
+    await syncHousehold({
+      db: scopedDb,
+      supabase,
+      serverClock: { fetch, serverNowMs: () => 9_500 },
+      householdIds,
+      accountId: 'user-a',
+      onHouseholdAccessLost,
+    });
+
+    expect(mockPurgeAssistantThreads).toHaveBeenCalledWith('user-a', householdIds);
+    expect(mockClearDiskCache).toHaveBeenCalledTimes(1);
+    expect(mockClearMemoryCache).toHaveBeenCalledTimes(1);
+    expect(onHouseholdAccessLost).toHaveBeenCalledWith(householdIds);
+  });
+
+  it('meldet den Rechteverlust auch ohne explizite Konto-ID an den Aufrufer', async () => {
+    const onHouseholdAccessLost = jest.fn().mockResolvedValue(undefined);
+    mockPullHousehold.mockImplementationOnce(async (input) => {
+      await input.onHouseholdAccessLost(householdIds);
+      return [];
+    });
+
+    await syncHousehold({
+      db,
+      supabase,
+      serverClock: { fetch, serverNowMs: () => 9_500 },
+      householdIds,
+      onHouseholdAccessLost,
+    });
+
+    expect(onHouseholdAccessLost).toHaveBeenCalledWith(householdIds);
+    expect(mockPurgeAssistantThreads).not.toHaveBeenCalled();
+  });
+
   it('passes one captured client time through push and pull alongside the server clock', async () => {
     const serverNowMs = jest.fn(() => 9_500);
     const serverClock: ServerClock = {

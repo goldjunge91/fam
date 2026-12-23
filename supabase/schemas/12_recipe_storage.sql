@@ -7,14 +7,31 @@
 -- muss auf dem verlinkten Projekt einmalig manuell angelegt werden.
 --
 -- Storage-Policies werden mit `bun run db:diff --schema storage` erfasst.
--- Die generierte Migration 20261223033705 sperrt neue Uploads und Ersetzungen.
 -- `supabase/tests/10_recipes.test.sql` prueft die wirksamen Policies.
 --
 -- Pfadkonvention: Nutzer-Cover liegen unter
 -- `<household_id>/<recipe_id>.<ext>`. Katalog-Cover liegen im separaten
 -- `recipe-catalog`-Bucket und sind fuer alle angemeldeten Nutzer lesbar.
--- Fuer Release 1.0 bleiben bestehende Bilder lesbar und loeschbar.
--- Neue Uploads und Ersetzungen sind bis zu einer Vorpruefung gesperrt.
+-- Nur aktive Mitglieder schreiben in den Ordner ihres Haushalts.
+
+-- Auch ein noch gültiges Sitzungstoken darf keine Kontosperre umgehen.
+create or replace function private.can_write_recipe_image(folder text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when folder ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then private.is_household_member(folder::uuid) and exists (
+      select 1 from auth.users
+      where id = (select auth.uid())
+        and (banned_until is null or banned_until <= now())
+    )
+    else false
+  end;
+$$;
 
 create policy recipe_covers_select on storage.objects
   for select to authenticated
@@ -24,6 +41,24 @@ create policy recipe_covers_select on storage.objects
       when (storage.foldername(name))[1] in ('templates', 'catalog') then true
       else (select private.is_household_member(((storage.foldername(name))[1])::uuid))
     end
+  );
+
+create policy recipe_covers_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'recipe-covers'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
+  );
+
+create policy recipe_covers_update on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'recipe-covers'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
+  )
+  with check (
+    bucket_id = 'recipe-covers'
+    and private.can_write_recipe_image((storage.foldername(name))[1])
   );
 
 create policy recipe_covers_delete on storage.objects

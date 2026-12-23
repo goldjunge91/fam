@@ -1,8 +1,7 @@
-import { Image } from 'expo-image';
-import { purgeAssistantThreadsForHouseholds } from '@/features/ai-assistant/data/assistant-storage';
 import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 import type { SqlDatabase } from '@/lib/db/types';
 import { reconcileGamificationProvisional } from '@/lib/sync/gamification-reconcile';
+import { purgeLostHouseholdCaches } from '@/lib/sync/household-access-cleanup';
 import { type PullOutcome, pullHousehold } from '@/lib/sync/pull';
 import { type PushResult, pushOutbox } from '@/lib/sync/push';
 import { clockCeiling, type ServerClock } from '@/lib/sync/server-clock';
@@ -26,6 +25,12 @@ export async function syncHousehold(deps: {
   let householdIds = deps.householdIds;
 
   const accountId = deps.accountId;
+  const onHouseholdAccessLost = accountId
+    ? async (ids: readonly string[]) => {
+        await purgeLostHouseholdCaches(accountId, ids);
+        await deps.onHouseholdAccessLost?.(ids);
+      }
+    : deps.onHouseholdAccessLost;
   if (accountId) {
     const membership = await pullHousehold({
       db: deps.db,
@@ -35,15 +40,7 @@ export async function syncHousehold(deps: {
       accountId,
       clockCeilingMs: clockCeiling(deps.serverClock, nowMs),
       serverNowMs: deps.serverClock.serverNowMs,
-      onHouseholdAccessLost: async (ids) => {
-        await purgeAssistantThreadsForHouseholds(accountId, ids);
-        // Expo Image speichert Haushaltsbilder standardmaessig auch auf dem Datentraeger.
-        await Promise.allSettled([
-          Promise.resolve().then(() => Image.clearDiskCache()),
-          Promise.resolve().then(() => Image.clearMemoryCache()),
-        ]);
-        await deps.onHouseholdAccessLost?.(ids);
-      },
+      onHouseholdAccessLost,
       ...(deps.signal ? { signal: deps.signal } : {}),
     });
     if (!membership.some((outcome) => outcome.error)) {
@@ -69,6 +66,8 @@ export async function syncHousehold(deps: {
     db: deps.db,
     supabase: deps.supabase,
     householdIds,
+    accountId,
+    onHouseholdAccessLost,
     clockCeilingMs: clockCeiling(deps.serverClock, nowMs),
     serverNowMs: deps.serverClock.serverNowMs,
     ...(deps.signal ? { signal: deps.signal } : {}),

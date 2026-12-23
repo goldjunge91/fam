@@ -3,7 +3,19 @@ import { render, screen, userEvent, waitFor, within } from '@testing-library/rea
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import {
+  pickRecipeImage,
+  uploadRecipeCoverImage,
+  uploadRecipeStepImage,
+} from '@/features/recipes/data/household-recipe-images';
 import { RecipeCreateScreen } from '@/features/recipes/screens/recipe-create-screen';
+
+jest.mock('@/features/recipes/data/household-recipe-images', () => ({
+  ...jest.requireActual('@/features/recipes/data/household-recipe-images'),
+  pickRecipeImage: jest.fn(),
+  uploadRecipeCoverImage: jest.fn(),
+  uploadRecipeStepImage: jest.fn(),
+}));
 
 const mockCreateRecipeMutateAsync = jest.fn().mockResolvedValue({ id: 'rec-1' });
 const mockUpdateRecipeMutateAsync = jest.fn().mockResolvedValue(undefined);
@@ -531,10 +543,17 @@ describe('RecipeCreateScreen', () => {
     alert.mockRestore();
   });
 
-  it('legt ein Rezept mit ausgewählter Zutat und ausgefülltem Schritt an', async () => {
+  it('speichert Zutat, Titelbild und Schrittbild beim Anlegen eines Rezepts', async () => {
     const user = userEvent.setup();
+    jest
+      .mocked(pickRecipeImage)
+      .mockResolvedValueOnce('file:///cover.jpg')
+      .mockResolvedValueOnce('file:///step.jpg');
+    jest.mocked(uploadRecipeCoverImage).mockResolvedValueOnce('hh-1/cover.jpg');
+    jest.mocked(uploadRecipeStepImage).mockResolvedValueOnce('hh-1/step/image.jpg');
     await renderScreen();
 
+    await user.press(screen.getByText('Titelbild hinzufügen'));
     await user.paste(screen.getByLabelText('Titel'), 'Tomatensuppe');
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Gruppe hinzufügen' }));
@@ -550,6 +569,8 @@ describe('RecipeCreateScreen', () => {
     await user.press(screen.getByRole('button', { name: 'Einheit ändern' }));
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.paste(screen.getByPlaceholderText(/Was ist in Schritt 1 zu tun/), 'Tomate waschen');
+    await user.press(screen.getByText('+ Bild hinzufügen'));
+    expect(await screen.findByText('Bild 1 im Text einfügen')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
     await user.press(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -575,7 +596,26 @@ describe('RecipeCreateScreen', () => {
       'recipe_components',
       'recipe_component_items',
       'recipe_steps',
+      'recipe_step_images',
     ]);
+    const [recipe, , , step, image] = saveInput.mutations;
+    expect(uploadRecipeCoverImage).toHaveBeenCalledWith(
+      'file:///cover.jpg',
+      'hh-1',
+      saveInput.recipeId,
+    );
+    expect(recipe.payload.cover_image_path).toBe('hh-1/cover.jpg');
+    expect(uploadRecipeStepImage).toHaveBeenCalledWith(
+      'file:///step.jpg',
+      'hh-1',
+      step.entityId,
+      image.entityId,
+    );
+    expect(image.payload).toMatchObject({
+      step_id: step.entityId,
+      recipe_id: saveInput.recipeId,
+      storage_path: 'hh-1/step/image.jpg',
+    });
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/recipe/[id]',
       params: { id: saveInput.recipeId },

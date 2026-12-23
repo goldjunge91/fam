@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { font } from '@/components/theme/index';
@@ -245,10 +245,25 @@ describe('RecipeWizardStepSteps', () => {
     expect(screen.getByText('200g übrig')).toBeOnTheScreen();
   });
 
-  it('bietet bei neuen Schritten keinen Bild-Upload an', async () => {
+  it('fügt lokal ausgewählte Bilder ein, markiert eine Textauswahl und entfernt das Bild', async () => {
+    const user = userEvent.setup();
+    mockPickRecipeImage.mockResolvedValueOnce('file:///picked.jpg');
     await renderSteps([{ ...defaultStep, text: 'Zwiebeln schneiden' }]);
-    expect(screen.queryByText('+ Bild hinzufügen')).not.toBeOnTheScreen();
-    expect(mockPickRecipeImage).not.toHaveBeenCalled();
+
+    const editor = screen.getByPlaceholderText(
+      'Was ist in Schritt 1 zu tun? Zutat mit @ einfügen, z. B. @Wurst50',
+    );
+    await fireEvent(editor, 'selectionChange', {
+      nativeEvent: { selection: { start: 8, end: 9 } },
+    });
+    await user.press(screen.getByText('+ Bild hinzufügen'));
+    await waitFor(() => expect(screen.getByTestId('recipe-step-image-step-1')).toBeOnTheScreen());
+    await user.press(screen.getByText('Bild 1 im Text einfügen'));
+
+    expect(screen.getByDisplayValue('Zwiebeln[[Bild 1]]schneiden')).toBeOnTheScreen();
+    await user.press(screen.getByText('Bild entfernen'));
+    expect(screen.getByDisplayValue('Zwiebelnschneiden')).toBeOnTheScreen();
+    expect(screen.queryByTestId('recipe-step-image-step-1')).not.toBeOnTheScreen();
   });
 
   it('entfernt ein gespeichertes Bild, ohne lokale Bilder zu löschen', async () => {

@@ -1,12 +1,91 @@
 # Scrappy für iOS veröffentlichen
 
-Das KI-Gateway ist aktiv. Vor der Einreichung von Version 1.0 fehlen noch Nachweise und die Apple-Prüfung.
+Scrappy 1.0 ist für den deutschen App Store noch nicht einreichungsbereit. Ein aktueller Build fehlt und zwei Projektprüfungen scheitern.
 
-Stand 23. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+Stand 23. Dezember 2026, 09:04 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
 
-Der letzte belegte ASC-Read vom 22. Dezember zeigte [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
-Die Veröffentlichung erfolgt manuell. Damals war kein Build zugeordnet.
-ASC zeigte Builds der App-Version 0.0.6. Ein geeigneter 1.0-Build ist nicht belegt.
+Der aktuelle ASC-Read zeigt [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
+Die Veröffentlichung erfolgt manuell. Der Version ist kein Build zugeordnet.
+Apple kennzeichnet die 1.0-Builds 1, 2 und 4 als abgelaufen. Der jüngste Build 151 gehört zur App-Version 0.0.6.
+
+## Aktuelle Release-Gates
+
+| Gate | Stand am 23.12.2026 | Folge |
+| --- | --- | --- |
+| App Store Connect | Keine Einreichung. Kein Build der Version 1.0 zugeordnet. Produkte für Abos stehen auf „Bereit zur Einreichung“. | Geeigneten 1.0-Store-Build erzeugen, zuordnen und mit der deutschen Storefront prüfen. |
+| GitHub CI | Der [Lauf 51263139532](https://github.com/goldjunge91/fam/actions/runs/51263139532) für `main` auf `ae89b36a` ist rot. Job `158349758368` konnte acht von 32 Testsuiten wegen des direkten Imports von `expo-image` nicht starten. Job `158349758642` meldete zu geringe Testabdeckung bei zwei Rezeptdateien. Die übrigen fünf Prüfungen bestanden. | Lokale Korrektur aus `fam-8utp` auf GitHub prüfen. Die vollständige Testabdeckung bleibt offen. |
+| Expo | Das Profil `preview-simulator` erzeugt eine App für den Simulator. | Dieser Build eignet sich nicht für die Einreichung. |
+| Supabase und Gateway | Produktion enthält die zusätzliche Migration `20261223090042` für Rezeptbilder. Der lokale Stand enthält dieselbe Migration. | `main` auf `ae89b36a` enthält die Freigabe noch nicht. Die Abnahme der Store-Version bleibt offen. |
+| Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Die praktische Betreiberprobe und iOS-Abnahme bleiben offen. |
+
+Codex prüfte die externen Systeme am 23.12.2026 mit Lesezugriff.
+
+- 07:52 UTC · Erste Prüfung von Apple, EAS, Supabase und GitHub.
+- 08:18 UTC · RevenueCat bestätigte vier passende iOS-Produkte. Die Angebote `plus` und `ai` enthalten jeweils zwei Pakete.
+- 08:23 UTC · GitHub und Apple bestätigten erneut den obigen Stand. Beide Sprachfassungen haben je sechs verarbeitete Bilder.
+- Die Prüfungen `bun run check:ios-release` und `bun run check:ios-release:store` bestanden. Sie prüfen keinen installierten Build.
+
+### Lokaler Gegencheck vom 23.12.2026 · Codex · `fam-8utp`
+
+Der Abgleich lädt die nativen Speicher erst bei bestätigtem Rechteverlust. Dieser Zwischenstand enthielt noch die Bildsperre. Die Freigabe unter `fam-ebd5` folgte danach.
+
+- Alle 14 Integrationstests der acht betroffenen Dateien bestanden mit lokalem Supabase.
+- Die gezielte Prüfung aller sechs geänderten Produktivdateien erreichte mindestens 70 % je Messwert.
+- Bei `use-recipe-catalog.ts` stieg die Abdeckung der Anweisungen von 68,69 % auf 78,03 %. Die Zweigabdeckung stieg von 54,46 % auf 71,48 %.
+- Bei `household-recipe-images.ts` stieg die Zweigabdeckung von 57,14 % auf 85,71 %.
+- Die lokale Prüfung ersetzt weder den vollständigen GitHub-Lauf noch die Geräteabnahme.
+
+### Rezeptbilder vom 23.12.2026 · 09:04 UTC · Codex · `fam-ebd5`
+
+Produktion erlaubt Haushaltsmitgliedern wieder das Hochladen und Ersetzen von Titelbildern und Schrittbildern. Der lokale App-Code enthält die passenden Bildaktionen.
+
+- Die [Migration](../../supabase/migrations/20261223090042_declarative_sync.sql) und die Rechteprüfung auf Produktion bestanden. Der Probelauf meldete keine offene Migration.
+- Lokal bestanden 87 App-Tests und 159 Datenbanktests. Alle fünf geänderten Rezeptmodule erreichten mindestens 70 % je Messwert.
+- Die Zweigabdeckung beträgt jetzt 71,12 % im Rezeptkatalog und 83,33 % bei Haushaltsbildern.
+- Ein [Integrationstest](../../src/features/recipes/data/household-recipe-images.integration.test.ts) nutzte zwei Konten mit lokalem Supabase. Nach der Haushaltssperre scheiterten neue Abrufe, Uploads und Ersetzungen mit derselben Sitzung.
+- Der Test prüfte direkte Speicherzugriffe. Bereits ausgestellte Bildlinks und lokale Kopien brauchen eine gesonderte Prüfung.
+
+## Was die Freigabe noch verhindert
+
+1. Bestätige die Korrektur in **GitHub CI** mit den Integrationsprüfungen und `Unit-Coverage`.
+2. Dokumentiere die **Exporteinstufung** der Verschlüsselung. Gleiche die Datenschutzangaben mit den tatsächlichen Datenflüssen ab.
+3. Ordne der Version 1.0 einen aktuellen **Store-Build** zu. Vergleiche ihn mit Bildern und Rechtstexten.
+4. Prüfe **Meldung, Betreiberantwort und Sperre** auf iOS. Prüfe auch bestehende Sitzungen und gespeicherte Inhalte nach Rechteverlust.
+5. Prüfe **Erstkauf in Deutschland, Wiederherstellung und Freigabe im Haushalt**. Teste eine KI-Antwort nach Zustimmung und die Sperre nach Widerruf.
+6. Verifiziere den **Zugang für das Prüfteam**. Reiche die vier neuen Abos mit Version 1.0 ein. Gib die Version nach Genehmigung manuell frei.
+
+Die Schritte beschreiben den Projektablauf. Die internen Qualitätsprüfungen sind keine eigenständigen Apple-Vorgaben.
+
+```mermaid
+flowchart LR
+    A[Projektprüfungen und Export] --> B[Store-Build 1.0]
+    B --> C[Inhalte und Datenschutz]
+    B --> D[Abos und KI]
+    C --> E[Einreichung mit Prüfkonto]
+    D --> E
+    E --> F[Apple-Prüfung]
+    F --> G[Manuelle Freigabe]
+```
+
+## Gerätequellen
+
+Die [Quellenübersicht](../testing/geraetepruefungen/README.md) und das [vollständige Verzeichnis](../testing/geraetepruefungen/VERZEICHNIS.md) führen die historischen Prüfungen mit Grenzen.
+
+- [Physische iPhone-Prüfung von Plus und KI](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md): Build 151 zeigte US-Dollar. Das belegt keine deutsche Storefront. Ein späterer Restore stellte vorhandene Plus- und KI-Berechtigungen wieder her. Es gab keinen Erstkauf oder neue Transaktion.
+- [Einwilligung und sichtbare Beschriftung](../testing/geraetepruefungen/2026-12/fam-z6xs.md), [Beschriftungskorrektur](../testing/geraetepruefungen/2026-12/fam-h4vw.md) und [KI-Datenschutzhinweis](../testing/geraetepruefungen/2026-12/fam-87kd.md): lokale Einwilligungs- und Linkabläufe bestanden. Sie belegen keinen Store-Build oder Produktionszustand.
+- [Direktlink zum KI-Angebot](../testing/geraetepruefungen/2026-12/fam-530o.md): der spätere iPhone-17-Pro-Max-Simulatorstand bestand. Er ist kein physischer Store-Build.
+- [Gemeinsame iOS-Abnahme](../testing/geraetepruefungen/2026-12/fam-omom.md): mehrere Einkaufs-, Vorrats-, Rezept- und Bonabläufe bestanden auf iPhone 12 mini unter `b69f5e33`. Der Gerätetyp ist nicht belegt. Das ist kein aktueller 1.0-Build.
+- [Offenes Guideline-1.2-Gate](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md): aktuelle iOS-Abnahme fehlt.
+- [Offline-Abgleich mit zwei Geräten](../testing/geraetepruefungen/2026-10/fam-uip7.md), [Bonbild löschen](../testing/geraetepruefungen/2026-09/fam-qgxy.1.md) und [90 Sekunden Flugmodus](../testing/geraetepruefungen/2026-09/fam-3bzj.2.md): historische lokale Belege. Beim Flugmodus-Lauf wichen die Positionssummen vom Bonbetrag ab.
+- [Abmelden und Relaunch](../testing/geraetepruefungen/2026-09/fam-uqat.12.md) sowie [12/12 Planungsflächen](../testing/geraetepruefungen/2026-10/fam-arl3.md): ältere Funktionsprüfungen, keine aktuelle Store-Abnahme.
+- Weitere historische Ansichten: [Tastenzustände](../testing/geraetepruefungen/2026-10/fam-epoa.md), [Vorratssuche](../testing/geraetepruefungen/2026-10/fam-sp58.md), [fam-ho6e](../testing/geraetepruefungen/2026-10/fam-ho6e.md) und [Bonablauf](../testing/geraetepruefungen/2026-10/fam-3bzj.3.md). Die jeweiligen Protokolle enthalten genaue Grenzen.
+- [Gateway v134](../testing/geraetepruefungen/2026-12/fam-lt99.md) bestätigt frühere erfolgreiche Groq-Aufrufe. Der kombinierte Ablauf mit Einwilligung und aktivem Abo auf v143 bleibt offen.
+
+- [Zwei aktive Offline-Installationen](../testing/geraetepruefungen/2026-12/fam-3ukk.md) bestanden H5 und E3a am 19. Dezember. VoiceOver auf einem physischen iPhone bleibt gesondert offen.
+- [Passwortwiederherstellung](../testing/geraetepruefungen/2026-11/fam-x7rc.md) gelang am echten iPhone mit Code und direktem App-Link.
+
+Die alten Prüfungen bleiben für ihre beschriebenen Schritte gültig. Der neue Rechteentzug betrifft den lokalen Datenbestand und die Synchronisierung.
+Prüfe dort gezielt Rechteverlust, Offline-Zugriff und erneute Verbindung. Wiederhole die übrigen Fälle nur bei konkreten Änderungen.
 
 ## Geprüfter Stand
 
@@ -14,7 +93,7 @@ ASC zeigte Builds der App-Version 0.0.6. Ein geeigneter 1.0-Build ist nicht bele
 | --- | --- | --- |
 | Website | Erreichbar | [Startseite](https://scrappy.tozzi-test.de/), [Datenschutz](https://scrappy.tozzi-test.de/datenschutz#ki), [AGB](https://scrappy.tozzi-test.de/agb), [Support](https://scrappy.tozzi-test.de/support) und [Impressum](https://scrappy.tozzi-test.de/impressum) antworten mit HTTP 200. Ein Cache-freier Abruf bestätigt Groq als einzigen genannten KI-Anbieter. |
 | Betreiber | Hinterlegt | Cloudflare stellt die Betreiberangaben bereit. Seiten mit Anschrift senden `noindex`. |
-| Produktionskonfiguration | Geprüft | Der erneute, lesende `bun run check:ios-release --env-only` bestand. EAS Production zeigte die richtige Remote-Supabase-URL, gültige öffentliche Schlüsseltypen sowie Anzeigen und Entwicklertools aus. `FAM_HARNESS_UI=0` und `FAM_UPDATE_CHANNEL=production` gelten im Profil. Es gab keinen Build. `package.json` und `bun.lock` stimmen bei 104 Laufzeit- und 41 Entwicklungsabhängigkeiten überein. `bun install --ignore-scripts --frozen-lockfile` bestand ohne Lifecycle-Skripte. Zod, Sharp und weitere vorhandene Pakete erhielten nur Updates innerhalb bestehender Bereiche. Es kam kein neues natives Modul hinzu. Der read-only OSV-Abgleich steht unten. |
+| Produktionskonfiguration | Geprüft | Beide `check:ios-release`-Prüfungen bestanden. EAS Production zeigte die richtige Remote-Supabase-URL, gültige öffentliche Schlüsseltypen sowie Anzeigen und Entwicklertools aus. `FAM_HARNESS_UI=0` und `FAM_UPDATE_CHANNEL=production` gelten im Profil. Diese Prüfungen erzeugen keinen Build. `package.json` und `bun.lock` stimmen bei 104 Laufzeit- und 41 Entwicklungsabhängigkeiten überein. `bun install --ignore-scripts --frozen-lockfile` bestand ohne Lifecycle-Skripte. Zod, Sharp und weitere vorhandene Pakete erhielten nur Updates innerhalb bestehender Bereiche. Es kam kein neues natives Modul hinzu. Der read-only OSV-Abgleich steht unten. |
 | Datenbank | Aktiv | Migration `20261221025317` in Produktion. Zeilenschutz für `ai_consents` aktiv. Der Rechtecheck besteht. |
 | KI-Gateway | Aktiv | Version 143 mit `verify_jwt=true`. Der Remote-Quellstand wurde gegen den Stand auf `main` geprüft. |
 | App-Name | Gespeichert | Scrappy auf Deutsch und Scrappy Pantry & Meals in der englischen Store-Lokalisierung. Die en-US-Lokalisierung bedeutet keine USA-Verfügbarkeit. |
@@ -31,7 +110,7 @@ ASC zeigte Builds der App-Version 0.0.6. Ein geeigneter 1.0-Build ist nicht bele
 | Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern. Support-URL, Suchbegriffe und Werbetext erneut gespeichert und bei Apple geprüft. |
 | Prüfkonto | Remote geprüft | Anmeldung bei Supabase Produktion war historisch erfolgreich. Das Konto hat kein KI-Abo und keine aktive KI-Einwilligung. Es gab keinen erneuten Login und keine Kontosuche. Für einen Groq-Erfolg fehlt ein separates, autorisiertes QA-Konto mit aktivem KI-Abo und echter Zustimmung. |
 | Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. Review Notes wurden per API gezielt auf Groq korrigiert; Loginfelder blieben unverändert. |
-| App-Version | Älterer Upload | [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) zeigt auf dem iPhone noch den AdMob-Hinweis und beim KI-Direktlink Plus. Er gehört zu App-Version 0.0.6. |
+| App-Version | Älterer Upload | [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) gehört zu App-Version 0.0.6. Er zeigt auf dem iPhone noch den AdMob-Hinweis und beim KI-Direktlink Plus. Er ist kein aktueller 1.0-Build. |
 | Verträge und Händlerstatus | Live geprüft | Die ASC-Geschäftsansicht zeigt kostenlose und kostenpflichtige Verträge sowie Bank- und Steuerstatus als aktiv. Die DSA-Zeile zeigt „Aktiv“ für 27 EU-Länder/Regionen, zuletzt aktualisiert am 19. Aug. 2026. Keine Erklärungsdaten wurden geöffnet oder geändert. |
 | Apple Sandbox | DEU | Ein vorhandener Sandbox-Testender ist Deutschland zugeordnet. Das belegt keine tatsächliche Storefront in der App. Es gab keinen neuen Kauf. |
 
@@ -47,7 +126,7 @@ Das aktuelle Prüfkonto reicht für einen KI-Erfolg nicht aus. Ein Apple-Sandbox
 6. Widerrufe danach die Zustimmung. Prüfe, dass eine weitere KI-Anfrage vor dem Anbieteraufruf abgelehnt wird.
 7. Stelle den Kauf wieder her. Prüfe `AI` und `Plus` getrennt und prüfe keinen Ablauf durch künstliche Freischaltung.
 
-Diese Schritte sind noch nicht ausgeführt. Es fehlt ein getrenntes QA-App-Konto mit echtem Einwilligungs- und Kaufpfad. Apple-Sandbox-Konto und Supabase-App-Konto bleiben getrennte Identitäten.
+Für den vollständigen Ablauf auf Version 1.0 fehlt ein Nachweis mit einem geeigneten Testkonto. Apple-Sandbox-Konto und Supabase-App-Konto bleiben getrennte Identitäten.
 
 ### Store-Felder erneut prüfen
 
@@ -78,15 +157,16 @@ Die Tests für Anmeldung, Offline-Einkauf und erneute Synchronisierung bestanden
 
 ## Gezielte Remote-Prüfung
 
-Am 23. Dezember 2026 bestätigte ein Metadaten-Read das aktive Projekt. Remote und Git-HEAD enthalten dieselben 206 Migrations-IDs. Die letzte Version ist `20261221025317`. Der Arbeitsbaum enthält sechs zusätzliche, ungetrackte Migrationsdateien mit Präfix `20261223`; Remote enthält sie nicht. Es wurde keine Migration ausgeführt. Die Remote-Ansicht listet 111 öffentliche Tabellen; bei allen ist RLS aktiviert. Das bestätigt nur den RLS-Schalter, nicht den Inhalt oder die Wirksamkeit einzelner Richtlinien.
+Am 23. Dezember 2026 um 07:52 UTC bestätigte ein Metadaten-Read das aktive Projekt. Produktion und `main` enthielten damals dieselben 218 Migrations-IDs bis `20261223054124`. Die Freigabe der Rezeptbilder folgte um 09:04 UTC. Ein Geräte-Build oder die Wirksamkeit jeder Richtlinie folgt daraus nicht.
 
 Der heutige Status-Read zeigt `ai-gateway` v143 aktiv mit JWT-Prüfung, `revenuecat-entitlement-sync` v18 aktiv mit JWT-Prüfung und `revenuecat-webhook` v46 aktiv ohne JWT-Prüfung. Es gab keinen Funktionsaufruf oder Deploy.
 
 | Punkt | Ergebnis | Nachweis und Grenze |
 | --- | --- | --- |
-| 11–12. Review-KI und erfolgreicher Groq-Aufruf | Blockiert | Das bestehende Prüfkonto hat kein `AI`-Abo und keine aktive KI-Einwilligung. Build 151 enthält den Einwilligungsbildschirm aus `d91c235e` nicht; `c23adc98` enthält das Consent-Modul noch nicht. Der Gateway lehnt ohne Einwilligung oder aktives `AI`-Entitlement vor einem Anbieteraufruf ab. Benötigt wird ein getrenntes, freigegebenes QA-Konto mit echter Zustimmung und aktivem `AI`-Entitlement. Es gab keinen Anbieteraufruf. Kein Apple-Sandbox-Accountwechsel ersetzt die fehlende Supabase-Identität oder Zustimmung. Der Versuch, den vorhandenen iPhone-Client zu öffnen, startete unerwartet einen XCTest-Runner-Build und scheiterte vor Installation. Es gab keinen Scrappy-Build, Kauf oder KI-Aufruf. |
-| 15. Erfolgreicher Groq-Aufruf | Offen | Version 143 mit `verify_jwt=true` ist aktiv. Produktionscode wählt Groq als Standard; Anbieter- und Modellüberschreibungen sind dort gesperrt. OpenRouter bleibt im Quellcode, wird aber im Produktionspfad nicht aufgerufen. Fünf Remote-Negativprüfungen liefen erfolgreich: 401 `missing_authorization`, 400 `invalid_request`, 403 `household_forbidden`, 403 `ai_entitlement_missing` und 403 `model_testing_unavailable`. Das Prüfkonto hat kein KI-Abo und keine KI-Einwilligung. Es gab keinen Anbieteraufruf. Der Groq-Codepfad ist belegt, eine erfolgreiche Groq-Antwort nicht. |
-| 16. Apple-Sandbox-Kauf und Wiederherstellung | Teilweise geprüft | Auf dem physischen iPhone bestätigte TestFlight Build 151 die Wiederherstellung bereits aktiver Plus- und KI-Berechtigungen. Es gab keinen Erstkauf und keine neue Transaktion. Der Build ist Version 0.0.6 und enthält nicht den aktuellen Restore-Schutz auf `main`; diese UI-Prüfung belegt daher nicht dessen Verhalten. Gezielte Tests des aktuellen Restore-Hooks und Screens liefen mit 33 Erfolgen. Apple meldete zuletzt 0 Sandbox-Testende im Team; ein späterer Read zeigte einen vorhandenen Tester mit Gebietscode DEU. Haushaltsfreigabe, Ablauf und erneute Freischaltung bleiben ungeprüft. Der aktuelle Device-Hub-Check wurde wegen des unerwarteten Runner-Builds nicht fortgesetzt. |
+| 11–12. Einwilligungsfluss und Review-KI | BLOCKIERT | Build 151 enthält den aktuellen Einwilligungsfluss nicht. Das bestehende Prüfkonto hat kein `AI`-Abo und keine aktive KI-Einwilligung. Für einen aktuellen Review-Ablauf fehlt ein separates, freigegebenes QA-Konto mit echter Zustimmung und aktivem `AI`-Entitlement. Der Versuch, den vorhandenen iPhone-Client zu öffnen, startete unerwartet einen XCTest-Runner-Build und scheiterte vor Installation. Es gab keinen aktuellen Groq-Aufruf. |
+| Früherer Groq-Aufruf mit Gateway v134 | BESTANDEN für den damaligen Stand | Am 15. Dezember bestanden zwei Simulatoranfragen mit HTTP 200 und Modell `openai/gpt-oss-120b`: Frittata nur aus Vorrat und englisches Omelett mit Einkauf. Gerät: iPhone 12 mini Simulator, iOS 26.2. Das war vor dem neuen Einwilligungsmodul. Der Stand belegt keine aktuelle Anfrage nach Zustimmung oder Widerruf. Siehe [fam-e6gk](../testing/geraetepruefungen/2026-12/fam-e6gk.md) und [fam-lt99](../testing/geraetepruefungen/2026-12/fam-lt99.md). |
+| Erfolgreicher Groq-Aufruf auf aktuellem Stand | Offen | Gateway v143 mit `verify_jwt=true` ist aktiv. Produktionscode wählt Groq als Standard und sperrt Anbieter- sowie Modellüberschreibungen. Fünf Remote-Negativprüfungen liefen erfolgreich: 401 `missing_authorization`, 400 `invalid_request`, 403 `household_forbidden`, 403 `ai_entitlement_missing` und 403 `model_testing_unavailable`. Eine erfolgreiche Antwort nach gültiger Einwilligung und aktivem `AI`-Entitlement ist nicht belegt. |
+| 16. Apple-Sandbox-Kauf und Wiederherstellung | BESTANDEN für Restore vorhandener Entitlements; weitere Kaufpfade offen | Auf dem physischen iPhone bestätigte TestFlight Build 151 die Wiederherstellung bereits aktiver Plus- und KI-Berechtigungen. Es gab keinen Erstkauf und keine neue Transaktion. Der Build ist Version 0.0.6 und enthält nicht den aktuellen Restore-Schutz auf `main`; diese UI-Prüfung belegt daher nicht dessen Verhalten. Gezielte Tests des aktuellen Restore-Hooks und Screens liefen mit 33 Erfolgen. Ein späterer ASC-Read zeigte einen vorhandenen deutschen Sandbox-Tester. Für die deutsche Apple-Testumgebung fehlen Belege zu Haushaltsfreigabe, Ablauf, Neukauf und erneuter Freischaltung. Siehe [fam-ruy5.12](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md). |
 | 17. Support-Testmail | Bestätigt | Der Betreiber bestätigt den Eingang von „Scrappy Supporttest EQT5“. Der vorgelegte Screenshot zeigt den Betreff und 14:40 Uhr. Das genaue Datum wird daraus nicht abgeleitet. |
 | 18. Endgültige Produktionsversion am Gerät | Ausstehend | Erst nach Freigabe und mit der endgültigen Produktionsversion prüfen. Es erfolgte keine neue Geräteprüfung. |
 
@@ -153,13 +233,13 @@ Der Scan belegt weder, dass betroffene Funktionen in der App erreichbar sind, no
 
 ### Apple Review: KI und geteilte Inhalte
 
-Apple Guideline 1.2 nennt ausdrücklich Apps zur KI-Inhaltserstellung. Sie verlangt Inhaltsfilter, Meldungen mit zügiger Bearbeitung, Nutzersperren und Kontaktangaben. Die App erzeugt KI-Rezepte und teilt Haushaltsinhalte mit Mitgliedern. Der lokale Arbeitsstand enthält Meldeaktionen und Haushaltssperren. Neue Rezeptbild-Uploads sperren App und Storage-RLS. Der [Abgleich](CONTENT_SAFETY_1_2.md) nennt alle geprüften Wege und offenen Gates.
+Apple Guideline 1.2 nennt ausdrücklich Apps zur KI-Inhaltserstellung. Sie verlangt Inhaltsfilter, Meldungen mit zügiger Bearbeitung, Nutzersperren und Kontaktangaben. Die App erzeugt KI-Rezepte und teilt Haushaltsinhalte mit Mitgliedern. Der Stand auf `main` enthält Meldeaktionen und Haushaltssperren. Der lokale App-Code und Supabase erlauben wieder Rezeptbilder im eigenen Haushalt. Der [Abgleich](CONTENT_SAFETY_1_2.md) nennt alle geprüften Wege und offenen Gates.
 
-Vor einer Einreichung braucht die App eine wirksame Textprüfung. Der Betreiber muss Meldungen, Entfernung, Kontosperren und Kontaktweg praktisch abnehmen. Die lokale Bildsperre braucht Deployment und eine iOS-Prüfung. Das Release bleibt bis dahin blockiert.
+Der Textfilter bleibt aktiv. Supabase prüft die Schreibrechte für Rezeptbilder. Eine automatische Bildprüfung findet nicht statt. AGB und Support zeigen laut Live-Read die Regeln und den Meldeweg. Die praktische Betreiberprobe, die Wirksamkeit der breiteren Textprüfung und die iOS-Abnahme mit aktuellem Build bleiben offen. Das Release bleibt bis zu dieser Abnahme blockiert.
 
 Guideline 1.2.1 betrifft eine kuratierte Creator-Community mit Werkzeugen zum Veröffentlichen und Monetarisieren von Creator-Erfahrungen. Der aktuelle Code belegt keine solche Community. Eine Pflicht nach 1.2.1 wird daher nicht allein aus KI oder privater Haushaltsfreigabe abgeleitet.
 
-Guideline 5.1.2 verlangt vor Weitergabe personenbezogener Daten an Drittanbieter-KI klare Information und ausdrückliche Zustimmung. Die aktuelle App enthält eine KI-Einwilligung mit Widerruf. Build 151 enthält den aktuellen Einwilligungsfluss nicht. Vor Einreichung muss die endgültige Version diesen Ablauf und die Ablehnung nach Widerruf zeigen.
+Guideline 5.1.2 verlangt vor Weitergabe personenbezogener Daten an Drittanbieter-KI klare Information und ausdrückliche Zustimmung. Der aktuelle App-Stand enthält eine KI-Einwilligung mit Widerruf. Build 151 enthält diesen Fluss nicht. Vor Einreichung muss die endgültige Version Zustimmung, Widerruf und Ablehnung nach Widerruf zeigen.
 
 ### DSA-Händlerstatus für Deutschland
 

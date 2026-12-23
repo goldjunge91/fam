@@ -175,7 +175,6 @@
     "steps": "Preparation steps",
     "stepHint": "Add an ingredient with @ (e.g. @Sausage50 = 50 g sausage). Hold and drag a step to reorder it.",
     "coverAdd": "Add cover image",
-    "imageUploadUnavailable": "New recipe images are currently unavailable.",
     "title": "Title",
     "titleLabel": "Title",
     "titlePlaceholder": "Recipe title",

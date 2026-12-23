@@ -55,7 +55,7 @@ flowchart TD
 | --- | --- | --- |
 | Chatnachricht | Entferne die betroffene Nachricht oder den Thread in der kontrollierten Serverumgebung. | Lade den Thread erneut. Prüfe lokale Wiederveröffentlichung. |
 | Rezept | Entferne oder korrigiere das Rezept mit seinen Unterzeilen. | Prüfe Outbox und weitere Haushaltsansichten. |
-| Rezeptbild | Entferne das Storage-Objekt und den Rezeptverweis. | Prüfe den Bildpfad und den gesperrten Uploadweg. |
+| Rezeptbild | Entferne das Storage-Objekt und den Rezeptverweis. | Prüfe Bildpfad und erneute Uploads. Prüfe bei einer Kontosperre auch Schreibversuche aus bestehenden Sitzungen. |
 | Manuelles Produkt | Rufe `hide_manual_product` mit Secret API Key auf. | Prüfe neutralen Namen, leere Marke und lokale Suche. |
 | Haushaltsmetadaten | Korrigiere das betroffene Feld. | Prüfe die Ansicht eines zweiten Mitglieds. |
 | Account | Setze einen Auth-Ban und entferne betroffene Haushaltsmitgliedschaften. | Prüfe vorhandenes JWT, Refresh und neue Anmeldung. |

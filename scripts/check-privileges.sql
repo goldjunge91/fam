@@ -43,11 +43,40 @@ with violations as (
 
   union all
 
+  select 'anon can execute private.can_write_recipe_image(text)' as violation
+  where has_function_privilege(
+    'anon', 'private.can_write_recipe_image(text)', 'execute'
+  )
+
+  union all
+
+  -- Prüfe nach dem Deployment beide Schreibwege für beide Bildspeicher.
+  select format('missing recipe image policy: %s', expected.policyname) as violation
+  from (values
+    ('recipe_covers_insert', 'INSERT'),
+    ('recipe_covers_update', 'UPDATE'),
+    ('recipe_step_images_insert', 'INSERT'),
+    ('recipe_step_images_update', 'UPDATE')
+  ) as expected(policyname, cmd)
+  where not exists (
+    select 1 from pg_policies p
+    where p.schemaname = 'storage' and p.tablename = 'objects'
+      and p.policyname = expected.policyname and p.cmd = expected.cmd
+      and p.roles = array['authenticated']::name[]
+      and p.with_check like '%can_write_recipe_image%'
+      and (p.cmd = 'INSERT' or p.qual like '%can_write_recipe_image%')
+  )
+
+  union all
+
   -- authenticated braucht beide Rechte fuer die Policies.
   select 'authenticated lacks USAGE or EXECUTE on the private RLS helpers' as violation
   where not has_schema_privilege('authenticated', 'private', 'usage')
      or not has_function_privilege(
        'authenticated', 'private.is_household_member(uuid)', 'execute'
+     )
+     or not has_function_privilege(
+       'authenticated', 'private.can_write_recipe_image(text)', 'execute'
      )
 
   union all

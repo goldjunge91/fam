@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(32);
+select plan(38);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob@example.com');
@@ -315,8 +315,8 @@ select throws_ok(
 -- Policies nach einem Reset/Push nicht manuell nachgezogen wurden.
 select set_eq(
   $$ select policyname from pg_policies where tablename = 'objects' and policyname like 'recipe_covers_%' $$,
-  $$ values ('recipe_covers_select'), ('recipe_covers_delete') $$,
-  'Cover bleiben lesbar und loeschbar, aber nicht hochladbar'
+  $$ values ('recipe_covers_select'), ('recipe_covers_insert'), ('recipe_covers_update'), ('recipe_covers_delete') $$,
+  'Alle vier Regeln schützen Titelbilder'
 );
 
 select ok(
@@ -332,8 +332,8 @@ select ok(
 
 select set_eq(
   $$ select policyname from pg_policies where tablename = 'objects' and policyname like 'recipe_step_images_%' $$,
-  $$ values ('recipe_step_images_select'), ('recipe_step_images_delete') $$,
-  'Schrittbilder bleiben lesbar und loeschbar, aber nicht hochladbar'
+  $$ values ('recipe_step_images_select'), ('recipe_step_images_insert'), ('recipe_step_images_update'), ('recipe_step_images_delete') $$,
+  'Alle vier Regeln schützen Schrittbilder'
 );
 
 select tests.as_postgres();
@@ -351,27 +351,75 @@ select is(
   'bestehende Haushaltsbilder bleiben lesbar'
 );
 
+select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
+select lives_ok(
+  format($$ insert into storage.objects (bucket_id, name) values
+    ('recipe-covers', %1$L || '/new-cover.jpg'),
+    ('recipe-step-images', %1$L || '/step/image.jpg') $$, :'hid'),
+  'Ein Mitglied lädt Titelbild und Schrittbild im eigenen Haushalt hoch'
+);
+
+with replaced as (
+  update storage.objects set metadata = '{"mimetype":"image/jpeg"}'::jsonb
+  where bucket_id in ('recipe-covers', 'recipe-step-images')
+    and name like :'hid' || '/existing-%'
+  returning id
+)
+select is((select count(*)::int from replaced), 2,
+  'Ein Mitglied ersetzt beide bestehenden Bilder im eigenen Haushalt');
+
+select throws_ok(
+  format($$ update storage.objects set name = '44444444-4444-4444-4444-444444444444/moved.jpg'
+    where bucket_id = 'recipe-covers' and name = %L || '/existing-cover.jpg' $$, :'hid'),
+  '42501', null,
+  'Ein Mitglied darf Bilder nicht in fremde Haushaltsordner verschieben'
+);
+
+select tests.authenticate_as('33333333-3333-3333-3333-333333333333');
 select throws_ok(
   format($$ insert into storage.objects (bucket_id, name)
-    values ('recipe-covers', %L) $$, :'hid' || '/new-cover.jpg'),
-  '42501',
-  'new row violates row-level security policy for table "objects"',
-  'ein neues Cover wird vor dem Upload abgewiesen'
+    values ('recipe-covers', %L || '/denied.jpg') $$, :'hid'),
+  '42501', null,
+  'Fremde Konten dürfen keine Bilder in recipe-covers hochladen'
 );
 select throws_ok(
   format($$ insert into storage.objects (bucket_id, name)
-    values ('recipe-step-images', %L) $$, :'hid' || '/new-step.jpg'),
-  '42501',
-  'new row violates row-level security policy for table "objects"',
-  'ein neues Schrittbild wird vor dem Upload abgewiesen'
+    values ('recipe-step-images', %L || '/denied.jpg') $$, :'hid'),
+  '42501', null,
+  'Fremde Konten dürfen keine Bilder in recipe-step-images hochladen'
 );
+
+select is(
+  (select count(*)::int from storage.objects
+   where bucket_id in ('recipe-covers', 'recipe-step-images') and name like :'hid' || '/%'),
+  0, 'Fremde Konten sehen keine Haushaltsbilder');
+
 with attempted as (
-  update storage.objects set name = :'hid' || '/replaced-cover.jpg'
-  where bucket_id = 'recipe-covers' and name = :'hid' || '/existing-cover.jpg'
+  update storage.objects set metadata = '{}'::jsonb
+  where bucket_id in ('recipe-covers', 'recipe-step-images') and name like :'hid' || '/%'
   returning id
 )
 select is((select count(*)::int from attempted), 0,
-  'ein bestehendes Cover kann nicht ersetzt werden');
+  'Fremde Konten dürfen keine Haushaltsbilder ersetzen');
+
+select tests.as_postgres();
+update auth.users set banned_until = now() + interval '1 day'
+where id = '22222222-2222-2222-2222-222222222222';
+select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
+select throws_ok(
+  format($$ insert into storage.objects (bucket_id, name)
+    values ('recipe-step-images', %L || '/denied.jpg') $$, :'hid'),
+  '42501', null,
+  'Die Kontosperre verhindert Uploads trotz bestehender Mitgliedschaft'
+);
+
+with attempted as (
+  update storage.objects set metadata = '{}'::jsonb
+  where bucket_id in ('recipe-covers', 'recipe-step-images') and name like :'hid' || '/%'
+  returning id
+)
+select is((select count(*)::int from attempted), 0,
+  'Die Kontosperre verhindert auch das Ersetzen von Bildern');
 
 select * from finish();
 rollback;

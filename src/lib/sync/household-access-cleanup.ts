@@ -39,6 +39,22 @@ function belongsToHousehold(payload: string, householdIds: ReadonlySet<string>):
   }
 }
 
+/** Lädt die nativen Speicher erst bei bestätigtem Rechteverlust. */
+export async function purgeLostHouseholdCaches(
+  accountId: string,
+  householdIds: readonly string[],
+): Promise<void> {
+  const { purgeAssistantThreadsForHouseholds } =
+    require('@/features/ai-assistant/data/assistant-storage') as typeof import('@/features/ai-assistant/data/assistant-storage');
+  const { Image } = require('expo-image') as typeof import('expo-image');
+  await purgeAssistantThreadsForHouseholds(accountId, householdIds);
+  // Ein Fehler im Bildcache darf die Bereinigung der übrigen Haushaltsdaten nicht blockieren.
+  await Promise.allSettled([
+    Promise.resolve().then(() => Image.clearDiskCache()),
+    Promise.resolve().then(() => Image.clearMemoryCache()),
+  ]);
+}
+
 /** Entfernt nur gemeinsam sichtbare Spiegel und ihre wartenden Schreibbefehle. */
 export async function purgeLostHouseholdContent(
   db: SqlDatabase,

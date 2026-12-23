@@ -6,6 +6,15 @@ const mockBeginAccountSyncRun = jest.fn();
 const mockRegisterAccountSyncStopper = jest.fn();
 const mockStartNetworkReconnectTrigger = jest.fn();
 const mockPurgeAssistantThreads = jest.fn().mockResolvedValue(undefined);
+const mockClearDiskCache = jest.fn().mockResolvedValue(true);
+const mockClearMemoryCache = jest.fn().mockResolvedValue(true);
+
+jest.mock('expo-image', () => ({
+  Image: {
+    clearDiskCache: () => mockClearDiskCache(),
+    clearMemoryCache: () => mockClearMemoryCache(),
+  },
+}));
 
 jest.mock('@/features/ai-assistant/data/assistant-storage', () => ({
   purgeAssistantThreadsForHouseholds: (...args: unknown[]) => mockPurgeAssistantThreads(...args),
@@ -67,6 +76,8 @@ describe('triggerHouseholdsPull', () => {
     mockRegisterAccountSyncStopper.mockReturnValue(jest.fn());
     mockStartNetworkReconnectTrigger.mockReturnValue(jest.fn());
     mockPurgeAssistantThreads.mockClear();
+    mockClearDiskCache.mockClear();
+    mockClearMemoryCache.mockClear();
   });
 
   afterEach(() => {
@@ -84,9 +95,11 @@ describe('triggerHouseholdsPull', () => {
     const call = mockPullHousehold.mock.calls[0][0];
     expect(call.entities).toEqual(['households']);
     expect(call.householdIds).toEqual([]);
+    expect(mockClearDiskCache).not.toHaveBeenCalled();
+    expect(mockClearMemoryCache).not.toHaveBeenCalled();
   });
 
-  it('entfernt Chat- und Query-Caches vor dem Haushalts-Refetch', async () => {
+  it('entfernt Chats, Bilder und Abfrageergebnisse bei Rechteverlust vor dem erneuten Abruf', async () => {
     const queryClient = fakeQueryClient();
     mockPullHousehold.mockImplementation(async (input) => {
       await input.onHouseholdAccessLost(['hh-a']);
@@ -97,6 +110,8 @@ describe('triggerHouseholdsPull', () => {
     await triggerHouseholdsPull('user-1', queryClient as any);
 
     expect(mockPurgeAssistantThreads).toHaveBeenCalledWith('user-1', ['hh-a']);
+    expect(mockClearDiskCache).toHaveBeenCalledTimes(1);
+    expect(mockClearMemoryCache).toHaveBeenCalledTimes(1);
     expect(queryClient.removeQueries).toHaveBeenCalledTimes(1);
     expect(queryClient.removeQueries.mock.invocationCallOrder[0]).toBeLessThan(
       queryClient.invalidateQueries.mock.invocationCallOrder[0],
