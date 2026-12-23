@@ -101,6 +101,43 @@ describe('Supabase Native Lifecycle', () => {
     expect(mockExpoFetch).not.toHaveBeenCalled();
   });
 
+  it('meldet eine unlesbare Sitzung aus dem Speicher des aktiven Clients', async () => {
+    jest.resetModules();
+    const client =
+      require('@/lib/backend/supabase/remote-client') as typeof import('@/lib/backend/supabase/remote-client');
+    const storage = jest.requireMock<
+      typeof import('@react-native-async-storage/async-storage').default
+    >('@react-native-async-storage/async-storage');
+    client.getSupabase();
+    const options = mockCreateClient.mock.calls[0]?.[2] as {
+      auth: {
+        storage: import('@/lib/storage/local-supabase-session-storage').LocalSupabaseSessionStorage;
+      };
+    };
+    expect(client.hasUnreadableSession()).toBe(false);
+    jest.mocked(storage.getItem).mockResolvedValueOnce('encrypted-session');
+    await expect(options.auth.storage.getItem('sb-example-auth-token')).resolves.toBeNull();
+    expect(client.hasUnreadableSession()).toBe(true);
+  });
+
+  it('nutzt im Browser den Sitzungsspeicher von Supabase ohne native Fehlermeldung', () => {
+    jest.resetModules();
+    const { Platform: platform } = require('react-native') as typeof import('react-native');
+    const originalOS = platform.OS;
+    try {
+      Object.defineProperty(platform, 'OS', { configurable: true, value: 'web' });
+      const client =
+        require('@/lib/backend/supabase/remote-client') as typeof import('@/lib/backend/supabase/remote-client');
+      client.getSupabase();
+      expect(mockCreateClient.mock.calls[0]?.[2]).toMatchObject({
+        auth: { storage: undefined, autoRefreshToken: true },
+      });
+      expect(client.hasUnreadableSession()).toBe(false);
+    } finally {
+      Object.defineProperty(platform, 'OS', { configurable: true, value: originalOS });
+    }
+  });
+
   it('erzeugt native OAuth-Challenges mit S256, wenn WebCrypto subtil fehlt', async () => {
     const originalCryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
