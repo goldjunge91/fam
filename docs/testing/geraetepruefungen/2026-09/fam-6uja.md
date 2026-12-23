@@ -1,0 +1,15 @@
+# Symbole der Vorratsleiste · fam-6uja
+
+Codex hat den historischen Nachweis am 23.12.2026 unter `fam-lt99` erfasst. Es gab keinen neuen Test.
+Quelle ist die Bead-Akte `bd show fam-6uja` mit den verfügbaren Notizen, Kommentaren und Abschlussgründen.
+Das Datum der Akte ersetzt keine unbekannte Prüfzeit. Weitere Verweise auf denselben Ablauf zählen nicht als neue Läufe.
+
+## Aktenstand 2026-09-15 · UTC-Prüfzeit unbekannt · fam-6uja · Symbole der Vorratsleiste
+
+- iOS-Simulator.
+- Ohne ausdrückliche Angabe bleiben Prüfdatum, Prüfer, Methode, Gerät, Betriebssystem, App-Version, Build, Profil und Commit unbekannt.
+- Das gilt auch für Updates, lokale Änderungen, Testrolle und Backend.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Werkzeugleiste prüfen | Symbole sitzen mittig | Die Sichtprüfung bestätigte die Ausrichtung. | BESTANDEN | fam-6uja · Nur der beschriebene Umfang |

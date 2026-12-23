@@ -148,6 +148,64 @@ _Of note: Most developer contributions are often controlled remotely. This means
   - RNTL-Tests folgen `.agents/rules/react-native-testing-library.md`.
 - **Abschluss:** Führe lokal nur betroffene Tests aus. Die betroffenen Tests und der Typecheck müssen bestehen. Der PR gilt erst als fertig, wenn die CI-Prüfung `Unit-Coverage` besteht.
 
+## Geräteprüfungen dokumentieren und wiederverwenden (verbindlich)
+
+Jeder Agent dokumentiert jeden Prüflauf direkt nach der Durchführung. Vor Statusberichten und Wiederholungen wertet er vorhandene Nachweise aus.
+
+### Vor jeder Abnahme, Release-Prüfung und Aussage zum Teststand
+
+1. Suche nach Funktion, früheren Bezeichnungen, Bead-ID und Build. Berücksichtige offene und geschlossene Beads.
+   - Suche Titel mit `bd search "<Begriff>"` und Notizen mit `bd list --all --notes-contains "<Begriff>" --limit 0`.
+   - Lies passende Treffer mit `bd show <id>` und `bd comments <id>`. Prüfe auch verknüpfte Beads.
+   - Durchsuche `docs/testing/`, `docs/app-store/`, Fachberichte, Git-Verlauf und verknüpfte PR- oder CI-Berichte.
+   - Prüfe bei Bedarf ältere lokale Belege in `.agents/evidence/`, `build/tmp/local-ios-workflow/runs/` und `.tmp/`.
+2. Nenne je Prüffall das letzte belegte Ergebnis mit Datum, Teststand und Quelle. Berücksichtige auch spätere Fehler und Einschränkungen.
+3. Vergleiche relevante Änderungen an App, Backend, Konfiguration und Testumgebung seit diesem Lauf. Begründe jede erforderliche Wiederholung konkret.
+   - Eine neue Buildnummer allein entwertet frühere Ergebnisse nicht. Weise vorgeschriebene Prüfungen der endgültigen Store-Version separat aus.
+   - Unterscheide „früher bestanden“, „für diesen Stand bestätigt“, „erneut erforderlich“ und „kein Nachweis gefunden“.
+   - Fehlende Unterlagen belegen keinen fehlenden Test. Schreibe „nicht durchgeführt“ nur bei ausdrücklichem Beleg für den genannten Lauf.
+   - Nenne durchsuchte Quellen und Zugriffslücken. Übernimm ältere Ergebnisse beim nächsten Schreibauftrag zum Thema mit Originalquelle und Prüfdatum ins Protokoll.
+
+### Dauerhaftes Prüfprotokoll
+
+- Erfasse manuelle und automatisierte Prüfungen auf echten Geräten, Simulatoren und Emulatoren. Erfasse auch Fehlversuche, Abbrüche und Teilerfolge.
+- Ergänze im Repository `docs/testing/geraetepruefungen/<JJJJ-MM>/<Bead-ID>.md`. Lege die Datei beim ersten Eintrag an.
+- Verlinke die Akte im [Prüfverzeichnis](docs/testing/geraetepruefungen/VERZEICHNIS.md). Aktualisiere dort die enthaltenen Ergebnisse nach jedem Lauf.
+- Nutze eine Überschrift je Lauf mit UTC-Zeit und Agent. Bündele gleichartige Fälle in einer Tabelle mit gemeinsamem Teststand.
+- Ergänze Korrekturen und Wiederholungen mit Verweis auf den früheren Lauf. Bewahre die Historie. Aufgaben bleiben ausschließlich in Beads.
+
+**Pflichtangaben pro Lauf**
+
+1. Datum, Uhrzeit, Agent, Bead, Funktion, Testmethode, Gerätetyp, Modell und Betriebssystemversion.
+2. Tatsächlich installierte App-Version, Buildnummer, Profil, Commit und gegebenenfalls geladenes Update. Kennzeichne lokale Änderungen und unbekannte Angaben ausdrücklich.
+3. Backend, relevante Dienstversionen, Testrolle und Voraussetzungen. Unterscheide bei Käufen Test Store, Apple-Sandbox und Live-Betrieb.
+4. Je Fall konkrete Schritte, Soll, beobachtetes Ist und Ergebnis. Nutze `BESTANDEN`, `FEHLGESCHLAGEN`, `BLOCKIERT` oder `ABGEBROCHEN`.
+5. Beleg oder genaue Beobachtung, Fehlerursache soweit bekannt und ungeprüfte Teilschritte. Trenne Probleme der Testwerkzeuge von Produktfehlern.
+
+**Kurzvorlage**
+
+```markdown
+## <Datum und Uhrzeit UTC> · <Agent> · <Bead> · <Funktion>
+
+- <Methode, Gerät und Betriebssystem>
+- <App-Version, Build, Profil, Commit, Update und lokale Änderungen>
+- <Backend, Dienstversionen, Testrolle und Voraussetzungen>
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| … | … | … | … | … |
+```
+
+### Abschluss und Übergabe
+
+- Halte Ergebnisse auch ohne lokale Dateien verständlich fest. Verlinke verfügbare bereinigte Belege und kennzeichne rein lokale Pfade.
+- Entferne Zugangsdaten, Gerätekennungen, personenbezogene Daten und private Inhalte. Übernimm keine ungeprüften Rohprotokolle oder Bildschirmaufnahmen ins Repository.
+- Ergänze nach jedem Lauf im zugehörigen Bead Ergebnis, Teststand, Protokollpfad und UTC-Zeit des Laufs.
+  Nutze `bd update <id> --append-notes "<Eintrag>" --actor <Agent>`. Ersetze niemals bestehende Notizen mit `--notes`.
+- Aktualisiere betroffene Freigabenachweise bei geändertem Stand. Verweise aus dem Abschlussbericht auf das Protokoll und benenne verbleibende Lücken.
+- Prüfe vor dem Schließen des Beads die Einträge und Verweise. Chat, Screenshots und temporäre Dateien allein reichen nicht aus.
+- Bei reinen Leseaufträgen zitiere vorhandene Quellen im Bericht. Ändere keine Dateien oder Beads und starte keine erneuten Tests.
+
 ---
 
 ## Tooling, Commands & CLI Quirks
