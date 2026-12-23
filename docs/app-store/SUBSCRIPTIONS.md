@@ -64,6 +64,15 @@ Plus erklärt den Kochmodus und das Einkaufen. KI erklärt die Zustimmung, den W
 - Apple verlangte im iPhone-12-mini-Simulator erneut die Anmeldung. Nach Abbruch ohne aktives Abo erschien „Keine aktiven Käufe gefunden.“
 - Scrappy prüft vor der Erfolgsmeldung die aktive Berechtigung der gewählten Gruppe. Die vollständige Apple-Sandbox-Prüfung bleibt offen.
 
+### Simulator 1.0 (1) vom 23. Dezember 2026
+
+Der RevenueCat Test Store bestätigte beide Monatskäufe. Nur KI erhielt im lokalen Test eine Haushaltsfreigabe.
+
+- Die KI-Wiederherstellung gelang. Beide Konten sahen das Recht über die lokale Schnittstelle.
+- Plus meldete beim Kauf und bei der Wiederherstellung die fehlende Freigabe. Der lokale KI-Abgleich deckt Plus nicht ab.
+- Die angezeigten Europreise stammen aus dem Test Store. Die deutsche Apple-Sandbox und TestFlight 153 bleiben getrennte Prüfstände.
+- Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/fam-ouhz.md) enthält die Preise und Einzelbeobachtungen.
+
 ## Vor der Einreichung
 
 - Teste Kauf, Wiederherstellung und Haushaltszugriff für beide Gruppen mit der finalen Store-Version.

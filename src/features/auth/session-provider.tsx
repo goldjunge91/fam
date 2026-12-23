@@ -1,7 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 import { hasSeenOnboarding } from '@/features/onboarding/onboarding-completion';
-import { getSupabase, startSupabaseAutoRefresh } from '@/lib/backend/supabase/remote-client';
+import {
+  getSupabase,
+  hasUnreadableSession,
+  startSupabaseAutoRefresh,
+} from '@/lib/backend/supabase/remote-client';
 import { queryClient, startAccountQueryPersistence } from '@/lib/data/query-client';
 import { setActiveUserId } from '@/lib/db/local-client';
 import { debugLogEvent } from '@/lib/observability/debug-log';
@@ -70,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let currentUserId: string | null = null;
+    let lockedUserId: string | null = null;
     let stopQueryPersistence = () => {};
     let authTransition = Promise.resolve();
     let latestAuthEventUserId: string | null | undefined;
@@ -146,7 +151,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ? restoredLocalUserId
           : null;
 
+      // Eine unlesbare Sitzung ist keine Abmeldung. Daten bis zur Anmeldung gesperrt lassen.
+      if (!restoredLocalUserId && !latestAuthEventUserId && hasUnreadableSession()) {
+        lockedUserId = rememberedUserId;
+      }
       const localUserIdToClear =
+        !lockedUserId &&
         rememberedUserId &&
         rememberedUserId !== restoredLocalAccountUserId &&
         rememberedUserId !== latestAuthEventUserId
@@ -228,6 +238,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // nicht implizit in einen bereiten Account umwandeln. Ein echter
           // SIGNED_OUT bleibt davon ausgenommen und muss weiter ausloggen.
           if (!bootstrapSucceeded && event !== 'SIGNED_OUT') return;
+          if (lockedUserId && (nextUserId || event === 'SIGNED_OUT')) {
+            if (lockedUserId !== nextUserId) {
+              await clearLocalAccountData(queryClient, lockedUserId);
+              if (!active) return;
+            }
+            lockedUserId = null;
+          }
           const previousUserId = currentUserId;
 
           if (previousUserId && previousUserId !== nextUserId) {
@@ -293,7 +310,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             operation: 'auth.session.transition',
             error_code: 'auth_session_transition_failed',
           });
-          const switchedAccount = currentUserId !== null && currentUserId !== nextUserId;
+          const switchedAccount =
+            lockedUserId !== null || (currentUserId !== null && currentUserId !== nextUserId);
           setState((prev) => ({
             ...prev,
             session: switchedAccount ? null : session,

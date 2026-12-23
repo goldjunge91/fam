@@ -44,8 +44,8 @@ Meldegründe im Ticket-RPC: `harassment`, `hate`, `sexual`, `violence`, `privacy
 
 | Quelle und freie Felder | Autorbezug | Sichtbarkeit und Speicher | Schreibweg und Prüfpunkt heute | Meldung heute | Entfernen heute |
 | --- | --- | --- | --- | --- | --- |
-| KI-Gespräch: `title`, `messages[].text`, Vorschläge | Server-Herkunft für neue Nachrichten; alte ohne sichere Zuordnung | Haushalt; `assistant_threads.messages` als JSONB, verschlüsselte lokale Kopie | Direktes Upsert in `assistant-storage.ts`; Postgres prüft Textmuster | Nachricht-Aktion im Chat und geprüftes Ticket-RPC; iOS-Abnahme fehlt | Mitglied kann Thread löschen; einzelne Nachricht ohne Betreiberweg |
-| Haushaltsrezept: `title`, `instructions`, weitere Rezepttexte | `recipes.created_by`; Unterzeilen ohne eigene Autor-ID | Haushalt; Rezepttabellen und lokaler Spiegel | Rezept-Outbox und Sync; Postgres prüft Textmuster | Rezeptmenü und geprüftes Ticket-RPC; iOS-Abnahme fehlt | Soft-Delete des Rezepts; Betreiber kann Zeilen bearbeiten |
+| KI-Gespräch: `title`, `messages[].text`, Vorschläge | Server-Herkunft für neue Nachrichten; alte ohne sichere Zuordnung | Haushalt; `assistant_threads.messages` als JSONB, verschlüsselte lokale Kopie | Direktes Upsert in `assistant-storage.ts`; Postgres prüft Textmuster | Nachricht-Aktion im Chat und geprüftes Ticket-RPC; Simulator-Ticket #8 bestätigt | Mitglied kann Thread löschen; einzelne Nachricht ohne Betreiberweg |
+| Haushaltsrezept: `title`, `instructions`, weitere Rezepttexte | `recipes.created_by`; Unterzeilen ohne eigene Autor-ID | Haushalt; Rezepttabellen und lokaler Spiegel | Rezept-Outbox und Sync; Postgres prüft Textmuster | Rezeptmenü und geprüftes Ticket-RPC; Simulator-Ticket #11 bestätigt | Soft-Delete des Rezepts; Betreiber kann Zeilen bearbeiten |
 | Rezeptbestandteile: `recipe_components.name`, `recipe_component_items.note`, `recipe_steps.text` | Rezept-Autor, kein Unterzeilen-Autor | Haushalt; Rezepttabellen und lokaler Spiegel | Rezept-Outbox und Sync; Postgres prüft Textmuster | Allgemeines Feedback | Mit Rezept entfernen oder gezielt ändern |
 | Cover und Schrittbilder | Rezept-Autor; Uploadkonto nicht dauerhaft erfasst | Haushalt; `recipe-covers`, `recipe-step-images`, Bildpfade in Rezepttabellen | Supabase prüft Haushaltspfad, aktive Mitgliedschaft und Kontosperre beim Hochladen und Ersetzen | Cover im Rezeptmenü, Schrittbild am Schritt; geprüftes Ticket-RPC | Storage-Objekt löschen; Pfadbezug bereinigen |
 | Wochenplan: `meal_plans.name`, `meal_plan_entries.custom_title`, `custom_ingredients` | `created_by` auf Plan und Eintrag | Haushalt; Plandaten und lokaler Spiegel | Plan-Outbox und Sync; Postgres prüft Textmuster | Allgemeines Feedback | Eintrag ändern oder Plan löschen |
@@ -65,7 +65,7 @@ Die Tabelle nennt die maßgeblichen Pfade. Direkte SQL-Schreibrechte und weitere
 - **Vorschau:** Das Sheet zeigt eine kurze Zielvorschau. Das Ticket speichert nur Ziel-IDs und Meldegrund.
 - **Zuordnung:** `assistant_message_origins` erfasst neue Message-IDs serverseitig. Alte Nachrichten bleiben ohne sicheren Autor.
 - **KI-Antworten:** `synced_by_user_id` nennt das synchronisierende Konto. Es nennt keinen menschlichen Autor der Modellantwort.
-- **Sperren:** Admins können Mitglieder sperren und über eine begrenzte Liste entsperren. Die iOS-Abnahme fehlt.
+- **Sperren** über die lokale Administrator-API funktionierten. Die Bedienung durch einen Administrator auf iOS bleibt offen.
 - **Auth-Ban:** Das alte JWT liest weiter. Token-Refresh und neue Anmeldung scheitern. Der neue Trigger stoppt geteilte Schreibwege sofort. Die lokale JWT-Laufzeit beträgt 3600 Sekunden.
 - **Betrieb:** Marco übernimmt die Meldungen ohne Vertretung. Der Ablauf steht in `CONTENT_MODERATION_RUNBOOK.md`; seine praktische Probe fehlt.
 - **Kontakt:** Marco wählt `https://scrappy.tozzi-test.de/support` für Release 1.0. Die Seite ist erreichbar und nennt `scrappy@tozzi.info`.
@@ -110,21 +110,23 @@ Diese Notizen dürfen erst nach einer iOS-Abnahme in App Store Connect stehen. S
 
 | Schutzweg aus Richtlinie 1.2 | Geplanter Prüfschritt im Testkonto | Stand |
 | --- | --- | --- |
-| Filter vor Veröffentlichung | Einen unzulässigen Beispieltext in Chat, Rezept und manuelles Produkt eingeben. Die App zeigt die Ablehnung vor dem Teilen. | **NEEDS EVIDENCE:** Postgres-Musterfilter vorhanden; iOS-Abnahme und breitere Wirksamkeit offen. |
-| Melden und Reaktion | Eine Chatnachricht, ein Rezeptbild und ein manuelles Produkt melden. Ticketnummer, Status und Betreiberantwort prüfen. | **NEEDS EVIDENCE:** App-Aktionen und RPC vorhanden; iOS-Abnahme und Betreiberantwort fehlen. |
-| Missbräuchliches Konto blockieren | Ein Mitglied im Testhaushalt sperren. Alten und neuen Einladungscode prüfen. Sperre wieder aufheben. | **NEEDS EVIDENCE:** Admin-Aktionen und RPC vorhanden; iOS-Abnahme und laufende Auth-Tokens offen. |
-| Kontakt | Einstellungen → Datenschutz → Support öffnen. Öffentliche Kontaktadresse und Antwortweg prüfen. | **NEEDS EVIDENCE:** Öffentliche Kontaktseite und Supportpostfach bestätigt. Aufruf aus der Store-App noch offen. |
+| Filter vor Veröffentlichung | Gesperrten Beispieltext in Chat, Rezept und Produkt speichern. | Server blockiert alle drei. Hinweise fehlen oder nennen die Verbindung als Ursache (fam-j587). |
+| Melden und Reaktion | Sechs Ziele melden, Antwort und Produktentfernung prüfen. | Lokale Tickets #8 bis #13 korrekt. Antwort und Entfernung sichtbar. Echte Betreiberprobe offen. |
+| Missbräuchliches Konto blockieren | Bei offenem Rezept sperren, zwei Einladungen und Bildspeicher prüfen. | Neue Zugriffe scheitern. Sichtbare alte Inhalte und bestehende Links bleiben problematisch. Beitritt nach Entsperrung erfolgreich. |
+| Kontakt | Einstellungen, Datenschutz und Support öffnen. | Safari lädt die Kontaktseite aus dem Simulator. Der Nachweis für TestFlight fehlt. |
 
 Die Testdaten enthalten nur erfundene Namen und Texte. Ein Testfall mit nicht einvernehmlichen Bildern nutzt keine echten Personenbilder.
 
+Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/fam-ouhz.md) beschreibt den Teststand und die Grenzen der lokalen Prüfungen.
+
 ## Release-Gates
 
-- **NEEDS EVIDENCE:** Der einfache Postgres-Filter deckt bekannte Textmuster ab. Seine Wirksamkeit gegen andere Formulierungen und die iOS-Ablehnung brauchen eine Abnahme.
+- Der Server weist das geprüfte Textmuster ab. Andere Formulierungen und die Rückmeldung in der Store-App bleiben offen.
 - **Rezeptbilder:** Migration `20261223033705` sperrte Uploads und Ersetzungen. Die Folgemigration [20261223090042](../../supabase/migrations/20261223090042_declarative_sync.sql) erlaubt beide Aktionen für berechtigte Haushaltsmitglieder. Die App kann wieder Katalogbilder kopieren. Die Meldewege bleiben bestehen.
 - **NEEDS EVIDENCE:** Produkt-Schnellvorschläge und weitere reine Anzeigen brauchen eine Sichtprüfung auf erreichbare Meldewege.
 - **DEPLOYED:** Der Betreiber kann manuelle Produkte mit `hide_manual_product` global neutralisieren. Der lokale Spiegel übernimmt den Status und entfernt Treffer nach Sync. Bereits gespeicherte Freitextkopien bleiben bis zur gesonderten Bereinigung offen.
 - **NEEDS EVIDENCE:** Ein Auth-Ban stoppt vorhandene JWTs nicht sofort. Der lokale Test bestätigt weiter lesbare Profildaten, abgewiesenen Refresh und gesperrte geteilte Schreibwege. Der Produktionsvergleich meldet keine Abweichung bei `auth.jwt_expiry = 3600`. Realtime und andere Lesewege brauchen eine Geräteprüfung.
-- **NEEDS EVIDENCE:** Nach bestätigtem Rechteverlust entfernt der Client SQLite-Daten, lokale Chats und Abfrageergebnisse. Er fordert dann auch die Löschung gespeicherter Bilder aus Arbeitsspeicher und Gerätespeicher an. Die lokale Korrektur `fam-8utp` erfasst Rechteverluste beim Start sowie vor und nach dem Senden. Tests mit simulierten Speicherzugriffen prüfen die Aufrufe. Die iOS-Abnahme und die fehlgeschlagene Löschung im Android-Hintergrund bleiben offen.
+- Die laufende App zeigte weiterhin Rezepttitel und Foto. Nach Neustart öffnete sie die Haushaltsauswahl. Siehe `fam-xevd`. Die frühere Android-Beobachtung bleibt separat offen.
 - **NEEDS EVIDENCE:** Marco ist alleiniger Betreiber. Tägliche Prüfung, Eskalation und Antworten sind noch nicht praktisch erprobt.
 - **DEPLOYED:** Der Live-Read vom 23.12.2026 um 07:52 UTC bestätigte Nutzungsregeln und Meldehinweis auf AGB und Support.
 - **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. Prüfzugang für KI sowie der Ablauf im iOS-Release-Kandidaten bleiben offen.
@@ -135,4 +137,6 @@ Die Rechteprüfung auf Produktion bestand. Der Probelauf meldete keine offenen M
 Der [lokale Integrationstest](../../src/features/recipes/data/household-recipe-images.integration.test.ts) prüfte beide Bildspeicher mit zwei Konten.
 Ein Haushaltsmitglied konnte Bilder hochladen und ersetzen. Der Administrator konnte die neuen Daten abrufen.
 Nach der Haushaltssperre scheiterten direkte Abrufe und Schreibversuche des Mitglieds in seiner bestehenden Sitzung.
-Bereits ausgestellte Bildlinks, lokale Kopien und die Bedienung auf iOS bleiben gesondert zu prüfen.
+Der neuere Simulatorlauf bestätigte den Upload und das Ersetzen mit eingeschränktem Fotozugriff.
+Neue Bildlinks scheiterten nach der Sperre. Vorhandene Links lieferten beide Bilder weiterhin mit HTTP 200 (`fam-17d5`).
+Die App fordert 3.600 Sekunden Gültigkeit an. Der Versuch prüfte den unmittelbaren Abruf und wartete den Ablauf nicht ab.

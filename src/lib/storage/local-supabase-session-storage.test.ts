@@ -66,12 +66,15 @@ describe('LocalSupabaseSessionStorage', () => {
 
     expect(mockGenerate).toHaveBeenCalledWith(256);
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
-      'fam.supabase-auth.encryption-key.v1',
+      'fam.supabase-auth.encryption-key.v2.sb-example-auth-token',
       'generated-key',
       { keychainAccessible: 7 },
     );
     expect(mockEncrypt).toHaveBeenCalledWith(btoa('session-value'), mockKey);
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('sb-example-auth-token', 'encrypted-session');
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      'sb-example-auth-token',
+      'v2:encrypted-session',
+    );
   });
 
   it('liest und entschlüsselt eine gespeicherte Session', async () => {
@@ -102,7 +105,7 @@ describe('LocalSupabaseSessionStorage', () => {
     const storage = new LocalSupabaseSessionStorage();
 
     await storage.setItem('sb-token-a', 'first');
-    await storage.setItem('sb-token-b', 'second');
+    await storage.setItem('sb-token-a-code-verifier', 'second');
     expect(mockImport).toHaveBeenCalledTimes(1);
     expect(SecureStore.getItemAsync).toHaveBeenCalledTimes(1);
 
@@ -116,20 +119,73 @@ describe('LocalSupabaseSessionStorage', () => {
     expect(mockGenerate).toHaveBeenCalledTimes(2);
   });
 
-  it('wraps decrypt errors and rejects non-string plaintext', async () => {
+  it('bewahrt eine unlesbare Sitzung bis zur erfolgreichen Neuanmeldung auf', async () => {
+    const storage = new LocalSupabaseSessionStorage();
     jest.mocked(AsyncStorage.getItem).mockResolvedValue('encrypted-session');
     jest.mocked(SecureStore.getItemAsync).mockResolvedValue('stored-key');
-    const decryptionError = new Error('authentication tag mismatch');
-    mockDecrypt.mockRejectedValueOnce(decryptionError);
+    mockDecrypt.mockRejectedValueOnce(new Error('authentication tag mismatch'));
+    await expect(storage.getItem('sb-token')).resolves.toBeNull();
+    expect(storage.hasUnreadableSession).toBe(true);
+    jest.mocked(AsyncStorage.getAllKeys).mockResolvedValue(['sb-token']);
+    await storage.getItem('sb-token-user');
+    await storage.removeItem('sb-token-code-verifier');
+    expect(storage.hasUnreadableSession).toBe(true);
+    expect(AsyncStorage.removeItem).not.toHaveBeenCalledWith('sb-token');
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    await storage.setItem('sb-token', 'new');
+    expect(storage.hasUnreadableSession).toBe(false);
+  });
 
-    await expect(new LocalSupabaseSessionStorage().getItem('sb-token')).rejects.toMatchObject({
-      message: 'Die gespeicherte Supabase-Session konnte nicht entschlüsselt werden.',
-      cause: decryptionError,
-    });
-
+  it('sperrt ungültigen Klartext und erkennt eine spätere erfolgreiche Entschlüsselung', async () => {
+    const storage = new LocalSupabaseSessionStorage();
+    jest.mocked(AsyncStorage.getItem).mockResolvedValue('encrypted-session');
+    jest.mocked(SecureStore.getItemAsync).mockResolvedValue('stored-key');
     mockDecrypt.mockResolvedValueOnce(new Uint8Array([1, 2, 3]));
-    await expect(new LocalSupabaseSessionStorage().getItem('sb-token')).rejects.toThrow(
-      'Die gespeicherte Supabase-Session konnte nicht entschlüsselt werden.',
+    await expect(storage.getItem('sb-token')).resolves.toBeNull();
+    expect(storage.hasUnreadableSession).toBe(true);
+    await expect(storage.getItem('sb-token')).resolves.toBe('session-value');
+    expect(storage.hasUnreadableSession).toBe(false);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('erkennt eine Sitzung ohne Schlüssel und lässt Speicherfehler wiederholen', async () => {
+    const storage = new LocalSupabaseSessionStorage();
+    jest.mocked(AsyncStorage.getItem).mockResolvedValue('v2:encrypted-session');
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('locked'));
+    await expect(storage.getItem('sb-token')).rejects.toThrow('locked');
+    expect(storage.hasUnreadableSession).toBe(false);
+    await expect(storage.getItem('sb-token')).resolves.toBeNull();
+    expect(storage.hasUnreadableSession).toBe(true);
+    expect(AsyncStorage.removeItem).not.toHaveBeenCalled();
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('trennt Projekte und behält den alten Schlüssel für andere Sitzungen', async () => {
+    const storage = new LocalSupabaseSessionStorage();
+    await storage.setItem('sb-one-auth-token', 'one');
+    await storage.setItem('sb-two-auth-token', 'two');
+    expect(mockGenerate).toHaveBeenCalledTimes(2);
+    jest
+      .mocked(AsyncStorage.getAllKeys)
+      .mockResolvedValue(['sb-two-auth-token', 'sb-old-auth-token']);
+    await storage.removeItem('sb-one-auth-token');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(1);
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(
+      'fam.supabase-auth.encryption-key.v2.sb-one-auth-token',
+    );
+    jest
+      .mocked(AsyncStorage.getItem)
+      .mockResolvedValueOnce('v2:encrypted-session')
+      .mockResolvedValueOnce('encrypted-session');
+    jest.mocked(SecureStore.getItemAsync).mockResolvedValue('stored-key');
+    await expect(storage.getItem('sb-two-auth-token')).resolves.toBe('session-value');
+    expect(SecureStore.getItemAsync).toHaveBeenLastCalledWith(
+      'fam.supabase-auth.encryption-key.v2.sb-two-auth-token',
+    );
+    expect(mockFromCombined).toHaveBeenCalledWith('encrypted-session');
+    await expect(storage.getItem('sb-old-auth-token')).resolves.toBe('session-value');
+    expect(SecureStore.getItemAsync).toHaveBeenLastCalledWith(
+      'fam.supabase-auth.encryption-key.v1',
     );
   });
 

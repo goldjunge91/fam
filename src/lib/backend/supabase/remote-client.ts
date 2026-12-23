@@ -58,6 +58,12 @@ function ensureNativePkceS256Crypto() {
 ensureNativePkceS256Crypto();
 
 let client: TypedSupabaseClient | null = null;
+const sessionStorage = Platform.OS === 'web' ? undefined : new LocalSupabaseSessionStorage();
+
+export function hasUnreadableSession(): boolean {
+  return sessionStorage?.hasUnreadableSession ?? false;
+}
+
 // Ein Transport für Supabase, einschließlich binärer Receipt-Uploads.
 // Native Uploads werden mit Uint8Array über storage.upload() geprüft.
 export const serverClock = createServerClock(
@@ -71,7 +77,7 @@ export function getSupabase(): TypedSupabaseClient {
     global: { fetch: serverClock.fetch },
     auth: {
       // Im Browser gibt es kein SecureStore; dort nutzt supabase-js localStorage.
-      storage: Platform.OS === 'web' ? undefined : new LocalSupabaseSessionStorage(),
+      storage: sessionStorage,
       // Native wird explizit ueber AppState gesteuert. Sonst startet der Client
       // bereits beim Konstruktor einen Timer, der auch im Hintergrund weiterlaeuft.
       autoRefreshToken: Platform.OS === 'web',

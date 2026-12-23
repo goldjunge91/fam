@@ -1,0 +1,1673 @@
+- `src/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/app/_layout.tsx` — Startet die App, initialisiert Laufzeit, Anbieter, Navigation und Entwicklungswerkzeuge.
+- `src/app/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/app/(app)/_layout.tsx` — Expo-Router-Layout für den Bereich (app).
+- `src/app/(app)/brochures/[id].tsx` — Expo-Router-Seite mit BrochureViewerRoute.
+- `src/app/(app)/brochures/index.tsx` — Expo-Router-Seite mit BrochuresRoute.
+- `src/app/(app)/diary.tsx` — Expo-Router-Seite mit DiaryRoute.
+- `src/app/(app)/fridge.tsx` — Expo-Router-Seite mit FridgeRoute.
+- `src/app/(app)/gamification.tsx` — Expo-Router-Seite mit GamificationRoute.
+- `src/app/(app)/glp1/correlation.tsx` — Expo-Router-Seite mit CorrelationRoute.
+- `src/app/(app)/index.tsx` — Expo-Router-Seite mit DashboardRoute.
+- `src/app/(app)/meal-planner.tsx` — Expo-Router-Seite mit MealPlannerRoute.
+- `src/app/(app)/recipes.tsx` — Expo-Router-Seite mit RecipesRoute.
+- `src/app/(app)/settings.tsx` — Expo-Router-Seite mit SettingsRoute.
+- `src/app/(app)/shopping-list.tsx` — Expo-Router-Seite mit ShoppingListRoute.
+- `src/app/(auth)/_layout.tsx` — Expo-Router-Layout für den Bereich (auth).
+- `src/app/(auth)/sign-in.tsx` — Expo-Router-Seite mit SignInRoute.
+- `src/app/(auth)/sign-up.tsx` — Expo-Router-Seite mit SignUpRoute.
+- `src/app/add-food-entry.tsx` — Expo-Router-Seite mit AddFoodEntryRoute.
+- `src/app/add-item.tsx` — Expo-Router-Seite mit AddItemRoute.
+- `src/app/add-product.tsx` — Expo-Router-Seite mit AddProductRoute.
+- `src/app/assistant.tsx` — Expo-Router-Seite mit AssistantRoute.
+- `src/app/chef-koch.tsx` — Expo-Router-Seite mit ChefKochRoute.
+- `src/app/food-search.tsx` — Expo-Router-Seite mit FoodSearchRoute.
+- `src/app/forgot-password.tsx` — Expo-Router-Seite mit ForgotPasswordRoute.
+- `src/app/household/_layout.tsx` — Expo-Router-Layout für den Bereich household.
+- `src/app/household/children.tsx` — Expo-Router-Seite mit ChildrenRoute.
+- `src/app/household/create.tsx` — Expo-Router-Seite mit CreateHouseholdRoute.
+- `src/app/household/join.tsx` — Expo-Router-Seite mit JoinHouseholdRoute.
+- `src/app/household/members.tsx` — Expo-Router-Seite mit MembersRoute.
+- `src/app/household/receipt/[receiptId].tsx` — Expo-Router-Seite mit ReceiptDetailRoute.
+- `src/app/household/receipt-history.tsx` — Expo-Router-Seite mit ReceiptHistoryRoute.
+- `src/app/household/receipt-scan.tsx` — Expo-Router-Seite mit ReceiptScanRoute.
+- `src/app/household/storage-locations.tsx` — Expo-Router-Seite mit StorageLocationsRoute.
+- `src/app/household/stores.tsx` — Expo-Router-Seite mit StoresRoute.
+- `src/app/meal-planner/shopping-needs.tsx` — Expo-Router-Seite mit MealPlanShoppingNeedsRoute.
+- `src/app/onboarding.tsx` — Expo-Router-Seite mit OnboardingRoute.
+- `src/app/password-recovery.tsx` — Expo-Router-Seite mit PasswordRecoveryRoute.
+- `src/app/profile/_layout.tsx` — Expo-Router-Layout für den Bereich profile.
+- `src/app/profile/edit.tsx` — React-Native-Ansicht oder Komponente: EditProfilePage.
+- `src/app/profile/index.tsx` — React-Native-Ansicht oder Komponente: ProfilePage.
+- `src/app/profile/tracking.tsx` — React-Native-Ansicht oder Komponente: TrackingPage.
+- `src/app/recipe/_layout.tsx` — Expo-Router-Layout für den Bereich recipe.
+- `src/app/recipe/[id].tsx` — Expo-Router-Seite mit RecipeDetailRoute.
+- `src/app/recipe/catalog/[slug].tsx` — Expo-Router-Seite mit RecipeCatalogDetailRoute.
+- `src/app/recipe/catalog.tsx` — Expo-Router-Seite mit RecipeCatalogRoute.
+- `src/app/recipe/cook.tsx` — Expo-Router-Seite mit RecipeCookRoute.
+- `src/app/recipe/create.tsx` — Expo-Router-Seite mit RecipeCreateRoute.
+- `src/app/recipe/import.tsx` — Expo-Router-Seite mit RecipeImportRoute.
+- `src/app/recipe/log.tsx` — Expo-Router-Seite mit RecipeLogRoute.
+- `src/app/reset-password.tsx` — Expo-Router-Seite mit ResetPasswordRoute.
+- `src/app/settings/_layout.tsx` — Expo-Router-Layout für den Bereich settings.
+- `src/app/settings/auth-preview.tsx` — Expo-Router-Seite mit AuthPreviewRoute.
+- `src/app/settings/delete-account.tsx` — Expo-Router-Seite mit DeleteAccountRoute.
+- `src/app/settings/design-system.tsx` — Expo-Router-Seite mit DesignSystemRoute.
+- `src/app/settings/dev/dummy-receipt-screen.tsx` — Expo-Router-Seite mit DummyReceiptScreenRoute.
+- `src/app/settings/dev-ai-models.tsx` — Expo-Router-Seite mit DevAiModelsRoute.
+- `src/app/settings/dev-data.tsx` — Expo-Router-Seite mit DevDataRoute.
+- `src/app/settings/dev-environment.tsx` — Expo-Router-Seite mit DevEnvironmentRoute.
+- `src/app/settings/dev-executorch-speech-to-text.tsx` — Expo-Router-Seite mit ExecuTorchSpeechToTextRoute.
+- `src/app/settings/dev-lifecycle.tsx` — Expo-Router-Seite mit DevLifecycleRoute.
+- `src/app/settings/dev-ocr-inspector.tsx` — Expo-Router-Seite mit DevOcrInspectorRoute.
+- `src/app/settings/dev-overrides.tsx` — Expo-Router-Seite mit DevOverridesRoute.
+- `src/app/settings/dev-previews.tsx` — Expo-Router-Seite mit DevPreviewsRoute.
+- `src/app/settings/dev-speech-recognition-example.tsx` — Expo-Router-Seite mit ExpoSpeechRecognitionExampleRoute.
+- `src/app/settings/dev-telemetry.tsx` — Expo-Router-Seite mit DevTelemetryRoute.
+- `src/app/settings/dev.tsx` — Expo-Router-Seite mit DevToolsRoute.
+- `src/app/settings/drax-demo.android.tsx` — Expo-Router-Seite mit DraxDemoRoute.
+- `src/app/settings/drax-demo.tsx` — Expo-Router-Seite mit DraxDemoRoute.
+- `src/app/settings/edit-profile.tsx` — Expo-Router-Seite mit EditProfileRoute.
+- `src/app/settings/export.tsx` — Expo-Router-Seite mit ExportRoute.
+- `src/app/settings/feedback/[id].tsx` — Expo-Router-Seite mit FeedbackDetailRoute.
+- `src/app/settings/feedback/index.tsx` — Expo-Router-Seite mit FeedbackRoute.
+- `src/app/settings/feedback/new.tsx` — Expo-Router-Seite mit NewFeedbackRoute.
+- `src/app/settings/goals.tsx` — Expo-Router-Seite mit GoalsRoute.
+- `src/app/settings/meal-planner.tsx` — Expo-Router-Seite mit MealPlannerSettingsRoute.
+- `src/app/settings/modules.tsx` — Expo-Router-Seite mit ModulesRoute.
+- `src/app/settings/notifications.tsx` — Expo-Router-Seite mit NotificationsRoute.
+- `src/app/settings/permissions.tsx` — Expo-Router-Seite mit PermissionsRoute.
+- `src/app/settings/plus-and-ai.tsx` — Expo-Router-Seite mit PlusAndAiRoute.
+- `src/app/settings/privacy.tsx` — Expo-Router-Seite mit PrivacyRoute.
+- `src/app/settings/product-search.tsx` — Expo-Router-Seite mit ProductSearchSettingsRoute.
+- `src/app/settings/profile.tsx` — Expo-Router-Seite mit ProfileRoute.
+- `src/app/settings/speech-corrections.tsx` — Expo-Router-Seite mit SpeechCorrectionsRoute.
+- `src/app/settings/speech-to-text.tsx` — Expo-Router-Seite mit SpeechToTextSettingsRoute.
+- `src/app/settings/sync-debug.tsx` — Expo-Router-Seite mit SyncDebugRoute.
+- `src/app/settings/sync.tsx` — Expo-Router-Seite mit SyncSettingsRoute.
+- `src/app/shopping-list-add-item.tsx` — Expo-Router-Seite mit ShoppingListAddItemRoute.
+- `src/app/weight.tsx` — Expo-Router-Seite mit WeightRoute.
+- `src/components/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/components/celebration/celebration-host.test.tsx` — Automatisierte Tests für celebration host: CelebrationHost; zeigt das optionale Streak-Badge nach einer Celebration.
+- `src/components/celebration/celebration-host.tsx` — React-Native-Ansicht oder Komponente: CelebrationHost.
+- `src/components/forms/date-picker.test.tsx` — Automatisierte Tests für date picker: DatePicker; rendering; renders corrrectly with default props.
+- `src/components/forms/date-picker.tsx` — React-Native-Ansicht oder Komponente: DatePicker.
+- `src/components/forms/date-wheel-field.android.tsx` — React-Native-Ansicht oder Komponente: DateWheelFieldProps, DateWheelField.
+- `src/components/forms/date-wheel-field.tsx` — React-Native-Ansicht oder Komponente: DateWheelField.
+- `src/components/forms/time-wheel-field.android.tsx` — React-Native-Ansicht oder Komponente: TimeWheelFieldProps, TimeWheelField.
+- `src/components/forms/time-wheel-field.tsx` — React-Native-Ansicht oder Komponente: TimeWheelField.
+- `src/components/forms/wheel-fields.android.test.tsx` — Automatisierte Tests für wheel fields.android: Android wheel fields; updates the date from the dialog and falls back to a label when omitted; converts a selected time and dismisses a later dialog.
+- `src/components/forms/wheel-fields.test.tsx` — Automatisierte Tests für wheel fields: wheel fields; passes the resolved %s mode to the iOS pickers; confirms a changed iOS date and cancels a later selection.
+- `src/components/forms/wheel-picker-field.android.tsx` — React-Native-Ansicht oder Komponente: WheelPickerOption, WheelPickerFieldProps, WheelPickerField.
+- `src/components/forms/wheel-picker-field.test.tsx` — Automatisierte Tests für wheel picker field: WheelPickerField; übergibt den aktuellen Wert und alle Optionen an den nativen Picker; meldet die ausgewählte Einheit beim Übernehmen nach außen.
+- `src/components/forms/wheel-picker-field.tsx` — React-Native-Ansicht oder Komponente: WheelPickerOption, WheelPickerField.
+- `src/components/icons/animated-icon.android.tsx` — React-Native-Ansicht oder Komponente: AnimatedSplashOverlay, AnimatedIcon.
+- `src/components/icons/animated-icon.platform.test.tsx` — Automatisierte Tests für animated icon.platform: platform animated icons; renders the animated Android icon and keeps the native splash overlay empty; keeps the web splash overlay empty.
+- `src/components/icons/animated-icon.test.tsx` — Automatisierte Tests für animated icon: AnimatedSplashOverlay; versteckt den nativen Splash sofort und bleibt während des Ladens sichtbar; hält die auffällige Animation sichtbar, bevor es ausblendet.
+- `src/components/icons/animated-icon.tsx` — React-Native-Ansicht oder Komponente: AnimatedSplashOverlay, AnimatedIcon.
+- `src/components/icons/animated-icon.web.tsx` — React-Native-Ansicht oder Komponente: AnimatedSplashOverlay, AnimatedIcon.
+- `src/components/icons/calendar-day-icon.test.tsx` — Automatisierte Tests für calendar day icon: CalendarDayIcon; updates on foreground and midnight sync, and releases its listener on unmount.
+- `src/components/icons/calendar-day-icon.tsx` — React-Native-Ansicht oder Komponente: CalendarDayIcon.
+- `src/components/icons/fam-icon.test.tsx` — Automatisierte Tests für fam icon: shared Fam icons; renders default and explicit sizing, tint, and fill options.
+- `src/components/icons/fam-icon.tsx` — React-Native-Ansicht oder Komponente: FamIconName, FamIcon, MenuIcon, PlusIcon.
+- `src/components/layout/app-shell.test.tsx` — Automatisierte Tests für app shell: AppShell; shows the global add action and sticky banner outside brochure routes; uses the open-menu label and supports the left FAB position.
+- `src/components/layout/app-shell.tsx` — React-Native-Ansicht oder Komponente: AppShell.
+- `src/components/layout/back-button.test.tsx` — Automatisierte Tests für back button: BackButton; keeps the $variant face static and accessible; keeps the text action in a 44-point touch area and fires once.
+- `src/components/layout/back-button.tsx` — React-Native-Ansicht oder Komponente: BackTarget, goBackTo, BackButton, AutoBackButton.
+- `src/components/layout/hub-screen.test.tsx` — Automatisierte Tests für hub screen: HubScreen; behält rechte Header-Aktionen und öffnet über den Avatar das Profilmenü; behält den vollständigen langen Hub-Titel zugänglich und den Profilbutton verfügbar.
+- `src/components/layout/hub-screen.tsx` — React-Native-Ansicht oder Komponente: HubScreen.
+- `src/components/layout/page-header.tsx` — React-Native-Ansicht oder Komponente: PageHeader.
+- `src/components/layout/profile-button.android.test.tsx` — Automatisierte Tests für profile button.android: Android ProfileButton; shows initials or an avatar and forwards presses.
+- `src/components/layout/profile-button.android.tsx` — React-Native-Ansicht oder Komponente: ProfileButton.
+- `src/components/layout/profile-button.test.tsx` — Automatisierte Tests für profile button: ProfileButton; zeigt die Avatar-URL anstelle der Initialen.
+- `src/components/layout/profile-button.tsx` — React-Native-Ansicht oder Komponente: ProfileButton.
+- `src/components/layout/screen.test.tsx` — Automatisierte Tests für screen: Screen — Zurueck-Knopf; zeigt ohne Angabe keinen Zurueck-Knopf; benennt das Ziel, statt generisch "Zurück" zu sagen.
+- `src/components/layout/screen.tsx` — React-Native-Ansicht oder Komponente: SCREEN_BOTTOM_CLEARANCE, ScreenHeader, ScreenProps, Screen.
+- `src/components/module-gate.test.tsx` — Automatisierte Tests für module gate: ModuleGate; rendert die Kinder, wenn das Modul aktiviert ist; rendert die Kinder optimistisch, solange die Praeferenz noch laedt.
+- `src/components/module-gate.tsx` — React-Native-Ansicht oder Komponente: ModuleGate.
+- `src/components/module-locked-overlay.tsx` — React-Native-Ansicht oder Komponente: ModuleLockedOverlay.
+- `src/components/ScreenshotDriver.lifecycle.test.tsx` — Automatisierte Tests für ScreenshotDriver.lifecycle: waits for a loaded session, then reports an active tour error to the capture runner.
+- `src/components/ScreenshotDriver.test.tsx` — Automatisierte Tests für ScreenshotDriver: ScreenshotDriver; bleibt ohne shots.json vollständig inaktiv; kündigt jede freigegebene Route erst nach dem Navigieren an.
+- `src/components/ScreenshotDriver.tsx` — React-Native-Ansicht oder Komponente: runScreenshotTour, ScreenshotDriver.
+- `src/components/ScreenshotDriver.web.tsx` — React-Native-Ansicht oder Komponente: ScreenshotDriver.
+- `src/components/theme/index.test.ts` — Automatisierte Tests für index: fam theme tokens; maps canonical tokens to the existing Fam palette; keeps premium surface copy above WCAG AA contrast in both themes.
+- `src/components/theme/index.ts` — Definiert Farbpaletten, Theme-Tokens und gemeinsame Maße für helles und dunkles Design.
+- `src/components/theme/speed-dial-colors.test.ts` — Automatisierte Tests für speed dial colors: SpeedDial theme tokens; defines one semantic surface key for every SpeedDial action; provides every SpeedDial surface in both palettes.
+- `src/components/theme/themed-text.test.tsx` — Automatisierte Tests für themed text: Txt; gibt den uebergebenen Text aus; rendert Standard-Rolle mit Textklasse.
+- `src/components/theme/ThemeProvider.tsx` — React-Native-Ansicht oder Komponente: THEME_KEY, DEFAULT_THEME_PREF, ThemePref, ThemeMode.
+- `src/components/ui/accessible-heading.tsx` — React-Native-Ansicht oder Komponente: AccessibleHeading.
+- `src/components/ui/compact-action-button.test.tsx` — Automatisierte Tests für compact action button: CompactActionButton; keeps its compact face static with the expanded state exposed; traegt die 44-Punkt-Untergrenze statisch statt ueber hitSlop.
+- `src/components/ui/compact-action-button.tsx` — React-Native-Ansicht oder Komponente: CompactActionButton.
+- `src/components/ui/content-card.tsx` — React-Native-Ansicht oder Komponente: ContentCard.
+- `src/components/ui/empty-state.tsx` — React-Native-Ansicht oder Komponente: EmptyState.
+- `src/components/ui/filter-chip-bar.test.tsx` — Automatisierte Tests für filter chip bar: FilterChipBar; exposes each option with native role and an understandable name; reports the selected state natively for selected and unselected options.
+- `src/components/ui/filter-chip-bar.tsx` — React-Native-Ansicht oder Komponente: FilterChipOption, FilterChipBar.
+- `src/components/ui/floating-action-button.test.tsx` — Automatisierte Tests für floating action button: FloatingActionButton; behält die feste runde Touch-Fläche für den globalen Speed-Dial-Trigger; reicht Disabled-Zustand und Layout-Override an den Contract weiter.
+- `src/components/ui/floating-action-button.tsx` — React-Native-Ansicht oder Komponente: FloatingActionButton.
+- `src/components/ui/glass-card.test.tsx` — Automatisierte Tests für glass card: GlassCard %s rendering; renders without a shadow while tinted.
+- `src/components/ui/glass-card.tsx` — React-Native-Ansicht oder Komponente: GlassCardShape, useGlassAvailable, GlassCard.
+- `src/components/ui/header-icon-button.test.tsx` — Automatisierte Tests für header icon button: HeaderIconButton; renders the standard header variant without NativeWind classes; misst den Treffercontainer statisch und verlaesst sich nicht auf hitSlop.
+- `src/components/ui/header-icon-button.tsx` — React-Native-Ansicht oder Komponente: HeaderIconButtonVariant, HeaderIconButton.
+- `src/components/ui/inline-select.test.tsx` — Automatisierte Tests für inline select: InlineSelect; exposes an expanded native trigger with a static 44-point touch target; exposes option selection and disabled state natively.
+- `src/components/ui/inline-select.tsx` — React-Native-Ansicht oder Komponente: InlineSelectOption, InlineSelect.
+- `src/components/ui/item-source-filter.test.tsx` — Automatisierte Tests für item source filter: ItemSourceFilterRow; reports a source selection and ignores the disabled source option; changes the suggestion filter and closes the previously open menu.
+- `src/components/ui/item-source-filter.tsx` — React-Native-Ansicht oder Komponente: ItemSource, SuggestionFilter, ItemSourceFilterRow.
+- `src/components/ui/menu-button.test.tsx` — Automatisierte Tests für menu button: MenuButton; uses a visible semantic icon and soft background in the $theme theme.
+- `src/components/ui/menu-button.tsx` — React-Native-Ansicht oder Komponente: MenuButton.
+- `src/components/ui/progress-bar.tsx` — React-Native-Ansicht oder Komponente: ProgressBar.
+- `src/components/ui/progress-ring.test.tsx` — Automatisierte Tests für progress ring: ProgressRing; renders a labeled value with the empty progress ring when its target is zero; renders remaining progress with warning copy after exceeding a custom target.
+- `src/components/ui/progress-ring.tsx` — React-Native-Ansicht oder Komponente: ProgressRing.
+- `src/components/ui/quantity-stepper.test.tsx` — Automatisierte Tests für quantity stepper: QuantityStepper; hält im festen Modus für alle drei Segmente mindestens 44 Punkte Breite; verteilt im Full-Width-Modus alle drei Segmente über die verfügbare Breite.
+- `src/components/ui/quantity-stepper.tsx` — React-Native-Ansicht oder Komponente: QuantityStepper.
+- `src/components/ui/snackbar.test.tsx` — Automatisierte Tests für snackbar: zeigt die Snackbar nach dem Ausloesen und ruft onUndo beim Tap auf "Rückgängig" auf; blendet die Snackbar nach der Auto-Dismiss-Dauer selbststaendig aus; laesst eine ersetzende Meldung bis zu ihrer eigenen Auto-Dismiss-Dauer sichtbar.
+- `src/components/ui/snackbar.tsx` — React-Native-Ansicht oder Komponente: ShowUndoSnackbarInput, SnackbarProvider, useSnackbar.
+- `src/components/ui/sync-status-button.test.tsx` — Automatisierte Tests für sync status button: SyncStatusButton; rendert nichts, wenn online und nichts aussteht; zeigt den Offline-Zustand, wenn der echte onlineManager offline meldet.
+- `src/components/ui/sync-status-button.tsx` — React-Native-Ansicht oder Komponente: SyncStatusProvider, SyncStatusButton.
+- `src/constants/analytics.test.ts` — Automatisierte Tests für analytics: analytics settings; liefert die Build-Defaults; wendet einen Override sofort an und persistiert ihn.
+- `src/constants/analytics.ts` — Hooks und Hilfstypen für analyticsConfig, AnalyticsSettings, AnalyticsOverrides, AnalyticsSettingPath, PostHogConsent und 5 weitere Exporte.
+- `src/constants/dev-settings.test.ts` — Automatisierte Tests für dev settings: dev settings; persistiert Tracking-Methoden-Overrides wie die Analytics-Overrides; setzt Tracking-Methoden-Overrides vollständig zurück.
+- `src/constants/dev-settings.ts` — Hooks und Hilfstypen für TrackingMethodOverrides, FeatureFlagOverrides, SpeechTestProvider, DevSettings, useDevSettingsStore.
+- `src/constants/feature-registry.test.ts` — Automatisierte Tests für feature registry: feature registry SpeedDial configuration; transports semantic theme keys instead of UI color values; looks up features by id and remote flag.
+- `src/constants/feature-registry.ts` — Fachlogik und Exporte DrawerGroupKey, NavigationFeatureKey, NavigationGroupTitleKey, NavigationSpeedDialKey, ModuleTitleKey, ModuleDescriptionKey und 16 weitere.
+- `src/constants/motion.ts` — Fachlogik und Exporte motion.
+- `src/constants/rings.ts` — Fachlogik und Exporte RingPresetSize, RingPreset, computeRingMetrics.
+- `src/constants/theme.test.ts` — Automatisierte Tests für theme: withAlpha; wandelt einen Hex-Farbwert in einen passenden rgba()-String um; funktioniert auch ohne fuehrendes #.
+- `src/constants/txt.tsx` — React-Native-Ansicht oder Komponente: TxtVariant, TxtTone, TxtProps, Txt.
+- `src/constants/ui-display.tsx` — React-Native-Ansicht oder Komponente: Surface, Divider, Card, Badge.
+- `src/constants/ui-shadow.test.ts` — Automatisierte Tests für ui shadow: uiShadowStyles; exports only the finished styles and keeps geometry private; exposes the agreed app-wide shadow styles.
+- `src/constants/ui-shadow.ts` — Fachlogik und Exporte uiShadowStyles.
+- `src/constants/ui.test.tsx` — Automatisierte Tests für ui: core theme UI primitives; resolves Txt variants and tones while keeping caller styles last; maps informative secondary text to the readable primary token.
+- `src/constants/ui.tsx` — Bündelt gemeinsame UI-Primitiven, Interaktionsstile und Plattformfarben.
+- `src/features/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ads/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ads/ads-consent.test.ts` — Automatisierte Tests für ads consent: ads consent; vermeidet Google und die Tracking-Abfrage bei ausgeschalteter Werbung; gibt Werbung erst nach erfolgreichem UMP-Consent frei.
+- `src/features/ads/ads-consent.ts` — Hooks und Hilfstypen für useAdsConsentStore, useAdsConsentReady, getAdsConsentReady, gatherAdsConsent, showAdsPrivacyOptions.
+- `src/features/ads/ads-consent.web.ts` — Hooks und Hilfstypen für useAdsConsentReady, getAdsConsentReady, gatherAdsConsent, showAdsPrivacyOptions.
+- `src/features/ads/ads-constants.ts` — Stellt Werbegrößen und Test-IDs aus dem nativen Werbemodul bereit.
+- `src/features/ads/ads-constants.web.ts` — Fachlogik und Exporte BannerAdSize, TestIds.
+- `src/features/ads/ads-override.test.ts` — Automatisierte Tests für ads override: ads override; verwendet ohne Override das Build-Flag; setzt Werbung unabhaengig vom Build-Flag sofort um.
+- `src/features/ads/ads-override.ts` — Hooks und Hilfstypen für useAdsOverrideStore, getAdsEnabled, useAdsEnabled.
+- `src/features/ads/ads-override.web.ts` — Hooks und Hilfstypen für useAdsOverrideStore, getAdsEnabled, useAdsEnabled.
+- `src/features/ads/ads-service.test.ts` — Automatisierte Tests für ads service: ads-service; initialisiert das SDK weder bei global deaktivierter Werbung noch ohne Consent; fängt einen SDK-Fehler ab und teilt danach den erfolgreichen Start.
+- `src/features/ads/ads-service.ts` — Fachlogik und Exporte initMobileAds, trackAdRevenueToRevenueCat.
+- `src/features/ads/ads-service.web.ts` — Fachlogik und Exporte initMobileAds, trackAdRevenueToRevenueCat.
+- `src/features/ads/ads-web.test.ts` — Automatisierte Tests für ads web: web ads adapters; keeps ad consent disabled; keeps ads disabled even when an override is set.
+- `src/features/ads/components/ad-banner.android.tsx` — React-Native-Ansicht oder Komponente: AdBannerProps, AdBanner.
+- `src/features/ads/components/ad-banner.test.tsx` — Automatisierte Tests für ad banner: AdBanner; rendert Banner fuer Free-Nutzer; blendet Banner fuer Plus-Nutzer vollstaendig aus.
+- `src/features/ads/components/ad-banner.tsx` — React-Native-Ansicht oder Komponente: AdBannerProps, AdBanner.
+- `src/features/ads/components/ad-banner.web.tsx` — React-Native-Ansicht oder Komponente: AdBanner.
+- `src/features/ads/hooks/use-interstitial-ad.android.ts` — React-Hooks und Datenzugriff für ads / hooks: UseInterstitialAdOptions, useInterstitialAd.
+- `src/features/ads/hooks/use-interstitial-ad.test.ts` — Automatisierte Tests für use interstitial ad: useInterstitialAd; laedt automatisch im Hintergrund fuer Free-Nutzer; startet nach dem Schliessen nur einen neuen Preload.
+- `src/features/ads/hooks/use-interstitial-ad.ts` — React-Hooks und Datenzugriff für ads / hooks: UseInterstitialAdOptions, useInterstitialAd.
+- `src/features/ads/hooks/use-interstitial-ad.web.ts` — React-Hooks und Datenzugriff für ads / hooks: useInterstitialAd.
+- `src/features/ads/index.ts` — Öffentlicher Einstiegspunkt des Features ads.
+- `src/features/ai-assistant/components/assistant-proposal-card.tsx` — React-Native-Ansicht oder Komponente: AssistantProposalCard.
+- `src/features/ai-assistant/data/apply-ingredient-swap-proposal.test.ts` — Automatisierte Tests für apply ingredient swap proposal: applyAssistantIngredientSwapProposal; validates current evidence and replaces one matching substitution through the recipe outbox; uses the ingredient name when no item id exists and skips an identical substitution.
+- `src/features/ai-assistant/data/apply-ingredient-swap-proposal.ts` — Fachlogik und Exporte ApplyIngredientSwapProposalError, applyAssistantIngredientSwapProposal.
+- `src/features/ai-assistant/data/apply-meal-plan-proposal.integration.test.ts` — Automatisierte Tests für apply meal plan proposal.integration: applyAssistantMealPlanProposal SQLite transaction; applies a validated proposal to the plan, entries, and outbox atomically; rolls back the plan, earlier entries, and outbox if a later outbox write fails.
+- `src/features/ai-assistant/data/apply-meal-plan-proposal.test.ts` — Automatisierte Tests für apply meal plan proposal: applyAssistantMealPlanProposal; validates current evidence and enqueues a complete week as one transaction; rejects stale dates, duplicate slots, week crossings, and invalid portions before local writes.
+- `src/features/ai-assistant/data/apply-meal-plan-proposal.ts` — Fachlogik und Exporte ApplyMealPlanProposalError, applyAssistantMealPlanProposal.
+- `src/features/ai-assistant/data/apply-shopping-list-proposal.test.ts` — Automatisierte Tests für apply shopping list proposal: applyAssistantShoppingListProposal; applies every item and writes an idempotency receipt in the same transaction; does not merge items a second time when the proposal receipt already exists.
+- `src/features/ai-assistant/data/apply-shopping-list-proposal.ts` — Fachlogik und Exporte applyAssistantShoppingListProposal.
+- `src/features/ai-assistant/data/assistant-api.test.ts` — Automatisierte Tests für assistant api: assistant API; formats a delayed reply with the language captured when the request started; uses the language captured by the conversation before asynchronous persistence.
+- `src/features/ai-assistant/data/assistant-api.ts` — Datenzugriff und API-Aufrufe: sendAssistantMessage, AiModelTestResult, testAiModel, getAiCreditStatus.
+- `src/features/ai-assistant/data/assistant-attachments.test.ts` — Automatisierte Tests für assistant attachments: encodeAssistantAttachments; returns no attachments for an empty selection and enforces the item limit; rejects files that disappeared or exceed the single-file size limit.
+- `src/features/ai-assistant/data/assistant-attachments.ts` — Fachlogik und Exporte encodeAssistantAttachments.
+- `src/features/ai-assistant/data/assistant-history.test.ts` — Automatisierte Tests für assistant history: assistant history limits; keeps messages up to and including 4000 characters unchanged; keeps recipe titles and measured ingredients in the send copy.
+- `src/features/ai-assistant/data/assistant-history.ts` — Fachlogik und Exporte limitAssistantHistoryText, limitAssistantHistory.
+- `src/features/ai-assistant/data/assistant-recipe-contract.ts` — Fachlogik und Exporte MAX_SAVED_RECIPE_UNIT_LENGTH, isAssistantRecipeReference, isAssistantRecipeInventoryCheck, isVerifiedRecipeAlternativeIngredient, isAssistantRecipeDraft, isVerifiedAssistantRecipeAlternative.
+- `src/features/ai-assistant/data/assistant-storage.test.ts` — Automatisierte Tests für assistant storage: assistant account storage; entfernt Chat-Caches nur fuer verlorene Haushalte und alte Migrationen; returns empty history when there is no saved value or it cannot be parsed.
+- `src/features/ai-assistant/data/assistant-storage.ts` — Fachlogik und Exporte loadAssistantThreads, saveAssistantThreads, purgeAssistantThreadsForHouseholds, deleteAssistantThread.
+- `src/features/ai-assistant/data/dev-ai-model-selection.test.ts` — Automatisierte Tests für dev ai model selection: getDevAiModelSelection; returns the valid development provider and model; does not send the selection when the override is disabled.
+- `src/features/ai-assistant/data/dev-ai-model-selection.ts` — Fachlogik und Exporte getDevAiModelSelection.
+- `src/features/ai-assistant/hooks/use-assistant-access.ts` — React-Hooks und Datenzugriff für ai-assistant / hooks: useAssistantAccess.
+- `src/features/ai-assistant/hooks/use-assistant-conversation.test.ts` — Automatisierte Tests für use assistant conversation: useAssistantConversation recipe follow-ups; keeps the message private and editable when the user declines; sends a generic missing-items question without a recipe choice in a new chat.
+- `src/features/ai-assistant/hooks/use-assistant-conversation.ts` — React-Hooks und Datenzugriff für ai-assistant / hooks: FailedAssistantMessage, useAssistantConversation.
+- `src/features/ai-assistant/hooks/use-assistant-proposal-actions.ts` — React-Hooks und Datenzugriff für ai-assistant / hooks: useAssistantProposalActions.
+- `src/features/ai-assistant/hooks/use-assistant-threads.test.ts` — Automatisierte Tests für use assistant threads: useAssistantThreads household scope; does not save a late reply from the previous household into the current thread list; keeps another chat reply when a pending deletion finishes.
+- `src/features/ai-assistant/hooks/use-assistant-threads.ts` — React-Hooks und Datenzugriff für ai-assistant / hooks: PersistAssistantThreadsInput, upsertAssistantThread, useAssistantThreads.
+- `src/features/ai-assistant/model-catalog.test.ts` — Automatisierte Tests für model catalog: AI model options; defines both providers, labels, and defaults; validates provider %s.
+- `src/features/ai-assistant/model-catalog.ts` — Fachlogik und Exporte AiProvider, AiModelsByProvider, AI_PROVIDERS, AI_PROVIDER_LABELS, AiModelOption, AI_MODEL_CATALOG und 4 weitere.
+- `src/features/ai-assistant/recipe-inventory-check.test.ts` — Automatisierte Tests für recipe inventory check: inventory quantity comparison; accepts floating-point residue within the gateway tolerance; rejects a shortage larger than the gateway tolerance.
+- `src/features/ai-assistant/recipe-inventory-check.ts` — Fachlogik und Exporte isInventoryQuantitySufficient.
+- `src/features/ai-assistant/recipe-shopping-mode.test.ts` — Automatisierte Tests für recipe shopping mode: shared app and gateway recipe intent examples; classifies "$message" consistently; asks before turning a named meal into a recipe request.
+- `src/features/ai-assistant/recipe-shopping-mode.ts` — Fachlogik und Exporte RecipeShoppingMode, isShoppingListActionText, isRecipeRequestText, isRecipeFollowupText, isRecipeInventoryCheckText, isGenericRecipeInventoryQuestion und 1 weitere.
+- `src/features/ai-assistant/screens/assistant-screen.test.tsx` — Automatisierte Tests für assistant screen: AssistantScreen; uses %s keyboard behavior; keeps the hub header, messages, and composer inside keyboard avoidance.
+- `src/features/ai-assistant/screens/assistant-screen.tsx` — React-Native-Ansicht oder Komponente: getAssistantKeyboardBehavior, AssistantScreen.
+- `src/features/ai-assistant/types.test.ts` — Automatisierte Tests für types: assistant model and local identifiers; uses the supported default model; creates prefixed ids with a timestamp and random suffix.
+- `src/features/ai-assistant/types.ts` — Typen und Verträge für ai-assistant.
+- `src/features/ai-consent/ai-consent-switch.tsx` — React-Native-Ansicht oder Komponente: AiConsentSwitch.
+- `src/features/ai-consent/ai-consent.test.ts` — Automatisierte Tests für ai consent: account AI consent; uses the active version without showing another prompt; requires explicit acceptance for %j.
+- `src/features/ai-consent/ai-consent.ts` — Fachlogik und Exporte consentKey, readAiConsent, writeAiConsent, ensureAiConsent.
+- `src/features/app-shell/account-provider-gate.test.tsx` — Automatisierte Tests für account provider gate: AccountProviderGate; mountet keine Account-Provider bei einem nicht bereiten Account; mountet die Account-Provider erst nach erfolgreichem Bootstrap.
+- `src/features/app-shell/account-provider-gate.tsx` — React-Native-Ansicht oder Komponente: AccountProviderGate.
+- `src/features/app-shell/app-layout-provider-gate.test.tsx` — Automatisierte Tests für app layout provider gate: authenticated app layout bootstrap gate; does not read household context before the account provider is ready.
+- `src/features/app-shell/app-providers.android.tsx` — React-Native-Ansicht oder Komponente: AppProviders.
+- `src/features/app-shell/app-providers.test.tsx` — Automatisierte Tests für app providers: AppProviders; mounts the %s provider tree and activates the configured debug overlay; hides the overlay while screenshot mode is enabled.
+- `src/features/app-shell/app-providers.tsx` — React-Native-Ansicht oder Komponente: AppProviders.
+- `src/features/app-shell/crash-fallback.test.tsx` — Automatisierte Tests für crash fallback: CrashFallback; shows a retry action and resets the error boundary when pressed; explains a missing public environment variable in development.
+- `src/features/app-shell/crash-fallback.tsx` — React-Native-Ansicht oder Komponente: CrashFallback.
+- `src/features/app-shell/initialize-app-runtime.test.ts` — Automatisierte Tests für initialize app runtime: initializeAppRuntime; initializes foreground services once; passes localized Quick Add snapshot props for %s.
+- `src/features/app-shell/initialize-app-runtime.ts` — Fachlogik und Exporte initializeAppRuntime.
+- `src/features/app-shell/posthog-identity-sync.test.tsx` — Automatisierte Tests für posthog identity sync: PostHogIdentitySync; nutzt die Konto-E-Mail nur für Feature-Flags nach erteilter Einwilligung; identifiziert keinen User ohne explizite PostHog-Einwilligung.
+- `src/features/app-shell/posthog-identity-sync.tsx` — React-Native-Ansicht oder Komponente: PostHogIdentitySync.
+- `src/features/app-shell/update-experience.test.tsx` — Automatisierte Tests für update experience: UpdateExperience; shows and dismisses its config-enabled preview even when OTA updates are disabled; shows the clamped OTA download progress for %s.
+- `src/features/app-shell/update-experience.tsx` — React-Native-Ansicht oder Komponente: UpdateExperience.
+- `src/features/app-shell/use-app-lifecycle.test.ts` — Automatisierte Tests für use app lifecycle: useAppLifecycle; pauses writers before closing SQLite and resumes them in the foreground; admits the close context before closing SQLite and ends it after resolution.
+- `src/features/app-shell/use-app-lifecycle.ts` — Hooks und Hilfstypen für useAppLifecycle.
+- `src/features/auth/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/auth/account-isolation.test.ts` — Automatisierte Tests für account isolation: lokale Account-Isolation; zeigt Nutzer B nach Logout von A weder Favorit, Notiz noch PLZ von A.
+- `src/features/auth/api.test.ts` — Automatisierte Tests für api: auth API; forwards signup, verification, resend, password sign-in and sign-out; returns reset and password update errors from Supabase.
+- `src/features/auth/api.ts` — Datenzugriff und API-Aufrufe: signUp, confirmSignUpWithCode, resendConfirmationEmail, signIn.
+- `src/features/auth/auth-deep-link-state.ts` — Fachlogik und Exporte setAuthDeepLinkError, subscribeAuthDeepLinkError, clearAuthDeepLinkError.
+- `src/features/auth/auth.integration.test.ts` — Automatisierte Tests für auth.integration: Auth Integration Tests; legt beim Registrieren automatisch ein Profil an; speichert die Session und ueberlebt einen Client-Neustart.
+- `src/features/auth/components/apple-sign-in-button.test.tsx` — Automatisierte Tests für apple sign in button: AppleSignInButton; renders an accessible icon-only Apple button; starts the Apple sign-in flow when pressed.
+- `src/features/auth/components/apple-sign-in-button.tsx` — React-Native-Ansicht oder Komponente: AppleSignInButton.
+- `src/features/auth/components/auth-form-card.tsx` — React-Native-Ansicht oder Komponente: AuthFormCard.
+- `src/features/auth/components/auth-provider-icon-button.test.tsx` — Automatisierte Tests für auth provider icon button: AuthProviderIconButton; renders and activates the Google provider; renders Apple and honors reduced motion while pressing.
+- `src/features/auth/components/auth-provider-icon-button.tsx` — React-Native-Ansicht oder Komponente: AuthProviderIconButton.
+- `src/features/auth/components/auth-provider-options.test.tsx` — Automatisierte Tests für auth provider options: AuthProviderOptions; shows provider actions and announces a sign-in attempt; maps OAuth and Apple failures and clears a previous OAuth failure on retry.
+- `src/features/auth/components/auth-provider-options.tsx` — React-Native-Ansicht oder Komponente: AuthProviderOptions.
+- `src/features/auth/components/email-verification-panel.test.tsx` — Automatisierte Tests für email verification panel: EmailVerificationPanel; sollte E-Mail-Adresse und Bestätigungs-Hinweis rendern; rendert den Bestätigungsbereich auf Englisch.
+- `src/features/auth/components/email-verification-panel.tsx` — React-Native-Ansicht oder Komponente: EmailVerificationPanel.
+- `src/features/auth/components/recovery-password-form.tsx` — React-Native-Ansicht oder Komponente: RecoveryPasswordForm.
+- `src/features/auth/domain/auth-deep-link.test.ts` — Automatisierte Tests für auth deep link: parseAuthTokensFromUrl; extrahiert Tokens aus einem gültigen Recovery-Callback; lehnt Session-Tokens auf einem nicht erlaubten Deep-Link-Pfad ab.
+- `src/features/auth/domain/auth-deep-link.ts` — Fachlogik und Exporte AuthDeepLinkTokens, parseAuthTokensFromUrl, parseAuthErrorFromUrl, parseOAuthCodeFromUrl.
+- `src/features/auth/domain/auth-error-message.test.ts` — Automatisierte Tests für auth error message: authErrorMessage; übersetzt bekannte Auth-Fehler in verständliche Texte; übersetzt stabile OAuth-Fehler mit der aktiven Sprache.
+- `src/features/auth/domain/auth-error-message.ts` — Fachlogik und Exporte AUTH_ERROR_KEYS, authErrorMessage.
+- `src/features/auth/forms/sign-in-form.tsx` — React-Native-Ansicht oder Komponente: SignInForm.
+- `src/features/auth/forms/sign-up-form.tsx` — React-Native-Ansicht oder Komponente: PendingSignUp, SignUpForm.
+- `src/features/auth/hooks/use-email-verification.ts` — React-Hooks und Datenzugriff für auth / hooks: useEmailVerification.
+- `src/features/auth/hooks/use-password-recovery-cancellation.ts` — React-Hooks und Datenzugriff für auth / hooks: usePasswordRecoveryCancellation.
+- `src/features/auth/oauth-provider-actions.test.ts` — Automatisierte Tests für oauth provider actions: provider auth; tauscht den Callback-Code mit dem Verifier des gestarteten PKCE-Flows aus; liefert einen stabilen Fehler-Key, wenn keine OAuth-URL vorhanden ist.
+- `src/features/auth/oauth-provider-actions.ts` — Fachlogik und Exporte BrowserOAuthOptions, signInWithOAuthProvider, signInWithApple.
+- `src/features/auth/pending-invite.ts` — Fachlogik und Exporte savePendingInviteToken, consumePendingInviteToken, peekPendingInviteToken, clearPendingInviteToken.
+- `src/features/auth/recovery-store.test.ts` — Automatisierte Tests für recovery store: password recovery store; normalizes the code and only accepts email edits during the entry phase; validates reset email, enforces the resend cooldown, and allows a different address.
+- `src/features/auth/recovery-store.ts` — Hooks und Hilfstypen für usePasswordRecoveryStore.
+- `src/features/auth/screens/forgot-password-screen.test.tsx` — Automatisierte Tests für forgot password screen: ForgotPasswordScreen; rendert E-Mail-Eingabe zum Zurücksetzen; rendert die Passwort-Reset-Anfrage auf Englisch.
+- `src/features/auth/screens/forgot-password-screen.tsx` — React-Native-Ansicht oder Komponente: ForgotPasswordScreen.
+- `src/features/auth/screens/password-recovery-screen.test.tsx` — Automatisierte Tests für password recovery screen: PasswordRecoveryScreen; does not send another email on a cold route and verifies the entered code; shows a localized error for an expired legacy reset link.
+- `src/features/auth/screens/password-recovery-screen.tsx` — React-Native-Ansicht oder Komponente: PasswordRecoveryScreen.
+- `src/features/auth/screens/reset-password-screen.test.tsx` — Automatisierte Tests für reset password screen: ResetPasswordScreen; keeps the old route attached to the code-based recovery flow.
+- `src/features/auth/screens/reset-password-screen.tsx` — React-Native-Ansicht oder Komponente: ResetPasswordScreen.
+- `src/features/auth/screens/sign-in-screen.test.tsx` — Automatisierte Tests für sign in screen: SignInScreen; rendert Formular für die Anmeldung; rendert Formular für die Anmeldung auf Englisch.
+- `src/features/auth/screens/sign-in-screen.tsx` — React-Native-Ansicht oder Komponente: SignInScreen.
+- `src/features/auth/screens/sign-in-session-transition.test.tsx` — Automatisierte Tests für sign in session transition: SignInScreen session transition; retries the app entry when the session context catches up after a successful login.
+- `src/features/auth/screens/sign-up-screen.test.tsx` — Automatisierte Tests für sign up screen: SignUpScreen; rendert Formular für die Registrierung auf Englisch; wechselt aus der Card zur Anmeldung.
+- `src/features/auth/screens/sign-up-screen.tsx` — React-Native-Ansicht oder Komponente: SignUpScreen.
+- `src/features/auth/session-provider.test.tsx` — Automatisierte Tests für session provider: SessionProvider; lädt die initiale Session und setzt isLoading auf false; hält Auth- und Account-Zustand getrennt, bis der Session-Bootstrap abgeschlossen ist.
+- `src/features/auth/session-provider.tsx` — React-Native-Ansicht oder Komponente: useSession, SessionProvider.
+- `src/features/auth/sign-out.integration.test.ts` — Automatisierte Tests für sign out.integration: geschützter Logout mit echtem Offline-Lifecycle; bewahrt ungesicherte Accountdaten, synchronisiert A und isoliert den Cleanup von B.
+- `src/features/auth/sign-out.test.ts` — Automatisierte Tests für sign out: lokaler Account-Cleanup; stoppt Arbeit und entfernt Query-, SQLite-, Account-, Cache- und Haushaltsdaten; bereinigt erst nach einem erfolgreichen Logout.
+- `src/features/auth/sign-out.ts` — Fachlogik und Exporte clearLocalAccountData, UnsyncedLocalWritesError, signOutAndClearLocalData.
+- `src/features/brochures/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/brochures/brochure-sync.test.ts` — Automatisierte Tests für brochure sync: brochureZipScanIsPending; returns true until the requested PLZ has a newer successful scan; writeBrochureDump.
+- `src/features/brochures/brochure-sync.ts` — Fachlogik und Exporte BrochureDump, BrochureSyncStats, BrochureZipScanStatus, brochureZipScanIsPending, RegionalAvailabilityRow, mapRegionalAvailabilityRows und 1 weitere.
+- `src/features/brochures/components/brochure-filter-sheet.test.tsx` — Automatisierte Tests für brochure filter sheet: BrochureFilterSheet; shows group states, store states, brochure counts, and the result action; reports the selected group and store when the user toggles either control.
+- `src/features/brochures/components/brochure-filter-sheet.tsx` — React-Native-Ansicht oder Komponente: BrochureFilterSheet.
+- `src/features/brochures/components/brochure-hotspot.test.tsx` — Automatisierte Tests für brochure hotspot: BrochureHotspot; does not mount an invisible hotspot; shows the product and discount as the accessible tap target.
+- `src/features/brochures/components/brochure-hotspot.tsx` — React-Native-Ansicht oder Komponente: BrochureHotspot.
+- `src/features/brochures/components/brochures-loading-skeleton.test.tsx` — Automatisierte Tests für brochures loading skeleton: BrochuresLoadingSkeleton; shows the sync status bar and keeps the postal code control visible; shows the initial-scan label and duration hint while a scan is pending.
+- `src/features/brochures/components/brochures-loading-skeleton.tsx` — React-Native-Ansicht oder Komponente: BrochuresLoadingSkeleton.
+- `src/features/brochures/components/postal-code-editor.test.tsx` — Automatisierte Tests für postal code editor: PostalCodeEditor; sanitizes the postal code, submits it, and allows cancelling; shows a save error and clears it on retry.
+- `src/features/brochures/components/postal-code-editor.tsx` — React-Native-Ansicht oder Komponente: PostalCodeEditor.
+- `src/features/brochures/data/preferences.test.ts` — Automatisierte Tests für preferences: brochure postal-code preferences; returns valid postal codes and removes malformed stored values; returns recognized sources and treats unknown values as missing.
+- `src/features/brochures/data/preferences.ts` — Fachlogik und Exporte BrochurePostalCodeSource, getBrochurePostalCode, getBrochurePostalCodeSource, setBrochurePostalCode, markBrochurePostalCodeAsDeviceLocation.
+- `src/features/brochures/hooks/use-brochure-image-prefetch.test.tsx` — Automatisierte Tests für use brochure image prefetch: useBrochureImagePrefetch; lässt das Netzwerk unberührt, wenn PLZ oder Referenzen fehlen; prefetcht über Wi-Fi und entfernt beide Listener beim Unmount.
+- `src/features/brochures/hooks/use-brochure-image-prefetch.ts` — React-Hooks und Datenzugriff für brochures / hooks: useBrochureImagePrefetch.
+- `src/features/brochures/hooks/use-brochure-postal-code.test.ts` — Automatisierte Tests für use brochure postal code: useBrochurePostalCode; fragt Vordergrundstandort ab und speichert die deutsche PLZ für den Nutzer; holt eine aktuelle Position ein, wenn kein letzter Standort verfügbar ist.
+- `src/features/brochures/hooks/use-brochure-postal-code.ts` — React-Hooks und Datenzugriff für brochures / hooks: BrochurePostalCodeState, useBrochurePostalCode.
+- `src/features/brochures/hooks/use-brochure-sync.test.tsx` — Automatisierte Tests für use brochure sync: brochure sync hook; checks on return and downloads only a changed publication for the same ZIP; checks again when the app returns to the foreground.
+- `src/features/brochures/hooks/use-brochure-sync.ts` — React-Hooks und Datenzugriff für brochures / hooks: useBrochureSync.
+- `src/features/brochures/hooks/use-brochures.test.tsx` — Automatisierte Tests für use brochures: brochure queries; maps cached stores and brochures and derives favorites; uses a null cache zip when no cache row exists.
+- `src/features/brochures/hooks/use-brochures.ts` — React-Hooks und Datenzugriff für brochures / hooks: useBrochures, useBrochurePages.
+- `src/features/brochures/hooks/use-toggle-favorite-brochure-store.test.tsx` — Automatisierte Tests für use toggle favorite brochure store: useToggleFavoriteBrochureStore; inserts a favorite store and invalidates brochure queries when none exists; soft-deletes an active favorite store on reverse toggle.
+- `src/features/brochures/hooks/use-toggle-favorite-brochure-store.ts` — React-Hooks und Datenzugriff für brochures / hooks: useToggleFavoriteBrochureStore.
+- `src/features/brochures/kaufda-sectors.ts` — Fachlogik und Exporte KAUFDA_SECTORS, BrochureMarketGroupId.
+- `src/features/brochures/lib/brochure-image-prefetch.test.ts` — Automatisierte Tests für brochure image prefetch: brochure image prefetch; deduplicates URLs and starts no more than four requests at once; limits a snapshot to 48 unique references and skips expired images.
+- `src/features/brochures/lib/brochure-image-prefetch.ts` — Fachlogik und Exporte MAX_BROCHURE_PREFETCH_IMAGES, BROCHURE_PREFETCH_CONCURRENCY, BrochureImagePrefetchReference, BrochureImagePrefetchItem, prefetchBrochureImages.
+- `src/features/brochures/market-groups.test.ts` — Automatisierte Tests für market groups: brochure market groups; uses the complete ordered sector list and keeps only nonempty groups; unions sectors across brochures and gives each store one appropriate primary group.
+- `src/features/brochures/market-groups.ts` — Fachlogik und Exporte BrochureMarketGroup, getBrochureMarketGroupLabel, groupBrochureStores.
+- `src/features/brochures/screens/brochure-page-layout.ts` — Fachlogik und Exporte Size, calculateContainedImageFrame.
+- `src/features/brochures/screens/brochure-viewer-screen.test.ts` — Automatisierte Tests für brochure viewer screen: calculateContainedImageFrame; richtet eine hochformatige Prospektseite mittig im verfügbaren Bereich aus; verwendet bei ungültigen Bildmaßen noch kein Hotspot-Overlay.
+- `src/features/brochures/screens/brochure-viewer-screen.test.tsx` — Automatisierte Tests für brochure viewer screen: BrochureViewerScreen; zeigt den Ladezustand %s; schließt den Prospekt über die zugängliche Aktion.
+- `src/features/brochures/screens/brochure-viewer-screen.tsx` — React-Native-Ansicht oder Komponente: BrochureViewerScreen.
+- `src/features/brochures/screens/brochure-zoom.test.ts` — Automatisierte Tests für brochure zoom: brochure zoom transforms; limits dragging to the actual page edges after zooming; centers a short image vertically while allowing horizontal movement.
+- `src/features/brochures/screens/brochure-zoom.ts` — Fachlogik und Exporte ZoomTransform, Point, constrainZoom, applyPinchZoom, toggleDoubleTapZoom.
+- `src/features/brochures/screens/brochures-overview-screen.android.tsx` — React-Native-Ansicht oder Komponente: BrochuresOverviewScreen.
+- `src/features/brochures/screens/brochures-overview-screen.test.tsx` — Automatisierte Tests für brochures overview screen: BrochuresOverviewScreen (%s); shows locating, retryable denial and permanent denial states; offers manual postal-code entry for unavailable locations and saves it.
+- `src/features/brochures/screens/brochures-overview-screen.tsx` — React-Native-Ansicht oder Komponente: BrochuresOverviewScreen.
+- `src/features/brochures/types.ts` — Typen und Verträge für brochures.
+- `src/features/calorie-tracking/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/calorie-tracking/active-profile-store.test.ts` — Automatisierte Tests für active profile store: useActiveProfile; startet als eingeloggter Erwachsener, ohne gespeicherte Auswahl; laedt eine zuvor gespeicherte Kind-Auswahl fuer den Haushalt, wenn das Profil noch existiert.
+- `src/features/calorie-tracking/active-profile-store.ts` — Hooks und Hilfstypen für ActiveProfile, getStoredActiveChildProfileId, setStoredActiveChildProfileId, useActiveProfile.
+- `src/features/calorie-tracking/add-food-entry-screen.test.tsx` — Automatisierte Tests für add food entry screen: AddFoodEntryScreen — Produkt aus der Suche (100g-Referenz); befuellt Name, Marke und die 100g-Werte bei Menge 100; schließt den Modal-Screen über den X-Button.
+- `src/features/calorie-tracking/add-food-entry-screen.tsx` — React-Native-Ansicht oder Komponente: AddFoodEntryScreen.
+- `src/features/calorie-tracking/api.test.ts` — Automatisierte Tests für api: trennt Gewichtsabfragen nach Nutzer, Profil, logischem Datum und Tagesstart; liest die persönliche Gewichtshistorie begrenzt und absteigend; liest Ernährungseinträge für den 14-Tage-Kalenderbereich.
+- `src/features/calorie-tracking/api.ts` — Datenzugriff und API-Aufrufe: FoodEntryRow, PrivateMealLogRow, UserGoalRow, WeightEntryRow.
+- `src/features/calorie-tracking/bmr.test.ts` — Automatisierte Tests für bmr: calculateAgeYears; zaehlt das Alter unveraendert, wenn der Geburtstag heute ist; zaehlt ein Jahr weniger, wenn der Geburtstag noch bevorsteht.
+- `src/features/calorie-tracking/bmr.ts` — Fachlogik und Exporte Sex, BmrFormula, BmrProfileInput, BmrMissingField, BmrResult, calculateAgeYears und 3 weitere.
+- `src/features/calorie-tracking/components/dashboard-card.test.tsx` — Automatisierte Tests für dashboard card: CalorieDashboardCard; zeigt im kleinen Format den Zustand ohne Tagesziel; zeigt verbleibende oder überschrittene Kalorien im kleinen Format.
+- `src/features/calorie-tracking/components/dashboard-card.tsx` — React-Native-Ansicht oder Komponente für dashboard card.
+- `src/features/calorie-tracking/components/diary-week-strip.tsx` — React-Native-Ansicht oder Komponente: DiaryWeekStripDay, DiaryWeekStrip.
+- `src/features/calorie-tracking/components/fasting-card.test.tsx` — Automatisierte Tests für fasting card: FastingCard; zeigt inaktiven Zustand mit Protokollauswahl wenn kein Fasten aktiv ist; startet Fasten-Session mit gewaehltem Protokoll.
+- `src/features/calorie-tracking/components/fasting-card.tsx` — React-Native-Ansicht oder Komponente: FastingCard.
+- `src/features/calorie-tracking/daily-totals.test.ts` — Automatisierte Tests für daily totals: calculateDailyTotals; summiert mehrere Eintraege; behandelt fehlende Naehrwerte als 0 statt NaN zu erzeugen.
+- `src/features/calorie-tracking/daily-totals.ts` — Fachlogik und Exporte NutritionEntry, DailyTotals, calculateDailyTotals.
+- `src/features/calorie-tracking/day-boundary.test.ts` — Automatisierte Tests für day boundary: day-boundary (#174); parseDayStartTime; parst standard "00:00".
+- `src/features/calorie-tracking/diary-screen.test.tsx` — Automatisierte Tests für diary screen: DiaryScreen; reicht den ausgewaehlten logischen Tag und Tagesstart an GLP-1 weiter; korrigiert Heute wenn der abweichende Tagesstart nachlaedt.
+- `src/features/calorie-tracking/diary-screen.tsx` — React-Native-Ansicht oder Komponente: getMealLabel, DiaryScreen.
+- `src/features/calorie-tracking/domain/day-boundary.ts` — Fachlogik und Exporte parseDayStartTime, getLogicalDateForTimestamp, getTimeRangeForLogicalDate.
+- `src/features/calorie-tracking/domain/meal-log.test.ts` — Automatisierte Tests für meal log: Private Meal Log Domain; creates the Meal-Log-ID before the operation ID; groups every active adult position under one account source.
+- `src/features/calorie-tracking/domain/meal-log.ts` — Fachlogik und Exporte PRIVATE_MEAL_LOG_SOURCE_TYPE, MEAL_LOG_COMMAND_ACTIONS, MealLogCommandAction, MEAL_LOG_MEAL_TYPES, MealLogMealType, MEAL_LOG_UNITS und 21 weitere.
+- `src/features/calorie-tracking/domain/rank-by-name.ts` — Fachlogik und Exporte rankByName.
+- `src/features/calorie-tracking/fasting-api.test.ts` — Automatisierte Tests für fasting api: fasting-api; liefert die korrekten Dauern in Minuten für Fasten-Protokolle; erzeugt deterministische Query-Keys.
+- `src/features/calorie-tracking/fasting-api.ts` — Datenzugriff und API-Aufrufe: FastingSessionRow, FastingProtocol, FASTING_PROTOCOL_DURATIONS, fastingSessionsQueryKey.
+- `src/features/calorie-tracking/food-history.test.ts` — Automatisierte Tests für food history: dedupeRecentFoods; behaelt nur die juengste Fundstelle je Name, Reihenfolge bleibt erhalten; liefert eine leere Liste fuer eine leere Historie.
+- `src/features/calorie-tracking/food-history.ts` — Fachlogik und Exporte FoodHistoryEntry, dedupeRecentFoods, rankFrequentFoods.
+- `src/features/calorie-tracking/food-search-dropdown.tsx` — React-Native-Ansicht oder Komponente: FoodSearchDropdown.
+- `src/features/calorie-tracking/food-search-screen.test.tsx` — Automatisierte Tests für food search screen: FoodSearchScreen; instrumentiert den schnellen Eintrag aus dem Such-Empty-State; zeigt den Barcode-Button in Suchfeldhöhe mit sichtbarem Rahmen.
+- `src/features/calorie-tracking/food-search-screen.tsx` — React-Native-Ansicht oder Komponente: FoodSearchScreen.
+- `src/features/calorie-tracking/goal-setup-screen.test.tsx` — Automatisierte Tests für goal setup screen: GoalSetupScreen; zeigt einen Hinweis statt Formular, wenn Profildaten fehlen; verlinkt fehlende Körperdaten mit Profil & Account.
+- `src/features/calorie-tracking/goal-setup-screen.tsx` — React-Native-Ansicht oder Komponente: GoalSetupScreen.
+- `src/features/calorie-tracking/hooks/use-food-entry-form.test.ts` — Automatisierte Tests für use food entry form: useFoodEntryForm; wartet im Editier-Modus auf den asynchron geladenen Eintrag, statt leer zu bleiben; bevorzugt einen bestehenden Eintrag gegenueber Produktdaten aus der Route.
+- `src/features/calorie-tracking/hooks/use-food-entry-form.ts` — React-Hooks und Datenzugriff für calorie-tracking / hooks: FoodEntryFormValues, FoodEntryBadge, FoodEntryProductMeta, FoodEntryParsedValues.
+- `src/features/calorie-tracking/hooks/use-food-search.ts` — React-Hooks und Datenzugriff für calorie-tracking / hooks: useFoodSearch.
+- `src/features/calorie-tracking/low-carb/types.ts` — Typen und Verträge für calorie-tracking / low-carb.
+- `src/features/calorie-tracking/macros.test.ts` — Automatisierte Tests für macros: calculateMacroTargets; teilt %s bei %i kcal in %o auf; rundet jeden Makrowert auf ganze Gramm.
+- `src/features/calorie-tracking/macros.ts` — Fachlogik und Exporte MacroPreset, MacroRatio, MacroTargets, calculateMacroTargets.
+- `src/features/calorie-tracking/meal-log-api.test.ts` — Automatisierte Tests für meal log api: Private-Meal-Log-API; uses the account-scoped Meal Log Query Key; sends one whole-log payload with stable IDs and no household scope.
+- `src/features/calorie-tracking/product-route-params.test.ts` — Automatisierte Tests für product route params: productToRouteParams / productFromRouteParams; sollte ein Produkt verlustfrei durch Router-Params hindurch rundtripen; sollte categoryTags und offLastModifiedAt verlustfrei rundtripen.
+- `src/features/calorie-tracking/product-route-params.ts` — Fachlogik und Exporte productToRouteParams, productFromRouteParams.
+- `src/features/calorie-tracking/tdee.test.ts` — Automatisierte Tests für tdee: calculateTdee; berechnet für "%s" den korrekten TDEE-Wert %i kcal; calculateTargetCalories.
+- `src/features/calorie-tracking/tdee.ts` — Fachlogik und Exporte ActivityLevel, ACTIVITY_MULTIPLIERS, calculateTdee, GoalType, MINIMUM_SAFE_KCAL, RECOMMENDED_RATE_RANGE_KG_PER_WEEK und 5 weitere.
+- `src/features/calorie-tracking/use-local-food-usage.test.tsx` — Automatisierte Tests für use local food usage: maps local frequent foods and applies defaults to optional values; does not access the local database until an account is available; surfaces errors from the local usage query.
+- `src/features/calorie-tracking/use-local-food-usage.ts` — Hooks und Hilfstypen für useLocalFoodUsage.
+- `src/features/calorie-tracking/weight-tracking-screen.test.tsx` — Automatisierte Tests für weight tracking screen: WeightTrackingScreen; zeigt Diagramm und Historie der persönlichen Messungen; stellt bei großer Schrift das Gewicht unter das Datum.
+- `src/features/calorie-tracking/weight-tracking-screen.tsx` — React-Native-Ansicht oder Komponente: WeightTrackingScreen.
+- `src/features/chef-koch/cookable-items.test.ts` — Automatisierte Tests für cookable items: selectCookableItems; sortiert abgelaufene zuerst, dann aufsteigend nach MHD, ohne MHD ans Ende; behaelt abgelaufene Artikel waehlbar in der Liste.
+- `src/features/chef-koch/cookable-items.ts` — Fachlogik und Exporte selectCookableItems.
+- `src/features/chef-koch/handover-message.test.ts` — Automatisierte Tests für handover message: buildHandoverMessage; keeps only selected ingredient names in the user-visible message; keeps the continue acknowledgement short.
+- `src/features/chef-koch/handover-message.ts` — Fachlogik und Exporte buildHandoverMessage.
+- `src/features/chef-koch/screens/chef-koch-screen.test.tsx` — Automatisierte Tests für chef koch screen: ChefKochScreen; fragt vor der Übergabe kostenlos nach der Einkaufswahl: %s; warnt lokalisiert bei überschrittenem MHD und übergibt nach Bestätigung.
+- `src/features/chef-koch/screens/chef-koch-screen.tsx` — React-Native-Ansicht oder Komponente: ChefKochScreen.
+- `src/features/dashboard/api.ts` — Datenzugriff und API-Aufrufe.
+- `src/features/dashboard/components/card-gallery-sheet.test.tsx` — Automatisierte Tests für card gallery sheet: CardGallerySheet; renders nothing while closed; removes an active card, changes its size, and closes from Done.
+- `src/features/dashboard/components/card-gallery-sheet.tsx` — React-Native-Ansicht oder Komponente: CardGallerySheet.
+- `src/features/dashboard/components/card-list.tsx` — React-Native-Ansicht oder Komponente: CardList.
+- `src/features/dashboard/components/chef-koch-dashboard-card.test.tsx` — Automatisierte Tests für chef koch dashboard card: registers an accessible dashboard entry that opens Chef-Koch; shows the description twice in the large dashboard layout; allows the small dashboard card description to wrap.
+- `src/features/dashboard/components/chef-koch-dashboard-card.tsx` — React-Native-Ansicht oder Komponente für chef koch dashboard card.
+- `src/features/dashboard/components/dashboard-card-shell.test.tsx` — Automatisierte Tests für dashboard card shell: DashboardCardShell; setzt die feste %s-Widgetgröße aus dem zentralen Token; lässt die %s-Karte bei großer Schrift mit dem Inhalt wachsen.
+- `src/features/dashboard/components/dashboard-card-shell.tsx` — React-Native-Ansicht oder Komponente: DashboardCardShell.
+- `src/features/dashboard/components/drag-context.tsx` — React-Native-Ansicht oder Komponente: DASHBOARD_LAYOUT_TRANSITION.
+- `src/features/dashboard/components/jiggle-wrapper.ios.tsx` — React-Native-Ansicht oder Komponente: JiggleWrapper.
+- `src/features/dashboard/components/jiggle-wrapper.test.tsx` — Automatisierte Tests für jiggle wrapper: JiggleWrapper; does not add a second fixed height around a large card; does not add a second fixed height around a small card.
+- `src/features/dashboard/components/jiggle-wrapper.tsx` — React-Native-Ansicht oder Komponente: JiggleWrapper.
+- `src/features/dashboard/components/streak-dashboard-card-seal.test.tsx` — Automatisierte Tests für streak dashboard card seal: StreakDashboardCard Siegel; zeigt nach dem Siegel die Null-Sicht, solange die Karte gemountet ist.
+- `src/features/dashboard/components/streak-dashboard-card.test.tsx` — Automatisierte Tests für streak dashboard card: StreakDashboardCard; zeigt die allgemeine Serie im kleinen Modus kompakt an; zeigt im großen Modus Status und Rekord.
+- `src/features/dashboard/components/streak-dashboard-card.tsx` — React-Native-Ansicht oder Komponente für streak dashboard card.
+- `src/features/dashboard/components/widget-row.test.tsx` — Automatisierte Tests für widget row: WidgetRow; ordnet Widgets nebeneinander, wenn die Zeile nicht gestapelt ist; ordnet Widgets untereinander, wenn stacked aktiviert ist.
+- `src/features/dashboard/components/widget-row.tsx` — React-Native-Ansicht oder Komponente: WidgetRow.
+- `src/features/dashboard/dashboard-screen.test.tsx` — Automatisierte Tests für dashboard screen: formatiert das Datum der Übersicht anhand der aktiven Sprache; zeigt den Profilbutton im Header, auch im Bearbeitungsmodus; zeigt Karten und Karten-Galerie in der aktiven Sprache.
+- `src/features/dashboard/dashboard-screen.tsx` — React-Native-Ansicht oder Komponente: DashboardScreen.
+- `src/features/dashboard/registry.test.ts` — Automatisierte Tests für registry: dashboard card registry; keeps cards ordered and ignores duplicate ids.
+- `src/features/dashboard/registry.ts` — Fachlogik und Exporte CardSize, DashboardCardProps, DashboardCardDef, registerCard, getCards, clearCards.
+- `src/features/dashboard/types.ts` — Typen und Verträge für dashboard.
+- `src/features/dashboard/use-card-sizes.test.tsx` — Automatisierte Tests für use card sizes: liefert Defaults fuer den Einsatz ausserhalb eines Providers; stellt Groessen, verborgene Karten und Reihenfolge aus AsyncStorage wieder her; faellt bei unlesbaren gespeicherten Werten auf die Standardwerte zurueck.
+- `src/features/dashboard/use-card-sizes.tsx` — React-Native-Ansicht oder Komponente: DashboardCardsProvider, useCardSizes.
+- `src/features/dashboard/use-dashboard-edit-mode.test.tsx` — Automatisierte Tests für use dashboard edit mode: manages edit and gallery state with the expected feedback.
+- `src/features/dashboard/use-dashboard-edit-mode.ts` — Hooks und Hilfstypen für useDashboardEditMode.
+- `src/features/feedback/api.test.ts` — Automatisierte Tests für api: trennt Ticket-Listen nach Nutzer; laedt Tickets nur fuer einen Nutzer und behandelt eine leere Antwort als leere Liste; meldet Ticket-Listenfehler als Error.
+- `src/features/feedback/api.ts` — Datenzugriff und API-Aufrufe: FeedbackType, FeedbackFormType, FeedbackStatus, ReportKind.
+- `src/features/feedback/EXPLANATION.md` — Markdown-Dokument zum Thema „Feature Documentation: Feedback (`src/features/feedback`)“.
+- `src/features/feedback/feedback-detail-screen.test.tsx` — Automatisierte Tests für feedback detail screen: FeedbackDetailScreen; zeigt den Thread in chronologischer Reihenfolge inklusive Team-Antwort; sendet eine Antwort bei offenem Ticket.
+- `src/features/feedback/feedback-detail-screen.tsx` — React-Native-Ansicht oder Komponente: FeedbackDetailScreen.
+- `src/features/feedback/feedback-form-screen.test.tsx` — Automatisierte Tests für feedback form screen: FeedbackFormScreen; rendert das Formular mit Typ-Auswahl, Betreff und Nachricht; blockiert das Absenden ohne Betreff oder Nachricht.
+- `src/features/feedback/feedback-form-screen.tsx` — React-Native-Ansicht oder Komponente: FeedbackFormScreen.
+- `src/features/feedback/feedback-list-screen.test.tsx` — Automatisierte Tests für feedback list screen: FeedbackListScreen; zeigt den leeren Zustand ohne Tickets; zeigt Ticket-Nummer, Betreff, Typ und Status je Zeile.
+- `src/features/feedback/feedback-list-screen.tsx` — React-Native-Ansicht oder Komponente: FeedbackListScreen.
+- `src/features/feedback/labels.ts` — Fachlogik und Exporte FEEDBACK_TYPE_VALUES, FEEDBACK_STATUS_VALUES, getFeedbackTypeLabel, getFeedbackStatusLabel, FEEDBACK_STATUS_COLORS.
+- `src/features/feedback/report-content-sheet.test.tsx` — Automatisierte Tests für report content sheet: ReportContentSheet; zeigt sechs Gründe und verhindert das Senden ohne Auswahl; sendet Ziel und Grund an das Ticket-RPC und bestätigt den Eingang.
+- `src/features/feedback/report-content-sheet.tsx` — React-Native-Ansicht oder Komponente: ReportTarget, ReportContentSheet.
+- `src/features/feedback/use-feedback-realtime.test.tsx` — Automatisierte Tests für use feedback realtime: abonniert das eigene Listen-Topic fuer Tickets und Nachrichten; verwendet fuer ein Ticket ein eigenes Channel-Topic; verwendet auch bei wiederholtem Listen-Mount unterschiedliche Topics.
+- `src/features/feedback/use-feedback-realtime.ts` — Hooks und Hilfstypen für useFeedbackRealtime.
+- `src/features/gamification/api/completion-feedback.test.ts` — Automatisierte Tests für completion feedback: completionFeedbackKeyForCommand; aktivierende Aktionen; complete_cooking_session liefert cooking-Feedback-Key.
+- `src/features/gamification/api/completion-feedback.ts` — Fachlogik und Exporte GamificationCommandPayloadLike, completionFeedbackKeyForCommand, completionFeedbackKeyForInventoryConsume, challengeCompletionFeedbackKeysForCommand.
+- `src/features/gamification/celebration.test.ts` — Automatisierte Tests für celebration: celebration; sendet den Burst an den Host und löst Haptik aus; lässt die sichtbare Celebration trotz Haptik-Fehler zu.
+- `src/features/gamification/celebration.ts` — Fachlogik und Exporte CelebrationBurst, subscribeToCelebrations, celebrate.
+- `src/features/gamification/components/hub.tsx` — React-Native-Ansicht oder Komponente: HubHeader, HubStrip, HubSectionTitle, HubPillTone.
+- `src/features/gamification/domain/commands.test.ts` — Automatisierte Tests für commands: Gamification command boundary contract; normalizes command payloads before calculating a stable digest; rejects unknown command fields before the boundary can execute them.
+- `src/features/gamification/domain/commands.ts` — Fachlogik und Exporte ParticipationCommandKind, SourceOutcomeCommandKind, PersonalParticipationCommand, HouseholdParticipationCommand, SourceOutcomeCommand, GamificationCommand und 13 weitere.
+- `src/features/gamification/domain/contracts.test.ts` — Automatisierte Tests für contracts: Gamification contract matrix; defines the sources with stable scope and completion ownership; keeps definitions and projections closed over the canonical source tuple.
+- `src/features/gamification/domain/contracts.ts` — Fachlogik und Exporte GAMIFICATION_OUTCOME_STATUSES, GamificationOutcomeStatus, GamificationContractValidationCode, GamificationContractValidationError, assertGamificationOutcomeStatus, SourceCompletionIdAuthority und 18 weitere.
+- `src/features/gamification/domain/index.test.ts` — Automatisierte Tests für index: Gamification domain exports; exposes source contracts and payload digest functions from one entry point.
+- `src/features/gamification/domain/index.ts` — Öffentlicher Einstiegspunkt des Features domain.
+- `src/features/gamification/domain/inventory-waste-fold.test.ts` — Automatisierte Tests für inventory waste fold: inventory waste fold; counts expired, spoiled, and other waste and ignores other ledger rows; marks a waste row reversed when it is undone or has a counter-entry.
+- `src/features/gamification/domain/inventory-waste-fold.ts` — Fachlogik und Exporte INVENTORY_WASTE_SOURCE_TYPE, INVENTORY_WASTE_REASONS, InventoryWasteReason, InventoryWasteLedgerRow, InventoryWasteEmission, InventoryWasteFold und 1 weitere.
+- `src/features/gamification/domain/labels.test.ts` — Automatisierte Tests für labels: gamification labels; übersetzt alle neun Challenge-Definitionen ins Deutsche und Englische; fällt bei unbekannter Challenge-ID auf die ID zurück.
+- `src/features/gamification/domain/labels.ts` — Fachlogik und Exporte AchievementMeta, getChallengeLabel, getChallengeStatePill, getAchievementMeta.
+- `src/features/gamification/domain/legacy.test.ts` — Automatisierte Tests für legacy: parseLegacyStreakSnapshot; gibt null fuer null-Input; gibt null fuer ungultiges JSON.
+- `src/features/gamification/domain/legacy.ts` — Fachlogik und Exporte LEGACY_STREAK_KEY, LEGACY_STREAK_DECIDED_KEY, LegacyStreakSnapshot, parseLegacyStreakSnapshot, readLegacyStreakSnapshot, markLegacyMigrationDecidedLocally und 2 weitere.
+- `src/features/gamification/domain/participation.test.ts` — Automatisierte Tests für participation: Gamification participation and timezone contract; starts Personal and Household Participation disabled with separate keys; folds only server-confirmed revisions and converges to the highest revision out of order.
+- `src/features/gamification/domain/participation.ts` — Fachlogik und Exporte ParticipationIntervalInput, ParticipationInterval, ConfirmedParticipationRevision, PersonalParticipation, HouseholdParticipation, Participation und 19 weitere.
+- `src/features/gamification/domain/payload-digest.test.ts` — Automatisierte Tests für payload digest: payload digest; clones and freezes supported JSON values; rejects unsupported values, cycles, non-JSON objects and non-object roots.
+- `src/features/gamification/domain/payload-digest.ts` — Fachlogik und Exporte JsonPrimitive, JsonValue, JsonObject, PayloadDigest, PayloadValidationError, cloneJsonPayload und 3 weitere.
+- `src/features/gamification/domain/query-keys.test.ts` — Automatisierte Tests für query keys: Gamification query keys; keeps definition keys global and account keys scoped; keeps household caches scoped by household and participation by both owners.
+- `src/features/gamification/domain/query-keys.ts` — Fachlogik und Exporte gamificationDefinitionsQueryKey, gamificationParticipationQueryKey, gamificationPersonalQueryKey, gamificationHouseholdParticipationQueryKey, gamificationHouseholdProgressQueryKey, gamificationHouseholdChallengesQueryKey.
+- `src/features/gamification/domain/source-contract.test.ts` — Automatisierte Tests für source contract: Gamification source contract; declares the allowed source types and their scopes; builds a stable logical source key from the four identity parts.
+- `src/features/gamification/domain/source-contract.ts` — Fachlogik und Exporte GAMIFICATION_SCOPE_TYPES, GamificationScopeType, GAMIFICATION_SOURCE_TYPES, GamificationSourceType, GAMIFICATION_SOURCE_ACTIONS, GamificationSourceAction und 56 weitere.
+- `src/features/gamification/domain/source-identity-property.test.ts` — Automatisierte Tests für source identity property: Property 1: source identity and operation idempotency; preserves source identity, payloads, and accepted effects across retries and counteractions; rejects payload mismatches and scope violations while separating new source occurrences.
+- `src/features/gamification/gamification-participation-bootstrap.test.tsx` — Automatisierte Tests für gamification participation bootstrap: GamificationParticipationBootstrap; enrolls personal and household scopes once after membership is known; waits for account data and avoids commands when already enabled or provisional.
+- `src/features/gamification/gamification-participation-bootstrap.tsx` — React-Native-Ansicht oder Komponente: GamificationParticipationBootstrap.
+- `src/features/gamification/gamification-screen.test.tsx` — Automatisierte Tests für gamification screen: GamificationScreen (Hub); zeigt Fortschritt ohne Einwilligung, Opt-out oder Personenhinweise; zeigt den Zurück-Pfeil und kehrt zur vorherigen Route zurück.
+- `src/features/gamification/gamification-screen.tsx` — React-Native-Ansicht oder Komponente: GamificationScreen.
+- `src/features/gamification/hooks/use-gamification-commands.test.ts` — Automatisierte Tests für use gamification commands: Gamification commands; aktiviert persönliche Teilnahme mit Zeitzone und einmaliger Legacy-Entscheidung; importiert einen Legacy-Snapshot und überspringt vorhandene Entscheidungen.
+- `src/features/gamification/hooks/use-gamification-commands.ts` — React-Hooks und Datenzugriff für gamification / hooks: useGamificationParticipationCommands, GamificationChallengeCommandInput, useGamificationChallengeCommands, useGamificationPersonalReset.
+- `src/features/gamification/hooks/use-gamification-household.test.ts` — Automatisierte Tests für use gamification household: useGamificationHousehold; ist disabled wenn accountId undefined; ist disabled wenn householdId undefined.
+- `src/features/gamification/hooks/use-gamification-household.ts` — React-Hooks und Datenzugriff für gamification / hooks: HouseholdProgressWeekView, HouseholdChallengeView, GamificationHouseholdView, useGamificationHousehold.
+- `src/features/gamification/hooks/use-gamification-participation.test.ts` — Automatisierte Tests für use gamification participation: Grok-Review #7: spaetes Opt-out wird als provisional erkannt; erkennt einen ausstehenden Overlay ueber die Participation-Zeilen-ID; ohne Overlay bleibt der bestaetigte Stand nicht provisional.
+- `src/features/gamification/hooks/use-gamification-participation.ts` — React-Hooks und Datenzugriff für gamification / hooks: ParticipationState, GamificationParticipationView, HouseholdParticipationView, useGamificationParticipation.
+- `src/features/gamification/hooks/use-gamification-personal.test.ts` — Automatisierte Tests für use gamification personal: useGamificationPersonal; ist disabled wenn accountId undefined; liefert Defaults wenn keine Daten vorhanden.
+- `src/features/gamification/hooks/use-gamification-personal.ts` — React-Hooks und Datenzugriff für gamification / hooks: GamificationAchievementView, GamificationPersonalView, useGamificationPersonal.
+- `src/features/gamification/screens/gamification-household-screen.test.tsx` — Automatisierte Tests für gamification household screen: GamificationHouseholdScreen; zeigt nur Wochensummen und den leeren Challenge-Zustand; zeigt Fortschritt ohne manuelle Challenge-Aktionen.
+- `src/features/gamification/screens/gamification-household-screen.tsx` — React-Native-Ansicht oder Komponente: GamificationHouseholdScreen.
+- `src/features/gamification/screens/gamification-progress-hub.tsx` — React-Native-Ansicht oder Komponente: GamificationProgressHub.
+- `src/features/gamification/streak.test.ts` — Automatisierte Tests für streak: streak; starts empty when no activity has been recorded; records the first activity and persists the streak.
+- `src/features/gamification/streak.ts` — Hooks und Hilfstypen für StreakView, getStreak, recordActivity, useStreak.
+- `src/features/glp1/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/glp1/components/correlation-menu-item.test.tsx` — Automatisierte Tests für correlation menu item: CorrelationMenuItem; öffnet die Korrelationsanalyse als eigene Ansicht.
+- `src/features/glp1/components/correlation-menu-item.tsx` — React-Native-Ansicht oder Komponente: CorrelationMenuItem.
+- `src/features/glp1/components/correlation-section.test.tsx` — Automatisierte Tests für correlation section: CorrelationSection; stellt Injektion, Zyklustag, Kalorien und Gewicht gemeinsam dar; wechselt den sichtbaren Zeitraum im lokalen Komponenten-State.
+- `src/features/glp1/components/correlation-section.tsx` — React-Native-Ansicht oder Komponente: CorrelationSection.
+- `src/features/glp1/components/glp1-card.test.tsx` — Automatisierte Tests für glp1 card: Glp1Card; zeigt leeren Zustand wenn keine Injektionen oder Symptome geloggt sind; liest Medikation und Symptome im ausgewaehlten logischen Tagesfenster.
+- `src/features/glp1/components/glp1-card.tsx` — React-Native-Ansicht oder Komponente: Glp1Card.
+- `src/features/glp1/components/glp1-log-history.test.tsx` — Automatisierte Tests für glp1 log history: Glp1LogHistory; zeigt Zeitstempel, Einheiten, Injektionsstelle, Nebenwirkungen und Notizen; stellt Bearbeiten und Löschen pro Log bereit.
+- `src/features/glp1/components/glp1-log-history.tsx` — React-Native-Ansicht oder Komponente: Glp1LogHistory.
+- `src/features/glp1/components/injection-plan-section.test.tsx` — Automatisierte Tests für injection plan section: InjectionPlanSection; zeigt den Fälligkeitszustand %s; berechnet die Fälligkeit aus der letzten Injektion des Planmedikaments.
+- `src/features/glp1/components/injection-plan-section.tsx` — React-Native-Ansicht oder Komponente: InjectionPlanSection.
+- `src/features/glp1/components/injection-reminder-settings-card.test.tsx` — Automatisierte Tests für injection reminder settings card: InjectionReminderSettingsCard; erklärt ohne Plan, wie Erinnerungen aktiviert werden; zeigt einen Lesefehler getrennt vom leeren Zustand.
+- `src/features/glp1/components/injection-reminder-settings-card.tsx` — React-Native-Ansicht oder Komponente: InjectionReminderSettingsCard.
+- `src/features/glp1/domain/correlation-series.test.ts` — Automatisierte Tests für correlation series: buildCorrelationSeries; ordnet Zeitstempel mit unterschiedlichen Offsets chronologisch; ordnet jedem logischen Tag den Abstand zur letzten Injektion zu.
+- `src/features/glp1/domain/correlation-series.ts` — Fachlogik und Exporte CorrelationInjection, CorrelationCalorieEntry, CorrelationWeightEntry, CorrelationSeriesPoint, buildCorrelationSeries.
+- `src/features/glp1/domain/date-time-input.ts` — Fachlogik und Exporte formatDateTimeInput, parseDateTimeInput.
+- `src/features/glp1/domain/form-schema-primitives.ts` — Fachlogik und Exporte GLP1_VALIDATION_KEYS, translateGlp1ValidationMessage, medicationNameInputSchema, positiveDoseInputSchema, dateTimeInputSchema, optionalNotesInputSchema und 1 weitere.
+- `src/features/glp1/domain/format-days-since.ts` — Fachlogik und Exporte formatDaysSince.
+- `src/features/glp1/domain/glp1-seed-guard.test.ts` — Automatisierte Tests für glp1 seed guard: GLP-1 seed target guard; allows local Supabase targets; rejects non-local targets without an explicit override.
+- `src/features/glp1/domain/injection-due.test.ts` — Automatisierte Tests für injection due: calculateInjectionDue; meldet einen Termin am selben Kalendertag als heute faellig; berechnet den naechsten puenktlichen Termin aus der letzten Injektion.
+- `src/features/glp1/domain/injection-due.ts` — Fachlogik und Exporte InjectionDueStatus, InjectionDue, calculateInjectionDue.
+- `src/features/glp1/domain/injection-reminder.test.ts` — Automatisierte Tests für injection reminder: resolveInjectionReminder; liefert keine Planung für einen fehlenden Plan; entfernt die Erinnerung bei abgeschaltetem Plan.
+- `src/features/glp1/domain/injection-reminder.ts` — Fachlogik und Exporte InjectionReminderPlan, InjectionReminderAction, resolveInjectionReminder.
+- `src/features/glp1/domain/log-history.test.ts` — Automatisierte Tests für log history: GLP-1-Verlauf; sortiert Einträge nach dem tatsächlichen Zeitpunkt und nicht nach dem Offset-Text; ordnet ungültige Zeitstempel hinter gültige Einträge und behält deren Reihenfolge.
+- `src/features/glp1/domain/log-history.ts` — Fachlogik und Exporte Glp1HistoryItem, sortGlp1History.
+- `src/features/glp1/domain/medication-options.ts` — Fachlogik und Exporte MEDICATION_UNITS, MedicationUnit, INJECTION_SITE_VALUES, InjectionSite, INJECTION_SITES, getInjectionSiteLabel und 2 weitere.
+- `src/features/glp1/domain/mutation-schemas.test.ts` — Automatisierte Tests für mutation schemas: GLP-1 persistence validation; normalisiert valide Injektionsdaten an der Persistenzgrenze; verwirft ungueltige Injektionsdaten (%s).
+- `src/features/glp1/domain/mutation-schemas.ts` — Fachlogik und Exporte medicationLogMutationSchema, updateMedicationLogMutationSchema, symptomLogMutationSchema, updateSymptomLogMutationSchema, injectionPlanMutationSchema, updateInjectionPlanMutationSchema und 7 weitere.
+- `src/features/glp1/domain/query-keys.test.ts` — Automatisierte Tests für query keys: bildet einen gezielt oder accountweit invalidierbaren Korrelations-Key.
+- `src/features/glp1/domain/query-keys.ts` — Fachlogik und Exporte medicationLogsRootQueryKey, symptomLogsRootQueryKey, correlationSeriesRootQueryKey, medicationLogsScopeQueryKey, symptomLogsScopeQueryKey, correlationSeriesScopeQueryKey und 1 weitere.
+- `src/features/glp1/forms/injection-form.test.tsx` — Automatisierte Tests für injection form: InjectionForm; übernimmt eine ausgewählte Einheit beim Speichern; weist einen zu langen eigenen Medikamentennamen zurück.
+- `src/features/glp1/forms/injection-form.tsx` — React-Native-Ansicht oder Komponente: InjectionFormValue, InjectionForm.
+- `src/features/glp1/forms/injection-plan-form.test.tsx` — Automatisierte Tests für injection plan form: InjectionPlanForm; weist einen zu langen Medikamentennamen im Plan zurück; übernimmt die ausgewählte Einheit beim Speichern des Plans.
+- `src/features/glp1/forms/injection-plan-form.tsx` — React-Native-Ansicht oder Komponente: InjectionPlanFormValue, InjectionPlanForm.
+- `src/features/glp1/forms/symptom-form.test.tsx` — Automatisierte Tests für symptom form: SymptomForm; weist Nebenwirkungen mit mehr als 200 Zeichen zurück; übernimmt ausgewählte Level und reicht gültige Werte ein.
+- `src/features/glp1/forms/symptom-form.tsx` — React-Native-Ansicht oder Komponente: SymptomFormValue, SymptomForm.
+- `src/features/glp1/hooks/correlation-api.test.tsx` — Automatisierte Tests für correlation api: liefert eine 90-Tage-Serie und trennt den Cache nach Scope und Tagesstart; nutzt die letzte Injektion vor dem Fenster und filtert Account und Kind strikt; ordnet neue Gewichte per Messzeit und Legacy-Gewichte per Messdatum ein.
+- `src/features/glp1/hooks/correlation-api.ts` — React-Hooks und Datenzugriff für glp1 / hooks: useCorrelationSeries.
+- `src/features/glp1/hooks/glp1-api.test.ts` — Automatisierte Tests für glp1 api: liest Medikationsdaten aus dem lokalen Spiegel, wenn das Gerät offline ist; trennt die all-time letzten Injektionen vom ausgewählten logischen Tag; fragt ohne angemeldetes Konto keine lokalen Injektionsdaten ab.
+- `src/features/glp1/hooks/glp1-api.ts` — React-Hooks und Datenzugriff für glp1 / hooks: MedicationLogRow, SymptomLogRow, medicationLogsQueryKey, symptomLogsQueryKey.
+- `src/features/glp1/hooks/injection-plan-api.test.tsx` — Automatisierte Tests für injection plan api: injection plan API; loads and caches the latest plan for the requested account; creates, updates, and deletes plans while invalidating that account cache.
+- `src/features/glp1/hooks/injection-plan-api.ts` — React-Hooks und Datenzugriff für glp1 / hooks: InjectionPlanRow, injectionPlanQueryKey, useInjectionPlan, useCreateInjectionPlanMutation.
+- `src/features/glp1/hooks/invalidate-correlation.test.ts` — Automatisierte Tests für invalidate correlation: invalidiert die abgeleitete Analyse fuer den betroffenen Account-Scope.
+- `src/features/glp1/hooks/invalidate-correlation.ts` — React-Hooks und Datenzugriff für glp1 / hooks: invalidateCorrelationSeries.
+- `src/features/glp1/hooks/use-injection-reminder.test.tsx` — Automatisierte Tests für use injection reminder: plant die accountweite Erinnerung aus Plan und erwachsener Historie; plant die Erinnerung mit englischem Text bei aktiver englischer Sprache; entfernt die Erinnerung wenn sie im Plan abgeschaltet ist.
+- `src/features/glp1/hooks/use-injection-reminder.ts` — React-Hooks und Datenzugriff für glp1 / hooks: injectionReminderIdentifier, useInjectionReminder.
+- `src/features/glp1/screens/correlation-screen.test.tsx` — Automatisierte Tests für correlation screen: CorrelationScreen; uses the first route value and profile settings while loading; shows an error for plain route parameters.
+- `src/features/glp1/screens/correlation-screen.tsx` — React-Native-Ansicht oder Komponente: CorrelationScreen.
+- `src/features/household/active-household-provider.test.tsx` — Automatisierte Tests für active household provider: ActiveHouseholdProvider bei Nutzerwechsel; zeigt nach dem Wechsel den Haushalt des neuen Nutzers, ohne neu zu mounten; zeigt nach dem Abmelden keinen Haushalt mehr.
+- `src/features/household/active-household-provider.tsx` — React-Native-Ansicht oder Komponente: ActiveHouseholdProvider, useActiveHousehold, useOptionalActiveHousehold.
+- `src/features/household/active-household-store.test.ts` — Automatisierte Tests für active household store: active household persistence; reads and writes the legacy value on Android; uses valid shared context on iOS and migrates the legacy value when it is absent.
+- `src/features/household/active-household-store.ts` — Fachlogik und Exporte getStoredActiveHouseholdId, setStoredActiveHouseholdId.
+- `src/features/household/api.test.tsx` — Automatisierte Tests für api: household api; liest den lokalen Haushalt auch offline ohne Remote-Aufruf; pausiert einen Remote-Haushaltsrequest offline ohne RPC-Aufruf.
+- `src/features/household/api.ts` — Datenzugriff und API-Aufrufe: Household, useHouseholds, useCreateHouseholdMutation, useHouseholdMembers.
+- `src/features/household/child-profiles-screen.test.tsx` — Automatisierte Tests für child profiles screen: sendet managedBy beim Anlegen eines Kinder-Profils (RLS verlangt managed_by = auth.uid()); speichert optionale Kinderangaben normalisiert und schließt das Formular danach; hält das Formular offen und meldet einen fehlgeschlagenen Speicherversuch.
+- `src/features/household/child-profiles-screen.tsx` — React-Native-Ansicht oder Komponente: ChildProfilesScreen.
+- `src/features/household/create-household-screen.test.tsx` — Automatisierte Tests für create household screen: CreateHouseholdScreen; rendert Formular für neuen Haushalt; öffnet die Beitrittsansicht für einen vorhandenen Einladungscode.
+- `src/features/household/create-household-screen.tsx` — React-Native-Ansicht oder Komponente: CreateHouseholdScreen.
+- `src/features/household/EXPLANATION.md` — Markdown-Dokument zum Thema „Feature Documentation: Household (`src/features/household`)“.
+- `src/features/household/household-helpers.ts` — Fachlogik und Exporte HouseholdMember, formatInviteUrl, isHouseholdAdmin, isInviteExpired, canAdminLeaveHousehold, canDeleteHousehold und 1 weitere.
+- `src/features/household/household-startup.test.tsx` — Automatisierte Tests für household startup: Haushaltsentscheidung beim Kaltstart; wartet bei leerem Spiegel auf den Pull und dessen lokalen Refetch; leitet erst nach einem erfolgreich bestaetigten leeren Haushaltsspiegel um.
+- `src/features/household/household-switcher-modal.test.tsx` — Automatisierte Tests für household switcher modal: HouseholdSwitcherModal; wechselt Haushalt und meldet den ausgewählten Zustand.
+- `src/features/household/household-switcher-modal.tsx` — React-Native-Ansicht oder Komponente: HouseholdSwitcherModal.
+- `src/features/household/household.test.ts` — Automatisierte Tests für household: Household & Invites Domain Logic; sollte Einladungs-URLs korrekt formatieren; sollte Admin-Rolle für Haushaltsmitglieder korrekt auswerten.
+- `src/features/household/invite-modal.test.tsx` — Automatisierte Tests für invite modal: InviteModal & QR Code Component; sollte Einladungs-Modal und aktive Einladungen rendern; sollte nach Erstellung eines neuen Tokens den QR-Code anzeigen und Umschalt-Button rendern.
+- `src/features/household/invite-modal.tsx` — React-Native-Ansicht oder Komponente: InviteModal.
+- `src/features/household/join-household-screen.test.tsx` — Automatisierte Tests für join household screen: JoinHouseholdScreen; zeigt ohne Navigationshistorie keinen Zurueck- oder Abbrechen-Knopf; zeigt bei vorhandener Historie den Haushalte-Zurueck-Knopf und den Abbrechen-Knopf.
+- `src/features/household/join-household-screen.tsx` — React-Native-Ansicht oder Komponente: JoinHouseholdScreen.
+- `src/features/household/members-screen.test.tsx` — Automatisierte Tests für members screen: MembersScreen; rendert Haushaltsnamen und Mitgliederliste; meldet den aktiven Haushalt mit seiner ID.
+- `src/features/household/members-screen.tsx` — React-Native-Ansicht oder Komponente: MembersScreen.
+- `src/features/household/query-keys.ts` — Fachlogik und Exporte HOUSEHOLDS_QUERY_KEY, householdsQueryKey.
+- `src/features/inventory/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/inventory/add-item-screen.test.tsx` — Automatisierte Tests für add item screen: renders the add-item controls in English; formats fractional package contents in %s; verwendet die zentralen Modal-Schließen-Tokens.
+- `src/features/inventory/add-item-screen.tsx` — React-Native-Ansicht oder Komponente: AddItemScreen.
+- `src/features/inventory/add-product-screen.test.tsx` — Automatisierte Tests für add product screen: AddProductScreen; renders product form copy in English; startet mit einem leeren Formular, sofern kein prefillName-Param gesetzt ist.
+- `src/features/inventory/add-product-screen.tsx` — React-Native-Ansicht oder Komponente: AddProductScreen.
+- `src/features/inventory/barcode-scanner-modal-unavailable.test.tsx` — Automatisierte Tests für barcode scanner modal unavailable: erklärt die manuelle Barcode-Suche ohne verfügbares natives Kameramodul.
+- `src/features/inventory/barcode-scanner-modal.test.tsx` — Automatisierte Tests für barcode scanner modal: BarcodeScannerModal; renders scanner permission copy in English; bietet ohne Berechtigung eine Anfrage an und zeigt Suchstatus und Fehler.
+- `src/features/inventory/barcode-scanner-modal.tsx` — React-Native-Ansicht oder Komponente: BarcodeScannerModal.
+- `src/features/inventory/components/dashboard-card.test.tsx` — Automatisierte Tests für dashboard card: InventoryDashboardCard; zeigt den leeren Großzustand und öffnet den Bestandsfilter; zeigt nur kritische, abgelaufene und innerhalb von drei Tagen fällige Artikel.
+- `src/features/inventory/components/dashboard-card.tsx` — React-Native-Ansicht oder Komponente für dashboard card.
+- `src/features/inventory/components/edit-inventory-item-sheet.test.tsx` — Automatisierte Tests für edit inventory item sheet: formats fractional current quantities in %s; uses an iOS-safe modal presentation for the visible edit sheet; renders the edit close button with the configured tomato background.
+- `src/features/inventory/components/edit-inventory-item-sheet.tsx` — React-Native-Ansicht oder Komponente: EditInventoryItemSheet.
+- `src/features/inventory/components/inventory-history-sheet.tsx` — React-Native-Ansicht oder Komponente: InventoryHistorySheet.
+- `src/features/inventory/components/inventory-icon-button.test.tsx` — Automatisierte Tests für inventory icon button: InventoryIconButton; zentriert den Inhalt auch innerhalb der GlassView; zeigt den aktiven Zustand mit eigener Fläche und Kontur.
+- `src/features/inventory/components/inventory-icon-button.tsx` — React-Native-Ansicht oder Komponente: InventoryIconButton.
+- `src/features/inventory/components/inventory-item-actions-sheet.test.tsx` — Automatisierte Tests für inventory item actions sheet: meldet das Ende der nativen Schließanimation des Los-Aktions-Sheets; zeigt die Aktion „Öffnen“ für bereits geöffnete Artikel nicht an; zeigt fehlendes MHD im Los-Aktions-Sheet auf %s nur einmal.
+- `src/features/inventory/components/inventory-item-actions-sheet.tsx` — React-Native-Ansicht oder Komponente: InventoryItemActionsSheet.
+- `src/features/inventory/components/inventory-item-group-conflict-panel.tsx` — React-Native-Ansicht oder Komponente: conflictStyles, InventoryConflictPanel.
+- `src/features/inventory/components/inventory-item-group-ios-view.tsx` — React-Native-Ansicht oder Komponente: InventoryItemGroupIosView.
+- `src/features/inventory/components/inventory-item-group-sheet.test.tsx` — Automatisierte Tests für inventory item group sheet: InventoryItemGroupSheet; zeigt Android-MHD-Lose und ruft History, Lot-Auswahl und Close auf; zeigt fehlendes MHD im Gruppenlos auf %s nur einmal.
+- `src/features/inventory/components/inventory-item-group-sheet.tsx` — React-Native-Ansicht oder Komponente: InventoryItemGroupSheet.
+- `src/features/inventory/components/inventory-item-group-sheet.types.ts` — React-Native-Ansicht oder Komponente: InventoryItemGroupSheetProps.
+- `src/features/inventory/components/inventory-item-row.ios.tsx` — React-Native-Ansicht oder Komponente: InventoryItemRow.
+- `src/features/inventory/components/inventory-item-row.test.tsx` — Automatisierte Tests für inventory item row: InventoryItemRow; sollte den Artikelnamen rendern, aber nicht den Lagerort; does not cap long item names to one line.
+- `src/features/inventory/components/inventory-item-row.tsx` — React-Native-Ansicht oder Komponente: InventoryItemRow.
+- `src/features/inventory/components/inventory-search-field.test.tsx` — Automatisierte Tests für inventory search field: InventorySearchField; renders the editable search row and forwards text changes; uses English search labels.
+- `src/features/inventory/components/inventory-search-field.tsx` — React-Native-Ansicht oder Komponente: InventorySearchField, InventorySearchInput.
+- `src/features/inventory/components/inventory-summary-card.test.tsx` — Automatisierte Tests für inventory summary card: shows expiring, due soon, and total inventory counts.
+- `src/features/inventory/components/inventory-summary-card.tsx` — React-Native-Ansicht oder Komponente: InventorySummaryCard.
+- `src/features/inventory/components/inventory-tab-bar.ios.tsx` — React-Native-Ansicht oder Komponente: InventoryTabBar.
+- `src/features/inventory/components/inventory-tab-bar.test.tsx` — Automatisierte Tests für inventory tab bar: InventoryTabBar Component; zeigt zunächst nur den aktiven Lagerort im kompakten Dropdown-Button; öffnet die Lagerorte direkt darunter und übernimmt die Auswahl.
+- `src/features/inventory/components/inventory-tab-bar.tsx` — React-Native-Ansicht oder Komponente: InventoryTabBar.
+- `src/features/inventory/components/open-inventory-item-sheet.tsx` — React-Native-Ansicht oder Komponente: OpenInventoryItemSheet.
+- `src/features/inventory/components/product-information.test.tsx` — Automatisierte Tests für product information: ProductInformation; zeigt Produktdaten, Nutri-Score, Zutaten und Allergene aus Open Food Facts; meldet nur manuell angelegte globale Produkte.
+- `src/features/inventory/components/product-information.tsx` — React-Native-Ansicht oder Komponente: ProductInformationItem, ProductInformation.
+- `src/features/inventory/components/waste-inventory-item-sheet.tsx` — React-Native-Ansicht oder Komponente: WasteReason, WasteInventoryItemSheet.
+- `src/features/inventory/domain/consume-contract.test.ts` — Automatisierte Tests für consume contract: Inventory-Consume-Vertrag; erzeugt die beiden stabilen IDs vor dem fachlichen Commit; aktiviert nur einen positiven, committeden Consume oder dessen Redo.
+- `src/features/inventory/domain/consume-contract.ts` — Fachlogik und Exporte INVENTORY_CONSUME_REASON, INVENTORY_CONSUME_ACTIONS, InventoryConsumeAction, InventoryConsumeSourceAction, InventoryTransactionClassification, InventoryConsumeIds und 7 weitere.
+- `src/features/inventory/domain/consume-leaf-5-2.test.ts` — Automatisierte Tests für consume leaf 5 2: Inventory Consume leaf 5.2 examples; accepts a committed positive consume with persisted integer units; rejects %s as a source completion.
+- `src/features/inventory/domain/index.ts` — Öffentlicher Einstiegspunkt des Features domain.
+- `src/features/inventory/expiry.test.ts` — Automatisierte Tests für expiry: getExpiryInfo; meldet fehlendes MHD, ohne zu raten; behandelt ein unparsbares Datum wie ein fehlendes.
+- `src/features/inventory/expiry.ts` — Fachlogik und Exporte ExpiryBucket, ExpiryThemeColor, EXPIRY_WINDOW_DAYS, ExpiryInfo, getExpiryInfo, EXPIRY_BAR_TONE und 7 weitere.
+- `src/features/inventory/frequent-products-quick-select.test.tsx` — Automatisierte Tests für frequent products quick select: rendert nichts, solange kein Nutzer bekannt ist; rendert nichts, wenn es keine Nutzungshistorie gibt; gibt den mode an die Abfrage weiter und zeigt die Zeilen in der gelieferten Reihenfolge.
+- `src/features/inventory/frequent-products-quick-select.tsx` — React-Native-Ansicht oder Komponente: SuggestionMode, FrequentProductsQuickSelect.
+- `src/features/inventory/grouped-items.ts` — Fachlogik und Exporte InventoryItemGroup, sumLotQuantities, formatStateSubtitle, groupInventoryItems.
+- `src/features/inventory/inventory-lifecycle-undo.ts` — Fachlogik und Exporte InventoryUndoMode, inventoryUndoMode, undoTransactionNotes, canUndoTransaction, inverseTransactionType.
+- `src/features/inventory/inventory-lifecycle.test.ts` — Automatisierte Tests für inventory lifecycle: planOpenInventoryItem; öffnet ein einzelnes Gebinde in-place und berechnet das Verbrauchsdatum; bewahrt beim Inplace-Öffnen den Vakuumzustand für ein korrektes Undo.
+- `src/features/inventory/inventory-lifecycle.ts` — Fachlogik und Exporte InventoryTransactionType, LifecycleItem, OpenInventoryPlan, planOpenInventoryItem, CANONICAL_CONTRACT_VERSION, ALL_CANONICAL_OPERATION_TYPES und 25 weitere.
+- `src/features/inventory/inventory-mutation-helpers.ts` — Hooks und Hilfstypen für useInventoryActor, groupedMoveMutation.
+- `src/features/inventory/inventory-screen.test.tsx` — Automatisierte Tests für inventory screen: renders inventory controls in English; öffnet beim kurzen Tap die MHD-Auswahl und ändert danach die Losmenge; setzt den Schutzstatus beim manuellen MHD-Schnellzugriff.
+- `src/features/inventory/inventory-screen.tsx` — React-Native-Ansicht oder Komponente: InventoryScreen.
+- `src/features/inventory/opened-expiry.test.ts` — Automatisierte Tests für opened expiry: estimateOpenedExpiryDays; wendet ortsunabhängige Regeln an: %s; wendet die vollständige Tiefkühler-Matrix an: %s.
+- `src/features/inventory/opened-expiry.ts` — Fachlogik und Exporte OpenedExpiryInput, estimateOpenedExpiryDays, getVacuumExpiryDays, calculateOpenedExpiryDate.
+- `src/features/inventory/pending-product-selection.ts` — Fachlogik und Exporte setPendingProductSelection, consumePendingProductSelection.
+- `src/features/inventory/persist-off-product.test.ts` — Automatisierte Tests für persist off product: persistOffProductIfNeeded; does not open the database without a user; uses an existing product id before checking its barcode.
+- `src/features/inventory/persist-off-product.ts` — Fachlogik und Exporte persistOffProductIfNeeded.
+- `src/features/inventory/product-search-dropdown.test.tsx` — Automatisierte Tests für product search dropdown: calculateProductPanelLayout; öffnet nach oben, wenn unter dem Suchfeld nur wenig Platz bleibt; öffnet nach unten, wenn dort ausreichend Platz vorhanden ist.
+- `src/features/inventory/product-search-dropdown.tsx` — React-Native-Ansicht oder Komponente: calculateProductPanelLayout, ProductSearchDropdownHandle, ProductSearchDropdown.
+- `src/features/inventory/repair-fridge-item-push.test.ts` — Automatisierte Tests für repair fridge item push: repairFridgeItemForeignKeyViolation; gibt null zurueck, wenn der Fehler keine location_id-FK-Verletzung ist; gibt null zurueck, wenn der Payload keine location_id traegt.
+- `src/features/inventory/repair-fridge-item-push.ts` — Fachlogik und Exporte repairFridgeItemForeignKeyViolation.
+- `src/features/inventory/storage-locations-screen.test.tsx` — Automatisierte Tests für storage locations screen: StorageLocationsScreen; rendert Titel und Formular; renders storage location copy in English.
+- `src/features/inventory/storage-locations-screen.tsx` — React-Native-Ansicht oder Komponente: StorageLocationsScreen.
+- `src/features/inventory/trigger-off-enrichment.test.ts` — Automatisierte Tests für trigger off enrichment: triggerOffEnrichment; ruft enrich-off-product ausschließlich mit der EAN auf; wirft nie, selbst wenn der Aufruf fehlschlägt (fire-and-forget).
+- `src/features/inventory/trigger-off-enrichment.ts` — Fachlogik und Exporte triggerOffEnrichment.
+- `src/features/inventory/use-expiry-notifications.test.tsx` — Automatisierte Tests für use expiry notifications: skips notification work without a household or items; does not schedule reminders when the user has disabled them; schedules one reminder with expired, critical and soon items only.
+- `src/features/inventory/use-expiry-notifications.ts` — Hooks und Hilfstypen für useExpiryNotifications.
+- `src/features/inventory/use-inventory-conflicts.test.tsx` — Automatisierte Tests für use inventory conflicts: indexes local conflicts by item and invalidates them when the outbox changes; returns an empty map before local conflicts are available.
+- `src/features/inventory/use-inventory-conflicts.ts` — Hooks und Hilfstypen für useInventoryConflicts.
+- `src/features/inventory/use-inventory-items.test.ts` — Automatisierte Tests für use inventory items: mapFridgeItemRow (Persistenz-/View-Grenze fridge_items); konvertiert quantity/package_size von Integer-Tausendsteln auf Dezimal (fam-lem.30.7.2); behandelt package_size: null unveraendert.
+- `src/features/inventory/use-inventory-items.ts` — Hooks und Hilfstypen für LocalInventoryItem, mapFridgeItemRow, readFridgeItemRow, useInventoryItems.
+- `src/features/inventory/use-inventory-mutations.harness.tsx` — React-Native-Ansicht oder Komponente für use inventory mutations.harness.
+- `src/features/inventory/use-inventory-mutations.integration.test.tsx` — Automatisierte Tests für use inventory mutations.integration: Inventory-Mutations gegen den echten lokalen SQLite-Spiegel; add schreibt lokale Bestandszeile, Zugang und zwei Outbox-Einträge; findet Gegenbuchungen über Transaktions-ID für Mengen und über Operations-ID für Moves.
+- `src/features/inventory/use-inventory-mutations.test.tsx` — Automatisierte Tests für use inventory mutations: inventory mutation hooks; protokolliert einen neuen Zugang mit dem angemeldeten Actor; protokolliert einen Verbrauch mit der tatsächlich geänderten Menge.
+- `src/features/inventory/use-inventory-mutations.ts` — Hooks und Hilfstypen für FridgeItem, useAddFridgeItemMutation, useUpdateInventoryItemQuantityMutation, InventoryConsumeMutationResult, useConsumeInventoryItemMutation und 10 weitere Exporte.
+- `src/features/inventory/use-inventory-transactions.test.ts` — Automatisierte Tests für use inventory transactions: inventory transaction presentation helpers; filters a product by product id and all its known lots; vermischt Produkte ohne product_id nicht über null-Werte.
+- `src/features/inventory/use-inventory-transactions.ts` — Hooks und Hilfstypen für LocalInventoryTransaction, isInventoryMoveTransaction, isInventoryTransactionUndoable, isInventoryTransactionRedoable, transactionUndoLabel und 7 weitere Exporte.
+- `src/features/inventory/use-inventory-undo.ts` — Hooks und Hilfstypen für useUndoInventoryTransactionMutation, useRedoInventoryTransactionMutation.
+- `src/features/inventory/use-product-mutations.test.tsx` — Automatisierte Tests für use product mutations: useAddProductMutation; adds a manually entered product with nullable nutrition fields and queues its local write; preserves provided catalog and nutrition data.
+- `src/features/inventory/use-product-mutations.ts` — Hooks und Hilfstypen für NewProduct, useAddProductMutation.
+- `src/features/inventory/use-product.test.tsx` — Automatisierte Tests für use product: useProduct; does not query SQLite until a product id is available; uses a null product id when a disabled query is explicitly refreshed.
+- `src/features/inventory/use-product.ts` — Hooks und Hilfstypen für LocalProduct, useProduct.
+- `src/features/inventory/use-storage-locations.test.tsx` — Automatisierte Tests für use storage locations: use-storage-locations mutations; liest vorhandene Lagerorte auch offline aus SQLite; liefert ohne Household-ID eine leere Liste und fragt SQLite nicht ab.
+- `src/features/inventory/use-storage-locations.ts` — Hooks und Hilfstypen für StorageLocation, useStorageLocations, useAddStorageLocationMutation, useUpdateStorageLocationMutation, useDeleteStorageLocationMutation.
+- `src/features/inventory/visible-items.test.ts` — Automatisierte Tests für visible items: selectVisibleInventoryItems; sortiert standardmaessig nach MHD, bald ablaufende zuerst; sortiert alphabetisch im Name-Modus.
+- `src/features/inventory/visible-items.ts` — Fachlogik und Exporte InventorySortMode, VisibleInventoryOptions, selectVisibleInventoryItems.
+- `src/features/meal-planner/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/meal-planner/components/dashboard-card.test.tsx` — Automatisierte Tests für dashboard card: MealPlanDashboardCard; zeigt die Wochenstreifen-Illustration in der kleinen leeren Karte und öffnet den Plan; allows the small empty message to wrap beyond two lines.
+- `src/features/meal-planner/components/dashboard-card.tsx` — React-Native-Ansicht oder Komponente für dashboard card.
+- `src/features/meal-planner/components/dashboard-meals.test.ts` — Automatisierte Tests für dashboard meals: getUpcomingMealEntries; startet um 12 Uhr mit Mittag, Abendessen und dem Folgetag; startet um 17 Uhr mit Abendessen, Frühstück und Mittag am Folgetag.
+- `src/features/meal-planner/components/dashboard-meals.ts` — React-Native-Ansicht oder Komponente: MealPlanEmptyVariant, getDailyMealPlanEmptyMessageKey, getDailyMealPlanEmptyArtworkVariant, getMealPlanEmptyVariant.
+- `src/features/meal-planner/components/entry-form-modal.tsx` — React-Native-Ansicht oder Komponente: EntryFormInitial, CustomEntryFormValue, EntryFormModal.
+- `src/features/meal-planner/components/recipe-picker-modal.test.tsx` — Automatisierte Tests für recipe picker modal: RecipePickerModal; shows the create-first empty state and handles custom creation and dismissal; filters recipes by trimmed case-insensitive text and selects a match.
+- `src/features/meal-planner/components/recipe-picker-modal.tsx` — React-Native-Ansicht oder Komponente: RecipeOption, RecipePickerModal.
+- `src/features/meal-planner/components/week-grid.test.tsx` — Automatisierte Tests für week grid: WeekGrid; zeigt die drei Mahlzeiten-Slots als Spaltenkoepfe, ohne Snack; zeigt einen leeren, tippbaren Platzhalter fuer eine Zelle ohne Eintrag.
+- `src/features/meal-planner/components/week-grid.tsx` — React-Native-Ansicht oder Komponente: WeekGrid.
+- `src/features/meal-planner/domain/custom-ingredients.test.ts` — Automatisierte Tests für custom ingredients: custom ingredient units; accepts German unit labels and stores their canonical values; shows the German label for a stored shopping-list unit.
+- `src/features/meal-planner/domain/custom-ingredients.ts` — Fachlogik und Exporte normalizeCustomIngredientUnit, customIngredientUnitLabel, customIngredientSchema, customIngredientsSchema, customTitleSchema, CustomIngredient und 1 weitere.
+- `src/features/meal-planner/meal-plan-command.test.ts` — Automatisierte Tests für meal plan command: Meal-Plan-Completion-Command; creates the operation ID before the first remote attempt; reuses the complete command payload for a retry.
+- `src/features/meal-planner/meal-plan-command.ts` — Fachlogik und Exporte MEAL_PLAN_COMPLETION_ACTIONS, MealPlanCompletionAction, MealPlanCompletionCommand, MealPlanCompletionCommandInput, MealPlanCompletionResult, MealPlanCommandError und 3 weitere.
+- `src/features/meal-planner/meal-planner-screen.test.tsx` — Automatisierte Tests für meal planner screen: MealPlannerScreen; zeigt den Titel und den zugeordneten Wochenplan-Eintrag; renders the meal planner controls in English.
+- `src/features/meal-planner/meal-planner-screen.tsx` — React-Native-Ansicht oder Komponente: MealPlannerScreen.
+- `src/features/meal-planner/missing-ingredients-screen.android.tsx` — React-Native-Ansicht oder Komponente: MissingIngredientsScreen.
+- `src/features/meal-planner/missing-ingredients-screen.test.tsx` — Automatisierte Tests für missing ingredients screen: MissingIngredientsScreen; zeigt fehlende Zutaten mit Menge und History-Praeferenz; zeigt bereits gedeckte Zutaten mit "benötigt / Vorrat" statt "g fehlen".
+- `src/features/meal-planner/missing-ingredients-screen.tsx` — React-Native-Ansicht oder Komponente: MissingIngredientsScreen.
+- `src/features/meal-planner/servings.test.ts` — Automatisierte Tests für servings: peopleToPortions; rechnet mit dem Standardfaktor 1,25 Portionen/Person; rechnet mit einem konfigurierten Faktor.
+- `src/features/meal-planner/servings.ts` — Fachlogik und Exporte DEFAULT_PORTIONS_PER_PERSON, peopleToPortions, ServingsMode, ServingsInput, ResolvedServings, resolveServings.
+- `src/features/meal-planner/settings.test.tsx` — Automatisierte Tests für settings: meal planner portions setting; uses the default for missing, invalid, and unreadable values; reads and writes a positive portion count while tolerating storage write failures.
+- `src/features/meal-planner/settings.ts` — Hooks und Hilfstypen für getPortionsPerPerson, setPortionsPerPerson, portionsPerPersonQueryKey, usePortionsPerPerson, useSetPortionsPerPerson.
+- `src/features/meal-planner/shopping-needs.test.ts` — Automatisierte Tests für shopping needs: computeIngredientNeeds; skaliert den Zutatenbedarf linear auf die eingetragenen Portionen; ignoriert importierte Positionen ohne positive abgeleitete Grammmenge.
+- `src/features/meal-planner/shopping-needs.ts` — Fachlogik und Exporte RecipeNeedInput, IngredientNeedsResult, computeIngredientNeeds, StockRow, stockInGrams, MissingIngredient und 1 weitere.
+- `src/features/meal-planner/use-meal-plans.test.tsx` — Automatisierte Tests für use meal plans: use-meal-plans mutations; lädt einen Wochenplan und liest Einträge mit strukturierten Freitextzutaten; liest Einträge im gewählten Datumsbereich.
+- `src/features/meal-planner/use-meal-plans.ts` — Hooks und Hilfstypen für MealSlot, ServingsMode, MealPlan, MealPlanEntry, MEAL_PLAN_REOPEN_REQUIRED_ERROR und 14 weitere Exporte.
+- `src/features/meal-planner/use-shopping-needs.test.tsx` — Automatisierte Tests für use shopping needs: useMealPlanShoppingNeeds; berechnet fehlende Zutaten für den Wochenplan; verrechnet bereits auf der Einkaufsliste stehende Mengen gegen den Bedarf (fam-lr0).
+- `src/features/meal-planner/use-shopping-needs.ts` — Hooks und Hilfstypen für MissingIngredientView, useMealPlanShoppingNeeds.
+- `src/features/meal-planner/week.test.ts` — Automatisierte Tests für week: getWeekStart; gibt den Montag zurueck, wenn das Datum bereits ein Montag ist; rechnet einen Mittwoch auf den Montag derselben Woche zurueck.
+- `src/features/meal-planner/week.ts` — Fachlogik und Exporte MEAL_SLOTS, MealSlot, MEAL_SLOT_LABELS, getMealSlotLabel, getViewModeLabel, WEEKDAY_LABELS und 16 weitere.
+- `src/features/navigation/api.ts` — Datenzugriff und API-Aufrufe.
+- `src/features/navigation/app-layout-startup.test.tsx` — Automatisierte Tests für app layout startup: AppLayout startup gate; zeigt beim Laden des Profils ausschließlich den Ladebildschirm; zeigt beim laufenden Haushaltssync ausschließlich den Ladebildschirm.
+- `src/features/navigation/app-routes.test.tsx` — Automatisierte Tests für app routes: Expo route wrappers; routes Siri requests, waits for a household, and dismisses the add-item modal; renders the brochure viewer only when the route has an id.
+- `src/features/navigation/fab-position-settings.test.tsx` — Automatisierte Tests für fab position settings: FAB position setting; accepts either supported position and defaults for unknown or unreadable values; writes a selection but tolerates storage write failures.
+- `src/features/navigation/fab-position-settings.ts` — Hooks und Hilfstypen für FabPosition, DEFAULT_FAB_POSITION, getFabPosition, setFabPosition, fabPositionQueryKey und 2 weitere Exporte.
+- `src/features/navigation/navigation-chrome-provider.test.tsx` — Automatisierte Tests für navigation chrome provider: NavigationChromeProvider; verwaltet den Zustand für Drawer, Profil und Quick-Add; öffnet das Profil und behandelt wiederholtes Schliessen als No-op.
+- `src/features/navigation/navigation-chrome-provider.tsx` — React-Native-Ansicht oder Komponente: NavigationChromeProvider, useNavigationChrome.
+- `src/features/navigation/navigation-drawer.test.tsx` — Automatisierte Tests für navigation drawer: NavigationDrawer; rendert alle aktiven Navigationsziele; navigiert beim Klick auf ein Ziel und schließt den Drawer.
+- `src/features/navigation/navigation-drawer.tsx` — React-Native-Ansicht oder Komponente: NavigationDrawer.
+- `src/features/navigation/profile-sheet.android.tsx` — React-Native-Ansicht oder Komponente: ProfileSheet.
+- `src/features/navigation/profile-sheet.test.tsx` — Automatisierte Tests für profile sheet: ProfileSheet; rendert Benutzername und Profiloptionen; $platform verwendet die gemeinsame Scrim-Rolle.
+- `src/features/navigation/profile-sheet.tsx` — React-Native-Ansicht oder Komponente: ProfileSheet.
+- `src/features/navigation/root-layout.test.tsx` — Automatisierte Tests für root layout: root Expo layout; configures the Expo Router integration before wrapping the root; initializes foreground services only when the root view mounts.
+- `src/features/navigation/root-navigator.test.tsx` — Automatisierte Tests für root navigator: RootNavigator; zeigt neuen Nutzern das Onboarding und noch keine Auth-Routen; keeps a cold recovery route available during session bootstrap.
+- `src/features/navigation/root-navigator.tsx` — React-Native-Ansicht oder Komponente: RootNavigator.
+- `src/features/navigation/route-wrappers.test.tsx` — Automatisierte Tests für route wrappers: Expo route wrappers; renders %s through its route boundary.
+- `src/features/navigation/speed-dial-menu.test.tsx` — Automatisierte Tests für speed dial menu: SpeedDialMenu; blendet die Schnellauswahl in der Prospektansicht aus; blendet die Schnellauswahl auch in der Prospektübersicht aus.
+- `src/features/navigation/speed-dial-menu.tsx` — React-Native-Ansicht oder Komponente: SpeedDialMenu.
+- `src/features/navigation/types.ts` — Typen und Verträge für navigation.
+- `src/features/navigation/use-app-deep-links.test.tsx` — Automatisierte Tests für use app deep links: useAppDeepLinks; opens legacy recovery tokens without changing the primary session and removes the listener; reports a warning when a legacy recovery session cannot be opened.
+- `src/features/navigation/use-app-deep-links.ts` — Hooks und Hilfstypen für useAppDeepLinks.
+- `src/features/navigation/use-profile-initials.android.ts` — Hooks und Hilfstypen für useProfileAvatar, useProfileInitials.
+- `src/features/navigation/use-profile-initials.test.tsx` — Automatisierte Tests für use profile initials: erzeugt Initialen aus dem Anzeigenamen; liefert Initialen und Profilbild für den Header; fällt auf die Mailadresse zurück, wenn kein Profil geladen ist.
+- `src/features/navigation/use-profile-initials.ts` — Hooks und Hilfstypen für useProfileAvatar, useProfileInitials.
+- `src/features/ocr/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ocr/authority/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ocr/authority/api-hooks.test.tsx` — Automatisierte Tests für api hooks: receipt authority queries; loads local receipt queries and remote asset metadata for an active receipt; keeps receipt detail queries disabled until both ids are present.
+- `src/features/ocr/authority/api.test.ts` — Automatisierte Tests für api: receipt-authority local-first API; legt Receipt sofort lokal an und schreibt eine vollständige Outbox-Mutation; liest einen synchronisierten Receipt nach dem Entfernen seines Erstellers.
+- `src/features/ocr/authority/api.ts` — Datenzugriff und API-Aufrufe: LocalReceiptRow, LocalReceiptItemRow, LocalConfirmedReceiptItemRow, CreateReceiptInput.
+- `src/features/ocr/authority/authority.integration.test.ts` — Automatisierte Tests für authority.integration: receipt-authority über Server, Local Mirror, Outbox und Storage; konvergiert für Mitglieder und sperrt einen Außenstehenden; entfernt beim Receipt-Löschen alle Storage-Bilder und synchronisiert Tombstones.
+- `src/features/ocr/authority/domain/status.test.ts` — Automatisierte Tests für status: receipt-authority domain contract; models receipt, item and asset inputs without discount fields; EUR cents.
+- `src/features/ocr/authority/domain/status.ts` — Fachlogik und Exporte RECEIPT_PROCESSING_STATUSES, ReceiptProcessingStatus, RECEIPT_ITEM_REVIEW_STATUSES, ReceiptItemReviewStatus, canTransitionReceiptStatus, transitionReceiptStatus und 6 weitere.
+- `src/features/ocr/authority/domain/types.ts` — Typen und Verträge für ocr / authority / domain.
+- `src/features/ocr/authority/history/formatting.test.ts` — Automatisierte Tests für formatting: receipt history formatting; formats valid dates and leaves invalid values visible; formats receipt money and quantities using the requested locale.
+- `src/features/ocr/authority/history/formatting.ts` — Fachlogik und Exporte formatReceiptDate, formatReceiptMoney, formatReceiptNumber.
+- `src/features/ocr/authority/history/model.test.ts` — Automatisierte Tests für model: receipt history model; sorts by purchase date, creation time, and stable id without using display strings.
+- `src/features/ocr/authority/history/model.ts` — Fachlogik und Exporte ReceiptHistorySortValue, sortReceiptHistory.
+- `src/features/ocr/authority/history/receipt-detail-screen.test.tsx` — Automatisierte Tests für receipt detail screen: ReceiptDetailScreen; zeigt vollständige Receipt- und Artikelpreise ohne Haushaltsfremde Daten; zeigt bei fehlenden Assets einen ehrlichen Offline-Zustand.
+- `src/features/ocr/authority/history/receipt-detail-screen.tsx` — React-Native-Ansicht oder Komponente: ReceiptDetailScreen.
+- `src/features/ocr/authority/history/receipt-history-screen.test.tsx` — Automatisierte Tests für receipt history screen: ReceiptHistoryScreen; zeigt Markt, Kaufdatum und Gesamtsumme und öffnet die stabile Receipt-Route; zeigt Lade-, Fehler- und Leerzustand der Historie.
+- `src/features/ocr/authority/history/receipt-history-screen.tsx` — React-Native-Ansicht oder Komponente: ReceiptHistoryScreen.
+- `src/features/ocr/authority/receipt-api-helpers.ts` — Fachlogik und Exporte ReceiptApiDependencies, supabaseFor, requireText.
+- `src/features/ocr/authority/receipt-assets.ts` — Hooks und Hilfstypen für ReceiptAssetRow, ReceiptAssetReference, ReceiptAssetSignedUrlInput, DeleteReceiptAssetInput, RECEIPT_ASSET_SIGNED_URL_TTL_SECONDS und 12 weitere Exporte.
+- `src/features/ocr/capture/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ocr/capture/api.test.ts` — Automatisierte Tests für api: receipt-capture API; pollt die Bon-Historie auch ohne bisherigen Draft solange ein Account aktiv ist; captures through injected adapters without loading native modules.
+- `src/features/ocr/capture/api.ts` — Datenzugriff und API-Aufrufe: ReceiptCaptureApiDependencies, CaptureReceiptInput, captureReceipt, uploadReceiptCapture.
+- `src/features/ocr/capture/capture/constants.ts` — Fachlogik und Exporte RECEIPT_MAX_ASSET_BYTES, RECEIPT_IMAGE_PICKER_QUALITY, RECEIPT_IMAGE_PICKER_REPRESENTATION_MODE, ReceiptImagePickerRepresentationMode, RECEIPT_MAX_IMAGE_LONG_EDGE, RECEIPT_IMAGE_NORMALIZATION_QUALITY und 1 weitere.
+- `src/features/ocr/capture/capture/contracts.ts` — Typen und Verträge für ReceiptPickerAsset, ReceiptPickerSuccess, ReceiptPickerCanceled, ReceiptPickerError, ReceiptPickerResult, ReceiptPickerResponse und 12 weitere Typen.
+- `src/features/ocr/capture/capture/cross-surface-verification.test.ts` — Automatisierte Tests für cross surface verification: receipt capture cross-surface cancellation; returns a cancellation for %s.
+- `src/features/ocr/capture/capture/ids.test.ts` — Automatisierte Tests für ids: receiptCaptureAssetId; returns a stable UUID-shaped version 5 id for each page; rejects blank capture ids and invalid page indexes.
+- `src/features/ocr/capture/capture/ids.ts` — Fachlogik und Exporte receiptCaptureAssetId.
+- `src/features/ocr/capture/capture/image-picker.test.ts` — Automatisierte Tests für image picker: receipt image capture; creates an ordered pending draft from multiple picker assets with stable local IDs; requests lossless ordered picker assets with EXIF metadata and no base64 copy.
+- `src/features/ocr/capture/capture/image-picker.ts` — Fachlogik und Exporte CaptureReceiptPagesInput, ReceiptCaptureResult, captureReceiptPages.
+- `src/features/ocr/capture/capture/mime.test.ts` — Automatisierte Tests für mime: receipt image MIME contract; accepts HEIC and HEIF picker inputs without making them upload formats; accepts only local picker URI schemes.
+- `src/features/ocr/capture/capture/mime.ts` — Fachlogik und Exporte ReceiptImageMimeType, RECEIPT_CANONICAL_IMAGE_MIME_TYPE, normalizeReceiptImageMimeType, receiptImageExtension, isLocalReceiptImageUri.
+- `src/features/ocr/capture/capture/native-adapters-files.test.ts` — Automatisierte Tests für native adapters files: Expo FileSystem receipt adapter; normalizes to an account-local JPEG and deletes temporary images; retries with lower quality when the first normalized file is too large.
+- `src/features/ocr/capture/capture/native-adapters.test.ts` — Automatisierte Tests für native adapters: Expo image picker adapter; forwards the compatible representation mode to Expo ImagePicker; maps recovered Android assets into the receipt picker shape.
+- `src/features/ocr/capture/capture/native-adapters.ts` — Fachlogik und Exporte createExpoImagePickerAdapter, createExpoFileSystemAdapter.
+- `src/features/ocr/capture/capture/normalization.test.ts` — Automatisierte Tests für normalization: receipt image normalization contract; resizes a landscape image by its long edge; resizes a portrait image by its long edge.
+- `src/features/ocr/capture/capture/normalization.ts` — Fachlogik und Exporte ReceiptImageResizeAction, resizeActionForLongEdge, validateNormalizedReceiptImage.
+- `src/features/ocr/capture/capture/receipt-edges.test.ts` — Automatisierte Tests für receipt edges: detectReceiptSectionQuad; uses two visible top corners and both sides when the bottom of the receipt is outside the photo; keeps a photo without distinguishable paper edges unchanged.
+- `src/features/ocr/capture/capture/receipt-edges.ts` — Fachlogik und Exporte ReceiptPoint, ReceiptQuad, ReceiptPixels, ReceiptSectionDetection, needsReceiptPerspectiveCorrection, detectReceiptSection und 1 weitere.
+- `src/features/ocr/capture/capture/receipt-image-rectifier.test.ts` — Automatisierte Tests für receipt image rectifier: rectifyReceiptImage; ignores non-local URIs and does not load native image modules; leaves an image unchanged when no reliable top edge was found.
+- `src/features/ocr/capture/capture/receipt-image-rectifier.ts` — Fachlogik und Exporte rectifyReceiptImage.
+- `src/features/ocr/capture/capture/receipt-image-rectifier.web.ts` — Fachlogik und Exporte rectifyReceiptImage.
+- `src/features/ocr/capture/capture/supabase-upload.test.ts` — Automatisierte Tests für supabase upload: Supabase receipt asset upload adapter; uses the Supabase Storage client transport for receipt images; recovers a native response-parse failure when Storage confirms the object exists.
+- `src/features/ocr/capture/capture/supabase-upload.ts` — Fachlogik und Exporte createSupabaseReceiptAssetUploadAdapter.
+- `src/features/ocr/capture/capture/upload-queue.test.ts` — Automatisierte Tests für upload queue: receipt asset upload queue; recognizes %s as an asset retry failure; does not classify authority failures as asset retry failures.
+- `src/features/ocr/capture/capture/upload-queue.ts` — Fachlogik und Exporte UploadReceiptCaptureInput, ReceiptParentSyncWaitInput, ReceiptParentSyncWaiter, ReceiptUploadDependencies, ReceiptCaptureUploadResult, receiptAssetStoragePath und 3 weitere.
+- `src/features/ocr/capture/domain/actions.test.ts` — Automatisierte Tests für actions: receipt-capture domain actions; creates a local camera draft with ordered pages and pending status; keeps gallery as a distinct capture source.
+- `src/features/ocr/capture/domain/actions.ts` — Fachlogik und Exporte CreateReceiptCaptureDraftInput, AppendReceiptCapturePagesInput, MarkReceiptCaptureUploadedInput, MarkReceiptCaptureFailedInput, RetryReceiptCaptureInput, SetReceiptCapturePhaseInput und 6 weitere.
+- `src/features/ocr/capture/domain/types.ts` — Typen und Verträge für ocr / capture / domain.
+- `src/features/ocr/capture/persistence/receipt-capture-persistence.test.ts` — Automatisierte Tests für receipt capture persistence: receipt capture persistence; does not load a stale draft while another persistence instance discards it; does not resurrect a draft from a save that started before discard.
+- `src/features/ocr/capture/persistence/receipt-capture-persistence.ts` — Fachlogik und Exporte RECEIPT_CAPTURE_DRAFT_STORAGE_KEY, ReceiptCaptureMetadataStorage, ReceiptCapturePersistenceDependencies, ReceiptCapturePersistence, createReceiptCapturePersistence.
+- `src/features/ocr/capture/receipt-scanner-screen.test.tsx` — Automatisierte Tests für receipt scanner screen: ReceiptScannerScreen; opens the existing receipt capture flow from the scanner actions; ReceiptScannerScreen — Wiederaufnahme.
+- `src/features/ocr/capture/receipt-scanner-screen.tsx` — React-Native-Ansicht oder Komponente: ReceiptScannerScreen.
+- `src/features/ocr/processing/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/ocr/processing/domain/fixtures/german-receipts.ts` — Fachlogik und Exporte ReceiptFixtureLine, REWE_RECEIPT_LINES, REWE_RECEIPT_TEXT.
+- `src/features/ocr/processing/domain/layout.test.ts` — Automatisierte Tests für layout: reconstructReceiptLines; reconstructs left and right columns with one separator and preserves page order; uses vertical overlap instead of provider order for fragments in one row.
+- `src/features/ocr/processing/domain/layout.ts` — Fachlogik und Exporte normalizedText, reconstructReceiptLines.
+- `src/features/ocr/processing/domain/parser/common.ts` — Fachlogik und Exporte FINAL_TOTAL_PATTERN, parseMoneyTokens, parseDate, findDate, findSubtotalCents, findTotal und 6 weitere.
+- `src/features/ocr/processing/domain/parser/input.ts` — Fachlogik und Exporte ParserInput, NormalizedLine, MoneyToken, ObservedLineTotal, normalizeConfidence, scaleConfidence und 4 weitere.
+- `src/features/ocr/processing/domain/parser/items.ts` — Fachlogik und Exporte isLikelyReceiptItemLine, parseItems.
+- `src/features/ocr/processing/domain/parser/retailer-rules/rossmann.ts` — Fachlogik und Exporte normalizeRossmannArtifacts.
+- `src/features/ocr/processing/domain/parser/retailers.ts` — Fachlogik und Exporte isKnownMarketLine, findMarket.
+- `src/features/ocr/processing/domain/parser.test.ts` — Automatisierte Tests für parser: parseGermanReceipt; extracts market, ISO date and EUR total with source evidence and confidence; parses relevant items, German decimals and quantity-based observed prices.
+- `src/features/ocr/processing/domain/parser.ts` — Fachlogik und Exporte parseGermanReceipt.
+- `src/features/ocr/processing/domain/types.ts` — Typen und Verträge für ocr / processing / domain.
+- `src/features/ocr/processing/mlkit-fallback.test.ts` — Automatisierte Tests für mlkit fallback: ML Kit OCR fallback; reports the native recognizer unavailable and rejects recognition requests.
+- `src/features/ocr/processing/mlkit.ios.test.ts` — Automatisierte Tests für mlkit.ios: iOS Google ML Kit adapter; reports unavailable and throws a clear error when the native module is absent; treats native availability errors as unavailable.
+- `src/features/ocr/processing/mlkit.ios.ts` — Fachlogik und Exporte isGoogleMlKitAvailable, recognizeWithGoogleMlKit.
+- `src/features/ocr/processing/mlkit.ts` — Fachlogik und Exporte isGoogleMlKitAvailable, recognizeWithGoogleMlKit.
+- `src/features/ocr/processing/native.test.ts` — Automatisierte Tests für native: receipt OCR native adapter; keeps missing provider confidence unknown; preserves pixel-space boxes from an older native client instead of collapsing them.
+- `src/features/ocr/processing/native.ts` — Fachlogik und Exporte ReceiptOcrProvider, ReceiptOcrOptions, ReceiptOcrPrepareOptions, ReceiptOcrErrorCode, ReceiptOcrBoundingBox, ReceiptOcrLine und 10 weitere.
+- `src/features/ocr/processing/receipt-contrast.test.ts` — Automatisierte Tests für receipt contrast: receipt section contrast; enhances the supported %s pixel layout; keeps faint ink on both dark and bright paper readable.
+- `src/features/ocr/processing/receipt-contrast.ts` — Fachlogik und Exporte enhanceReceiptSection.
+- `src/features/ocr/processing/receipt-page-sections-runtime.test.ts` — Automatisierte Tests für receipt page sections runtime: receipt OCR section runtime; combines whole-image OCR with lines recognized from all three sections; uses section results when the whole-image recognizer finds no text.
+- `src/features/ocr/processing/receipt-page-sections.test.ts` — Automatisierte Tests für receipt page sections: three OCR sections per receipt photo; forwards the selected provider to receipt OCR; covers the whole photo with overlap around both section boundaries.
+- `src/features/ocr/processing/receipt-page-sections.ts` — Fachlogik und Exporte receiptSections, sectionUpscale, projectSectionLines, confirmByAgreement, mergeReceiptOcrLines, recognizeReceiptPageSections.
+- `src/features/ocr/processing/review/model.test.ts` — Automatisierte Tests für model: receipt review model; creates editable EUR text from a parsed draft; applies manual corrections and clears review flags for corrected values.
+- `src/features/ocr/processing/review/model.ts` — Fachlogik und Exporte ReceiptReviewStoreOption, ReceiptReviewItemState, ReceiptReviewState, ReceiptReviewStatePatch, ReceiptReviewValidationCode, ReceiptReviewValidationError und 10 weitere.
+- `src/features/ocr/processing/review/receipt-capture-review-flow.test.tsx` — Automatisierte Tests für receipt capture review flow: ReceiptCaptureReviewFlow persistence; selects Apple Vision outside iOS and when ML Kit is unavailable; does not render a hidden flow before it is opened.
+- `src/features/ocr/processing/review/receipt-capture-review-flow.tsx` — React-Native-Ansicht oder Komponente: resolveReceiptOcrProvider, ReceiptCaptureReviewFlow.
+- `src/features/ocr/processing/review/receipt-capture-review-modal-host.test.tsx` — Automatisierte Tests für receipt capture review modal host: ReceiptCaptureReviewFlow modal host; renders a resumed review inside the existing flow modal host.
+- `src/features/ocr/processing/review/receipt-processing-indicator.test.tsx` — Automatisierte Tests für receipt processing indicator: shows the progress indicator and cancels its scan loop when unmounted; keeps the progress label available when reduced motion is enabled.
+- `src/features/ocr/processing/review/receipt-processing-indicator.tsx` — React-Native-Ansicht oder Komponente: ReceiptProcessingIndicator.
+- `src/features/ocr/processing/review/receipt-review-modal.test.tsx` — Automatisierte Tests für receipt review modal: ReceiptReviewModal; shows an accessible error and blocks confirmation without a store selection; publishes the initial review state to its owner when requested.
+- `src/features/ocr/processing/review/receipt-review-modal.tsx` — React-Native-Ansicht oder Komponente: ReceiptReviewModal.
+- `src/features/ocr/processing/workflow.test.ts` — Automatisierte Tests für workflow: finalizeReceiptReview; persists the exact reviewed values and keeps an asset failure retryable; rejects confirmation without an explicit existing store before any authority write.
+- `src/features/ocr/processing/workflow.ts` — Fachlogik und Exporte ReceiptProcessingFailure, ReceiptProcessingResult, ReceiptProcessingProgress, processReceiptCapture, ReceiptAuthorityWriter, ReceiptAssetUploader und 5 weitere.
+- `src/features/onboarding/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/onboarding/api.test.ts` — Automatisierte Tests für api: markOnboardingCompleted; writes the completion timestamp for the requested profile; returns the database error to its caller.
+- `src/features/onboarding/api.ts` — Datenzugriff und API-Aufrufe: markOnboardingCompleted.
+- `src/features/onboarding/app-entry-readiness.tsx` — React-Native-Ansicht oder Komponente: AppEntryReadiness, useAppEntryReadiness, AppEntryReadinessProvider.
+- `src/features/onboarding/components/account-complete-household.test.tsx` — Automatisierte Tests für account complete household: CompleteStepForm; navigiert nach erfolgreichem Abschluss zum Dashboard; zeigt einen Abschlussfehler und navigiert nicht weiter.
+- `src/features/onboarding/components/account-step.test.tsx` — Automatisierte Tests für account step: AccountStepForm; zeigt keine entfernte Unterzeile als Übersetzungs-ID an; bietet Apple und Google sowie beim Anmelden den Passwort-Reset an.
+- `src/features/onboarding/components/account-step.tsx` — React-Native-Ansicht oder Komponente: AccountStepForm.
+- `src/features/onboarding/components/complete-step.tsx` — React-Native-Ansicht oder Komponente: CompleteStepForm.
+- `src/features/onboarding/components/household-step.tsx` — React-Native-Ansicht oder Komponente: HouseholdStepForm.
+- `src/features/onboarding/components/module-selector.test.tsx` — Automatisierte Tests für module selector: ModuleSelectorForm; schaltet ein Modul beim Antippen um; zeigt "Demnächst verfügbar" und ignoriert Taps, wenn der Feature-Flag eines Moduls aus ist.
+- `src/features/onboarding/components/module-selector.tsx` — React-Native-Ansicht oder Komponente: ModuleSelectorForm.
+- `src/features/onboarding/components/onboarding-steps.test.tsx` — Automatisierte Tests für onboarding steps: Onboarding Components; WelcomeCarousel; rendert Willkommens-Folien und wechselt Folien beim Klick auf Weiter.
+- `src/features/onboarding/components/permissions-step.tsx` — React-Native-Ansicht oder Komponente: PermissionsStepForm.
+- `src/features/onboarding/components/profile-step-form.migration.test.tsx` — Automatisierte Tests für profile step form.migration: ProfileStepForm migration contract; meldet Auswahlsemantik und aktualisiert die ausgewählte Geschlechtsoption; speichert den Anzeigenamen über Weiter und überspringt den Schritt separat.
+- `src/features/onboarding/components/profile-step-form.test.tsx` — Automatisierte Tests für profile step form: ProfileStepForm; zeigt Körper & Aktivität bei aktivem Kalorien-Tracking; verwendet im Englischen Monat/Tag-Eingabe und stellt ISO-Daten lokal wieder her.
+- `src/features/onboarding/components/profile-step-form.tsx` — React-Native-Ansicht oder Komponente: ProfileStepForm.
+- `src/features/onboarding/components/welcome-carousel.tsx` — React-Native-Ansicht oder Komponente: WelcomeCarousel.
+- `src/features/onboarding/domain/app-entry.test.ts` — Automatisierte Tests für app entry: resolveAppEntry; laesst einen eingerichteten, angemeldeten Nutzer durch; schickt eine Erstinstallation ohne Session ins Onboarding.
+- `src/features/onboarding/domain/app-entry.ts` — Fachlogik und Exporte AppEntryDecision, resolveAppEntry.
+- `src/features/onboarding/onboarding_features_explanation.md` — Markdown-Dokument zum Thema „Dokumentation & Zeilenweise Erklärung: `src/features/onboarding`“.
+- `src/features/onboarding/onboarding-completion.test.ts` — Automatisierte Tests für onboarding completion: Onboarding-Abschluss; persistiert und liest den Abschlussmarker erfolgreich; bindet den Sitzungsabschluss an den Account.
+- `src/features/onboarding/onboarding-completion.ts` — Fachlogik und Exporte markOnboardingSessionCompleted, isOnboardingSessionCompleted, persistSeenOnboarding, persistOnboardingCompleted, hasSeenOnboarding.
+- `src/features/onboarding/onboarding-completion.web.test.ts` — Automatisierte Tests für onboarding completion.web: web onboarding completion storage; persists the marker and exposes completion for the current session; falls back to memory when browser storage throws.
+- `src/features/onboarding/onboarding-completion.web.ts` — Fachlogik und Exporte markOnboardingSessionCompleted, isOnboardingSessionCompleted, persistSeenOnboarding, persistOnboardingCompleted, hasSeenOnboarding.
+- `src/features/onboarding/onboarding-errors.ts` — Fachlogik und Exporte getOnboardingErrorMessage.
+- `src/features/onboarding/onboarding-flow.test.tsx` — Automatisierte Tests für onboarding flow: OnboardingFlow — Bestaetigung waehrend Schritt 2 (#Bruchteil-Sekunde-Bug); landet bei Schritt 3 (ProfileStepForm), wenn onAuthStateChange zweimal quasi gleichzeitig feuert.
+- `src/features/onboarding/onboarding-flow.tsx` — React-Native-Ansicht oder Komponente: OnboardingFlow.
+- `src/features/onboarding/onboarding-helpers.test.ts` — Automatisierte Tests für onboarding helpers: onboarding date helpers; formats German partial input, strips non-digits, and caps the input at eight digits; formats and parses English month/day input.
+- `src/features/onboarding/onboarding-helpers.ts` — Fachlogik und Exporte formatDateInput, dateInputToIso, isoDateToInput, dateInputOrderForLanguage, validateOnboardingProfile, validateHouseholdOnboarding.
+- `src/features/onboarding/onboarding-store-completion.test.tsx` — Automatisierte Tests für onboarding store completion: completeOnboarding; requires a signed-in user before starting completion; überführt Körperdaten und Onboarding-Gewicht in die bestehenden privaten Owner.
+- `src/features/onboarding/onboarding-store.test.ts` — Automatisierte Tests für onboarding store: onboarding flow state; keeps validated step data while navigating and can reset the flow; starts and resets with the initial module selection.
+- `src/features/onboarding/onboarding-store.ts` — Hooks und Hilfstypen für useOnboardingStore, useOnboarding.
+- `src/features/onboarding/onboarding.test.ts` — Automatisierte Tests für onboarding: Onboarding State Validation; validateOnboardingProfile; sollte gültige Körperwerte akzeptieren.
+- `src/features/onboarding/types.ts` — Typen und Verträge für onboarding.
+- `src/features/premium/api.ts` — Datenzugriff und API-Aufrufe.
+- `src/features/premium/dev-reset-premium.test.ts` — Automatisierte Tests für dev reset premium: devResetHouseholdPremium; setzt Plus und KI in SQLite, Supabase und Overrides zurück; setzt lokale Overrides zurück und fährt bei Backendfehlern fort.
+- `src/features/premium/dev-reset-premium.ts` — Fachlogik und Exporte DevResetHouseholdPremiumOptions, devResetHouseholdPremium.
+- `src/features/premium/force-premium-override.test.ts` — Automatisierte Tests für force premium override: development override stores; loads stored boolean values and persists changes or clears them; ignores stored and runtime overrides in release builds when __DEV__ is false.
+- `src/features/premium/force-premium-override.ts` — Hooks und Hilfstypen für useForcePremiumOverrideStore, useForceAiOverrideStore.
+- `src/features/premium/household-entitlement-sync.test.ts` — Automatisierte Tests für household entitlement sync: pollHouseholdUntilEntitlementActive; gibt null zurück, wenn keine userId angegeben ist; erkennt Plus-Aktivierung auf dem Zielhaushalt und beendet das Polling.
+- `src/features/premium/household-entitlement-sync.ts` — Fachlogik und Exporte PollHouseholdEntitlementOptions, pollHouseholdUntilEntitlementActive.
+- `src/features/premium/paywall-plan-card.tsx` — React-Native-Ansicht oder Komponente: PaywallPlanCard.
+- `src/features/premium/paywall-plans.test.ts` — Automatisierte Tests für paywall plans: paywall-plans; calculateSavingsPercent; berechnet 17% Ersparnis bei 49.99 € / Jahr vs 4.99 € / Monat.
+- `src/features/premium/paywall-plans.ts` — Fachlogik und Exporte PlanPeriod, PaywallPlanDetails, ExtractedPaywallPlans, calculateSavingsPercent, calculateMonthlyEquivalent, extractPaywallPlans.
+- `src/features/premium/paywall.test.ts` — Automatisierte Tests für paywall: RevenueCat Customer Center entry; skips the UI on web and when the native purchases SDK is unavailable; presents the Customer Center on iOS and Android when configured.
+- `src/features/premium/paywall.ts` — Fachlogik und Exporte presentCustomerCenter.
+- `src/features/premium/plus-and-ai-screen.test.tsx` — Automatisierte Tests für plus and ai screen: PlusAndAiScreen; zeigt die Segmented Tabs Plus/KI; zeigt ohne Abo im Plus-Tab den Kauf-Einstieg ohne Upgrade-Banner.
+- `src/features/premium/plus-and-ai-screen.tsx` — React-Native-Ansicht oder Komponente: PlusAndAiScreen.
+- `src/features/premium/premium-provider.test.tsx` — Automatisierte Tests für premium provider: PremiumProvider; bounds Plus and AI independently by expiry plus the 24-hour offline allowance; keeps an active Plus projection separate from an expired AI projection.
+- `src/features/premium/premium-provider.tsx` — React-Native-Ansicht oder Komponente: isHouseholdEntitlementActive, PremiumProvider, usePremium.
+- `src/features/premium/revenuecat-entitlement-sync.test.ts` — Automatisierte Tests für revenuecat entitlement sync: syncRevenueCatAiEntitlement; sends the active AI entitlement and returns the server status; sends inactive state when the customer has no AI entitlement.
+- `src/features/premium/revenuecat-entitlement-sync.ts` — Fachlogik und Exporte syncRevenueCatAiEntitlement.
+- `src/features/premium/tier-content.ts` — Fachlogik und Exporte TierBenefitId, TierBenefit, TierContent, TIER_CONTENT, getTierContent.
+- `src/features/premium/types.ts` — Typen und Verträge für premium.
+- `src/features/premium/use-paywall.test.ts` — Automatisierte Tests für use paywall: usePaywall; loads packages even when the provider initializes RevenueCat in a parent effect; stößt nach erfolgreichem Kauf den schnellen Haushaltsabgleich an.
+- `src/features/premium/use-paywall.ts` — Hooks und Hilfstypen für PaywallActivationStatus, UsePaywallResult, usePaywall.
+- `src/features/product-search/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/product-search/hooks/use-product-barcode-lookup.test.ts` — Automatisierte Tests für use product barcode lookup: useProductBarcodeLookup; liefert das gefundene Produkt und meldet es; erklaert einen unbekannten Barcode verstaendlich statt technisch.
+- `src/features/product-search/hooks/use-product-barcode-lookup.ts` — React-Hooks und Datenzugriff für product-search / hooks: UseProductBarcodeLookupOptions, UseProductBarcodeLookupResult, useProductBarcodeLookup.
+- `src/features/product-search/hooks/use-product-search.test.ts` — Automatisierte Tests für use product search: useProductSearch; Debounce und Antwortreihenfolge; sucht nach dem Debounce und liefert die Treffer.
+- `src/features/product-search/hooks/use-product-search.ts` — React-Hooks und Datenzugriff für product-search / hooks: UseProductSearchOptions, UseProductSearchResult, useProductSearch.
+- `src/features/product-search/preferred-market.test.ts` — Automatisierte Tests für preferred market: preferred product markets; reads a stored list and ignores values that are not strings; handles an unset value, a legacy single ID, and invalid stored JSON.
+- `src/features/product-search/preferred-market.ts` — Hooks und Hilfstypen für PreferredProductMarkets, getPreferredProductMarkets, setPreferredProductMarkets, preferredProductMarketQueryKey, usePreferredProductMarket und 2 weitere Exporte.
+- `src/features/product-search/product-catalog-instance.ts` — Fachlogik und Exporte productCatalog.
+- `src/features/product-search/product-catalog.test.ts` — Automatisierte Tests für product catalog: createProductCatalog.search; fragt die API nicht an, wenn der eigene Katalog genug Treffer liefert; nutzt den Dump, wenn der eigene Katalog leer ist, und laesst die API aus.
+- `src/features/product-search/product-catalog.ts` — Fachlogik und Exporte LOCAL_RESULT_THRESHOLD, DEFAULT_CATALOG_PAGE_SIZE, ProductCatalogSearchOptions, ProductCatalogSearchResult, ProductCatalog, createProductCatalog.
+- `src/features/product-search/product-parsing.test.ts` — Automatisierte Tests für product parsing: Produkt-Parsing; sollte Mengen und Einheiten korrekt parsen; sollte "%s" korrekt als Barcode einstufen: %s.
+- `src/features/product-search/product-parsing.ts` — Fachlogik und Exporte parseCategoryTagsJson, isLikelyBarcode, parseQuantityAndUnit, toSearchTokens.
+- `src/features/product-search/product-search-settings-route.test.tsx` — Automatisierte Tests für product search settings route: ProductSearchSettingsRoute; renders the stored market priority and keeps checkbox faces statically styled; does not use device-unsafe Pressable style callbacks.
+- `src/features/product-search/product-search-settings-screen.behavior.test.tsx` — Automatisierte Tests für product search settings screen.behavior: ProductSearchSettingsRoute; shows valid saved preferences first and ignores stores that no longer exist; saves a newly selected store and its updated priority order.
+- `src/features/product-search/product-search-settings-screen.tsx` — React-Native-Ansicht oder Komponente: ProductSearchSettingsScreen.
+- `src/features/product-search/search-ranking.test.ts` — Automatisierte Tests für search ranking: product search ranking; separates a typed quantity and unit from the text query; tolerates a small typo and prefers the matching name.
+- `src/features/product-search/search-ranking.ts` — Fachlogik und Exporte ProductSearchMarket, ParsedProductSearchQuery, normalizeProductSearchQuery, matchProductSearchResult, rankProductSearchResults.
+- `src/features/product-search/sources/local-product-source.test.ts` — Automatisierte Tests für local product source: createLocalProductSource.search; bildet eine Zeile auf ein CatalogProduct mit lokaler Identitaet ab; lässt fehlende Barcode-, Nährwert- und Open-Food-Felder weg.
+- `src/features/product-search/sources/local-product-source.ts` — Fachlogik und Exporte toCatalogProductFromLocalRow, createLocalProductSource.
+- `src/features/product-search/sources/off-api-source.test.ts` — Automatisierte Tests für off api source: SlidingWindowRateLimiter; erlaubt Anfragen bis zum Limit und blockt danach; laesst wieder Anfragen zu, sobald aeltere aus dem Fenster fallen.
+- `src/features/product-search/sources/off-api-source.ts` — Fachlogik und Exporte formatOFFProduct, SlidingWindowRateLimiter, createOffApiSource, offApiSource.
+- `src/features/product-search/sources/off-dump-product-source.test.ts` — Automatisierte Tests für off dump product source: createOffDumpProductSource.search; bildet eine Dump-Zeile inklusive Menge und Einheit ab; sucht mit einzelnen Tokens statt der ganzen Phrase.
+- `src/features/product-search/sources/off-dump-product-source.ts` — Fachlogik und Exporte OffDumpProductRow, toCatalogProductFromDumpRow, createOffDumpProductSource.
+- `src/features/product-search/types.ts` — Typen und Verträge für product-search.
+- `src/features/profile/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/profile/api.test.ts` — Automatisierte Tests für api: lädt das Profil des Accounts und deaktiviert die Abfrage ohne Account-ID; gibt Ladefehler weiter und beendet den Versuch bei einem fehlenden Profil; validiert und übersetzt Profiländerungen vor dem Supabase-Update.
+- `src/features/profile/api.ts` — Datenzugriff und API-Aufrufe: useProfile, updateProfile.
+- `src/features/profile/avatar-image.test.tsx` — Automatisierte Tests für avatar image: private avatar display; accepts existing public locators but rejects other hosts and buckets; shows only a signed URL and clears it on sign-out.
+- `src/features/profile/avatar-image.tsx` — React-Native-Ansicht oder Komponente: avatarStoragePath, AvatarImage.
+- `src/features/profile/avatar-uploader.test.ts` — Automatisierte Tests für avatar uploader: pickAvatarImage; meldet eine verweigerte Fotoberechtigung statt still abzubrechen; liefert die lokale URI eines ausgewählten Bildes.
+- `src/features/profile/avatar-uploader.ts` — Fachlogik und Exporte pickAvatarImage, uploadAvatarImage.
+- `src/features/profile/biometrics-api.android.ts` — Hooks und Hilfstypen für profileLatestWeightQueryKey, fetchLatestProfileWeight, useLatestProfileWeight.
+- `src/features/profile/biometrics-api.test.ts` — Automatisierte Tests für biometrics api: liest das einmalige Profilgewicht des Account-Nutzers; liefert null für fehlendes Profilgewicht und gibt Datenbankfehler weiter; verwendet einen profil-spezifischen Cache-Key.
+- `src/features/profile/biometrics-api.ts` — Datenzugriff und API-Aufrufe: profileLatestWeightQueryKey, fetchLatestProfileWeight, useLatestProfileWeight.
+- `src/features/profile/components/biometrics-summary.android.tsx` — React-Native-Ansicht oder Komponente: BiometricsSummary.
+- `src/features/profile/components/biometrics-summary.tsx` — React-Native-Ansicht oder Komponente: BiometricsSummary.
+- `src/features/profile/components/food-rules-summary.android.tsx` — React-Native-Ansicht oder Komponente: FoodRulesSummary.
+- `src/features/profile/components/food-rules-summary.test.tsx` — Automatisierte Tests für food rules summary: FoodRulesSummary; shows the empty summary and opens each editor; summarizes preset and custom entries and falls back to an unknown preset code.
+- `src/features/profile/components/food-rules-summary.tsx` — React-Native-Ansicht oder Komponente: FoodRulesSummary.
+- `src/features/profile/components/profile-avatar-editor.tsx` — React-Native-Ansicht oder Komponente: ProfileAvatarEditor.
+- `src/features/profile/components/profile-summary.android.test.tsx` — Automatisierte Tests für profile summary.android: Android profile summaries; shows saved biometrics and opens profile editing; uses empty-value summaries when no biometrics are stored.
+- `src/features/profile/domain/biometrics.android.ts` — Fachlogik und Exporte ProfileSex, ProfileActivityLevel, profileBiometricsSchema, ProfileBiometrics, ProfileBiometricsDraft, SEX_OPTIONS und 8 weitere.
+- `src/features/profile/domain/biometrics.test.ts` — Automatisierte Tests für biometrics: normalisiert Profilangaben und deutsche Dezimalzahlen; behandelt noch nicht erfasste optionale Angaben als null; weist unplausible Körperwerte zurück.
+- `src/features/profile/domain/biometrics.ts` — Fachlogik und Exporte ProfileSex, ProfileActivityLevel, profileBiometricsSchema, ProfileBiometrics, ProfileBiometricsDraft, SEX_OPTIONS und 8 weitere.
+- `src/features/profile/domain/food-rules.android.ts` — Fachlogik und Exporte ALLERGY_CODES, INTOLERANCE_CODES, AllergyCode, IntoleranceCode, ALLERGY_PRESETS, INTOLERANCE_PRESETS und 12 weitere.
+- `src/features/profile/domain/food-rules.test.ts` — Automatisierte Tests für food rules: normalisiert freie Eingaben ohne die sichtbare Schreibweise zu verlieren; weist leere und zu lange freie Eingaben zurück; verhindert doppelte Presets und freie Einträge innerhalb einer Kategorie.
+- `src/features/profile/domain/food-rules.ts` — Fachlogik und Exporte ALLERGY_CODES, INTOLERANCE_CODES, AllergyCode, IntoleranceCode, ALLERGY_PRESETS, INTOLERANCE_PRESETS und 12 weitere.
+- `src/features/profile/domain/initials.test.ts` — Automatisierte Tests für initials: getInitials; returns a placeholder for an empty name (%s); uses up to two letters for a single name.
+- `src/features/profile/domain/initials.ts` — Fachlogik und Exporte getInitials.
+- `src/features/profile/edit-profile-screen.android.tsx` — React-Native-Ansicht oder Komponente: EditProfileScreen.
+- `src/features/profile/edit-profile-screen.test.tsx` — Automatisierte Tests für edit profile screen: EditProfileScreen; rendert Profilbild-Bereich mit Bild auswählen Button und Initialen; zeigt Allergien, Unverträglichkeiten und Mag ich nicht im Profil.
+- `src/features/profile/edit-profile-screen.tsx` — React-Native-Ansicht oder Komponente: EditProfileScreen.
+- `src/features/profile/food-rules-api.android.ts` — Hooks und Hilfstypen für profileFoodRulesQueryKey, fetchProfileFoodRules, useProfileFoodRules, saveProfileFoodRules.
+- `src/features/profile/food-rules-api.test.ts` — Automatisierte Tests für food rules api: trennt Lebensmittelregeln im Query-Cache nach Account; führt die Abfrage nur mit einer Account-ID aus; liefert leere Regeln, solange noch keine Zeile gespeichert wurde.
+- `src/features/profile/food-rules-api.ts` — Datenzugriff und API-Aufrufe: profileFoodRulesQueryKey, fetchProfileFoodRules, useProfileFoodRules, saveProfileFoodRules.
+- `src/features/profile/hooks/use-sign-out-on-orphaned-profile.test.ts` — Automatisierte Tests für use sign out on orphaned profile: isOrphanedProfileError; erkennt PGRST116; erkennt %s nicht als verwaiste Session.
+- `src/features/profile/hooks/use-sign-out-on-orphaned-profile.ts` — React-Hooks und Datenzugriff für profile / hooks: useSignOutOnOrphanedProfile.
+- `src/features/profile/orphaned-profile-error.ts` — Fachlogik und Exporte isOrphanedProfileError.
+- `src/features/profile/profile-edit-styles.ts` — Fachlogik und Exporte profileEditStyles.
+- `src/features/profile/sheets/biometrics-sheet-styles.ts` — Fachlogik und Exporte biometricsSheetStyles.
+- `src/features/profile/sheets/biometrics-sheet.test.tsx` — Automatisierte Tests für biometrics sheet: BiometricsSheet; übernimmt validierte Werte und Auswahlwerte; bewahrt das bestehende einmalige Profilgewicht.
+- `src/features/profile/sheets/biometrics-sheet.tsx` — React-Native-Ansicht oder Komponente: BiometricsSheet.
+- `src/features/profile/sheets/food-rule-selection-sheet-styles.ts` — Fachlogik und Exporte foodRuleSelectionSheetStyles.
+- `src/features/profile/sheets/food-rule-selection-sheet.android.test.tsx` — Automatisierte Tests für food rule selection sheet.android: FoodRuleSelectionSheet Android; filters and toggles presets, then applies a custom entry; matches a preset entered as custom text and reports an empty value.
+- `src/features/profile/sheets/food-rule-selection-sheet.android.tsx` — React-Native-Ansicht oder Komponente: FoodRuleSelectionSheet.
+- `src/features/profile/sheets/food-rule-selection-sheet.test.tsx` — Automatisierte Tests für food rule selection sheet: FoodRuleSelectionSheet; übernimmt ausgewählte Presets und normalisierte freie Einträge gemeinsam; verwirft lokale Änderungen beim Schließen.
+- `src/features/profile/sheets/food-rule-selection-sheet.tsx` — React-Native-Ansicht oder Komponente: FoodRuleSelectionSheet.
+- `src/features/profile/sheets/password-change-sheet.test.tsx` — Automatisierte Tests für password change sheet: PasswordChangeSheet; beschriftet den Sichtbarkeits-Schalter barrierefrei auf Deutsch; beschriftet den Sichtbarkeits-Schalter barrierefrei auf Englisch.
+- `src/features/profile/sheets/password-change-sheet.tsx` — React-Native-Ansicht oder Komponente: PasswordChangeSheet.
+- `src/features/profile/sheets/profile-sheet-styles.ts` — Fachlogik und Exporte profileSheetStyles.
+- `src/features/profile/tracking-methods.test.ts` — Automatisierte Tests für tracking methods: tracking method overrides; aktiviert ohne Override nur CICO und GLP-1 standardmäßig; wertet PostHog-Flags aus.
+- `src/features/profile/tracking-methods.ts` — Fachlogik und Exporte TrackingMethodOption, TRACKING_METHODS, getTrackingMethodLabel, getTrackingMethodDescription, isTrackingMethodEnabled, getTrackingMethodSettings.
+- `src/features/profile/tracking-screen.test.tsx` — Automatisierte Tests für tracking screen: TrackingScreen; rendert Tracking-Methode und Ernährung & Tagesziele; zeigt den Injektionsplan direkt nach Aktivierung der GLP-1-Methode.
+- `src/features/profile/tracking-screen.tsx` — React-Native-Ansicht oder Komponente: TrackingScreen.
+- `src/features/recipe-import/data/extract-video-recipe-frames.test.ts` — Automatisierte Tests für extract video recipe frames: extractVideoRecipeFrames; loads dependencies lazily when no dependencies are injected; reports a missing ExpoVideo native module before importing its native package.
+- `src/features/recipe-import/data/extract-video-recipe-frames.ts` — Fachlogik und Exporte RecipeVideoFrame, VideoFrameDependencies, extractVideoRecipeFrames.
+- `src/features/recipe-import/data/recipe-import-api.test.ts` — Automatisierte Tests für recipe import api: recipe import API; recognizes only typed recipe import errors; downloads supported CDN covers into cache.
+- `src/features/recipe-import/data/recipe-import-api.ts` — Datenzugriff und API-Aufrufe: RecipeImportResult, RecipeImportErrorCode, RecipeImportError, isRecipeImportError.
+- `src/features/recipe-import/data/recipe-import-storage.test.ts` — Automatisierte Tests für recipe import storage: recipe import account storage; normalizes URLs and removes tracking parameters while keeping useful query data; returns no drafts for absent, malformed, or non-array stored values.
+- `src/features/recipe-import/data/recipe-import-storage.ts` — Fachlogik und Exporte normalizeRecipeSourceUrl, loadRecipeImportDrafts, saveRecipeImportDraft, removeRecipeImportDraft, findSavedRecipeImportSource, saveRecipeImportSource und 1 weitere.
+- `src/features/recipe-import/screens/recipe-import-screen.test.tsx` — Automatisierte Tests für recipe import screen: RecipeImportScreen; asks the user to sign in when there is no session; shows the importer name accessibly without a data-processing consent dialog.
+- `src/features/recipe-import/screens/recipe-import-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeImportScreen.
+- `src/features/recipe-import/types.ts` — Typen und Verträge für recipe-import.
+- `src/features/recipes/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/recipes/catalog/recipe-catalog-detail-screen.test.tsx` — Automatisierte Tests für recipe catalog detail screen: zeigt den Ladezustand, solange das Katalogrezept fehlt; behält einen langen Katalogtitel vollständig als zugänglichen Seitentitel; zeigt Details, skaliert Zutaten, erweitert Tags und öffnet Kochmodus sowie Favorit.
+- `src/features/recipes/catalog/recipe-catalog-detail-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeCatalogDetailScreen.
+- `src/features/recipes/catalog/recipe-catalog-image.test.ts` — Automatisierte Tests für recipe catalog image: isCatalogStoragePath; does not treat an external image URL as a Storage object path; recognizes a catalog Storage path.
+- `src/features/recipes/catalog/recipe-catalog-image.ts` — Fachlogik und Exporte isCatalogStoragePath, getCatalogCoverPath.
+- `src/features/recipes/catalog/recipe-catalog-screen.test.tsx` — Automatisierte Tests für recipe catalog screen: zeigt Lade-, Fehler- und Leerzustände im Katalog; zeigt eine leere Mitteilung, listet Rezepte und lädt nur wenn eine Seite verfügbar ist; verhindert paralleles oder unnoetiges Laden weiterer Katalogseiten.
+- `src/features/recipes/catalog/recipe-catalog-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeCatalogScreen.
+- `src/features/recipes/catalog/use-recipe-catalog-copy.test.ts` — Automatisierte Tests für use recipe catalog copy: useCopyCatalogRecipeMutation; übernimmt ein Rezept mit externer Bildquelle ohne Storage-Kopie; verwendet vorhandene Vorlagenbilder ohne neue Kopie.
+- `src/features/recipes/catalog/use-recipe-catalog.test.ts` — Automatisierte Tests für use recipe catalog: useCatalogRecipes; fragt eine Mahlzeitenkategorie mit stabiler Sortierung und Seitenbereich ab; holt die nächste Seite mit dem nächsten Offset und fragt nur deren Bilder ab.
+- `src/features/recipes/catalog/use-recipe-catalog.ts` — Hooks und Hilfstypen für CatalogRecipe, CatalogComponent, CatalogItem, CatalogStep, CatalogStepIngredient und 13 weitere Exporte.
+- `src/features/recipes/components/calorie-carousel.tsx` — React-Native-Ansicht oder Komponente: CalorieCarousel.
+- `src/features/recipes/components/category-carousel.test.tsx` — Automatisierte Tests für category carousel: CategoryCarousel; matches the %s recipe category; rejects incomplete nutrition values and values outside thresholds.
+- `src/features/recipes/components/category-carousel.tsx` — React-Native-Ansicht oder Komponente: CategoryLabelKey, CategoryTile, CATEGORY_TILES, CategoryCarousel.
+- `src/features/recipes/components/cooking-mode/cooking-mode-artwork.test.tsx` — Automatisierte Tests für cooking mode artwork: CookingModeArtwork; renders the provided image before the household image lookup; renders a household image when no explicit image is provided.
+- `src/features/recipes/components/cooking-mode/cooking-mode-artwork.tsx` — React-Native-Ansicht oder Komponente: CookingModeArtwork.
+- `src/features/recipes/components/cooking-mode/cooking-mode-finish-action.tsx` — React-Native-Ansicht oder Komponente: CookingModeFinishAction.
+- `src/features/recipes/components/cooking-mode/cooking-mode-finished.test.tsx` — Automatisierte Tests für cooking mode finished: führt nach dem Kochen zu Wiegen, Tagebuch, Bewertung und Schließen; überspringt Bewertung und Zusatzaktionen bei Katalogrezepten.
+- `src/features/recipes/components/cooking-mode/cooking-mode-finished.tsx` — React-Native-Ansicht oder Komponente: CookingModeFinished.
+- `src/features/recipes/components/cooking-mode/cooking-mode-no-steps.test.tsx` — Automatisierte Tests für cooking mode no steps: CookingModeNoSteps; shows recipe instructions and finishes cooking; uses the explanation when instructions are missing.
+- `src/features/recipes/components/cooking-mode/cooking-mode-no-steps.tsx` — React-Native-Ansicht oder Komponente: CookingModeNoSteps.
+- `src/features/recipes/components/cooking-mode/cooking-mode-plus-flow.test.tsx` — Automatisierte Tests für cooking mode plus flow: CookingModePlusFlow; renders the no-steps fallback and forwards finish; starts hands-free once when the Plus flow is accepted.
+- `src/features/recipes/components/cooking-mode/cooking-mode-plus-flow.tsx` — React-Native-Ansicht oder Komponente: CookingModePlusFlow.
+- `src/features/recipes/components/cooking-mode/cooking-mode-shell.tsx` — React-Native-Ansicht oder Komponente: CookingModeShell.
+- `src/features/recipes/components/cooking-mode/cooking-mode-step.test.tsx` — Automatisierte Tests für cooking mode step: zeigt mehrere platzierte Schrittbilder und sperrt Zurück am ersten Schritt; nutzt das ältere Bildfeld und bietet am letzten Schritt Abschluss an; zeigt bei fehlenden Bildern die vollständige Anweisung ohne Fallback-Artwork.
+- `src/features/recipes/components/cooking-mode/cooking-mode-step.tsx` — React-Native-Ansicht oder Komponente: CookingModeStep.
+- `src/features/recipes/components/cooking-mode/cooking-mode-timer.test.tsx` — Automatisierte Tests für cooking mode timer: getCookingTimerDurationSeconds; verwendet die Zeitangabe aus dem Schritttext als Fallback; ignoriert fehlende, unerkannte und nullminütige Zeitangaben.
+- `src/features/recipes/components/cooking-mode/cooking-mode-timer.tsx` — React-Native-Ansicht oder Komponente: getCookingTimerDurationSeconds, CookingModeTimer.
+- `src/features/recipes/components/cooking-mode/cooking-mode-voice-status.test.tsx` — Automatisierte Tests für cooking mode voice status: shows a visible label for %s; exposes reading, ingredient, and listening actions with accessible names; switches to stop actions while reading or processing.
+- `src/features/recipes/components/cooking-mode/cooking-mode-voice-status.tsx` — React-Native-Ansicht oder Komponente: getCookingModeVoiceStatusCopy, CookingModeVoiceStatus.
+- `src/features/recipes/components/cooking-mode/free-cooking-mode.test.tsx` — Automatisierte Tests für free cooking mode: zeigt gespeicherte Gruppen, Varianten von Zutaten und Schrittbilder; zeigt importierte Textzeilen auch ohne Portionsgewicht mit ihren Rohwerten; verwendet alle Gruppen ohne Portionsgewichte und blendet leere Abschnitte aus.
+- `src/features/recipes/components/cooking-mode/free-cooking-mode.tsx` — React-Native-Ansicht oder Komponente: FreeCookingMode.
+- `src/features/recipes/components/ingredient-mapping-editor.test.tsx` — Automatisierte Tests für ingredient mapping editor: IngredientMappingEditor; shows source text and extraction confidence, then saves a reviewed multi-ingredient mapping; keeps the mapping unknown when the source has no stable version.
+- `src/features/recipes/components/ingredient-mapping-editor.tsx` — React-Native-Ansicht oder Komponente: IngredientMappingEditor.
+- `src/features/recipes/components/recipe-bottom-sheet.test.tsx` — Automatisierte Tests für recipe bottom sheet: RecipeBottomSheet; rendert keinen Inhalt, wenn das Sheet verborgen ist; ruft onClose beim Tap auf den Schliessen-Knopf auf.
+- `src/features/recipes/components/recipe-bottom-sheet.tsx` — React-Native-Ansicht oder Komponente: RecipeBottomSheet.
+- `src/features/recipes/components/recipe-detail-primitives.test.tsx` — Automatisierte Tests für recipe detail primitives: recipe detail primitives; shows a cover image with an accessible recipe label when one is available; shows the themed illustration when a cover is unavailable.
+- `src/features/recipes/components/recipe-detail-primitives.tsx` — React-Native-Ansicht oder Komponente: HeroArtwork, HeartGlyph.
+- `src/features/recipes/components/recipe-filter-modal.test.tsx` — Automatisierte Tests für recipe filter modal: RecipeFilterModal; toggles selected and unselected tags before applying the draft.
+- `src/features/recipes/components/recipe-filter-modal.tsx` — React-Native-Ansicht oder Komponente: RecipeFilters, EMPTY_RECIPE_FILTERS, MEAL_FILTERS, recipeFilterCount.
+- `src/features/recipes/components/recipe-preview-card-component.test.tsx` — Automatisierte Tests für recipe preview card component: RecipeArtwork; zeigt das Titelbild und meldet einen Ladefehler; zeichnet eine Illustration, wenn kein Titelbild vorhanden ist.
+- `src/features/recipes/components/recipe-preview-card.test.ts` — Automatisierte Tests für recipe preview card: RecipeCover image logging; fasst mehrere Ladevorgänge zu einer Summary zusammen.
+- `src/features/recipes/components/recipe-preview-card.tsx` — React-Native-Ansicht oder Komponente: logRecipeImageLoaded, RecipeArtwork, RecipePreviewCard, RecipeHeroCard.
+- `src/features/recipes/components/recipe-rating-sheet.tsx` — React-Native-Ansicht oder Komponente: RecipeRatingSheet.
+- `src/features/recipes/components/recipe-sheets.test.tsx` — Automatisierte Tests für recipe sheets: RecipeRatingSheet; rendert den Bewertungs-Dialog wenn sichtbar; zeigt beim Rezeptwechsel keine Bewertung des vorherigen Rezepts.
+- `src/features/recipes/components/recipe-shopping-sheet.tsx` — React-Native-Ansicht oder Komponente: RecipeShoppingSheet.
+- `src/features/recipes/components/step-mention-text.test.tsx` — Automatisierte Tests für step mention text: StepMentionText; renders plain text, resolved ingredients, and unknown mentions.
+- `src/features/recipes/components/step-mention-text.tsx` — React-Native-Ansicht oder Komponente: StepMentionText.
+- `src/features/recipes/components/step-rich-content.tsx` — React-Native-Ansicht oder Komponente: StepContentImage, StepRichContent.
+- `src/features/recipes/data/household-recipe-images.integration.test.ts` — Automatisierte Tests für household recipe images.integration: erlaubt Mitgliedern Rezeptbilder und verweigert weitere Uploads direkt nach der Sperre.
+- `src/features/recipes/data/household-recipe-images.test.tsx` — Automatisierte Tests für household recipe images: household recipe images; uploads a JPEG cover and reports storage failures; uses distinct step-image paths with and without a stable image id.
+- `src/features/recipes/data/household-recipe-images.ts` — Hooks und Hilfstypen für uploadRecipeCoverImage, uploadRecipeStepImage, useRecipeCoverUrl, useRecipeStepImageUrl.
+- `src/features/recipes/data/recipe-image-picker.android.ts` — Fachlogik und Exporte pickRecipeImage.
+- `src/features/recipes/data/recipe-image-picker.test.ts` — Automatisierte Tests für recipe image picker: pickRecipeImage; keeps the 4:3 crop on iOS; skips native crop on Android.
+- `src/features/recipes/data/recipe-image-picker.ts` — Fachlogik und Exporte pickRecipeImage.
+- `src/features/recipes/data/recipe-preferences-repository.test.ts` — Automatisierte Tests für recipe preferences repository: recipe preferences repository; verweigert jeden Zugriff ohne user_id vor dem Öffnen der Datenbank; schreibt die normalisierte user_id in jede neue Präferenzzeile.
+- `src/features/recipes/data/recipe-preferences-repository.ts` — Fachlogik und Exporte LocalRecipeRating, listFavoriteRecipeKeys, setStoredRecipeFavorite, toggleStoredRecipeFavorite, readStoredRecipeRating, writeStoredRecipeRating.
+- `src/features/recipes/data/use-recipe-shopping-needs.test.tsx` — Automatisierte Tests für use recipe shopping needs: useRecipeShoppingNeeds; berechnet Fehlmengen basierend auf dem Vorratsbestand; verrechnet bereits auf der Einkaufsliste stehende Mengen gegen den Rezeptbedarf (fam-lr0).
+- `src/features/recipes/data/use-recipe-shopping-needs.ts` — Hooks und Hilfstypen für RecipeShoppingNeed, useRecipeShoppingNeeds.
+- `src/features/recipes/domain/cooking-session.test.ts` — Automatisierte Tests für cooking session: Cooking Session Domain; bewahrt die Session-ID beim Remount und speichert Evidence vor dem Command; erzeugt beim Öffnen, Remount und ohne Evidence keinen Source-Befehl.
+- `src/features/recipes/domain/cooking-session.ts` — Fachlogik und Exporte COOKING_SESSION_EVIDENCE_STORAGE_KEY, COOKING_SESSION_SOURCE_TYPE, CookingSessionState, CookingSessionCommandDelivery, CookingSessionCompletionEvidence, CookingSessionSourceCommand und 16 weitere.
+- `src/features/recipes/domain/cooking-voice-commands.test.ts` — Automatisierte Tests für cooking voice commands: parseCookingVoiceCommand; parses the supported phrase %s; extracts a numeric timer duration from %s.
+- `src/features/recipes/domain/cooking-voice-commands.ts` — Fachlogik und Exporte CookingVoiceCommand, parseCookingVoiceCommand.
+- `src/features/recipes/domain/ingredient-mapping.test.ts` — Automatisierte Tests für ingredient mapping: ingredient mapping review; migrates a legacy import item without a mapping to unknown; keeps a complete, reviewed one-to-many ingredient mapping.
+- `src/features/recipes/domain/ingredient-mapping.ts` — Fachlogik und Exporte IngredientMappingSource, UnknownIngredientMapping, VerifiedIngredientMapping, IngredientMappingReview, IngredientMappingSourceContext, UNKNOWN_INGREDIENT_MAPPING und 2 weitere.
+- `src/features/recipes/domain/ingredient-mentions.test.ts` — Automatisierte Tests für ingredient mentions: flattenRecipeItems; prefers product names, trims stored names, and omits items without a name; verwendet source_text als Namen fuer eine importierte Position ohne Produkt.
+- `src/features/recipes/domain/ingredient-mentions.ts` — Fachlogik und Exporte MentionableIngredient, flattenRecipeItems, findMentionableIngredient, resolveStepIngredients, MentionSegmentKind, MentionSegment und 5 weitere.
+- `src/features/recipes/domain/nutrition.test.ts` — Automatisierte Tests für nutrition: calculateComponentPer100g; berechnet den Bolognese-Referenzwert fuer die Soße (90kcal/100g); gibt den reinen Zutaten-Wert weiter, wenn die Komponente nur eine Zutat hat.
+- `src/features/recipes/domain/nutrition.ts` — Fachlogik und Exporte NutritionPer100, NutritionTotal, RecipeComponentRow, RecipeComponentItemRow, ProductNutritionRow, calculateComponentPer100g und 3 weitere.
+- `src/features/recipes/domain/recipe-calorie-buckets.ts` — Fachlogik und Exporte CalorieBucket, CALORIE_BUCKETS, isInCalorieBucket.
+- `src/features/recipes/domain/recipe-favorites.test.ts` — Automatisierte Tests für recipe favorites: useRecipeFavorites; zeigt nach einem Nutzerwechsel keine Favoriten des vorherigen Accounts; filtert ungültige Favoritenschlüssel und verwendet den Cache für weitere Verbraucher.
+- `src/features/recipes/domain/recipe-favorites.ts` — Hooks und Hilfstypen für RecipeFavoriteKey, resetRecipeFavoritesCache, useRecipeFavorites.
+- `src/features/recipes/domain/recipe-publication.test.ts` — Automatisierte Tests für recipe publication: Recipe-Publication-Domain; creates the publication and operation IDs before the first final save attempt; requires quantity and unit for every active item and digests full preparation content.
+- `src/features/recipes/domain/recipe-publication.ts` — Fachlogik und Exporte RECIPE_PUBLICATION_SOURCE_TYPE, RecipePublicationState, RecipePublicationId, RecipePublicationIdentity, RecipePublicationSnapshotInput, RecipePublicationComponentInput und 21 weitere.
+- `src/features/recipes/domain/recipe-ratings.test.ts` — Automatisierte Tests für recipe ratings: recipe-ratings; gibt null zurück wenn keine Bewertung existiert; speichert und liest Bewertung mit Score (1-10) und Notiz.
+- `src/features/recipes/domain/recipe-ratings.ts` — Hooks und Hilfstypen für RecipeRating, getRecipeRating, saveRecipeRating, useRecipeRating, resetRecipeRatingsCache.
+- `src/features/recipes/domain/step-image-markers.test.ts` — Automatisierte Tests für step image markers: step image markers; splits valid image markers while preserving surrounding text; keeps markers for images that are not available as text.
+- `src/features/recipes/domain/step-image-markers.ts` — Fachlogik und Exporte StepImageTextSegment, createStepImageMarker, splitStepImageMarkers, removeStepImageMarker, stripStepImageMarkers.
+- `src/features/recipes/domain/temporary-ingredient-swap.test.ts` — Automatisierte Tests für temporary ingredient swap: temporary ingredient swap; replaces whole ingredient mentions case-insensitively and keeps mention markers; leaves instructions unchanged when a swap is missing or incomplete.
+- `src/features/recipes/domain/temporary-ingredient-swap.ts` — Fachlogik und Exporte TemporaryIngredientSwap, replaceIngredientInText, replaceIngredientName.
+- `src/features/recipes/hooks/use-cooking-mode-voice.test.ts` — Automatisierte Tests für use cooking mode voice: useCookingModeVoice; waits for the explicit listening action before starting recognition; executes the supported voice command %s.
+- `src/features/recipes/hooks/use-cooking-mode-voice.ts` — React-Hooks und Datenzugriff für recipes / hooks: CookingModeVoiceStatus, CookingModeVoiceSpeechOptions, CookingModeVoiceSpeech, UseCookingModeVoiceOptions.
+- `src/features/recipes/hooks/use-cooking-timer.test.ts` — Automatisierte Tests für use cooking timer: useCookingTimer; zaehlt bei gestartetem Timer sekundenweise herunter und stoppt bei null; pausiert und setzt den Countdown an der aktuellen Stelle fort.
+- `src/features/recipes/hooks/use-cooking-timer.ts` — React-Hooks und Datenzugriff für recipes / hooks: CookingTimerOptions, CookingTimer, useCookingTimer.
+- `src/features/recipes/hooks/use-food-ingredients.test.tsx` — Automatisierte Tests für use food ingredients: useFoodIngredients; loads valid ingredients, filters malformed rows, and caches them; falls back to valid cached ingredients when the request fails.
+- `src/features/recipes/hooks/use-food-ingredients.ts` — React-Hooks und Datenzugriff für recipes / hooks: CanonicalFoodIngredient, useFoodIngredients.
+- `src/features/recipes/hooks/use-recipe-component-editor.ts` — React-Hooks und Datenzugriff für recipes / hooks: useRecipeComponentEditor.
+- `src/features/recipes/hooks/use-recipe-components.test.ts` — Automatisierte Tests für use recipe components: recipe component mutations; adds a component with serving size and invalidates the recipe detail; updates a component and defaults a missing serving size to null.
+- `src/features/recipes/hooks/use-recipe-components.ts` — React-Hooks und Datenzugriff für recipes / hooks: RecipeComponent, RecipeComponentItem, useAddComponentMutation, useUpdateComponentMutation.
+- `src/features/recipes/hooks/use-recipe-steps.test.ts` — Automatisierte Tests für use recipe steps: recipe step mutations; adds a step with optional image and timer values; defaults missing step image and timer values to null when updating.
+- `src/features/recipes/hooks/use-recipe-steps.ts` — React-Hooks und Datenzugriff für recipes / hooks: RecipeStep, RecipeStepImage, useAddStepMutation, useUpdateStepMutation.
+- `src/features/recipes/hooks/use-recipes.publication.sqlite.test.ts` — Automatisierte Tests für use recipes.publication.sqlite: Recipe Publication SQLite boundary; rolls back recipe rows, evidence, and outbox when a dependent insert fails; does not create publication evidence for root-only saves or unchanged template copies.
+- `src/features/recipes/hooks/use-recipes.test.tsx` — Automatisierte Tests für use recipes: use-recipes mutations; erstellt ein neues Rezept und reiht es in die Outbox ein; loescht ein Rezept per Soft-Delete und schreibt in Outbox.
+- `src/features/recipes/hooks/use-recipes.ts` — React-Hooks und Datenzugriff für recipes / hooks: RecipeSubstitution, RecipeListItem, ProductRow, RecipeDetail.
+- `src/features/recipes/recipe-layout.test.tsx` — Automatisierte Tests für recipe layout: RecipeLayout; rendert die ausgewählte Rezept-Route, wenn Präferenz und Feature-Flag aktiv sind; blockiert den gesamten Rezept-Routenstack, wenn module-recipes deaktiviert ist.
+- `src/features/recipes/screens/cooking-mode-screen.test.tsx` — Automatisierte Tests für cooking mode screen: CookingModeScreen; zeigt einen Ladezustand, solange das Rezept laedt; zeigt die Zutatenliste.
+- `src/features/recipes/screens/cooking-mode-screen.tsx` — React-Native-Ansicht oder Komponente: CookingModeScreen.
+- `src/features/recipes/screens/recipe-create-screen.test.tsx` — Automatisierte Tests für recipe create screen: RecipeCreateScreen; lädt einen vorhandenen Importentwurf in den Wizard; mounts a long import source without one 50,000-character text node.
+- `src/features/recipes/screens/recipe-create-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeCreateScreen.
+- `src/features/recipes/screens/recipe-detail-screen.test.tsx` — Automatisierte Tests für recipe detail screen: RecipeDetailScreen; wechselt zwischen Details und der eigenen Bewertung; zeigt zunaechst drei Tags und klappt die restlichen auf.
+- `src/features/recipes/screens/recipe-detail-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeDetailScreen.
+- `src/features/recipes/screens/recipe-log-screen.test.tsx` — Automatisierte Tests für recipe log screen: RecipeLogScreen; hält Feldname, Grammwert und Einheit bei maximaler iOS-Systemschrift in 320 Punkten erreichbar; startet mit den Rezept-Portionsgrammmengen als Ausgangswert.
+- `src/features/recipes/screens/recipe-log-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeLogScreen.
+- `src/features/recipes/screens/recipes-screen.test.tsx` — Automatisierte Tests für recipes screen: RecipesScreen — leerer Zustand; zeigt einen Hinweis, wenn weder Haushaltsrezepte noch Vorlagen vorhanden sind; RecipesScreen — Entdecken.
+- `src/features/recipes/screens/recipes-screen.tsx` — React-Native-Ansicht oder Komponente: RecipesScreen.
+- `src/features/recipes/wizard/recipe-metadata-options.test.ts` — Automatisierte Tests für recipe metadata options: recipe metadata options; keeps stable values while resolving labels for both supported locales; formats recipe numbers with the requested locale and default precision.
+- `src/features/recipes/wizard/recipe-metadata-options.ts` — Fachlogik und Exporte DIFFICULTY_VALUES, Difficulty, DISH_TYPE_VALUES, DishType, DIETARY_TAG_VALUES, DietaryTag und 8 weitere.
+- `src/features/recipes/wizard/recipe-wizard-step-basics.test.tsx` — Automatisierte Tests für recipe wizard step basics: RecipeWizardStepBasics; uses the large text role for recipe detail fields; edits details, toggles tags, bounds servings, and calls its actions.
+- `src/features/recipes/wizard/recipe-wizard-step-basics.tsx` — React-Native-Ansicht oder Komponente: RecipeWizardStepBasics.
+- `src/features/recipes/wizard/recipe-wizard-step-preview.tsx` — React-Native-Ansicht oder Komponente: RecipeWizardStepPreview.
+- `src/features/recipes/wizard/recipe-wizard-step-steps.test.tsx` — Automatisierte Tests für recipe wizard step steps: RecipeWizardStepSteps; uses the 17-point role for step text, timer placeholder, and timer value; reserves enough text width for the timer placeholder at the default font size.
+- `src/features/recipes/wizard/recipe-wizard-step-steps.tsx` — React-Native-Ansicht oder Komponente: RecipeWizardStepListRef, RecipeWizardStepSteps.
+- `src/features/recipes/wizard/recipe-wizard.test.tsx` — Automatisierte Tests für recipe wizard: Recipe Wizard Steps; RecipeWizardStepBasics; rendert Basisfelder und navigiert zu Schritt 2.
+- `src/features/recipes/wizard/types.ts` — Typen und Verträge für recipes / wizard.
+- `src/features/settings/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/settings/auto-assign-setting.test.tsx` — Automatisierte Tests für auto assign setting: AutoAssignSetting; schaltet die intelligente Zuordnung aus der Settings-Zeile aus; schaltet die intelligente Zuordnung wieder ein.
+- `src/features/settings/auto-assign-setting.tsx` — React-Native-Ansicht oder Komponente: AutoAssignSetting.
+- `src/features/settings/auto-assign.test.ts` — Automatisierte Tests für auto assign: autoAssignPort; reads the automatic assignment setting; saves the selected setting while preserving the rest of the beta state.
+- `src/features/settings/auto-assign.ts` — Fachlogik und Exporte AutoAssignValue, AutoAssignPort, autoAssignPort.
+- `src/features/settings/camera-permission-card.available.test.tsx` — Automatisierte Tests für camera permission card.available: uses expo-camera permissions when the native hook is available.
+- `src/features/settings/camera-permission-card.no-expo.test.tsx` — Automatisierte Tests für camera permission card.no expo: keeps the permission card functional when expo-camera is unavailable.
+- `src/features/settings/camera-permission-card.no-hook.test.tsx` — Automatisierte Tests für camera permission card.no hook: uses its fallback when expo-camera does not export the permission hook.
+- `src/features/settings/camera-permission-card.test.tsx` — Automatisierte Tests für camera permission card: CameraPermissionCard; reicht Kamera-Copy und die Kamera-Berechtigungsfunktion an das geteilte Muster weiter.
+- `src/features/settings/camera-permission-card.tsx` — React-Native-Ansicht oder Komponente: CameraPermissionCard.
+- `src/features/settings/data-export.test.ts` — Automatisierte Tests für data export: buildUserDataExport; exports all related records and fetches full pages until the final partial page; exports the consent record with revoked_at %s.
+- `src/features/settings/data-export.ts` — Fachlogik und Exporte UserDataExport, GamificationDataExport, buildUserDataExport.
+- `src/features/settings/delete-account-screen.test.tsx` — Automatisierte Tests für delete account screen: DeleteAccountScreen; rendert Warnhinweise und Lösch-Button; öffnet Bestätigungs-Dialog vor der Ausführung.
+- `src/features/settings/delete-account-screen.tsx` — React-Native-Ansicht oder Komponente: DeleteAccountScreen.
+- `src/features/settings/dev/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/settings/dev/ai-model-test-screen.test.tsx` — Automatisierte Tests für ai model test screen: AiModelTestScreen; selects a provider and model, then tests that model through the local gateway; sends the selection to assistant and import only after explicit opt-in.
+- `src/features/settings/dev/ai-model-test-screen.tsx` — React-Native-Ansicht oder Komponente: AiModelTestScreen.
+- `src/features/settings/dev/analytics-controls.test.ts` — Automatisierte Tests für analytics controls: analytics dev controls; deckt den globalen, beide Provider-, alle Kanal- und alle Feature-Schalter ab.
+- `src/features/settings/dev/analytics-controls.ts` — Fachlogik und Exporte AnalyticsToggle, analyticsToggles.
+- `src/features/settings/dev/auth-preview-screen.test.tsx` — Automatisierte Tests für auth preview screen: AuthPreviewScreen; öffnet alle echten Auth-Routen; leitet ohne Entwickler-Zugriff zu den Einstellungen um.
+- `src/features/settings/dev/auth-preview-screen.tsx` — React-Native-Ansicht oder Komponente: AuthPreviewScreen.
+- `src/features/settings/dev/design-system/design-system-screen.test.tsx` — Automatisierte Tests für design system screen: DesignSystemScreen; routes each category to its matching showcase and updates the category count; uses dark appearance and redirects users without developer access.
+- `src/features/settings/dev/design-system/design-system-screen.tsx` — React-Native-Ansicht oder Komponente: DesignSystemScreen.
+- `src/features/settings/dev/design-system/pressable-callback-probe.test.tsx` — Automatisierte Tests für pressable callback probe: PressableCallbackProbe; renders an accessible probe button and registers taps; localizes the pressed state probe.
+- `src/features/settings/dev/design-system/pressable-callback-probe.tsx` — React-Native-Ansicht oder Komponente: PressableCallbackProbe.
+- `src/features/settings/dev/design-system/showcase-components.test.tsx` — Automatisierte Tests für showcase components: renders and interacts with the surface and feedback categories; localizes the surfaces category; localizes the basic controls category.
+- `src/features/settings/dev/design-system/showcase-components.tsx` — React-Native-Ansicht oder Komponente: ComponentCategory, ComponentsShowcase.
+- `src/features/settings/dev/design-system/showcase-components.web.test.tsx` — Automatisierte Tests für showcase components.web: renders the selected component category in the web reference; localizes the web fallback showcase.
+- `src/features/settings/dev/design-system/showcase-components.web.tsx` — React-Native-Ansicht oder Komponente: ComponentCategory, ComponentsShowcase.
+- `src/features/settings/dev/design-system/showcase-foundations.test.tsx` — Automatisierte Tests für showcase foundations: renders the %s reference page; localizes the foundations reference page.
+- `src/features/settings/dev/design-system/showcase-foundations.tsx` — React-Native-Ansicht oder Komponente: FoundationCategory, FoundationsShowcase.
+- `src/features/settings/dev/design-system/showcase-modal-content.test.tsx` — Automatisierte Tests für showcase modal content: modal comparison content; accepts a dictated item list, opens its preview, and can be dismissed; lets a preview choose a suggestion or defer it before adding the list.
+- `src/features/settings/dev/design-system/showcase-modal-content.tsx` — React-Native-Ansicht oder Komponente: ModalComparisonMode, ModalComparisonContentProps, ModalComparisonHostedContent, ModalComparisonScrollContent.
+- `src/features/settings/dev/design-system/showcase-modal-swift-ui.generic.test.tsx` — Automatisierte Tests für showcase modal swift ui.generic: generic SwiftUI bottom sheet fallback; explains that the native demo is unavailable on this platform.
+- `src/features/settings/dev/design-system/showcase-modal-swift-ui.ios.tsx` — React-Native-Ansicht oder Komponente: SwiftUIBottomSheetDemo.
+- `src/features/settings/dev/design-system/showcase-modal-swift-ui.tsx` — React-Native-Ansicht oder Komponente: SwiftUIBottomSheetDemo.
+- `src/features/settings/dev/design-system/showcase-modals.test.tsx` — Automatisierte Tests für showcase modals: ModalsShowcase; opens the universal, SwiftUI, and custom modal examples; localizes modal labels and voice actions.
+- `src/features/settings/dev/design-system/showcase-modals.tsx` — React-Native-Ansicht oder Komponente: ModalCategory, ModalsShowcase.
+- `src/features/settings/dev/design-system/showcase-patterns.test.tsx` — Automatisierte Tests für showcase patterns: renders the %s reference page; localizes screen and accessibility patterns.
+- `src/features/settings/dev/design-system/showcase-patterns.tsx` — React-Native-Ansicht oder Komponente: PatternCategory, PatternsShowcase.
+- `src/features/settings/dev/design-system/showcase-reanimated.test.tsx` — Automatisierte Tests für showcase reanimated: covers all motion modes, drag callbacks, derived progress, and composed animation; keeps motion at its resting value when reduced motion is enabled; localizes motion controls and the gesture demo.
+- `src/features/settings/dev/design-system/showcase-reanimated.tsx` — React-Native-Ansicht oder Komponente: ReanimatedCategory, ReanimatedShowcase.
+- `src/features/settings/dev/design-system/showcase-shadows.test.tsx` — Automatisierte Tests für showcase shadows: renders dashboard, glass-card, and sheet shadow examples; localizes shadow showcase descriptions and labels.
+- `src/features/settings/dev/design-system/showcase-shadows.tsx` — React-Native-Ansicht oder Komponente: ShadowsShowcase.
+- `src/features/settings/dev/design-system/showcase-shared.test.tsx` — Automatisierte Tests für showcase shared: renders a neutral panel without optional code content; localizes shared code sample accessibility labels.
+- `src/features/settings/dev/design-system/showcase-shared.tsx` — React-Native-Ansicht oder Komponente: ContractIntro, ExamplePair, ExamplePanel, CodeSample.
+- `src/features/settings/dev/dev-data-screen.test.tsx` — Automatisierte Tests für dev data screen: DevDataScreen; leitet ohne Entwicklerzugriff weiter; lädt Datenbankzahlen, Besitz und den leeren Dumpstatus.
+- `src/features/settings/dev/dev-data-screen.tsx` — React-Native-Ansicht oder Komponente: DevDataScreen.
+- `src/features/settings/dev/dev-environment-screen.test.tsx` — Automatisierte Tests für dev environment screen: DevEnvironmentScreen; shows the local environment and inactive service defaults; shows an active session, forced entitlements, configured analytics, and init errors.
+- `src/features/settings/dev/dev-environment-screen.tsx` — React-Native-Ansicht oder Komponente: DevEnvironmentScreen.
+- `src/features/settings/dev/dev-info.test.ts` — Automatisierte Tests für dev info: classifySupabaseTarget; erkennt %s als lokal; warnt bei einem gehosteten Projekt.
+- `src/features/settings/dev/dev-info.ts` — Fachlogik und Exporte SupabaseTarget, classifySupabaseTarget, maskSecret, formatTokenExpiry, DatabaseOwnership, describeDatabaseOwnership.
+- `src/features/settings/dev/dev-lifecycle-screen.test.tsx` — Automatisierte Tests für dev lifecycle screen: DevLifecycleScreen; shows empty session and event state when storage has no marker or events; shows the session marker and newest-first event details with level tones.
+- `src/features/settings/dev/dev-lifecycle-screen.tsx` — React-Native-Ansicht oder Komponente: DevLifecycleScreen.
+- `src/features/settings/dev/dev-overrides-screen.test.tsx` — Automatisierte Tests für dev overrides screen: DevOverridesScreen; leitet Personen ohne Entwicklerzugriff zurück; meldet fehlenden Haushalt und setzt Plus und KI für den aktiven Haushalt zurück.
+- `src/features/settings/dev/dev-overrides-screen.tsx` — React-Native-Ansicht oder Komponente: DevOverridesScreen.
+- `src/features/settings/dev/dev-previews-screen.test.tsx` — Automatisierte Tests für dev previews screen: DevPreviewsScreen; opens each available preview and paywall route; redirects when developer access is unavailable.
+- `src/features/settings/dev/dev-previews-screen.tsx` — React-Native-Ansicht oder Komponente: DevPreviewsScreen.
+- `src/features/settings/dev/dev-screen-shared.test.tsx` — Automatisierte Tests für dev screen shared: dev screen helpers; formats non-positive byte counts as empty size: %s; formats positive byte counts in megabytes.
+- `src/features/settings/dev/dev-screen-shared.tsx` — React-Native-Ansicht oder Komponente: DbSnapshot, devStyles, formatBytes, formatZeitpunkt.
+- `src/features/settings/dev/dev-telemetry-screen.test.tsx` — Automatisierte Tests für dev telemetry screen: DevTelemetryScreen; uses the selected language for telemetry controls and statuses; shows empty and loaded flag states and redirects without developer access.
+- `src/features/settings/dev/dev-telemetry-screen.tsx` — React-Native-Ansicht oder Komponente: DevTelemetryScreen.
+- `src/features/settings/dev/dev-tools-screen.test.tsx` — Automatisierte Tests für dev tools screen: DevToolsScreen; zeigt die Sprachwahl direkt auf der Entwicklerseite; schaltet zwischen Apple Speech und Whisper um.
+- `src/features/settings/dev/dev-tools-screen.tsx` — React-Native-Ansicht oder Komponente: DevToolsScreen.
+- `src/features/settings/dev/drax-demo-screen.android.tsx` — React-Native-Ansicht oder Komponente: DraxDemoScreen.
+- `src/features/settings/dev/drax-demo-screen.test.tsx` — Automatisierte Tests für drax demo screen: %s demo redirects and supports its layout controls; %s demo measures the root while a drag is active.
+- `src/features/settings/dev/drax-demo-screen.tsx` — React-Native-Ansicht oder Komponente: DraxDemoScreen.
+- `src/features/settings/dev/dummy-receipt-screen-route.test.tsx` — Automatisierte Tests für dummy receipt screen route: DummyReceiptScreenRoute; redirects to settings when developer access is unavailable; renders the receipt scanner screen when developer access is granted.
+- `src/features/settings/dev/executorch-speech-to-text-screen.test.tsx` — Automatisierte Tests für executorch speech to text screen: redirects when developer tools are unavailable; shows the initial, loading, model-error, and ready states; shows download progress and prevents recording until the model is ready.
+- `src/features/settings/dev/executorch-speech-to-text-screen.tsx` — React-Native-Ansicht oder Komponente: ExecuTorchSpeechToTextScreen.
+- `src/features/settings/dev/executorch-speech-to-text-screen.web.test.tsx` — Automatisierte Tests für executorch speech to text screen.web: explains why local ExecuTorch transcription is unavailable on web.
+- `src/features/settings/dev/executorch-speech-to-text-screen.web.tsx` — React-Native-Ansicht oder Komponente: ExecuTorchSpeechToTextScreen.
+- `src/features/settings/dev/expo-speech-recognition-example-screen.test.tsx` — Automatisierte Tests für expo speech recognition example screen: redirects users without developer access; returns to idle and displays an error when microphone permission is denied; shows the iOS speech permission result (restricted=%s).
+- `src/features/settings/dev/expo-speech-recognition-example-screen.tsx` — React-Native-Ansicht oder Komponente: ExpoSpeechRecognitionExampleScreen.
+- `src/features/settings/dev/feature-flag-controls.test.tsx` — Automatisierte Tests für feature flag controls: FeatureFlagControls; zeigt Modul- und Shopping-STT-Feature-Schalter; aktiviert den lokalen Override für shopping-stt.
+- `src/features/settings/dev/feature-flag-controls.tsx` — React-Native-Ansicht oder Komponente: FeatureFlagControls.
+- `src/features/settings/dev/language-override-control.test.tsx` — Automatisierte Tests für language override control: LanguageOverrideControl; starts on the device language by default; persists a dev language override.
+- `src/features/settings/dev/language-override-control.tsx` — React-Native-Ansicht oder Komponente: LanguageOverrideControl.
+- `src/features/settings/dev/ocr/ocr-inspector-geometry.native.ts` — Fachlogik und Exporte detectInspectorReceiptGeometry.
+- `src/features/settings/dev/ocr/ocr-inspector-geometry.test.ts` — Automatisierte Tests für ocr inspector geometry: fallback receipt geometry; does not invent geometry when the active platform has no detector; native receipt geometry.
+- `src/features/settings/dev/ocr/ocr-inspector-geometry.ts` — Fachlogik und Exporte InspectorGeometryPoint, InspectorGeometryQuad, InspectorReceiptGeometry, detectInspectorReceiptGeometry.
+- `src/features/settings/dev/ocr/ocr-inspector-manual-labels.tsx` — React-Native-Ansicht oder Komponente: ManualLabelField, ManualLabelSelection, manualLabelText, ManualLabelAssignment.
+- `src/features/settings/dev/ocr/ocr-inspector-output-actions.tsx` — React-Native-Ansicht oder Komponente: OcrInspectorOutputActions.
+- `src/features/settings/dev/ocr/ocr-inspector-pipeline.native.ts` — Fachlogik und Exporte prepareInspectorImage.
+- `src/features/settings/dev/ocr/ocr-inspector-pipeline.shared.ts` — Fachlogik und Exporte InspectorRecognitionLevel, InspectorLanguage, InspectorResize, InspectorCrop, InspectorColorMode, InspectorContrast und 9 weitere.
+- `src/features/settings/dev/ocr/ocr-inspector-pipeline.test.ts` — Automatisierte Tests für ocr inspector pipeline: ocr-inspector-pipeline; parses custom words from comma, semicolon and newline separated input; passes inspector-only native OCR options through and preserves provider confidence.
+- `src/features/settings/dev/ocr/ocr-inspector-pipeline.ts` — Fachlogik und Exporte prepareInspectorImage.
+- `src/features/settings/dev/ocr/ocr-inspector-pipeline.web.ts` — Fachlogik und Exporte prepareInspectorImage.
+- `src/features/settings/dev/ocr/ocr-inspector-screen.test.tsx` — Automatisierte Tests für ocr inspector screen: OcrInspectorScreen; starts with image selection and a diagnostic empty state; keeps section names accessible without showing section headings.
+- `src/features/settings/dev/ocr/ocr-inspector-screen.tsx` — React-Native-Ansicht oder Komponente: OcrInspectorScreen.
+- `src/features/settings/dev/tracking-method-controls.test.tsx` — Automatisierte Tests für tracking method controls: TrackingMethodControls; shows enabled and disabled remote methods and applies a local override; allows turning on a method that is off remotely and resets stored overrides.
+- `src/features/settings/dev/tracking-method-controls.tsx` — React-Native-Ansicht oder Komponente: TrackingMethodControls.
+- `src/features/settings/dev/use-executorch-audio-recorder.test.tsx` — Automatisierte Tests für use executorch audio recorder: configures the audio session and tolerates a rejected mount permission request; rejects recording when microphone permission is not granted; starts capture with the default buffer and copies each audio chunk.
+- `src/features/settings/dev/use-executorch-audio-recorder.ts` — Hooks und Hilfstypen für ExecuTorchAudioRecorderState, useExecuTorchAudioRecorder.
+- `src/features/settings/export-screen.test.tsx` — Automatisierte Tests für export screen: ExportScreen; does nothing without a signed-in user; writes the export file and shares it when sharing is available.
+- `src/features/settings/export-screen.tsx` — React-Native-Ansicht oder Komponente: ExportScreen.
+- `src/features/settings/location-permission-card.test.tsx` — Automatisierte Tests für location permission card: LocationPermissionCard; reicht Standort-Copy und die Standort-Berechtigungsfunktion an das geteilte Muster weiter.
+- `src/features/settings/location-permission-card.tsx` — React-Native-Ansicht oder Komponente: LocationPermissionCard.
+- `src/features/settings/meal-planner-settings-screen.test.tsx` — Automatisierte Tests für meal planner settings screen: MealPlannerSettingsScreen; zeigt den aktuellen Faktor vorausgefuellt; speichert einen geaenderten Faktor.
+- `src/features/settings/meal-planner-settings-screen.tsx` — React-Native-Ansicht oder Komponente: MealPlannerSettingsScreen.
+- `src/features/settings/microphone-permission-card.test.tsx` — Automatisierte Tests für microphone permission card: MicrophonePermissionCard; reicht Mikrofon-Copy und die Mikrofon-Berechtigungsfunktion an das geteilte Muster weiter.
+- `src/features/settings/microphone-permission-card.tsx` — React-Native-Ansicht oder Komponente: MicrophonePermissionCard.
+- `src/features/settings/module-preferences.test.ts` — Automatisierte Tests für module preferences: useModulePreferences; liefert offline ohne Snapshot sofort die einmalige Startauswahl und ruft Supabase nicht auf; bevorzugt einen hydratisierten Snapshot gegenueber der Startauswahl.
+- `src/features/settings/module-preferences.ts` — Hooks und Hilfstypen für ModulePreferences, INITIAL_MODULE_PREFERENCES, modulePreferencesQueryKey, useModulePreferences, useUpdateModulePreferencesMutation und 1 weitere Exporte.
+- `src/features/settings/module-settings-screen.test.tsx` — Automatisierte Tests für module settings screen: ModuleSettingsScreen; zeigt alle fünf Module mit ihrem aktuellen Zustand; schaltet ein aktiviertes Modul beim Antippen aus.
+- `src/features/settings/module-settings-screen.tsx` — React-Native-Ansicht oder Komponente: ModuleSettingsScreen.
+- `src/features/settings/name-corrections-settings-screen.test.tsx` — Automatisierte Tests für name corrections settings screen: NameCorrectionsSettingsScreen; laedt gemerkte Korrekturen aus dem persoenlichen Speicher; speichert eine bearbeitete Korrektur.
+- `src/features/settings/name-corrections-settings-screen.tsx` — React-Native-Ansicht oder Komponente: NameCorrectionsSettingsScreen.
+- `src/features/settings/notification-permission-card.test.tsx` — Automatisierte Tests für notification permission card: NotificationPermissionCard; reicht Benachrichtigungs-Copy und die Benachrichtigungs-Berechtigungsfunktionen an das geteilte Muster weiter; aktualisiert den Status beim Zurückkehren und deaktiviert Erinnerungen nach einer Ablehnung.
+- `src/features/settings/notification-permission-card.tsx` — React-Native-Ansicht oder Komponente: NotificationPermissionCard.
+- `src/features/settings/notification-settings-card.test.tsx` — Automatisierte Tests für notification settings card: NotificationSettingsCard; sollte Titel und Zeitplan-Optionen direkt rendern, ohne Berechtigungs-Schalter; sollte bei Auswahl eines Schwellenwerts saveNotificationSettings aufrufen.
+- `src/features/settings/notification-settings-card.tsx` — React-Native-Ansicht oder Komponente: NotificationSettingsCard.
+- `src/features/settings/notifications-screen.test.tsx` — Automatisierte Tests für notifications screen: NotificationsScreen; blendet die GLP-1-Injektionserinnerung bei deaktiviertem GLP-1-Tracking aus; zeigt die GLP-1-Injektionserinnerung bei aktivem GLP-1-Tracking.
+- `src/features/settings/notifications-screen.tsx` — React-Native-Ansicht oder Komponente: NotificationsScreen.
+- `src/features/settings/permission-card.test.tsx` — Automatisierte Tests für permission card: PermissionCard; zeigt den Schalter an, wenn die Berechtigung erteilt ist; fordert die Berechtigung erneut an, wenn sie noch angefragt werden kann.
+- `src/features/settings/permission-card.tsx` — React-Native-Ansicht oder Komponente: PermissionState, PermissionCard.
+- `src/features/settings/permissions-privacy-screen.test.tsx` — Automatisierte Tests für permissions privacy screen: PermissionsScreen; shows the four permission categories; PrivacyScreen.
+- `src/features/settings/permissions-screen.tsx` — React-Native-Ansicht oder Komponente: PermissionsScreen.
+- `src/features/settings/plus-and-ai-promo-card.test.tsx` — Automatisierte Tests für plus and ai promo card: PlusAndAiPromoCard; shows the matching copy for $title; shows the offer in English when the app language is English.
+- `src/features/settings/plus-and-ai-promo-card.tsx` — React-Native-Ansicht oder Komponente: PlusAndAiPromoCard.
+- `src/features/settings/privacy-screen.tsx` — React-Native-Ansicht oder Komponente: PrivacyScreen.
+- `src/features/settings/settings-menu.tsx` — React-Native-Ansicht oder Komponente: SettingsGroup, SettingsRow.
+- `src/features/settings/settings-screen.test.tsx` — Automatisierte Tests für settings screen: SettingsScreen; zeigt die Menuepunkte statt der Formulare; öffnet die Bon-Historie aus der Haushalt-Gruppe.
+- `src/features/settings/settings-screen.tsx` — React-Native-Ansicht oder Komponente: SettingsScreen.
+- `src/features/settings/speech-recognition-permission-setting.test.tsx` — Automatisierte Tests für speech recognition permission setting: SpeechRecognitionPermissionSetting; shows a disabled loading row until permission status is known; requests permission when access is denied but can still be asked for.
+- `src/features/settings/speech-recognition-permission-setting.tsx` — React-Native-Ansicht oder Komponente: SpeechRecognitionPermissionSetting.
+- `src/features/settings/speech-to-text-settings-screen.test.tsx` — Automatisierte Tests für speech to text settings screen: SpeechToTextSettingsScreen; zeigt alle Speech-to-Text-Einstellungen auf einem eigenen Screen; öffnet die Sprachkorrekturen aus dem Speech-to-Text-Screen.
+- `src/features/settings/speech-to-text-settings-screen.tsx` — React-Native-Ansicht oder Komponente: SpeechToTextSettingsScreen.
+- `src/features/settings/sync-debug-screen.test.tsx` — Automatisierte Tests für sync debug screen: SyncDebugScreen; zeigt Inventory-Mengen aus Integer-Tausendsteln als physische Menge an; zeigt abgeschlossene Outbox-Mutationen in der lokalen Historie.
+- `src/features/settings/sync-debug-screen.tsx` — React-Native-Ansicht oder Komponente: SyncDebugScreen.
+- `src/features/settings/sync-settings-screen.test.tsx` — Automatisierte Tests für sync settings screen: disables manual sync without a household and opens diagnostics separately; runs a manual sync and records its completion; records failed sync results and uses the retry label after a failure.
+- `src/features/settings/sync-settings-screen.tsx` — React-Native-Ansicht oder Komponente: SyncSettingsScreen.
+- `src/features/settings/sync-status-text.test.ts` — Automatisierte Tests für sync status text: describeSyncStatus; meldet den Normalfall unauffaellig; unterscheidet offline mit und ohne ausstehende Aenderungen.
+- `src/features/settings/sync-status-text.ts` — Fachlogik und Exporte SyncStatusTone, describeSyncStatus.
+- `src/features/settings/types.ts` — Typen und Verträge für settings.
+- `src/features/settings/use-feature-access.test.ts` — Automatisierte Tests für use feature access: useFeatureAccess; erkennt ein aktives Modul ohne Feature Flag per FeatureId (z.B. fridge); verwendet die initiale Modul-Auswahl, wenn noch keine Remote-Praeferenzen vorliegen.
+- `src/features/settings/use-feature-access.ts` — Hooks und Hilfstypen für useFeatureAccess.
+- `src/features/shopping-list/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/shopping-list/ARCHITECTURE.md` — Markdown-Dokument zum Thema „Shopping-List — Dateien nach Verantwortungsschicht“.
+- `src/features/shopping-list/classification/classifier-version.ts` — Fachlogik und Exporte CLASSIFIER_VERSION.
+- `src/features/shopping-list/classification/name-category-rules.ts` — Fachlogik und Exporte NameCategoryRule, NAME_CATEGORY_RULES.
+- `src/features/shopping-list/classification/normalize-shopping-name.test.ts` — Automatisierte Tests für normalize shopping name: normalizeShoppingName (Issue 223 Bug-Verifizierung); zerreißt Lehnwörter wegen zu striktem Regex.
+- `src/features/shopping-list/classification/normalize-shopping-name.ts` — Fachlogik und Exporte normalizeShoppingName.
+- `src/features/shopping-list/classification/off-category-rules.ts` — Fachlogik und Exporte OffCategoryRule, OFF_CATEGORY_RULES.
+- `src/features/shopping-list/classification/placement-classifier-fixtures.ts` — Fachlogik und Exporte PlacementClassifierFixture, PLACEMENT_CLASSIFIER_FIXTURES, fixtureInput.
+- `src/features/shopping-list/classification/placement-classifier.test.ts` — Automatisierte Tests für placement classifier: placement-taxonomy-v2; enthält exakt die 27 kanonischen Zonen in Rangfolge; normalisiert Legacy-ID %s nach %s.
+- `src/features/shopping-list/classification/placement-classifier.ts` — Fachlogik und Exporte classifyPlacement, explainPlacement, classifyPlacementZone.
+- `src/features/shopping-list/classification/placement-resolver.test.ts` — Automatisierte Tests für placement resolver: resolvePlacement; wendet Haushalt, Markt und Snapshot in der fachlichen Reihenfolge an; normalisiert bekannte Legacy-Werte und ignoriert unbekannte Werte.
+- `src/features/shopping-list/classification/placement-resolver.ts` — Fachlogik und Exporte PlacementSnapshot, PlacementResolutionInput, resolvePlacement, normalizeCategoryClassification.
+- `src/features/shopping-list/classification/placement-rules.ts` — Fachlogik und Exporte ProductDescriptor, DEFAULT_BY_ZONE, OFF_DESCRIPTOR_RULES, NAME_DESCRIPTOR_RULES.
+- `src/features/shopping-list/classification/placement-taxonomy.ts` — Fachlogik und Exporte PLACEMENT_TAXONOMY_VERSION, PLACEMENT_CLASSIFIER_VERSION, StorageKind, PRODUCT_FAMILY_GROUPS, PRODUCT_FORM_DEFINITIONS, PLACEMENT_ZONE_DEFINITIONS und 26 weitere.
+- `src/features/shopping-list/classification/Readme.md` — Markdown-Dokument.
+- `src/features/shopping-list/classification/shopping-category-classifier.test.ts` — Automatisierte Tests für shopping category classifier: classifyCategory; liefert "Sonstiges" ohne Regelanwendung, wenn kein Signal passt; erkennt Fleisch anhand des kanonischen OFF-Tags "en:porks".
+- `src/features/shopping-list/classification/shopping-category-classifier.ts` — Fachlogik und Exporte classifyCategory, explainCategory.
+- `src/features/shopping-list/classification/shopping-category-id.ts` — Exportiert gespeicherte Werbeplatzierungs-IDs unter dem älteren ShoppingCategoryId-Namen.
+- `src/features/shopping-list/classification/types.ts` — Typen und Verträge für shopping-list / classification.
+- `src/features/shopping-list/components/category-surface-colors.test.ts` — Automatisierte Tests für category surface colors: category surface colors; keeps every taxonomy color readable in the %s theme.
+- `src/features/shopping-list/components/category-surface-colors.ts` — React-Native-Ansicht oder Komponente: categorySurfaceColors.
+- `src/features/shopping-list/components/purchase-memory-panel.tsx` — React-Native-Ansicht oder Komponente: PurchaseTab, PurchaseAction, PurchaseMemoryPanel.
+- `src/features/shopping-list/components/restock-suggestions.tsx` — React-Native-Ansicht oder Komponente: RestockSuggestions.
+- `src/features/shopping-list/components/ui/dashboard-card.test.tsx` — Automatisierte Tests für dashboard card: ShoppingDashboardCard; shows the large empty state and opens the shopping list; shows progress and the open state for a partially checked list.
+- `src/features/shopping-list/components/ui/dashboard-card.tsx` — React-Native-Ansicht oder Komponente für dashboard card.
+- `src/features/shopping-list/components/ui/row-store-picker.test.tsx` — Automatisierte Tests für row store picker: RowStorePicker; zeigt "Ohne Markt" wenn storeId null ist; zeigt den Namen des zugewiesenen Markts.
+- `src/features/shopping-list/components/ui/row-store-picker.tsx` — React-Native-Ansicht oder Komponente: RowStorePicker.
+- `src/features/shopping-list/components/ui/shopping-item-row.test.tsx` — Automatisierte Tests für shopping item row: ShoppingItemRow; sollte den Namen und die Menge rendern; haelt die Menge als rechtsbuendige, nicht schrumpfende Spalte.
+- `src/features/shopping-list/components/ui/shopping-item-row.tsx` — React-Native-Ansicht oder Komponente: ShoppingItemRow.
+- `src/features/shopping-list/components/ui/shopping-list-styles.ts` — React-Native-Ansicht oder Komponente: shoppingListStyles.
+- `src/features/shopping-list/components/ui/store-picker-menu.tsx` — React-Native-Ansicht oder Komponente: ALL_FILTER, UNASSIGNED_FILTER, StorePickerMenu.
+- `src/features/shopping-list/components/ui/store-picker.test.tsx` — Automatisierte Tests für store picker: StorePicker Components; StorePickerMenu; rendert den aktiven Filter-Button.
+- `src/features/shopping-list/components/ui/store-summary-card.test.tsx` — Automatisierte Tests für store summary card: StoreSummaryCard; zeigt die Marktfarbe als kräftigen Kartenakzent; does not cap the unassigned store label to one line.
+- `src/features/shopping-list/components/ui/store-summary-card.tsx` — React-Native-Ansicht oder Komponente: StoreSummaryCard.
+- `src/features/shopping-list/components/ui/total-estimate-card.test.tsx` — Automatisierte Tests für total estimate card: TotalEstimateCard; zeigt Gesamtsumme und Artikelzusammenfassung.
+- `src/features/shopping-list/components/ui/total-estimate-card.tsx` — React-Native-Ansicht oder Komponente: TotalEstimateCard.
+- `src/features/shopping-list/domain-logik/add-restock-items.test.ts` — Automatisierte Tests für add restock items: Nachkauf über die gemeinsame Einkaufsliste; überspringt abgehakte und offene Zeilen in anderen Märkten unabhängig von Packung und Einheit; prüft belegte gleichwertige Katalogvarianten zwischen Marken vor der Übernahme.
+- `src/features/shopping-list/domain-logik/add-restock-items.ts` — Fachlogik und Exporte addRestockItems.
+- `src/features/shopping-list/domain-logik/legacy-purchases.ts` — Fachlogik und Exporte readLegacyProof.
+- `src/features/shopping-list/domain-logik/product-store-preference.test.ts` — Automatisierte Tests für product store preference: findLastStoreForProduct; nimmt den letzten Markt ueber die exakte product_id; faellt fuer einen neuen Scan auf EAN und danach auf Namen zurueck.
+- `src/features/shopping-list/domain-logik/product-store-preference.ts` — Fachlogik und Exporte findLastStoreForProduct.
+- `src/features/shopping-list/domain-logik/purchase-memory.test.ts` — Automatisierte Tests für purchase memory: Einkaufsgedächtnis mit SQLite; nutzt nach leerem Zeitzonenabgleich UTC bis der Haushalt eine Zone festlegt; F3: behält die Sperre nach Markenwechsel und zeigt nach Freigabe den letzten Kauf.
+- `src/features/shopping-list/domain-logik/purchase-memory.ts` — Fachlogik und Exporte PurchasePosition, Purchase, groupPurchases, readPurchaseMemory, PurchaseMemory.
+- `src/features/shopping-list/domain-logik/restock-forecast.test.ts` — Automatisierte Tests für restock forecast: B1: Übernimmt keinen dritten Kauftag für %j; B2: wöchentliches Fenster mit exklusivem Ende; B3/B4: akzeptiert %j mit Rhythmus %i.
+- `src/features/shopping-list/domain-logik/restock-forecast.ts` — Fachlogik und Exporte RestockHistory, shiftRestockDay, roundRestockAmount, purchaseTotal, calculateRestockForecast.
+- `src/features/shopping-list/domain-logik/restock-id.ts` — Fachlogik und Exporte restockId.
+- `src/features/shopping-list/domain-logik/restock-needs.test.ts` — Automatisierte Tests für restock needs: B2: Status am %s; C1: der halbe Median genügt, ein Milliliter mehr verhindert den Vorschlag; C1: vergleicht auch Dezimalmengen genau an der Grenze.
+- `src/features/shopping-list/domain-logik/restock-needs.ts` — Fachlogik und Exporte RestockListItem, RestockLot, RestockTransaction, RestockInput, RestockNeed, calculateRestockNeeds.
+- `src/features/shopping-list/domain-logik/restock-products.test.ts` — Automatisierte Tests für restock products: Produktgruppen zum Nachkauf; vergleicht %s %s mit Inhalt %s %s; trennt Freitext, Katalogprodukte und fehlende Identität.
+- `src/features/shopping-list/domain-logik/restock-products.ts` — Fachlogik und Exporte RestockProduct, comparablePurchaseAmount, restockHideKey, restockProductKey.
+- `src/features/shopping-list/domain-logik/shopping-categories.test.ts` — Automatisierte Tests für shopping categories: distinctCategoryColors; liefert jede Kategoriefarbe nur einmal in Laufreihenfolge; colorForCategory.
+- `src/features/shopping-list/domain-logik/shopping-categories.ts` — Fachlogik und Exporte ShoppingCategory, UNCATEGORIZED_LABEL, UNCATEGORIZED_SORT_ORDER, SHOPPING_CATEGORIES, categoryIdForLabel, categoryLabelForId und 8 weitere.
+- `src/features/shopping-list/domain-logik/shopping-run.test.ts` — Automatisierte Tests für shopping run: Shopping-Run-Domain; creates the run identity before the first transfer attempt; creates one source command for a non-empty atomic transfer.
+- `src/features/shopping-list/domain-logik/shopping-run.ts` — Fachlogik und Exporte SHOPPING_RUN_SOURCE_TYPE, ShoppingRunState, ShoppingRunId, ShoppingRunIdentity, ShoppingRunSourceCommandInput, ShoppingRunSourceCommand und 15 weitere.
+- `src/features/shopping-list/domain-logik/store-presets.test.ts` — Automatisierte Tests für store presets: Store-Farbwerte; behält die festgelegten Preset- und Auswahlfarben.
+- `src/features/shopping-list/domain-logik/store-presets.ts` — Fachlogik und Exporte StorePreset, STORE_PRESETS, STORE_COLOR_PALETTE.
+- `src/features/shopping-list/forms/add-item-form.test.tsx` — Automatisierte Tests für add item form: AddItemForm; rendert die Formular-Felder für Suche, Menge und Buttons; uses English unit labels without changing canonical values.
+- `src/features/shopping-list/forms/add-item-form.tsx` — React-Native-Ansicht oder Komponente: AddItemFormHandle, AddItemForm.
+- `src/features/shopping-list/forms/category-field.test.tsx` — Automatisierte Tests für category field: CategoryField; zeigt nur den aktuellen Einkaufsbereich ohne internen Herkunftsstatus; zeigt die kanonische Sonstiges-Zone ohne internen Herkunftsstatus.
+- `src/features/shopping-list/forms/category-field.tsx` — React-Native-Ansicht oder Komponente: CategoryFieldProps, CategoryField.
+- `src/features/shopping-list/forms/category-form-state.test.ts` — Automatisierte Tests für category form state: category form state; starts without a selected category or classification source; identifies only user-selected categories as manual.
+- `src/features/shopping-list/forms/category-form-state.ts` — Fachlogik und Exporte CategoryFormState, EMPTY_CATEGORY_STATE, isManualCategory.
+- `src/features/shopping-list/forms/edit-item-form.test.tsx` — Automatisierte Tests für edit item form: EditItemForm; rendert den aktuellen Namen des Artikels; uses English unit labels while keeping the stored value.
+- `src/features/shopping-list/forms/edit-item-form.tsx` — React-Native-Ansicht oder Komponente: EditItemForm.
+- `src/features/shopping-list/forms/placement-zone-field.test.tsx` — Automatisierte Tests für placement zone field: PlacementZoneField; bietet Automatisch und alle kanonischen Zonen an; meldet eine manuelle Auswahl als Placement-Auswahl.
+- `src/features/shopping-list/forms/placement-zone-field.tsx` — React-Native-Ansicht oder Komponente: PlacementZoneSelection, PlacementZoneFieldProps, PlacementZoneField, LegacyCategoryFieldProps.
+- `src/features/shopping-list/forms/shopping-product-suggestions.test.tsx` — Automatisierte Tests für shopping product suggestions: ShoppingProductSuggestions; zeigt Auswahlstatus, erweitert die Vorschläge und übergibt das Produkt.
+- `src/features/shopping-list/forms/shopping-product-suggestions.tsx` — React-Native-Ansicht oder Komponente: formatPackageSize, ShoppingProductSuggestions.
+- `src/features/shopping-list/forms/store-picker-field.tsx` — React-Native-Ansicht oder Komponente: StorePickerField.
+- `src/features/shopping-list/hooks/shopping-list-query-invalidation.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: invalidateShoppingListQueries.
+- `src/features/shopping-list/hooks/use-complete-shopping-run.sqlite.test.ts` — Automatisierte Tests für use complete shopping run.sqlite: useCompleteShoppingRun with real SQLite persistence; rejects 1.0001 before opening the database or writing any row; erzeugt für einen leeren Run keinen Outcome.
+- `src/features/shopping-list/hooks/use-complete-shopping-run.test.tsx` — Automatisierte Tests für use complete shopping run: useCompleteShoppingRun; überträgt abgehakte Artikel in den Vorrat und schließt den Einkauf ab; uses the household date when a run crosses the UTC date boundary.
+- `src/features/shopping-list/hooks/use-complete-shopping-run.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: useCompleteShoppingRun.
+- `src/features/shopping-list/hooks/use-purchase-memory.test.tsx` — Automatisierte Tests für use purchase memory: liest erst nach Haushaltswahl und aktualisiert passende Bestands- und globale Produktänderungen; prüft vor Übernahme Zyklus und Bedarf, erhält die bearbeitete Menge und aktualisiert beide Ansichten; meldet eine vollständig veraltete Auswahl ohne Schreibzugriff.
+- `src/features/shopping-list/hooks/use-purchase-memory.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: usePurchaseMemory, usePurchaseAction.
+- `src/features/shopping-list/hooks/use-shopping-list-mutations.android.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: UpdateItemInput, MoveShoppingItemsInput, AddShoppingItemMutationInput, useAddShoppingItem.
+- `src/features/shopping-list/hooks/use-shopping-list-mutations.test.tsx` — Automatisierte Tests für use shopping list mutations: schreibt einen Einkaufslistenwechsel auch offline in die lokale Outbox; toggelt den checked-Status eines Eintrags; löscht einen Eintrag per Soft-Delete.
+- `src/features/shopping-list/hooks/use-shopping-list-mutations.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: UpdateItemInput, MoveShoppingItemsInput, AddShoppingItemMutationInput, useAddShoppingItem.
+- `src/features/shopping-list/hooks/use-shopping-list.test.ts` — Automatisierte Tests für use shopping list: use-shopping-list; liest gespeicherte Einkaufslistenartikel auch offline aus SQLite; deaktiviert die lokale Abfrage ohne Haushalt.
+- `src/features/shopping-list/hooks/use-shopping-list.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: LocalShoppingItem, GroupedShoppingItems, groupByCategory, useShoppingList.
+- `src/features/shopping-list/hooks/use-shopping-product-suggestions.test.tsx` — Automatisierte Tests für use shopping product suggestions: useShoppingProductSuggestions; returns an empty result without opening SQLite when no user is available; orders %s suggestions correctly.
+- `src/features/shopping-list/hooks/use-shopping-product-suggestions.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: ShoppingSuggestionMode, SUGGESTION_QUERY_LIMIT, ShoppingProductSuggestion, useShoppingProductSuggestions.
+- `src/features/shopping-list/hooks/use-stores.test.ts` — Automatisierte Tests für use stores: use-stores; zeigt gespeicherte Supermärkte auch offline aus SQLite an; laedt Stores fuer den angefragten Haushalt in Sortierreihenfolge.
+- `src/features/shopping-list/hooks/use-stores.ts` — React-Hooks und Datenzugriff für shopping-list / hooks: Store, findStoreByName, useStores, useAddStoreMutation.
+- `src/features/shopping-list/modals/add-item-modal.test.tsx` — Automatisierte Tests für add item modal: AddItemModal; shows the form with default item options and forwards header and add actions; does not render the form while hidden.
+- `src/features/shopping-list/modals/add-item-modal.tsx` — React-Native-Ansicht oder Komponente: AddItemModal.
+- `src/features/shopping-list/modals/edit-item-modal.tsx` — React-Native-Ansicht oder Komponente: EditItemModal.
+- `src/features/shopping-list/modals/item-modal-shell.tsx` — React-Native-Ansicht oder Komponente: ItemModalShell.
+- `src/features/shopping-list/modals/move-items-modal.test.tsx` — Automatisierte Tests für move items modal: MoveItemsModal; meldet Rollen und Zustaende und aktiviert nur das erlaubte Ziel; meldet das Entfernen vom Markt als unzugewiesenes Ziel.
+- `src/features/shopping-list/modals/move-items-modal.tsx` — React-Native-Ansicht oder Komponente: MoveItemsModal.
+- `src/features/shopping-list/preferences/api.test.ts` — Automatisierte Tests für api: preferences/api; findProductPreference / findNamePreference; findet eine aktive Produkt-Praeferenz case-insensitiv.
+- `src/features/shopping-list/preferences/api.ts` — Datenzugriff und API-Aufrufe: CategoryPreferenceKeyType, CategoryPreference, findProductPreference, findNamePreference.
+- `src/features/shopping-list/preferences/display-settings.test.tsx` — Automatisierte Tests für display settings: shopping-list market price preference; uses the default when the value is absent or account storage cannot be read; writes a value and tolerates storage errors.
+- `src/features/shopping-list/preferences/display-settings.ts` — Hooks und Hilfstypen für DEFAULT_SHOW_PRICE_IN_MARKET_VIEW, showPriceInMarketViewQueryKey, getShowPriceInMarketView, setShowPriceInMarketView, useShowPriceInMarketView und 1 weitere Exporte.
+- `src/features/shopping-list/preferences/feedback-debug.ts` — Fachlogik und Exporte logCategoryFeedbackAlphaTrace.
+- `src/features/shopping-list/preferences/feedback-metadata.test.ts` — Automatisierte Tests für feedback metadata: categoryFeedbackMetadata; uses native version and trimmed environment channel on iOS; uses configured version and channel on Android.
+- `src/features/shopping-list/preferences/feedback-metadata.ts` — Fachlogik und Exporte CategoryFeedbackMetadata, categoryFeedbackMetadata.
+- `src/features/shopping-list/preferences/feedback.test.ts` — Automatisierte Tests für feedback: category feedback contract; builds the canonical barcode payload with store scope; uses normalized product name when no product id or barcode exists.
+- `src/features/shopping-list/preferences/feedback.ts` — Fachlogik und Exporte CATEGORY_FEEDBACK_SCHEMA_VERSION, CATEGORY_FEEDBACK_TAXONOMY_VERSION, CategoryFeedbackEventType, CategoryFeedbackInputMethod, CategoryFeedbackPlatform, CategoryFeedbackPreferenceScope und 9 weitere.
+- `src/features/shopping-list/preferences/hooks.test.tsx` — Automatisierte Tests für hooks: preferences/hooks; useSetCategoryPreferenceMutation delegiert an setCategoryPreference; useResetCategoryPreferenceMutation loescht die Praeferenz und liefert das neue Auto-Ergebnis.
+- `src/features/shopping-list/preferences/hooks.ts` — Hooks und Hilfstypen für categoryPreferencesQueryKey, useSetCategoryPreferenceMutation, ResetCategoryPreferenceMutationInput, useResetCategoryPreferenceMutation, SaveShoppingItemMutationInput und 1 weitere Exporte.
+- `src/features/shopping-list/preferences/normalize-preference-name.test.ts` — Automatisierte Tests für normalize preference name: normalizePreferenceName; trimmt und kleinschreibt; kollabiert mehrfache Leerzeichen.
+- `src/features/shopping-list/preferences/normalize-preference-name.ts` — Fachlogik und Exporte normalizePreferenceName.
+- `src/features/shopping-list/preferences/preference-identity-test-vectors.ts` — Fachlogik und Exporte PREFERENCE_ID_TEST_VECTORS.
+- `src/features/shopping-list/preferences/preference-identity.expo.test.ts` — Automatisierte Tests für preference identity.expo: Expo preference identity adapter; passes the canonical hash bytes to Expo Crypto and formats its SHA-1 digest.
+- `src/features/shopping-list/preferences/preference-identity.expo.ts` — Fachlogik und Exporte preferenceId.
+- `src/features/shopping-list/preferences/preference-identity.node.ts` — Fachlogik und Exporte preferenceId.
+- `src/features/shopping-list/preferences/preference-identity.test.ts` — Automatisierte Tests für preference identity: deterministische Preference-Identität; erzeugt den eingecheckten UUIDv5-Vektor %#; kanonisiert die Schreibweise der Household-UUID.
+- `src/features/shopping-list/preferences/preference-identity.ts` — Fachlogik und Exporte PREFERENCE_NAMESPACE_UUID, ShoppingCategoryPreferenceKey, canonicalPreferenceKey, preferenceIdentityHashInput, uuidV5FromSha1Digest.
+- `src/features/shopping-list/preferences/resolve-category.test.ts` — Automatisierte Tests für resolve category: resolveCategory; bevorzugt die Produkt-Praeferenz vor der Namens-Praeferenz; nutzt die Namens-Praeferenz, wenn keine Produkt-Praeferenz existiert.
+- `src/features/shopping-list/preferences/resolve-category.ts` — Fachlogik und Exporte CategoryPreferenceMatch, CategoryPreferenceScope, ResolveCategoryInput, ResolvedPlacementClassification, resolveCategory.
+- `src/features/shopping-list/preferences/restock-feedback.test.ts` — Automatisierte Tests für restock feedback: Gemeinsame Nachkaufentscheidungen; ignoriert nur den aktuellen Einkauf und trennt Haushalte; verschiebt um %i Haushaltstage bis %s.
+- `src/features/shopping-list/preferences/restock-feedback.ts` — Fachlogik und Exporte SetRestockFeedbackInput, RestockFeedback, readRestockFeedback, isRestockFeedbackActive, setRestockFeedback.
+- `src/features/shopping-list/preferences/save-shopping-item.test.ts` — Automatisierte Tests für save shopping item: saveShoppingItemAtomically; schreibt Item, Preference und Feedback in Reihenfolge und ohne Netzwerk; rollt Item, Preference und Outbox gemeinsam zurueck.
+- `src/features/shopping-list/preferences/save-shopping-item.ts` — Fachlogik und Exporte AtomicShoppingItemSaveInput, AtomicShoppingItemSaveResult, saveShoppingItemAtomically.
+- `src/features/shopping-list/repair-shopping-list-item-push.test.ts` — Automatisierte Tests für repair shopping list item push: repairShoppingListItemForeignKeyViolation; gibt null zurueck, wenn der Fehler keine FK-Verletzung ist; pusht den lokal vorhandenen Store nach und liefert den unveraenderten Payload.
+- `src/features/shopping-list/repair-shopping-list-item-push.ts` — Fachlogik und Exporte repairShoppingListItemForeignKeyViolation.
+- `src/features/shopping-list/screens/shopping-list-screen.test.tsx` — Automatisierte Tests für shopping list screen: ShoppingListScreen; macht Details, Auswahl und Mengenfehler über die Bedienhilfen erkennbar; Nachkauf zeigt zehn Vorschläge und übernimmt ausschließlich die Auswahl mit angepasster Menge.
+- `src/features/shopping-list/screens/shopping-list-screen.tsx` — React-Native-Ansicht oder Komponente: ShoppingListScreen.
+- `src/features/shopping-list/screens/shopping-mode-screen.test.tsx` — Automatisierte Tests für shopping mode screen: ShoppingModeScreen; zeigt Artikel gruppiert nach Kategorie mit Menge und Preis; zeigt Kategorie und Menge im Einkaufsmodus kontrastreich und ausgerichtet.
+- `src/features/shopping-list/screens/shopping-mode-screen.tsx` — React-Native-Ansicht oder Komponente: ShoppingModeRow, ShoppingModeScreen.
+- `src/features/shopping-list/screens/stores-screen.test.tsx` — Automatisierte Tests für stores screen: StoresScreen; rendert Titel und Formular; ändert die persönliche Preisansicht über die Einstellung.
+- `src/features/shopping-list/screens/stores-screen.tsx` — React-Native-Ansicht oder Komponente: StoresScreen.
+- `src/features/shopping-list/sheets/category-order-sheet.android.test.tsx` — Automatisierte Tests für category order sheet.android: CategoryOrderSheet Android; loads the saved order, reorders categories, then saves and closes; resets to the built-in order and closes from the sheet callback.
+- `src/features/shopping-list/sheets/category-order-sheet.android.tsx` — React-Native-Ansicht oder Komponente: CategoryOrderSheet.
+- `src/features/shopping-list/sheets/category-order-sheet.test.tsx` — Automatisierte Tests für category order sheet: CategoryOrderSheet; rendert Kategorienliste für den ausgewählten Markt; rendert den nativen Host bei geschlossenem Sheet nicht.
+- `src/features/shopping-list/sheets/category-order-sheet.tsx` — React-Native-Ansicht oder Komponente: CategoryOrderSheet.
+- `src/features/shopping-list/sheets/category-order-sheet.web.tsx` — React-Native-Ansicht oder Komponente: CategoryOrderSheet.
+- `src/features/shopping-list/sheets/complete-run-sheet.android.test.tsx` — Automatisierte Tests für complete run sheet.android: CompleteRunSheet Android; renders checked items, manages the native sheet state, and closes on cancel; updates storage kind and expiry date before confirming the transfer.
+- `src/features/shopping-list/sheets/complete-run-sheet.android.tsx` — React-Native-Ansicht oder Komponente: TransferItem, CompleteRunSheet.
+- `src/features/shopping-list/sheets/complete-run-sheet.test.tsx` — Automatisierte Tests für complete run sheet: CompleteRunSheet; lässt Taps bei geschlossenem Sheet durch die native Host-Fläche durch; schließt das Sheet, wenn die native Präsentation endet.
+- `src/features/shopping-list/sheets/complete-run-sheet.tsx` — React-Native-Ansicht oder Komponente: TransferItem, CompleteRunSheet.
+- `src/features/shopping-list/sheets/complete-run-sheet.web.tsx` — React-Native-Ansicht oder Komponente: TransferItem, CompleteRunSheet.
+- `src/features/shopping-list/siri/shopping-list-siri-add-item.test.ts` — Automatisierte Tests für shopping list siri add item: parseSiriShoppingItemName; trimmt einen einzelnen Deep-Link-Parameter; verwendet beim mehrfachen Query-Parameter nur den ersten Wert.
+- `src/features/shopping-list/siri/shopping-list-siri-add-item.ts` — Fachlogik und Exporte parseSiriShoppingItemName.
+- `src/features/shopping-list/siri/shopping-list-siri-request-handler.test.tsx` — Automatisierte Tests für shopping list siri request handler: ShoppingListSiriRequestHandler; waits for session and household loading to finish; shows an invalid-item alert once and returns to the shopping list on dismissal.
+- `src/features/shopping-list/siri/shopping-list-siri-request-handler.tsx` — React-Native-Ansicht oder Komponente: ShoppingListSiriRequestHandler.
+- `src/features/shopping-list/stt-beta/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/features/shopping-list/stt-beta/beta-storage.test.ts` — Automatisierte Tests für beta storage: natural-language addition beta storage; persists state in the encrypted account namespace only; remembers, replaces and forgets corrections only in the selected account.
+- `src/features/shopping-list/stt-beta/beta-storage.ts` — Fachlogik und Exporte BETA_STORAGE_KEY, createEmptyNaturalLanguageAdditionBetaState, getNaturalLanguageAdditionBetaState, saveNaturalLanguageAdditionBetaState, clearNaturalLanguageAdditionBetaState.
+- `src/features/shopping-list/stt-beta/components/stt-close-button.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionSheetCloseButton.
+- `src/features/shopping-list/stt-beta/components/stt-controller.test.tsx` — Automatisierte Tests für stt controller: NaturalLanguageAdditionController; clears a pending voice action and keeps speech closed when the feature is disabled; opens speech from the voice route action and clears the consumed action.
+- `src/features/shopping-list/stt-beta/components/stt-controller.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionController.
+- `src/features/shopping-list/stt-beta/components/stt-overlay.test.tsx` — Automatisierte Tests für stt overlay: NaturalLanguageAdditionVoiceOverlay; stops explicitly with Fertig and forwards the completed transcript; renders voice overlay copy in English.
+- `src/features/shopping-list/stt-beta/components/stt-overlay.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionVoiceOverlayProps, NaturalLanguageAdditionVoiceOverlay.
+- `src/features/shopping-list/stt-beta/components/stt-preview-content.test.tsx` — Automatisierte Tests für stt preview content: NaturalLanguageAdditionSwiftUIPreviewContent; renders preview copy in English; keeps other item selections when a single name is corrected.
+- `src/features/shopping-list/stt-beta/components/stt-preview-content.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionSwiftUIPreviewProps, NaturalLanguageAdditionSwiftUIPreviewContentProps, NaturalLanguageAdditionSwiftUIPreviewContent.
+- `src/features/shopping-list/stt-beta/components/stt-ui-preview.ios.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionSwiftUIPreview.
+- `src/features/shopping-list/stt-beta/components/stt-ui-preview.test.tsx` — Automatisierte Tests für stt ui preview: NaturalLanguageAdditionSwiftUIPreview; binds presentation to visibility and forwards close and dismiss callbacks; uses the hidden index when the preview is closed.
+- `src/features/shopping-list/stt-beta/components/stt-ui-preview.tsx` — React-Native-Ansicht oder Komponente: NaturalLanguageAdditionSwiftUIPreview.
+- `src/features/shopping-list/stt-beta/domain/auto-assign.test.ts` — Automatisierte Tests für auto assign: automatic list assignment; asks only after the learning threshold when no choice has been saved; enables assignment only when the saved preference is on.
+- `src/features/shopping-list/stt-beta/domain/auto-assign.ts` — Fachlogik und Exporte shouldAskForAutoAssign, canAutoAssign, setAutoAssign.
+- `src/features/shopping-list/stt-beta/domain/clarification.test.ts` — Automatisierte Tests für clarification: clarification threshold; bundles three unclear suggested articles when uncertainty reaches 30 percent; does not bundle only because one item has several list choices.
+- `src/features/shopping-list/stt-beta/domain/clarification.ts` — Fachlogik und Exporte CLARIFICATION_UNCERTAINTY_THRESHOLD, MIN_SUGGESTED_UNCLEAR_ITEMS, ClarificationSummary, getClarificationSummary, shouldBundleClarification.
+- `src/features/shopping-list/stt-beta/domain/learning.test.ts` — Automatisierte Tests für learning: Beta routing learning; marks %s unique assignments as learning-ready; does not count repeated item-brand assignments twice.
+- `src/features/shopping-list/stt-beta/domain/parser.test.ts` — Automatisierte Tests für parser: parseNaturalLanguageShoppingInput; returns no items for empty input; parses quantity variant %s.
+- `src/features/shopping-list/stt-beta/domain/parser.ts` — Fachlogik und Exporte parseNaturalLanguageShoppingInput.
+- `src/features/shopping-list/stt-beta/domain/routing.test.ts` — Automatisierte Tests für routing: routeShoppingItem; routes a known brand to its unique household list; keeps an unknown mapping uncertain and exposes alternatives.
+- `src/features/shopping-list/stt-beta/domain/routing.ts` — Fachlogik und Exporte ShoppingListCatalogEntry, RouteShoppingItemInput, MIN_UNIQUE_ASSIGNMENTS_FOR_LEARNING, MIN_SEPARATE_CONFIRMATIONS_FOR_RULE, ShoppingLearningProgress, RecordRoutingConfirmationInput und 4 weitere.
+- `src/features/shopping-list/stt-beta/integration/confirmed-output-adapter.test.ts` — Automatisierte Tests für confirmed output adapter: saveConfirmedBetaOutput; writes only confirmed items through the local merge and outbox path; uses the existing merge behavior for duplicate confirmed items.
+- `src/features/shopping-list/stt-beta/integration/confirmed-output-adapter.ts` — Fachlogik und Exporte SaveConfirmedBetaOutputInput, SaveConfirmedBetaOutputResult, saveConfirmedBetaOutput.
+- `src/features/shopping-list/stt-beta/name-corrections.ts` — Fachlogik und Exporte NameCorrection, NAME_CORRECTIONS_KEY, normalizeCorrectionName, getNameCorrections, updateNameCorrection.
+- `src/features/shopping-list/stt-beta/services/native-speech-recognition.test.ts` — Automatisierte Tests für native speech recognition: native speech recognition adapter; reads and requests the dedicated speech-recognizer permission; normalizes omitted metadata and fails closed when permission calls reject.
+- `src/features/shopping-list/stt-beta/services/native-speech-recognition.ts` — Fachlogik und Exporte SpeechRecognizerPermissionResponse, getSpeechRecognizerPermissions, requestSpeechRecognizerPermissions, nativeSpeechRecognitionAdapter.
+- `src/features/shopping-list/stt-beta/services/speech-locale.test.ts` — Automatisierte Tests für speech locale: speech locale; uses the first device locale for native speech; falls back to the device language code when no tag is available.
+- `src/features/shopping-list/stt-beta/services/speech-locale.ts` — Fachlogik und Exporte FALLBACK_SPEECH_LOCALE, getDeviceSpeechLocale, speechLocaleToLanguageCode.
+- `src/features/shopping-list/stt-beta/services/speech-recognition-adapter.test.ts` — Automatisierte Tests für speech recognition adapter: speech recognition adapter; preflights permissions without starting native recognition and reuses the grant; starts the network-capable recognition contract.
+- `src/features/shopping-list/stt-beta/services/speech-recognition-adapter.ts` — Fachlogik und Exporte REQUIRES_ON_DEVICE_RECOGNITION, DEFAULT_SPEECH_LOCALE, RECOGNITION_STOP_TIMEOUT_MS, CONTEXTUAL_STRING_LIST, SpeechRecognitionClient, SpeechRecognitionSession und 4 weitere.
+- `src/features/shopping-list/stt-beta/services/speech-recognizer-permissions.test.tsx` — Automatisierte Tests für speech recognizer permissions: useSpeechRecognizerPermission; refreshes on mount and app activation, requests permission, and removes its listener.
+- `src/features/shopping-list/stt-beta/services/speech-recognizer-permissions.ts` — Hooks und Hilfstypen für SpeechRecognizerPermissionState, useSpeechRecognizerPermission.
+- `src/features/shopping-list/stt-beta/services/speech-transcript.test.ts` — Automatisierte Tests für speech transcript: combineSpeechTranscript; combines committed and in-progress text for the shared transcript surface; handles either stream portion being empty.
+- `src/features/shopping-list/stt-beta/services/speech-transcript.ts` — Fachlogik und Exporte combineSpeechTranscript.
+- `src/features/shopping-list/stt-beta/types.ts` — Typen und Verträge für shopping-list / stt-beta.
+- `src/features/shopping-list/stt-beta/workflow/text-workflow.test.ts` — Automatisierte Tests für text workflow: text beta workflow; corrects only the selected name and commits it without changing quantity or transcript; parses all articles, exposes routing, and saves only selected confirmations.
+- `src/features/shopping-list/stt-beta/workflow/text-workflow.ts` — Fachlogik und Exporte TextBetaStorage, TextBetaOutputSaveResult, TextBetaOutputSaver, TextBetaPreview, CreateTextBetaPreviewInput, CreateSpeechBetaPreviewInput und 10 weitere.
+- `src/features/shopping-list/watch/watch-snapshot-contract.ts` — Fachlogik und Exporte WATCH_SNAPSHOT_KEY, WatchShoppingItem, WatchShoppingStore, WatchShoppingSnapshot, createWatchShoppingSnapshot.
+- `src/features/shopping-list/watch/watch-snapshot-publisher-no-connectivity.ios.test.ts` — Automatisierte Tests für watch snapshot publisher no connectivity.ios: stores the snapshot when Watch connectivity is unavailable; skips persistence when JSON serialization has no result.
+- `src/features/shopping-list/watch/watch-snapshot-publisher.ios.test.ts` — Automatisierte Tests für watch snapshot publisher.ios: publishWatchShoppingSnapshot; stores and sends the same snapshot to the paired Watch; beendet die Writer-Zusage bei einem fehlgeschlagenen Shared-Write.
+- `src/features/shopping-list/watch/watch-snapshot-publisher.ios.ts` — Fachlogik und Exporte publishWatchShoppingSnapshot.
+- `src/features/shopping-list/watch/watch-snapshot-publisher.test.ts` — Automatisierte Tests für watch snapshot publisher: non-watch snapshot publisher; accepts snapshots on platforms without a paired watch target.
+- `src/features/shopping-list/watch/watch-snapshot-publisher.ts` — Fachlogik und Exporte publishWatchShoppingSnapshot.
+- `src/features/shopping-list/watch/watch-snapshot.test.ts` — Automatisierte Tests für watch snapshot: createWatchShoppingSnapshot; maps the local shopping list into the watch contract; publishes all store lists for watch-side market selection.
+- `src/features/shopping-list/watch/watch-toggle-handler.test.ts` — Automatisierte Tests für watch toggle handler: toWatchShoppingToggleMutationInput; maps a matching Watch check into the active household mutation; clears check metadata when Watch unchecks an item.
+- `src/features/shopping-list/watch/watch-toggle-handler.ts` — Fachlogik und Exporte WatchShoppingToggleMutationInput, toWatchShoppingToggleMutationInput.
+- `src/features/shopping-list/watch/watch-toggle-listener.test.tsx` — Automatisierte Tests für watch toggle listener: WatchShoppingToggleListener; subscribes with the active household and removes the subscription on unmount; ignores a stale watch event and forwards a matching toggle.
+- `src/features/shopping-list/watch/watch-toggle-listener.tsx` — React-Native-Ansicht oder Komponente: WatchShoppingToggleListener.
+- `src/features/workouts/types.ts` — Typen und Verträge für workouts.
+- `src/hooks/use-deferred-mount.test.tsx` — Automatisierte Tests für use deferred mount: useDeferredMount; keeps content mounted until the close delay expires; cancels a pending unmount when the content reopens.
+- `src/hooks/use-deferred-mount.ts` — React-Hooks und Datenzugriff für : useDeferredMount.
+- `src/hooks/use-dev-tools-access.test.ts` — Automatisierte Tests für use dev tools access: useDevToolsAccess; in development (__DEV__ = true); returns true when env.devTools is true.
+- `src/hooks/use-dev-tools-access.ts` — React-Hooks und Datenzugriff für : useDevToolsAccess.
+- `src/hooks/use-sheet-shadow-style.ts` — React-Hooks und Datenzugriff für : useSheetShadowStyle.
+- `src/hooks/use-sync-status.test.tsx` — Automatisierte Tests für use sync status: useSyncStatus; hides status and skips outbox observation when disabled; refreshes local counts on outbox changes and ignores updates after unmount.
+- `src/hooks/use-sync-status.ts` — React-Hooks und Datenzugriff für : outboxCountsQueryKey, useSyncStatus.
+- `src/i18n/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/i18n/features/ai-assistant.de.json` — JSON-Konfiguration mit Schlüsseln: starter, toolTrace, context, recipeDraft, recipeChoice, recipeInventory, mealPlan, shoppingList.
+- `src/i18n/features/ai-assistant.en.json` — JSON-Konfiguration mit Schlüsseln: starter, toolTrace, context, recipeDraft, recipeChoice, recipeInventory, mealPlan, shoppingList.
+- `src/i18n/features/auth.de.json` — JSON-Konfiguration mit Schlüsseln: signIn, signUp, fields, actions, providers, verification, passwordReset, validation.
+- `src/i18n/features/auth.en.json` — JSON-Konfiguration mit Schlüsseln: signIn, signUp, fields, actions, providers, verification, passwordReset, validation.
+- `src/i18n/features/brochures.de.json` — JSON-Konfiguration mit Schlüsseln: groups, filter, postalCode, overview, viewer.
+- `src/i18n/features/brochures.en.json` — JSON-Konfiguration mit Schlüsseln: groups, filter, postalCode, overview, viewer.
+- `src/i18n/features/calorie-tracking.de.json` — JSON-Konfiguration mit Schlüsseln: meal, diary, foodEntry, search, goal, fasting, weight, units.
+- `src/i18n/features/calorie-tracking.en.json` — JSON-Konfiguration mit Schlüsseln: meal, diary, foodEntry, search, goal, fasting, weight, units.
+- `src/i18n/features/common.de.json` — JSON-Konfiguration mit Schlüsseln: language, appLanguage, deviceLanguage, german, english, done, loading, actions.
+- `src/i18n/features/common.en.json` — JSON-Konfiguration mit Schlüsseln: language, appLanguage, deviceLanguage, german, english, done, loading, actions.
+- `src/i18n/features/dashboard.de.json` — JSON-Konfiguration mit Schlüsseln: title, back, customizeCards, exitEditMode, edit, empty, cards, chefKoch.
+- `src/i18n/features/dashboard.en.json` — JSON-Konfiguration mit Schlüsseln: title, back, customizeCards, exitEditMode, edit, empty, cards, chefKoch.
+- `src/i18n/features/feedback.de.json` — JSON-Konfiguration mit Schlüsseln: types, report, statuses, list, form, detail.
+- `src/i18n/features/feedback.en.json` — JSON-Konfiguration mit Schlüsseln: types, report, statuses, list, form, detail.
+- `src/i18n/features/gamification.de.json` — JSON-Konfiguration mit Schlüsseln: title, backToHub, noAccount, loadError, feedback, streak, weekdays, strip.
+- `src/i18n/features/gamification.en.json` — JSON-Konfiguration mit Schlüsseln: title, backToHub, noAccount, loadError, feedback, streak, weekdays, strip.
+- `src/i18n/features/glp1.de.json` — JSON-Konfiguration mit Schlüsseln: sites, card, correlation, history, injectionForm, symptomForm, plan, planForm.
+- `src/i18n/features/glp1.en.json` — JSON-Konfiguration mit Schlüsseln: sites, card, correlation, history, injectionForm, symptomForm, plan, planForm.
+- `src/i18n/features/household.de.json` — JSON-Konfiguration mit Schlüsseln: members, children, create, join, switcher, invite.
+- `src/i18n/features/household.en.json` — JSON-Konfiguration mit Schlüsseln: members, children, create, join, switcher, invite.
+- `src/i18n/features/inventory.de.json` — JSON-Konfiguration mit Schlüsseln: add, product, barcode, edit, history, transactions, actions, group.
+- `src/i18n/features/inventory.en.json` — JSON-Konfiguration mit Schlüsseln: add, product, barcode, edit, history, transactions, actions, group.
+- `src/i18n/features/meal-planner.de.json` — JSON-Konfiguration mit Schlüsseln: mealSlots, viewModes, screen, picker, entry, week, missing.
+- `src/i18n/features/meal-planner.en.json` — JSON-Konfiguration mit Schlüsseln: mealSlots, viewModes, screen, picker, entry, week, missing.
+- `src/i18n/features/navigation.de.json` — JSON-Konfiguration mit Schlüsseln: groups, features, speedDial, actions, profile.
+- `src/i18n/features/navigation.en.json` — JSON-Konfiguration mit Schlüsseln: groups, features, speedDial, actions, profile.
+- `src/i18n/features/ocr.de.json` — JSON-Konfiguration mit Schlüsseln: review, history, scanner.
+- `src/i18n/features/ocr.en.json` — JSON-Konfiguration mit Schlüsseln: review, history, scanner.
+- `src/i18n/features/onboarding.de.json` — JSON-Konfiguration mit Schlüsseln: header, welcome, account, profile, household, errors, modules, permissions.
+- `src/i18n/features/onboarding.en.json` — JSON-Konfiguration mit Schlüsseln: header, welcome, account, profile, household, errors, modules, permissions.
+- `src/i18n/features/premium.de.json` — JSON-Konfiguration mit Schlüsseln: promo, tabs, plus, ai, plans, screen.
+- `src/i18n/features/premium.en.json` — JSON-Konfiguration mit Schlüsseln: promo, tabs, plus, ai, plans, screen.
+- `src/i18n/features/product-search.de.json` — JSON-Konfiguration mit Schlüsseln: settings, barcode.
+- `src/i18n/features/product-search.en.json` — JSON-Konfiguration mit Schlüsseln: settings, barcode.
+- `src/i18n/features/profile.de.json` — JSON-Konfiguration mit Schlüsseln: sex, activity, foodRules, summary, edit, password, biometrics, tracking.
+- `src/i18n/features/profile.en.json` — JSON-Konfiguration mit Schlüsseln: sex, activity, foodRules, summary, edit, password, biometrics, tracking.
+- `src/i18n/features/recipe-import.de.json` — JSON-Konfiguration mit Schlüsseln: screen, errors, status.
+- `src/i18n/features/recipe-import.en.json` — JSON-Konfiguration mit Schlüsseln: screen, errors, status.
+- `src/i18n/features/recipes.de.json` — JSON-Konfiguration mit Schlüsseln: metadata, categories, calorie, list, mealSections, card, catalog, detail.
+- `src/i18n/features/recipes.en.json` — JSON-Konfiguration mit Schlüsseln: metadata, categories, calorie, list, mealSections, card, catalog, detail.
+- `src/i18n/features/settings.de.json` — JSON-Konfiguration mit Schlüsseln: title, appGroup, backToSettings, signOut, signOutFailedTitle, noName, profileImageAccessibility, sync.
+- `src/i18n/features/settings.en.json` — JSON-Konfiguration mit Schlüsseln: title, appGroup, backToSettings, signOut, signOutFailedTitle, noName, profileImageAccessibility, sync.
+- `src/i18n/features/shopping-list.de.json` — JSON-Konfiguration mit Schlüsseln: memory, addItem, siriAdd, itemCount_one, itemCount_other, close, editItem, moveItems.
+- `src/i18n/features/shopping-list.en.json` — JSON-Konfiguration mit Schlüsseln: memory, addItem, siriAdd, itemCount_one, itemCount_other, close, editItem, moveItems.
+- `src/i18n/index.test.ts` — Automatisierte Tests für index: app language; uses the supported language from a locale tag; falls back to German for an unsupported locale.
+- `src/i18n/index.ts` — Fachlogik und Exporte SUPPORTED_LANGUAGES, AppLanguage, DEFAULT_LANGUAGE, LANGUAGE_OVERRIDE_STORAGE_KEY, resolveLanguage, getLanguageOverride und 5 weitere.
+- `src/index.ts` — Entry point for Expo Router + Unistyles v3.
+- `src/lib/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/lib/analytics/aptabase/aptabase.test.ts` — Automatisierte Tests für aptabase: Aptabase Analytics; initAptabase / isAptabaseConfigured; bleibt ohne App-Key ein No-op.
+- `src/lib/analytics/aptabase/aptabase.ts` — Fachlogik und Exporte initAptabase, isAptabaseConfigured, getAptabaseInitializationError, trackAptabaseEvent, trackAptabaseError, disposeAptabase.
+- `src/lib/analytics/aptabase/index.ts` — Bündelt Aptabase-Start, Ereignisse, Fehlerberichte und Freigabe des Analytics-Clients.
+- `src/lib/analytics/bug-bubble.test.ts` — Automatisierte Tests für bug bubble: bug-bubble; isBugBubbleActive & setBugBubbleActive; kann aktiv und inaktiv geschaltet werden.
+- `src/lib/analytics/bug-bubble.ts` — Fachlogik und Exporte setBugBubbleActive, isBugBubbleActive, BugBubbleUserCheckOptions, isBugBubbleEnabledForUser, bugBubbleAnalytics, bugBubbleConsole.
+- `src/lib/analytics/events.test.ts` — Automatisierte Tests für events: trackAnalyticsEvent; delegiert typisierte Produkt-Events an den gemeinsamen Telemetrie-Fan-out; normalisiert Boolean-Properties auf den gemeinsamen kleinsten Datentyp.
+- `src/lib/analytics/events.ts` — Fachlogik und Exporte AnalyticsEventMap, AnalyticsEventName, AnalyticsEventProps, trackAnalyticsEvent.
+- `src/lib/analytics/index.ts` — Öffentlicher Einstiegspunkt für Analytics-Ereignisse und Bildschirmtracking.
+- `src/lib/analytics/screen-tracker.test.tsx` — Automatisierte Tests für screen tracker: sanitizeScreenName; normalisiert sichere Routergruppen und entfernt Query-Parameter; verwirft dynamische und private Routen.
+- `src/lib/analytics/screen-tracker.tsx` — React-Native-Ansicht oder Komponente: sanitizeScreenName, ScreenTracker.
+- `src/lib/apple/shared-app-group.ts` — Fachlogik und Exporte FAM_APP_GROUP, FAM_TEAM_ID, FAM_KEYCHAIN_ACCESS_GROUP, FAM_SIRI_CONTEXT_FILE.
+- `src/lib/apple/shared-store-lifecycle.test.ts` — Automatisierte Tests für shared store lifecycle: shared store lifecycle adapter; keeps foreground writes available with an idempotent no-op lease when the native module is absent; does not ask the native bridge for a foreground writer while resigning.
+- `src/lib/apple/shared-store-lifecycle.ts` — Fachlogik und Exporte SharedStoreLifecycleState, SharedStoreLeaseKind, SharedStoreLease, SharedStoreWriterLease, SharedStoreWriterOwner, getSharedStoreLifecycleState und 8 weitere.
+- `src/lib/backend/revenuecat.test.ts` — Automatisierte Tests für revenuecat: purchases security and entitlement checks; initPurchases; initializes with INFORMATIONAL entitlement verification mode.
+- `src/lib/backend/revenuecat.ts` — Fachlogik und Exporte ENTITLEMENT_IDS, EntitlementId, OFFERING_IDS, PACKAGE_IDS, selectRevenueCatApiKey, initPurchases und 12 weitere.
+- `src/lib/backend/supabase/fetch-response-timeout.test.ts` — Automatisierte Tests für fetch response timeout: createFetchWithResponseTimeout; aborts when reading a response body does not finish; keeps successful fetches and response bodies intact.
+- `src/lib/backend/supabase/fetch-response-timeout.ts` — Fachlogik und Exporte createFetchWithResponseTimeout.
+- `src/lib/backend/supabase/remote-client.test.ts` — Automatisierte Tests für remote client: Supabase Native Lifecycle; nutzt expo/fetch als Transport, nicht den globalen RN-fetch; erzeugt native OAuth-Challenges mit S256, wenn WebCrypto subtil fehlt.
+- `src/lib/backend/supabase/remote-client.ts` — Fachlogik und Exporte TypedSupabaseClient, hasUnreadableSession, serverClock, getSupabase, createPasswordRecoveryClient, startSupabaseAutoRefresh.
+- `src/lib/brochure-ai-budget.test.ts` — Automatisierte Tests für brochure ai budget: brochure AI budget; uses finite defaults for calls, response tokens, and timeout; lets an explicit CLI value override the environment.
+- `src/lib/config/env.test.ts` — Automatisierte Tests für env: requireEnv; gibt einen gesetzten Wert zurueck; entfernt umgebende Leerzeichen.
+- `src/lib/config/env.ts` — Fachlogik und Exporte MissingEnvError, requireEnv, isFlagEnabled, env.
+- `src/lib/config/legal-urls.test.ts` — Automatisierte Tests für legal urls: legal-urls; uses the default HTTPS domain when EXPO_PUBLIC_WEBSITE_URL is unset or blank; normalizes trailing slashes on a valid HTTPS EXPO_PUBLIC_WEBSITE_URL.
+- `src/lib/config/legal-urls.ts` — Fachlogik und Exporte LegalUrls, getLegalUrls, openExternalUrl.
+- `src/lib/data/query-client.test.ts` — Automatisierte Tests für query client: verschluesselte Query-Persistierung; stellt nur den kontogebunden gespeicherten Cache wieder her; persistiert nur freigegebene Query-Domaenen.
+- `src/lib/data/query-client.ts` — Fachlogik und Exporte queryClient, startQueryEnvironmentSync, shouldPersistQuery, startAccountQueryPersistence.
+- `src/lib/database.types.ts` — Fachlogik und Exporte Json, Database, Tables, TablesInsert, TablesUpdate, Enums und 2 weitere.
+- `src/lib/db/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/lib/db/database-encryption.ts` — Verschlüsselt die lokale SQLite-Datenbank und verwaltet deren Schlüssel.
+- `src/lib/db/database-file-ops.test.ts` — Automatisierte Tests für database file ops: $name; wraps existence, deletion, moves, and native paths; strips a file URI prefix from the returned native path.
+- `src/lib/db/database-files.android.tsx` — React-Native-Ansicht oder Komponente: DATABASE_FILE_NAMES, DatabaseFileOps, createExpoDatabaseFileOps.
+- `src/lib/db/database-files.test.ts` — Automatisierte Tests für database files: SQLite-Dateien; benennt aktive Dateien und die beiden SQLCipher-Cutover-Stufen eindeutig.
+- `src/lib/db/database-files.ts` — Fachlogik und Exporte DATABASE_FILE_NAMES, DatabaseFileOps, DatabaseFileOpsOptions, createExpoDatabaseFileOps.
+- `src/lib/db/database-key-file-store.test.ts` — Automatisierte Tests für database key file store: shared SQLCipher key file; does not access the file system outside iOS or without an app-group container; reads only a valid, trimmed hexadecimal key.
+- `src/lib/db/database-key-file-store.ts` — Fachlogik und Exporte DATABASE_KEY_CLEANUP_MARKER_KEY, DATABASE_KEY_CLEANUP_MARKER_VALUE, createSharedKeyFileStore.
+- `src/lib/db/drizzle-driver.test.ts` — Automatisierte Tests für drizzle driver: Drizzle-Adapter; liest und schreibt typisiert über denselben SqlDatabase-Port; lehnt Ports ohne positionsstabile Rohzeilen ab.
+- `src/lib/db/drizzle-driver.ts` — Fachlogik und Exporte createDrizzleDatabase, DrizzleDatabase.
+- `src/lib/db/entities.integration.test.ts` — Automatisierte Tests für entities.integration: entities.ts gegen das echte migrierte Schema; jede Spalte von %s existiert wirklich in der Tabelle; die Tabelle %s hat keine Nicht-Sync-Spalte, die entities.ts nicht kennt.
+- `src/lib/db/entities.test.ts` — Automatisierte Tests für entities: entities; kennt alle synchronisierten Spiegeltabellen inklusive Kategoriepraeferenzen; hasServerTombstone ist nur bei products und households false.
+- `src/lib/db/entities.ts` — Fachlogik und Exporte ForeignKeyViolationResolver, EntityMeta, ENTITIES, ALL_ENTITIES, PUSH_ONLY_ENTITIES, GAMIFICATION_GLOBAL_PULL_ENTITIES und 6 weitere.
+- `src/lib/db/gamification-entities.integration.test.ts` — Automatisierte Tests für gamification entities.integration: Gamification-Entities gegen das echte migrierte Schema; jede registrierte Spalte von %s existiert 1:1 in der lokalen Tabelle; food_entries bleibt registriert, ihr lokaler Spiegel ist noch offen.
+- `src/lib/db/gamification-entities.test.ts` — Automatisierte Tests für gamification entities: Gamification-Entity-Registry; registriert jede lokale Gamification-Tabelle in der Entity-Union und in ENTITIES; laesst keinen Gamification-Datensatz ausserhalb der Registry.
+- `src/lib/db/gamification-mirror-registry.integration.test.ts` — Automatisierte Tests für gamification mirror registry.integration: Gamification-Spiegel gegen Migrationskette und Registry; wendet die Migrationskette von Grund auf sauber an und erzeugt genau den Spiegel; erzwingt die fachliche Eindeutigkeit von %s im migrierten Schema.
+- `src/lib/db/gamification-registry-contract.test.ts` — Automatisierte Tests für gamification registry contract: Gamification-Register gegen den Design-Vertrag; bildet die verbindliche Pull-Matrix aus Design 12.2.1 exakt ab; haelt den Namensvertrag der lokalen und entfernten Tabellen ein.
+- `src/lib/db/gamification-schema.integration.test.ts` — Automatisierte Tests für gamification schema.integration: lokaler Gamification-Spiegel; legt alle synchronisierten Entities mit Account- und Household-Scope an; speichert Definitionen append-only mit fachlicher Versionseindeutigkeit.
+- `src/lib/db/glp1-mirrors.integration.test.ts` — Automatisierte Tests für glp1 mirrors.integration: GLP-1-Spiegelmigration; legt Medikations- und Symptom-Logs mit allen Serverfeldern und JSON-Default an.
+- `src/lib/db/index.ts` — Bündelt Datenbanktypen aus dem lokalen SQLite-Modul.
+- `src/lib/db/injection-plan-schema.integration.test.ts` — Automatisierte Tests für injection plan schema.integration: lokales Injektionsplan-Schema; spiegelt den privaten Planvertrag ohne Kindprofil-Spalte; erzwingt positive Kadenz und den gemeinsamen Einheitenvertrag lokal.
+- `src/lib/db/json-array.test.ts` — Automatisierte Tests für json array: parseJsonArray; gibt [] fuer null/undefined/leeren String zurueck; gibt [] fuer kaputtes JSON zurueck statt zu werfen.
+- `src/lib/db/json-array.ts` — Fachlogik und Exporte parseJsonArray.
+- `src/lib/db/local-client.test.ts` — Automatisierte Tests für local client: database client lifecycle; verifiziert den Journalmodus nach dem Setzen und bricht bei einem anderen Modus ab; akzeptiert WAL erst nach der Verifikation des gesetzten Modus.
+- `src/lib/db/local-client.ts` — Fachlogik und Exporte DatabaseExecutionContext, ActiveDatabaseAccount, DatabaseLifecycleCloseResult, getActiveDatabaseAccount, setActiveUserId, getDatabase und 4 weitere.
+- `src/lib/db/local-client.web.test.ts` — Automatisierte Tests für local client.web: web local database client; opens and migrates the web database, caches Drizzle, and reopens after deletion; forwards SQL calls and finalizes prepared raw-result statements.
+- `src/lib/db/local-client.web.ts` — Fachlogik und Exporte setActiveUserId, getDatabase, getDrizzleDatabase, deleteLocalDatabase.
+- `src/lib/db/local-database-encryption.test.ts` — Automatisierte Tests für local database encryption: SQLCipher-Schlüsselverwaltung; entfernt einen alten Klartextspiegel bei vorhandenem Keychain-Schlüssel; migriert einen vorhandenen Datei-Key in die Keychain und entfernt danach die Datei.
+- `src/lib/db/local-database-encryption.ts` — Fachlogik und Exporte KeyValueStore, createDatabaseKeyManager, getOrCreateDatabaseEncryptionKey, deleteDatabaseEncryptionKey, toSqlCipherKeyPragma, CipherDatabase und 4 weitere.
+- `src/lib/db/outbox-conflicts.test.ts` — Automatisierte Tests für outbox conflicts: getFridgeItemConflicts; liefert nichts, wenn keine Mengenoperation dauerhaft gescheitert ist; erkennt eine einzelne gescheiterte Korrektur als bestaetigbaren Konflikt.
+- `src/lib/db/outbox-conflicts.ts` — Fachlogik und Exporte FridgeItemConflict, getFridgeItemConflicts.
+- `src/lib/db/outbox-retry.integration.test.ts` — Automatisierte Tests für outbox retry.integration: retryFailedOutboxEntries; macht einen terminal gescheiterten Eintrag wieder faellig; laesst noch nicht terminal gescheiterte Eintraege unangetastet.
+- `src/lib/db/outbox-retry.test.ts` — Automatisierte Tests für outbox retry: retryFailedOutboxEntries; setzt terminale Eintraege mit nowMs wieder faellig; bricht vor dem ersten Reparatur-Write bei Lifecycle-Abbruch ab.
+- `src/lib/db/outbox-retry.ts` — Fachlogik und Exporte retryFailedOutboxEntries, resolveConfirmedShoppingRunConflicts, retryObsoleteHouseholdChallengeCancels.
+- `src/lib/db/outbox.integration.test.ts` — Automatisierte Tests für outbox.integration: enqueueMutation; schreibt Spiegeltabelle und Outbox-Eintrag in einem Aufruf; die UI-Aenderung ist ohne Netzwerk sofort da — kein await auf irgendeinen Request.
+- `src/lib/db/outbox.test.ts` — Automatisierte Tests für outbox: parseOutboxEntry; normalizes inventory units from older outbox payloads; rejects non-object payload %s.
+- `src/lib/db/outbox.ts` — Fachlogik und Exporte parseOutboxEntry, EnqueueMutationInput, OutboxHistoryStatus, OutboxHistoryEntry, OutboxWriteProducerActiveError, beginOutboxWriteProducer und 15 weitere.
+- `src/lib/db/ownership.test.ts` — Automatisierte Tests für ownership: ensureDatabaseBelongsTo; verwirft die Datenbank, wenn sie einem anderen Nutzer gehoert; laesst die Datenbank stehen, wenn sie bereits dem Nutzer gehoert.
+- `src/lib/db/ownership.ts` — Fachlogik und Exporte ensureDatabaseBelongsTo.
+- `src/lib/db/product-usage.integration.test.ts` — Automatisierte Tests für product usage.integration: product_usage; protokolliert eine Verwendung und liest sie zurueck; trennt nach feature — Vorrat-Nutzung taucht nicht in der Einkaufsliste auf.
+- `src/lib/db/product-usage.test.ts` — Automatisierte Tests für product usage: product usage persistence; stores absent optional values as null and stamps the current time; preserves supplied product, nutrition, household, and meal values.
+- `src/lib/db/product-usage.ts` — Fachlogik und Exporte ProductUsageFeature, MealType, ProductUsageEntry, recordProductUsage, ProductUsageRow, getFrequentProductUsage.
+- `src/lib/db/receipts-schema.integration.test.ts` — Automatisierte Tests für receipts schema.integration: lokaler Receipt-Spiegel; legt Receipts und Items mit Sync-, EUR- und Lifecycle-Vertrag an; unterstützt Offline-Update, Soft-Delete und Restore ohne Assets.
+- `src/lib/db/schema.integration.test.ts` — Automatisierte Tests für schema.integration: lokales Schema; legt die Spiegeltabellen der neuen fam-v2-Baseline an; legt zusaetzlich households an (Migration v6, lokaler Haushalts-Spiegel).
+- `src/lib/db/schemas/brochures.ts` — Fachlogik und Exporte localBrochureStores, localBrochures, localBrochurePages, favoriteBrochureStores, localBrochureCache.
+- `src/lib/db/schemas/gamification.ts` — Fachlogik und Exporte gamificationSourceDefinitions, gamificationXpRules, gamificationAchievementDefinitions, gamificationPrivateChallengeDefinitions, gamificationHouseholdChallengeDefinitions, gamificationCommandResults und 23 weitere.
+- `src/lib/db/schemas/households.ts` — Fachlogik und Exporte households.
+- `src/lib/db/schemas/index.ts` — Fachlogik und Exporte localDrizzleSchema.
+- `src/lib/db/schemas/inventory.ts` — Fachlogik und Exporte storageLocations, fridgeItems, transactions.
+- `src/lib/db/schemas/meal-planner.ts` — Fachlogik und Exporte mealPlans, mealPlanEntries.
+- `src/lib/db/schemas/mirror-columns.ts` — Fachlogik und Exporte mirrorColumns.
+- `src/lib/db/schemas/products.ts` — Fachlogik und Exporte products, productUsage.
+- `src/lib/db/schemas/receipts.ts` — Fachlogik und Exporte receipts, receiptItems.
+- `src/lib/db/schemas/recipes.ts` — Fachlogik und Exporte recipes, recipeComponents, recipeComponentItems, recipeSteps, recipeStepImages, recipeStepIngredients und 4 weitere.
+- `src/lib/db/schemas/schema-contract.test.ts` — Automatisierte Tests für schema contract: local SQLite schema registry; builds metadata for every registered table and its constraints.
+- `src/lib/db/schemas/shopping.ts` — Fachlogik und Exporte shoppingListItems, shoppingCategoryPreferences, restockFeedback, shoppingHistory, shoppingRuns, shoppingRunEvidence und 3 weitere.
+- `src/lib/db/schemas/system.ts` — Fachlogik und Exporte outbox, outboxHistory, syncState, appMeta, appliedAssistantShoppingProposals.
+- `src/lib/db/schemas/tracking.ts` — Fachlogik und Exporte medicationLogs, symptomLogs, privateMealLogs, injectionPlans.
+- `src/lib/db/serialize.test.ts` — Automatisierte Tests für serialize: serializeDatabase; erwirbt die Writer-Zusicherung vor BEGIN und beendet sie nach COMMIT genau einmal; hält eine Writer-Lease bis zum Cleanup nach Expiration.
+- `src/lib/db/serialize.ts` — Fachlogik und Exporte SqlStatementDriver, SerializeDatabaseOptions, SerializedWriterScope, SerializedSqlDatabase, isMutatingSql, serializeDatabase und 1 weitere.
+- `src/lib/db/shopping-list-merge.android.test.ts` — Automatisierte Tests für shopping list merge.android: Android shopping-list merge; inserts a normalized item when no matching product or name exists; merges quantities, recipe names, and keeps the strongest category source.
+- `src/lib/db/shopping-list-merge.android.ts` — Fachlogik und Exporte AddShoppingItemInput, buildAddOrMergeShoppingItemMutation, addOrMergeShoppingItem.
+- `src/lib/db/shopping-list-merge.integration.test.ts` — Automatisierte Tests für shopping list merge.integration: addOrMergeShoppingItem; legt einen neuen Artikel an, wenn noch keiner mit passendem Produkt/Name existiert; fuehrt zwei Artikel mit demselben Produkt zusammen, statt ein Duplikat anzulegen.
+- `src/lib/db/shopping-list-merge.test.ts` — Automatisierte Tests für shopping list merge: shopping-list merge without a product id; merges active items by normalized name and unit.
+- `src/lib/db/shopping-list-merge.ts` — Fachlogik und Exporte AddShoppingItemInput, buildAddOrMergeShoppingItemMutation, addOrMergeShoppingItem.
+- `src/lib/db/sql-modules.d.ts` — Ergänzt TypeScript-Typen für importierte SQL-Dateien.
+- `src/lib/db/sqlite-locking.test.ts` — Automatisierte Tests für sqlite locking: SQLite-Sperrverhalten bei zwei Connections; deferred BEGIN: der Schreibzugriff scheitert MITTEN in der Transaktion — auch mit busy_timeout; BEGIN IMMEDIATE: die Transaktion scheitert allenfalls beim Start, nie mittendrin.
+- `src/lib/db/sync-state.integration.test.ts` — Automatisierte Tests für sync state.integration: sync-state; cursor ist null, solange nie geschrieben wurde; rundtrippt den rohen Cursor-String unveraendert, inklusive Mikrosekunden.
+- `src/lib/db/sync-state.ts` — Fachlogik und Exporte SyncCursor, readSyncState, writeSyncCursor, recordSyncError.
+- `src/lib/db/types.ts` — Typen und Verträge für db.
+- `src/lib/db/zod/auth.contract.test.ts` — Automatisierte Tests für auth.contract: auth validation contracts; normalizes email and enforces the shared password policy at sign-in; uses the configured minimum length for every new password.
+- `src/lib/db/zod/auth.zod.ts` — Fachlogik und Exporte PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, AUTH_VALIDATION_KEYS, translateAuthValidationMessage, emailSchema, newPasswordValueSchema und 12 weitere.
+- `src/lib/db/zod/errors.ts` — Fachlogik und Exporte firstFieldErrors.
+- `src/lib/db/zod/onboarding.zod.ts` — Fachlogik und Exporte onboardingProfileSchema, OnboardingProfileInput, OnboardingProfile, createOnboardingProfileFormSchema, onboardingProfileFormSchema, OnboardingProfileFormInput und 1 weitere.
+- `src/lib/db/zod/profile.contract.test.ts` — Automatisierte Tests für profile.contract: profile validation contracts; normalizes shared profile fields consistently; normalizes optional onboarding fields and localized decimal input.
+- `src/lib/db/zod/profile.zod.ts` — Fachlogik und Exporte SEX_VALUES, ACTIVITY_LEVEL_VALUES, DateInputOrder, normalizeDateInput, profileUpdateSchema, profileAccountFormSchema und 5 weitere.
+- `src/lib/db/zod/recipe-form-schema.zod.test.ts` — Automatisierte Tests für recipe form schema.zod: recipeFormSchema; normalisiert einen gültigen Rezepttitel; weist leere Titel zurück.
+- `src/lib/db/zod/recipe-form-schema.zod.ts` — Fachlogik und Exporte recipeFormSchema, RecipeFormValues, RECIPE_FORM_DEFAULTS.
+- `src/lib/devtools/screenshots-runtime.test.ts` — Automatisierte Tests für screenshots runtime: reads, rejects, and deletes screenshot arming files safely; writes status and expected-count files for the screenshot runner; reads a complete SQLite fixture and represents missing rows with empty identifiers.
+- `src/lib/devtools/screenshots.test.ts` — Automatisierte Tests für screenshots: screenshot tour; enthält genau die aktuell aktivierten Galerie-Screens; normalisiert Pfade für die Navigationsbestätigung.
+- `src/lib/devtools/screenshots.ts` — Fachlogik und Exporte ScreenshotTourStep, FixtureReadiness, normalizeScreenshotPath, buildScreenshotTour, isFixtureReady, SCREENSHOT_ABORT_MESSAGE und 11 weitere.
+- `src/lib/devtools/screenshots.web.ts` — Fachlogik und Exporte loadShotsFlag.
+- `src/lib/errors/app-error.ts` — Fachlogik und Exporte APP_ERROR_CODES, AppErrorCode, AppError, isAppError.
+- `src/lib/format/format-currency.ts` — Fachlogik und Exporte formatEuro.
+- `src/lib/format/format-date.test.ts` — Automatisierte Tests für format date: toIsoDate; formatiert Datum und Uhrzeit mit zweistelligen Monat und Tag; behaelt einen Datumsobjekt am frühen Morgen unverschoben.
+- `src/lib/format/format-date.ts` — Fachlogik und Exporte toIsoDate, formatIsoDate, parseIsoDate, toTime, fromTime.
+- `src/lib/format/format-relative-time.test.ts` — Automatisierte Tests für format relative time: formatRelativeTime; sollte "gerade eben" fuer unter einer Minute zeigen; sollte Minuten korrekt formatieren.
+- `src/lib/format/format-relative-time.ts` — Fachlogik und Exporte formatRelativeTime.
+- `src/lib/format/package-size.test.ts` — Automatisierte Tests für package size: formatAmount; formatiert %s %s als %s; nutzt die gewählte Sprache und deren Zahlenformat.
+- `src/lib/format/package-size.ts` — Fachlogik und Exporte formatAmount, formatPackageSize, formatPackageHint.
+- `src/lib/inventory-quantity.test.ts` — Automatisierte Tests für inventory quantity: inventory quantity precision; berechnet aufeinanderfolgende Dezimalverbraeuche exakt in Tausendsteln; weist Mengen mit mehr als drei Nachkommastellen zurueck.
+- `src/lib/inventory-quantity.ts` — Fachlogik und Exporte INVENTORY_QUANTITY_SCALE, MAX_INVENTORY_QUANTITY_UNITS, isPositiveIntegerThousandths, isNonNegativeIntegerThousandths, toInventoryQuantityUnits, fromInventoryQuantityUnits und 2 weitere.
+- `src/lib/observability/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
+- `src/lib/observability/debug-log.test.ts` — Automatisierte Tests für debug log: Dev-Terminal-Logging; schreibt Events als lesbare einzelne Zeile mit JSON-Payload; redigiert sensible Werte, lässt aber den Fehlertext diagnostisch sichtbar.
+- `src/lib/observability/debug-log.ts` — Fachlogik und Exporte debugLog, debugInfo, debugWarn, debugError, debugLogEvent.
+- `src/lib/observability/performance.test.ts` — Automatisierte Tests für performance: performance instrumentation; emits a mark, measure, and duration metric for a completed span; skips a measure when one of its marks was cleared.
+- `src/lib/observability/performance.ts` — Fachlogik und Exporte PerformanceMonitorSnapshot, isPerformanceInstrumentationEnabled, setPerformanceInstrumentationEnabled, markPerformance, measurePerformance, metricPerformance und 4 weitere.
+- `src/lib/observability/providers/posthog.test.tsx` — Automatisierte Tests für posthog: initPostHog / isPostHogConfigured; bleibt ohne API-Key ein No-op; konfiguriert den Client mit API-Key und Host.
+- `src/lib/observability/providers/posthog.tsx` — React-Native-Ansicht oder Komponente: FeatureFlagValues, initPostHog, isPostHogConfigured, getPostHogInitializationError.
+- `src/lib/observability/providers/sentry.test.ts` — Automatisierte Tests für sentry: initSentry; bleibt ohne DSN ein No-op; initialisiert Sentry mit DSN.
+- `src/lib/observability/providers/sentry.ts` — Fachlogik und Exporte SENTRY_REPLAY_DISABLE, getSentryReplayOptions, navigationIntegration, initSentry.
+- `src/lib/off-dump/baseline-installer.test.ts` — Automatisierte Tests für baseline installer: installBaseline; Erstinstall (keine vorherige active-Datei): lädt, verifiziert, aktiviert und hängt an; markiert den prozessweiten Attach-Status nach erfolgreichem Baseline-Install.
+- `src/lib/off-dump/baseline-installer.ts` — Fachlogik und Exporte InstallBaselineResult, installBaseline.
+- `src/lib/off-dump/baseline-reconcile.test.ts` — Automatisierte Tests für baseline reconcile: reconcileBaselineState; Normalzustand (nur active): keine Aktion; frischer Erstinstall (nichts existiert): keine Aktion.
+- `src/lib/off-dump/baseline-reconcile.ts` — Fachlogik und Exporte ReconcileAction, reconcileBaselineState.
+- `src/lib/off-dump/expo-file-ops.android.tsx` — React-Native-Ansicht oder Komponente: createExpoFileOps.
+- `src/lib/off-dump/expo-file-ops.runtime.test.ts` — Automatisierte Tests für expo file ops.runtime: $name; wraps native file operations and validates MD5 availability; cancels a native download when the lifecycle signal aborts.
+- `src/lib/off-dump/expo-file-ops.ts` — Fachlogik und Exporte createExpoFileOps.
+- `src/lib/off-dump/file-ops.ts` — Fachlogik und Exporte OFF_DUMP_ABORT_MESSAGE, createOffDumpAbortError, throwIfOffDumpAborted, isOffDumpAbortError, DumpInspection, FileOps.
+- `src/lib/off-dump/manifest.test.ts` — Automatisierte Tests für manifest: parseManifest; akzeptiert ein vollständig gültiges Manifest; akzeptiert ein Manifest ohne Patches (frische Baseline).
+- `src/lib/off-dump/manifest.ts` — Fachlogik und Exporte DumpManifestAsset, DumpManifestPatchEntry, DumpManifest, parseManifest, fetchManifest.
+- `src/lib/off-dump/off-dump-state.test.ts` — Automatisierte Tests für off dump state: off-dump-state; ist standardmäßig nicht angehängt; setzt den Attach-Status auf true.
+- `src/lib/off-dump/off-dump-state.ts` — Fachlogik und Exporte isOffDumpAttached, setOffDumpAttached, resetOffDumpAttachment.
+- `src/lib/off-dump/off-dump.test.ts` — Automatisierte Tests für off dump: attachOffDump; attaches the active dump writable for in-place patches; detaches the dump before replacing an existing attachment.
+- `src/lib/off-dump/off-dump.ts` — Fachlogik und Exporte suspendOffDumpOperations, resumeOffDumpOperations, OffDumpStatus, getOffDumpStatus, attachOffDump, forceRefreshOffDump und 3 weitere.
+- `src/lib/off-dump/patch-applier.test.ts` — Automatisierte Tests für patch applier: applyPatch; wendet Upserts und Deletes transaktional an und aktualisiert data_version; bricht vor dem Attach ab, wenn die Patch-Phase bereits abgelaufen ist.
+- `src/lib/off-dump/patch-applier.ts` — Fachlogik und Exporte ApplyPatchResult, applyPatch.
+- `src/lib/off-dump/plaintext-attachment.test.ts` — Automatisierte Tests für plaintext attachment: OFF-Klartext-Attachments; setzt auf einer SQLCipher-Connection ausdrücklich einen leeren Key; bleibt mit dem node:sqlite-Testadapter ohne SQLCipher kompatibel.
+- `src/lib/off-dump/plaintext-attachment.ts` — Fachlogik und Exporte PlaintextAttachmentMode, plaintextAttachSql, attachPlaintextDatabase.
+- `src/lib/off-dump/repository.test.ts` — Automatisierte Tests für repository: checkForUpdate; tut nichts, wenn der lokale Stand bereits aktuell ist; verwendet den bereits gelesenen aktiven Dump ohne einen weiteren Datei-Check.
+- `src/lib/off-dump/repository.ts` — Fachlogik und Exporte DumpPaths, UpdateOutcome, reconcileOnStart, checkForUpdate.
+- `src/lib/off-dump/update-planner.test.ts` — Automatisierte Tests für update planner: planUpdate; verlangt eine neue Baseline, wenn noch kein lokaler Dump existiert; verlangt eine neue Baseline bei abweichender Schemaversion.
+- `src/lib/off-dump/update-planner.ts` — Fachlogik und Exporte LocalDumpState, BaselineReason, UpdatePlan, planUpdate.
+- `src/lib/optionals/PerformanceMonitorDevTools.production.test.tsx` — Automatisierte Tests für PerformanceMonitorDevTools.production: does not load the optional monitor in a production build.
+- `src/lib/optionals/PerformanceMonitorDevTools.test.tsx` — Automatisierte Tests für PerformanceMonitorDevTools: PerformanceMonitorDevTools; mounts the optional monitor hook in development and renders no UI.
+- `src/lib/optionals/PerformanceMonitorDevTools.tsx` — React-Native-Ansicht oder Komponente: PerformanceMonitorDevTools.
+- `src/lib/optionals/RozeniteDevTools.jest.test.tsx` — Automatisierte Tests für RozeniteDevTools.jest: uses harmless hooks when the native Rozenite bridge is unavailable in Jest.
+- `src/lib/optionals/RozeniteDevTools.runtime.test.tsx` — Automatisierte Tests für RozeniteDevTools.runtime: loads development panels, executes their controls, and serializes SQLite results.
+- `src/lib/optionals/RozeniteDevTools.tsx` — React-Native-Ansicht oder Komponente: RozeniteRHFDevToolsOptions, useRozeniteRHFDevTools, RozeniteDevTools.
+- `src/lib/platform/haptics.test.ts` — Automatisierte Tests für haptics: haptics preference; is enabled by default when MMKV has no preference; reads the boolean preference directly from MMKV.
+- `src/lib/platform/haptics.ts` — Fachlogik und Exporte hapticsEnabled, setHapticsEnabled, tap, light, medium, heavy und 8 weitere.
+- `src/lib/platform/microphone-permissions.test.ts` — Automatisierte Tests für microphone permissions: refreshes and requests permission while normalizing an omitted ask-again flag; returns unavailable permissions when the native module or request methods fail; refreshes only when the app becomes active and removes the listener on unmount.
+- `src/lib/platform/microphone-permissions.ts` — Hooks und Hilfstypen für MicrophonePermissionState, useMicrophonePermission.
+- `src/lib/platform/notifications.test.ts` — Automatisierte Tests für notifications: deaktiviert alle bekannten App-Erinnerungen ohne fremde Reminder zu löschen; entfernt die bekannte Ablauf-Erinnerung auch wenn geplante Requests nicht lesbar sind; entfernt beim Account-Cleanup nur die GLP-1-Erinnerung des Nutzers.
+- `src/lib/platform/notifications.ts` — Fachlogik und Exporte EXPIRY_NOTIFICATION_IDENTIFIER, NotificationSettings, DEFAULT_NOTIFICATION_SETTINGS, getNotificationSettings, saveNotificationSettings, disableNotificationReminders und 10 weitere.
+- `src/lib/storage/installation-feedback-store.test.ts` — Automatisierte Tests für installation feedback store: Property 15: installationsbezogenes Completion Feedback; erlaubt hoechstens ein Feedback je Installation und Logical Source Key; haelt Kandidaten pro Account getrennt und loescht Buckets vollstaendig.
+- `src/lib/storage/installation-feedback-store.ts` — Fachlogik und Exporte CompletionFeedbackKey, rememberCompletionFeedbackCandidate, claimCompletionFeedback, hasCompletionFeedbackMarker, listCompletionFeedbackCandidates, claimCompletionFeedbackByDigest und 1 weitere.
+- `src/lib/storage/local-account-cache-registry.test.ts` — Automatisierte Tests für local account cache registry: resets each registered module cache for the signed-out account.
+- `src/lib/storage/local-account-cache-registry.ts` — Fachlogik und Exporte registerLocalAccountCache, resetLocalAccountModuleCaches.
+- `src/lib/storage/local-account-storage.test.ts` — Automatisierte Tests für local account storage: encrypted account storage; erzeugt pro Nutzer eine AES-256-verschlüsselte MMKV-Instanz; verwendet vorhandenes Schlüsselmaterial aus dem SecureStore.
+- `src/lib/storage/local-account-storage.ts` — Fachlogik und Exporte activateEncryptedAccountStorage, getEncryptedAccountStorage, deleteEncryptedAccountStorage, rememberLocalAccountUserId, getRememberedLocalAccountUserId, forgetLocalAccountUserId.
+- `src/lib/storage/local-account-storage.web.ts` — Fachlogik und Exporte activateEncryptedAccountStorage, getEncryptedAccountStorage, deleteEncryptedAccountStorage, rememberLocalAccountUserId, getRememberedLocalAccountUserId, forgetLocalAccountUserId.
+- `src/lib/storage/local-device-storage.test.ts` — Automatisierte Tests für local device storage: device storage; verwendet eine eigene unverschlüsselte Instanz nur für Geräte-UI.
+- `src/lib/storage/local-device-storage.ts` — Fachlogik und Exporte getDeviceStorage.
+- `src/lib/storage/local-supabase-session-storage.test.ts` — Automatisierte Tests für local supabase session storage: LocalSupabaseSessionStorage; verschlüsselt die Session mit AES-256-GCM und legt nur den Schlüssel im SecureStore ab; liest und entschlüsselt eine gespeicherte Session.
+- `src/lib/storage/local-supabase-session-storage.ts` — Fachlogik und Exporte LocalSupabaseSessionStorage.
+- `src/lib/sync/active-account.ts` — Fachlogik und Exporte registerActiveAccountResolver, activeAccountId.
+- `src/lib/sync/backoff.test.ts` — Automatisierte Tests für backoff: backoffDelayMs; waechst monoton; deckelt die Wartezeit, statt sie unbegrenzt wachsen zu lassen.
+- `src/lib/sync/backoff.ts` — Fachlogik und Exporte MAX_ATTEMPTS, backoffDelayMs, ErrorKind, classifyError.
+- `src/lib/sync/cancellation.ts` — Fachlogik und Exporte SYNC_ABORT_MESSAGE, createSyncAbortError, throwIfSyncAborted, isSyncAbortError.
+- `src/lib/sync/coalesce.test.ts` — Automatisierte Tests für coalesce: coalesce; fasst drei Updates am selben Feld zu einem einzigen Push zusammen; merged verschiedene Felder statt sie zu ueberschreiben.
+- `src/lib/sync/coalesce.ts` — Fachlogik und Exporte CoalescedEntry, CoalesceResult, coalesce.
+- `src/lib/sync/cursor.test.ts` — Automatisierte Tests für cursor: toEpochMs; parst Z als UTC; parst +00:00 identisch zu Z.
+- `src/lib/sync/cursor.ts` — Fachlogik und Exporte EPOCH_START, toEpochMs.
+- `src/lib/sync/feedback.test.ts` — Automatisierte Tests für feedback: shopping category feedback sync contract; pullt oder spiegelt push-only Feedback nie; pusht Feedback ohne Representation-Select und setzt dirty/synced_at bei $name.
+- `src/lib/sync/gamification-channel-desired.test.ts` — Automatisierte Tests für gamification channel desired: Grok-Review #10: Channel-Bewertung folgt der Participation; enabled mit bestaetigter Revision oeffnet den Channel; ohne Account, Zeile oder bestaetigte Revision bleibt der Channel zu.
+- `src/lib/sync/gamification-convergence.integration.test.ts` — Automatisierte Tests für gamification convergence.integration: Property 18: Local-first-Operationen konvergieren; konvergiert 100 Mutationen auf zwei Geraeten zum selben Projektionsstand.
+- `src/lib/sync/gamification-household-cursor.integration.test.ts` — Automatisierte Tests für gamification household cursor.integration: fam-6prn: Household-Cursor und ended_at auf dem zweiten Geraet; B-scoped Pull nach hoeherer Revision von A laesst A unberuehrt und konvergiert B; ended_at einer beendeten Household-Participation kommt auf Geraet B an.
+- `src/lib/sync/gamification-lifecycle-export.integration.test.ts` — Automatisierte Tests für gamification lifecycle export.integration: Task 17.4: Lifecycle- und Export-Integration; a) Membership Refresh: der Austritt des letzten Mitglieds purgt Household-Scopes lokal; b) Export enthaelt nur eigene private Daten und keine Household Evidence.
+- `src/lib/sync/gamification-lifecycle-sync.integration.test.ts` — Automatisierte Tests für gamification lifecycle sync.integration: Grok-Review #1: Server-Deletes leeren den lokalen Spiegel; Personal Reset und Household-Loeschung konvergieren lokal.
+- `src/lib/sync/gamification-offline-opt-in.integration.test.ts` — Automatisierte Tests für gamification offline opt in.integration: offline gamification opt-in; enabled den Haushalt, nachdem die Zeitzone vor der Participation lag.
+- `src/lib/sync/gamification-outbox.ts` — Fachlogik und Exporte GamificationCommandMutationInput, gamificationCommandMutation, enqueueGamificationCommand, EnqueueGamificationTimezoneInput, enqueueGamificationTimezoneIfNeeded, GamificationParticipationScope und 7 weitere.
+- `src/lib/sync/gamification-participation-provisional.test.ts` — Automatisierte Tests für gamification participation provisional: enqueueGamificationParticipation; schreibt beim spaeten Opt-out den provisionalen Zustand und behaelt die Revision.
+- `src/lib/sync/gamification-push.test.ts` — Automatisierte Tests für gamification push: executeGamificationRpc; gibt die Serverdaten zurueck bei Erfolg; wirft GamificationTransientError bei 5xx.
+- `src/lib/sync/gamification-push.ts` — Fachlogik und Exporte GamificationRpcName, GamificationCommandPayload, GamificationPushResult, GamificationRejectedError, executeGamificationRpc, GamificationTransientError und 1 weitere.
+- `src/lib/sync/gamification-query-invalidation.test.ts` — Automatisierte Tests für gamification query invalidation: Gamification-Query-Praefixe; bildet die verbindlichen Praefixe nach Design 11.3 exakt ab; gamificationInvalidationQueryKeys.
+- `src/lib/sync/gamification-query-invalidation.ts` — Fachlogik und Exporte GamificationInvalidationScope, gamificationInvalidationQueryKeys.
+- `src/lib/sync/gamification-reconcile.test.ts` — Automatisierte Tests für gamification reconcile: purgeGamificationHouseholdScopes; behaelt Contributions und Grants beim Mitgliedschaftsverlust; loescht Contributions und Grants, wenn der Server den Haushalt geloescht hat.
+- `src/lib/sync/gamification-reconcile.ts` — Fachlogik und Exporte reconcileGamificationProvisional, resetGamificationPersonalMirror, purgeDisabledHouseholdMirrors, purgeGamificationHouseholdScopes.
+- `src/lib/sync/gamification-sync-metadata.ts` — Fachlogik und Exporte GAMIFICATION_PULL_ORDER, GamificationPullEntity, GAMIFICATION_DEPLOYED_PULL_ENTITIES, GamificationCursorScopeIds, gamificationCursorScope, pullsWithHouseholdMembershipFilter und 1 weitere.
+- `src/lib/sync/gamification-timezone-opt-in.test.ts` — Automatisierte Tests für gamification timezone opt in: enqueueGamificationTimezoneIfNeeded; legt den Timezone-Command vor die provisorische Participation; enqueued dieselbe Scope-Id kein zweites Mal.
+- `src/lib/sync/glp1-offline.integration.test.ts` — Automatisierte Tests für glp1 offline.integration: GLP-1-Outbox — Zwei-Geraete-Sync; konvergiert Medikations- und Symptom-Logs ueber Create, Update, Delete, Restore und zweiten Pull.
+- `src/lib/sync/household-access-cleanup.test.ts` — Automatisierte Tests für household access cleanup: lokale Daten nach Haushaltsrechteverlust; entfernt Cache-Daten des verlorenen Haushalts beim nächsten Render; entfernt nur den verlorenen Haushalt samt Inhalt, Outbox und Cursor.
+- `src/lib/sync/household-access-cleanup.ts` — Fachlogik und Exporte purgeLostHouseholdCaches, purgeLostHouseholdContent, removeLostHouseholdQueries.
+- `src/lib/sync/household-bootstrap-sync.test.ts` — Automatisierte Tests für household bootstrap sync: triggerHouseholdsPull; pullt ausschliesslich die Entity households, unabhaengig von einem Haushalt; entfernt Chats, Bilder und Abfrageergebnisse bei Rechteverlust vor dem erneuten Abruf.
+- `src/lib/sync/household-bootstrap-sync.ts` — Hooks und Hilfstypen für triggerHouseholdsPull, HouseholdBootstrapSyncState, useHouseholdsBootstrapSync.
+- `src/lib/sync/household-membership-realtime.test.ts` — Automatisierte Tests für household membership realtime: subscribeHouseholdMembershipRealtime; refreshes the household mirror when this user joins on another device; removes only stale membership channels for this user.
+- `src/lib/sync/household-membership-realtime.ts` — Fachlogik und Exporte subscribeHouseholdMembershipRealtime.
+- `src/lib/sync/inventory-move.integration.test.ts` — Automatisierte Tests für inventory move.integration: lokale Inventory-Move-Mutation; spiegelt item und beide Ledger-Zeilen zusammen mit genau einem Outbox-Eintrag; rollt den lokalen Bestand zurueck, wenn eine der beiden Ledgerzeilen scheitert.
+- `src/lib/sync/inventory-push.test.ts` — Automatisierte Tests für inventory push: inventory push validation; rejects a move attached to another entity before calling Supabase; permanently rejects malformed inventory operations without network requests.
+- `src/lib/sync/inventory-push.ts` — Fachlogik und Exporte hasPendingMutation, applyInventoryQuantityPush, applyInventoryMovePush, applyInventorySplitPush, applyInventoryMergeUndoPush.
+- `src/lib/sync/inventory-quantity.test.ts` — Automatisierte Tests für inventory quantity: createInventoryQuantityMutation; schreibt bei vollständigem Verbrauch lokal Menge null in den Tombstone; parseInventoryQuantityPayload.
+- `src/lib/sync/inventory-quantity.ts` — Fachlogik und Exporte InventoryQuantityAdjustmentPayload, InventoryQuantityDeletePayload, InventoryQuantityRestorePayload, InventoryQuantityCorrectionPayload, parseInventoryQuantityPayload, InventoryQuantityReversalPayload und 20 weitere.
+- `src/lib/sync/mirror-write.integration.test.ts` — Automatisierte Tests für mirror write.integration: upsertMirrorRow; schreibt eine neue storage_locations-Zeile mit korrekten Typen; spiegelt ein Freitextgericht mit Zutaten als lokalen JSON-Text.
+- `src/lib/sync/mirror-write.test.ts` — Automatisierte Tests für mirror write: applyRemoteRow — bestätigte Remote-Aktualität; verwirft ein älteres Remote-Update unverändert auf einer cleanen mutable Zeile; übernimmt eine %s Remote-Version.
+- `src/lib/sync/mirror-write.ts` — Fachlogik und Exporte UpsertMirrorRowOptions, upsertMirrorRow, RemoteRow, applyRemoteRow, LocalMirrorWriteOp, applyLocalMirrorWrite und 3 weitere.
+- `src/lib/sync/network-trigger.test.ts` — Automatisierte Tests für network trigger: startNetworkReconnectTrigger; triggers only on offline-to-online transitions and throttles reconnects; reports a rejected reconnect attempt without breaking the listener.
+- `src/lib/sync/network-trigger.ts` — Fachlogik und Exporte NetworkReconnectTriggerDeps, startNetworkReconnectTrigger.
+- `src/lib/sync/off-product-sync.test.ts` — Automatisierte Tests für off product sync: OFF-Produkte synchronisieren; sendet beim Wiederholen eines alten Eintrags nur erlaubte Felder; behält lokale OFF-Daten bis zur Antwort mit bestätigtem Datenstand.
+- `src/lib/sync/pull.integration.test.ts` — Automatisierte Tests für pull.integration: pullHousehold gegen die lokale Supabase-Instanz; paginiert ueber PAGE_SIZE hinaus und schreibt jede Zeile genau einmal; pullt transactions nur fuer die angeforderten Haushalte.
+- `src/lib/sync/pull.test.ts` — Automatisierte Tests für pull: Transaktions-Pull-Cursor; startet den serverseitigen Sequenzcursor bei null statt bei einer ISO-Zeit; ordnet Transaktionen nach der serverseitigen Sequenz statt nach Eventzeit.
+- `src/lib/sync/pull.ts` — Fachlogik und Exporte PullOutcome, buildOrFilter, pullHousehold.
+- `src/lib/sync/push.integration.test.ts` — Automatisierte Tests für push.integration: pushOutbox gegen die lokale Supabase-Instanz; pusht ein insert, ignoriert client-gesendetes updated_at, upserted die Server-Zeile lokal; pusht ein update mit nur den geaenderten Feldern.
+- `src/lib/sync/push.test.ts` — Automatisierte Tests für push: pushOutbox — Lifecycle-Abbruch; startet nach einer abgebrochenen generischen Inventory-Antwort keinen lokalen Commit; rollt Outbox und History gemeinsam zurück, wenn Cancellation zwischen beiden Writes eintritt.
+- `src/lib/sync/push.ts` — Fachlogik und Exporte PushOutcome, PushResult, AttemptResult, pushOutbox.
+- `src/lib/sync/realtime.integration.test.ts` — Automatisierte Tests für realtime.integration: subscribeHouseholdRealtime; AC1: Aenderung auf Geraet B erscheint auf Geraet A in unter 2s (Ziel laut Issue: <1s); kein Echo-Loop: eigener Push kommt als Realtime-Event zurueck, ohne erneuten Outbox-Eintrag oder Duplikat.
+- `src/lib/sync/realtime.test.ts` — Automatisierte Tests für realtime: subscribeHouseholdRealtime — Lifecycle und Resync; registriert alle Entity-Handler und entfernt stale Channels desselben Topics; resynct nicht beim initialen SUBSCRIBED, aber nach Fehler und erfolgreicher Wiederanmeldung.
+- `src/lib/sync/realtime.ts` — Fachlogik und Exporte RealtimeRowEvent, RealtimeSubscribeState, subscribeHouseholdRealtime.
+- `src/lib/sync/reconnect.test.ts` — Automatisierte Tests für reconnect: detectReconnect; false -> true ist ein Reconnect; true -> true ist kein Reconnect (bereits online).
+- `src/lib/sync/reconnect.ts` — Fachlogik und Exporte detectReconnect.
+- `src/lib/sync/remote-background-sync.test.ts` — Automatisierte Tests für remote background sync: background sync task contract; defines the task during module initialization and remains idempotent; restores session and household state without React before syncing.
+- `src/lib/sync/remote-background-sync.ts` — Fachlogik und Exporte BACKGROUND_SYNC_TASK_NAME, defineBackgroundSyncTask, registerBackgroundSync, unregisterBackgroundSync, getBackgroundSyncStatus.
+- `src/lib/sync/remote-background-sync.web.ts` — Fachlogik und Exporte BACKGROUND_SYNC_TASK_NAME, defineBackgroundSyncTask, registerBackgroundSync, unregisterBackgroundSync, getBackgroundSyncStatus.
+- `src/lib/sync/remote-sync-engine.integration.test.ts` — Automatisierte Tests für remote sync engine.integration: syncHousehold — Zwei-Geraete-Konvergenz; AC1: offline auf Geraet A erstellter Artikel erscheint nach Sync auf Geraet B; AC2: gleichzeitige Bearbeitung auf beiden Geraeten endet auf beiden im selben Zustand.
+- `src/lib/sync/remote-sync-engine.test.ts` — Automatisierte Tests für remote sync engine: syncHousehold; gleicht Mitgliedschaften vor dem Push ab und entfernt verlorene Chat-Caches; bereinigt auch einen erst nach dem Push erkannten Rechteverlust.
+- `src/lib/sync/remote-sync-engine.ts` — Fachlogik und Exporte SyncRunResult, syncHousehold.
+- `src/lib/sync/remote-sync-gate.test.ts` — Automatisierte Tests für remote sync gate: account sync gate; stoppt Abos und wartet laufende Syncs vor dem Cleanup ab; lässt den nächsten Account nach explizitem Resume wieder synchronisieren.
+- `src/lib/sync/remote-sync-gate.ts` — Fachlogik und Exporte beginAccountSyncRun, registerAccountSyncStopper, stopAccountSyncAndWait, resumeAccountSync.
+- `src/lib/sync/resolve-inventory-conflict.test.ts` — Automatisierte Tests für resolve inventory conflict: discardInventoryConflict; loescht die blockierten Outbox-Zeilen und spiegelt den kanonischen Serverstand; entfernt den Artikel lokal, wenn er serverseitig nicht mehr existiert.
+- `src/lib/sync/resolve-inventory-conflict.ts` — Fachlogik und Exporte discardInventoryConflict, ReconfirmResult, reconfirmInventoryQuantityCorrection.
+- `src/lib/sync/resolve.test.ts` — Automatisierte Tests für resolve: resolve — Last-Write-Wins; laesst remote gewinnen, wenn remote neuer ist; laesst local gewinnen, wenn local neuer ist.
+- `src/lib/sync/resolve.ts` — Fachlogik und Exporte SyncSide, ResolveOptions, Resolution, resolve.
+- `src/lib/sync/server-clock.integration.test.ts` — Automatisierte Tests für server clock.integration: createServerClock gegen die lokale Supabase-Instanz; ein echter Request durch einen mit clock.fetch gebauten Client befuellt serverNowMs().
+- `src/lib/sync/server-clock.test.ts` — Automatisierte Tests für server clock: parseDateHeader; parst einen gueltigen HTTP-Date-Header; liefert null bei fehlendem Header.
+- `src/lib/sync/server-clock.ts` — Fachlogik und Exporte parseDateHeader, ServerClock, createServerClock, clockCeiling.
+- `src/lib/sync/shopping-history-conflict.ts` — Fachlogik und Exporte shoppingHistoryItemIds, hasConfirmedPurchase.
+- `src/lib/sync/shopping-offline.integration.test.ts` — Automatisierte Tests für shopping offline.integration: H5: zwei Offline-Abschlüsse derselben Position hinterlassen genau einen Kauf und Zugang; H5b: ein Teilkauf bleibt im Auftrag, wenn nur eine Position schon bestätigt ist; H6: das zweite Mitglied nimmt am Folgetag zurück und stellt den ursprünglichen Einkauf wieder her.
+- `src/lib/sync/sync-runner.test.ts` — Automatisierte Tests für sync runner: triggerHouseholdSync — Query-Invalidierung (#115-Befund); schließt bestätigte alte Einkaufskonflikte auch ohne Retry vor dem Sync; invalidiert die Query fuer jede Entity mit gepullten Zeilen.
+- `src/lib/sync/sync-runner.ts` — Hooks und Hilfstypen für suspendForegroundSync, resumeForegroundSync, getLastSyncInfo, syncRunHasErrors, getLastRealtimeStatus und 11 weitere Exporte.
+- `src/lib/sync/sync-status.test.ts` — Automatisierte Tests für sync status: computeSyncStatusView; zeigt nichts, wenn online und nichts aussteht; zeigt nichts, auch direkt nach einem erfolgreichen Online-Sync mit ausstehenden Eintraegen.
+- `src/lib/sync/sync-status.ts` — Fachlogik und Exporte SyncStatusView, computeSyncStatusView.
+- `src/lib/telemetry/buckets.test.ts` — Automatisierte Tests für buckets: telemetry buckets; maps %d ms to %s; maps %d results to %s.
+- `src/lib/telemetry/buckets.ts` — Fachlogik und Exporte DurationBucket, ResultBucket, getDurationBucket, getResultBucket.
+- `src/lib/telemetry/index.ts` — Fachlogik und Exporte setTelemetryUserId, normalizeTelemetryValue, normalizeTelemetryProperties, trackEvent, reportError, reportCapturedError und 3 weitere.
+- `src/lib/telemetry/lifecycle-log.test.ts` — Automatisierte Tests für lifecycle log: lifecycle-log; gibt ohne Eintraege eine leere Liste zurueck; persistiert Ereignisse in Reihenfolge und spiegelt sie in die BugBubble-Konsole.
+- `src/lib/telemetry/lifecycle-log.ts` — Fachlogik und Exporte LifecycleLogLevel, LifecycleLogEvent, LifecycleLogInput, getLifecycleLog, recordLifecycleEvent.
+- `src/lib/telemetry/policy.test.ts` — Automatisierte Tests für policy: telemetry policy; ordnet bestehende Produkt-Events deterministisch Feature-Domaenen zu; ordnet Fehlerberichte getrennt von Diagnose-Events zu.
+- `src/lib/telemetry/policy.ts` — Fachlogik und Exporte TelemetryChannel, AnalyticsFeature, getAnalyticsFeatureForEvent, getTelemetryChannelForEvent, shouldCaptureTelemetry, isAnalyticsProviderEnabled.
+- `src/lib/telemetry/posthog-sanitizer.test.ts` — Automatisierte Tests für posthog sanitizer: PostHog payload sanitizer; removes identity, household, error text, URL and UUID properties; keeps safe static screen names and technical values.
+- `src/lib/telemetry/posthog-sanitizer.ts` — Fachlogik und Exporte sanitizePostHogProperties, getSafeErrorCode, sanitizePostHogError.
+- `src/lib/telemetry/schema.ts` — Fachlogik und Exporte TelemetryValue, TelemetryProperties, ProductTelemetryEventMap, TELEMETRY_EVENTS, TelemetryEventName, SLOW_OPERATION_THRESHOLD_MS und 1 weitere.
+- `src/lib/telemetry/session-diagnostics.test.ts` — Automatisierte Tests für session diagnostics: session diagnostics; meldet die vorherige Session samt App-Zustand und hält den Marker im Hintergrund offen; ignoriert einen beschädigten Marker und schließt die neue Session beim Stoppen.
+- `src/lib/telemetry/session-diagnostics.ts` — Expo-Router-Seite mit recordSessionRoute.
+- `src/lib/telemetry/telemetry.test.ts` — Automatisierte Tests für telemetry: telemetry fan-out; sendet an Aptabase und PostHog getrennte, für PostHog bereinigte Eventobjekte; spiegelt die gesendete PostHog-Event-Payload sicher ins Dev-Terminal.
+- `src/lib/units.test.ts` — Automatisierte Tests für units: normalizeUnit; sollte leere oder ungültige Werte zu "piece" normalisieren; sollte Volumen-Einheiten korrekt normalisieren.
+- `src/lib/units.ts` — Fachlogik und Exporte UNIT_VALUES, UnitValue, UnitOption, UNIT_OPTIONS, getUnitOptions, resolveKnownUnit und 8 weitere.
+- `src/widgets/quick-add-shopping-widget.tsx` — React-Native-Ansicht oder Komponente: QuickAddShoppingWidgetProps.
+- `src/widgets/quick-add-shopping-widget.web.tsx` — React-Native-Ansicht oder Komponente für quick add shopping widget.web.
+- `src/widgets/shopping-list-widget.tsx` — React-Native-Ansicht oder Komponente: ShoppingListWidgetProps.
+- `src/widgets/shopping-list-widget.web.tsx` — React-Native-Ansicht oder Komponente für shopping list widget.web.
+- `src/widgets/widgets.test.tsx` — Automatisierte Tests für widgets: widget layouts; shows a singular count in the small shopping-list widget; shows the plural count and next-item fallback in the medium widget.

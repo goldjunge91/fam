@@ -3,6 +3,7 @@ import type React from 'react';
 
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 
+const mockHasUnreadableSession = jest.fn();
 const mockGetSession = jest.fn();
 const mockOnAuthStateChange = jest.fn();
 const mockClearLocalAccountData = jest.fn();
@@ -16,6 +17,7 @@ let authStateCallback: ((event: string, session: { user: { id: string } } | null
   null;
 
 jest.mock('@/lib/backend/supabase/remote-client', () => ({
+  hasUnreadableSession: () => mockHasUnreadableSession(),
   getSupabase: () => ({
     auth: {
       getSession: (...args: unknown[]) => mockGetSession(...args),
@@ -72,6 +74,7 @@ describe('SessionProvider', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHasUnreadableSession.mockReturnValue(false);
     mockClearLocalAccountData.mockResolvedValue(undefined);
     mockGetRememberedLocalAccountUserId.mockResolvedValue(null);
     mockRememberLocalAccountUserId.mockResolvedValue(undefined);
@@ -394,6 +397,46 @@ describe('SessionProvider', () => {
     expect(result.current.session).toBeNull();
     expect(mockActivateEncryptedAccountStorage).not.toHaveBeenCalledWith('user-b');
     expect(mockRememberLocalAccountUserId).not.toHaveBeenCalledWith('user-b');
+  });
+
+  it.each(['user-a', 'user-b'])('schützt den Altbestand bis zur Anmeldung als %s', async (id) => {
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+    mockGetRememberedLocalAccountUserId.mockResolvedValue('user-a');
+    mockHasUnreadableSession.mockReturnValue(true);
+    const { result } = await renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => authStateCallback?.('INITIAL_SESSION', null));
+    expect(result.current.error).toBeNull();
+    expect(result.current.session).toBeNull();
+    expect(mockSetActiveUserId).toHaveBeenLastCalledWith(null);
+    expect(mockClearLocalAccountData).not.toHaveBeenCalled();
+    expect(mockActivateEncryptedAccountStorage).not.toHaveBeenCalled();
+    expect(mockResumeAccountSync).not.toHaveBeenCalled();
+
+    mockHasUnreadableSession.mockReturnValue(false);
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id } }));
+    await waitFor(() => expect(result.current.session?.user.id).toBe(id));
+    if (id === 'user-a') {
+      expect(mockClearLocalAccountData).not.toHaveBeenCalled();
+    } else {
+      expect(mockClearLocalAccountData).toHaveBeenCalledWith({}, 'user-a');
+    }
+    expect(mockStartAccountQueryPersistence).toHaveBeenCalledWith({}, id);
+  });
+
+  it('sperrt den Kontowechsel, wenn die Bereinigung des gesperrten Kontos scheitert', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+    mockGetRememberedLocalAccountUserId.mockResolvedValue('user-a');
+    mockHasUnreadableSession.mockReturnValue(true);
+    const { result } = await renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    mockClearLocalAccountData.mockRejectedValueOnce(new Error('wipe failed'));
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-b' } }));
+    await waitFor(() => expect(result.current.error?.message).toBe('wipe failed'));
+    expect(result.current.session).toBeNull();
+    expect(result.current.accountReady).toBe(false);
+    expect(mockActivateEncryptedAccountStorage).not.toHaveBeenCalled();
+    expect(mockResumeAccountSync).not.toHaveBeenCalled();
   });
 
   it('bereinigt einen verwaisten lokalen Account ohne Session', async () => {

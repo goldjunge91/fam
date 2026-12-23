@@ -1,28 +1,28 @@
 # Scrappy für iOS veröffentlichen
 
-Scrappy 1.0 ist für den deutschen App Store noch nicht einreichungsbereit. Ein aktueller Build fehlt und zwei Projektprüfungen scheitern.
+Scrappy 1.0 ist für den deutschen App Store noch nicht einreichungsbereit. Beide GitHub-Builds und die Projektprüfungen für `c43482ad` sind erfolgreich.
 
-Stand 23. Dezember 2026, 09:04 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+Stand 23. Dezember 2026, 11:27 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
 
 Der aktuelle ASC-Read zeigt [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
 Die Veröffentlichung erfolgt manuell. Der Version ist kein Build zugeordnet.
-Apple kennzeichnet die 1.0-Builds 1, 2 und 4 als abgelaufen. Der jüngste Build 151 gehört zur App-Version 0.0.6.
+Apple führt 1.0 (153) und (152) als gültig. Die Builds 1, 2 und 4 sind abgelaufen.
 
 ## Aktuelle Release-Gates
 
 | Gate | Stand am 23.12.2026 | Folge |
 | --- | --- | --- |
-| App Store Connect | Keine Einreichung. Kein Build der Version 1.0 zugeordnet. Produkte für Abos stehen auf „Bereit zur Einreichung“. | Geeigneten 1.0-Store-Build erzeugen, zuordnen und mit der deutschen Storefront prüfen. |
-| GitHub CI | Der [Lauf 51263139532](https://github.com/goldjunge91/fam/actions/runs/51263139532) für `main` auf `ae89b36a` ist rot. Job `158349758368` konnte acht von 32 Testsuiten wegen des direkten Imports von `expo-image` nicht starten. Job `158349758642` meldete zu geringe Testabdeckung bei zwei Rezeptdateien. Die übrigen fünf Prüfungen bestanden. | Lokale Korrektur aus `fam-8utp` auf GitHub prüfen. Die vollständige Testabdeckung bleibt offen. |
-| Expo | Das Profil `preview-simulator` erzeugt eine App für den Simulator. | Dieser Build eignet sich nicht für die Einreichung. |
-| Supabase und Gateway | Produktion enthält die zusätzliche Migration `20261223090042` für Rezeptbilder. Der lokale Stand enthält dieselbe Migration. | `main` auf `ae89b36a` enthält die Freigabe noch nicht. Die Abnahme der Store-Version bleibt offen. |
+| App Store Connect | [TestFlight-Lauf](https://github.com/goldjunge91/fam/actions/runs/51300839269) lud 1.0 (153) um 10:34 UTC hoch. Apple meldet `VALID`. | Die Zuordnung zur Store-Version und die Abnahme fehlen. |
+| GitHub CI | [Lauf 51295170748](https://github.com/goldjunge91/fam/actions/runs/51295170748) für `c43482ad` bestand einschließlich Integration und `Unit-Coverage`. | Die Fehler aus [Lauf 51263139532](https://github.com/goldjunge91/fam/actions/runs/51263139532) auf `ae89b36a` sind behoben. |
+| Simulator | [Lauf 51300844936](https://github.com/goldjunge91/fam/actions/runs/51300844936) lieferte `development-local` 1.0 (1). | [Prüfprotokoll](../testing/geraetepruefungen/2026-12/fam-ouhz.md). Der Simulator nutzt ein eigenes Profil. |
+| Supabase und Gateway | Produktion und `c43482ad` enthalten die Freigabe der Rezeptbilder mit Migration `20261223090042`. | Die Abnahme der Store-Version bleibt offen. |
 | Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Die praktische Betreiberprobe und iOS-Abnahme bleiben offen. |
 
 Codex prüfte die externen Systeme am 23.12.2026 mit Lesezugriff.
 
 - 07:52 UTC · Erste Prüfung von Apple, EAS, Supabase und GitHub.
 - 08:18 UTC · RevenueCat bestätigte vier passende iOS-Produkte. Die Angebote `plus` und `ai` enthalten jeweils zwei Pakete.
-- 08:23 UTC · GitHub und Apple bestätigten erneut den obigen Stand. Beide Sprachfassungen haben je sechs verarbeitete Bilder.
+- 08:23 UTC · Früherer Stand vor den neuen Builds. Beide Sprachfassungen haben je sechs verarbeitete Bilder.
 - Die Prüfungen `bun run check:ios-release` und `bun run check:ios-release:store` bestanden. Sie prüfen keinen installierten Build.
 
 ### Lokaler Gegencheck vom 23.12.2026 · Codex · `fam-8utp`
@@ -47,7 +47,7 @@ Produktion erlaubt Haushaltsmitgliedern wieder das Hochladen und Ersetzen von Ti
 
 ## Was die Freigabe noch verhindert
 
-1. Bestätige die Korrektur in **GitHub CI** mit den Integrationsprüfungen und `Unit-Coverage`.
+1. Übernimm die lokal bestätigte Startreparatur aus `fam-nh70` in den nächsten Store-Build. Prüfe den Start nach dem Update.
 2. Dokumentiere die **Exporteinstufung** der Verschlüsselung. Gleiche die Datenschutzangaben mit den tatsächlichen Datenflüssen ab.
 3. Ordne der Version 1.0 einen aktuellen **Store-Build** zu. Vergleiche ihn mit Bildern und Rechtstexten.
 4. Prüfe **Meldung, Betreiberantwort und Sperre** auf iOS. Prüfe auch bestehende Sitzungen und gespeicherte Inhalte nach Rechteverlust.
@@ -66,6 +66,26 @@ flowchart LR
     E --> F[Apple-Prüfung]
     F --> G[Manuelle Freigabe]
 ```
+
+## Simulatorergebnisse für c43482ad
+
+Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/fam-ouhz.md) umfasst sechs Bereiche. Die Ergebnisse stammen aus dem Entwicklungsprofil mit lokaler Supabase.
+
+| Bereich | Ergebnis und Grenze |
+|---|---|
+| Plus und KI | Testkäufe erkannt. KI-Freigabe und Wiederherstellung erfolgreich. Plus-Freigabe lokal offen. Keine Apple-Sandbox. |
+| KI-Einwilligung | Ablehnung, Zustimmung und Widerruf bestätigt. Dem lokalen Gateway fehlte ein Anbieter für die positive Antwort. |
+| Rezeptbilder | Titelbild und Schrittbild ersetzt, erneut geöffnet und mit zwei Konten abgerufen. |
+| Meldungen | Sechs Ziele korrekt. Lokale Antwort und Produktentfernung bestätigt. Drei gesperrte Texte erzeugten unzureichende Rückmeldungen (fam-j587). |
+| Haushaltssperre | Direkte Zugriffe und Einladungen gesperrt. Foto und Titel blieben in der laufenden App sichtbar (fam-xevd). Alte Links blieben abrufbar (fam-17d5). |
+| Datenschutz | Support und Erklärung erreichbar. Speicherbeschreibung ungenau (fam-gfic). Der Abgleich des tatsächlichen Store-Datenverkehrs fehlt. |
+
+Die [Wiederholung mit Remote-Datenbank](../testing/geraetepruefungen/2026-12/fam-nh70.md) bestätigte den Startfehler auf dem ursprünglichen Simulator am 23. Dezember um 11:45 UTC.
+OrbStack war gestoppt. Die App meldete beim Wiederherstellen der Sitzung `CryptoKitError 3`.
+Der zweite Simulator startete zuvor mit frischen Daten und abweichender Konfiguration.
+Für TestFlight 153 liegt daraus kein Fehlernachweis vor. Dieser Build enthält die lokale Reparatur noch nicht.
+Am 23. Dezember erreichte derselbe Simulator mit der Reparatur zweimal die Anmeldung. Der zweite Lauf endete um 11:58 UTC.
+Datenbank, lokaler Kontospeicher und Sitzungsdateien blieben bytegleich. Die Prüfung endete vor der Anmeldung mit dem ursprünglichen Konto.
 
 ## Gerätequellen
 
@@ -110,7 +130,7 @@ Prüfe dort gezielt Rechteverlust, Offline-Zugriff und erneute Verbindung. Wiede
 | Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern. Support-URL, Suchbegriffe und Werbetext erneut gespeichert und bei Apple geprüft. |
 | Prüfkonto | Remote geprüft | Anmeldung bei Supabase Produktion war historisch erfolgreich. Das Konto hat kein KI-Abo und keine aktive KI-Einwilligung. Es gab keinen erneuten Login und keine Kontosuche. Für einen Groq-Erfolg fehlt ein separates, autorisiertes QA-Konto mit aktivem KI-Abo und echter Zustimmung. |
 | Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. Review Notes wurden per API gezielt auf Groq korrigiert; Loginfelder blieben unverändert. |
-| App-Version | Älterer Upload | [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) gehört zu App-Version 0.0.6. Er zeigt auf dem iPhone noch den AdMob-Hinweis und beim KI-Direktlink Plus. Er ist kein aktueller 1.0-Build. |
+| App-Version | Aktueller Upload | Apple führt 1.0 (153) als gültig. [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) belegt nur den früheren Stand 0.0.6. |
 | Verträge und Händlerstatus | Live geprüft | Die ASC-Geschäftsansicht zeigt kostenlose und kostenpflichtige Verträge sowie Bank- und Steuerstatus als aktiv. Die DSA-Zeile zeigt „Aktiv“ für 27 EU-Länder/Regionen, zuletzt aktualisiert am 19. Aug. 2026. Keine Erklärungsdaten wurden geöffnet oder geändert. |
 | Apple Sandbox | DEU | Ein vorhandener Sandbox-Testender ist Deutschland zugeordnet. Das belegt keine tatsächliche Storefront in der App. Es gab keinen neuen Kauf. |
 

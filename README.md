@@ -121,3 +121,5 @@ Die vollständige, nach Zweck sortierte Dokumentation steht in
 [docs/README.md](docs/README.md). Arbeitsweise und Tooling stehen in
 [AGENTS.md](AGENTS.md) und Domänensprache sowie Datenbesitz in
 [CONTEXT.md](CONTEXT.md).
+Eine nach Zweck beschriebene Übersicht aller Dateien unter `src/` steht in der
+[Source-Dateiübersicht](docs/src-file-map.md).
