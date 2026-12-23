@@ -414,11 +414,14 @@ export function useCatalogImageUrl(path: string | null | undefined) {
     enabled: Boolean(path),
     queryFn: async () => {
       if (!path) return null;
+      if (/\/storage\/v1\/object\/sign\/recipe-(covers|step-images)\//i.test(path)) return null;
       const remoteUrl = resolveCatalogImageUrl(path);
       if (remoteUrl) return remoteUrl;
       const buckets = path.startsWith('templates/')
         ? ['recipe-covers']
-        : ['recipe-catalog', 'recipe-covers'];
+        : path.startsWith('catalog/')
+          ? ['recipe-catalog', 'recipe-covers']
+          : ['recipe-catalog'];
       for (const bucket of buckets) {
         const { data, error } = await client().storage.from(bucket).createSignedUrl(path, 3600);
         if (!error && data?.signedUrl) return data.signedUrl;

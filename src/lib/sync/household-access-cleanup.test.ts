@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   purgeLostHouseholdContent,
   removeLostHouseholdQueries,
@@ -12,7 +12,13 @@ describe('lokale Daten nach Haushaltsrechteverlust', () => {
       queryClient.setQueryData(['recipes', 'hh-a'], ['verlorenes Rezept']);
       queryClient.setQueryData(['inventory', { householdId: 'hh-a' }], ['verlorener Vorrat']);
       queryClient.setQueryData(['recipes', 'hh-b'], ['erhaltenes Rezept']);
-      queryClient.setQueryData(['households', 'by-user', 'user-a'], ['wird neu geladen']);
+      const queryKey = ['households', 'by-user', 'user-a'];
+      queryClient.setQueryData(queryKey, [{ id: 'hh-a' }, { id: 'hh-b' }]);
+      const observer = new QueryObserver(queryClient, { queryKey, enabled: false });
+      const unsubscribe = observer.subscribe(jest.fn());
+      queryClient.setQueryData(['RecipeCover', 'hh-a/r.jpg'], 'cover');
+      queryClient.setQueryData(['RecipeStepImage', 'hh-a/s/i.jpg'], 'step');
+      queryClient.setQueryData(['RecipeCover', 'hh-ab/r.jpg'], 'other');
       queryClient.setQueryData(['recipe-detail', 'recipe-a'], 'verlorenes Rezept');
       queryClient.setQueryData(['meal-plan-entries', 'plan-a'], ['verlorener Plan']);
       queryClient.setQueryData(['assistant-recipe-cover-path', 'recipe-a'], 'verlorenes Bild');
@@ -26,7 +32,13 @@ describe('lokale Daten nach Haushaltsrechteverlust', () => {
       expect(queryClient.getQueryData(['recipes', 'hh-a'])).toBeUndefined();
       expect(queryClient.getQueryData(['inventory', { householdId: 'hh-a' }])).toBeUndefined();
       expect(queryClient.getQueryData(['recipes', 'hh-b'])).toEqual(['erhaltenes Rezept']);
-      expect(queryClient.getQueryData(['households', 'by-user', 'user-a'])).toBeUndefined();
+      expect(observer.getCurrentResult().data).toEqual([{ id: 'hh-b' }]);
+      expect(queryClient.getQueryData(['RecipeCover', 'hh-a/r.jpg'])).toBeUndefined();
+      expect(queryClient.getQueryData(['RecipeStepImage', 'hh-a/s/i.jpg'])).toBeUndefined();
+      expect(queryClient.getQueryData(['RecipeCover', 'hh-ab/r.jpg'])).toBe('other');
+      removeLostHouseholdQueries(queryClient, ['hh-b']);
+      expect(observer.getCurrentResult().data).toEqual([]);
+      unsubscribe();
       expect(queryClient.getQueryData(['recipe-detail', 'recipe-a'])).toBeUndefined();
       expect(queryClient.getQueryData(['meal-plan-entries', 'plan-a'])).toBeUndefined();
       expect(queryClient.getQueryData(['assistant-recipe-cover-path', 'recipe-a'])).toBeUndefined();

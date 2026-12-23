@@ -63,7 +63,12 @@ import {
 import type { PullOutcome } from '@/lib/sync/pull';
 
 function fakeQueryClient() {
-  return { invalidateQueries: jest.fn(), removeQueries: jest.fn() };
+  return {
+    invalidateQueries: jest.fn(),
+    removeQueries: jest.fn(),
+    setQueriesData: jest.fn(),
+    cancelQueries: jest.fn(),
+  };
 }
 
 describe('triggerHouseholdsPull', () => {

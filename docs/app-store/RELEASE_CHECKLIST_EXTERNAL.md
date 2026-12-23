@@ -45,10 +45,20 @@ Produktion erlaubt Haushaltsmitgliedern wieder das Hochladen und Ersetzen von Ti
 - Ein [Integrationstest](../../src/features/recipes/data/household-recipe-images.integration.test.ts) nutzte zwei Konten mit lokalem Supabase. Nach der Haushaltssperre scheiterten neue Abrufe, Uploads und Ersetzungen mit derselben Sitzung.
 - Der Test prüfte direkte Speicherzugriffe. Bereits ausgestellte Bildlinks und lokale Kopien brauchen eine gesonderte Prüfung.
 
+## Korrekturen nach TestFlight 154
+
+Die [Gerätebefunde](../testing/geraetepruefungen/2026-12/fam-ouhz.md) betreffen den früheren Simulatorstand.
+Die folgenden Änderungen haben automatische Tests, bisher keine erneute Geräteabnahme.
+
+- `fam-xevd` aktualisiert die aktive Haushaltsliste bei Rechteverlust. Die Rezeptansicht blendet fremde oder nicht verfügbare Daten aus.
+- `fam-17d5` lädt private Rezeptbilder über die angemeldete Sitzung. Alte Links können bis zum Ablauf funktionieren.
+- `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar.
+- `fam-gfic` beschreibt auf Deutsch und Englisch die verschlüsselte Sitzung und den getrennt geschützten Schlüssel.
+
 ## Was die Freigabe noch verhindert
 
 1. Prüfe den Start mit Altbestand auf einem iPhone nach dem Update auf TestFlight 154. Der Simulatorlauf zu `fam-nh70` bestand.
-2. Dokumentiere die **Exporteinstufung** der Verschlüsselung. Gleiche die Datenschutzangaben mit den tatsächlichen Datenflüssen ab.
+2. Gleiche die Datenschutzangaben mit den tatsächlichen Datenflüssen ab.
 3. Ordne der Version 1.0 einen aktuellen **Store-Build** zu. Vergleiche ihn mit Bildern und Rechtstexten.
 4. Prüfe **Meldung, Betreiberantwort und Sperre** auf iOS. Prüfe auch bestehende Sitzungen und gespeicherte Inhalte nach Rechteverlust.
 5. Prüfe **Erstkauf in Deutschland, Wiederherstellung und Freigabe im Haushalt**. Teste eine KI-Antwort nach Zustimmung und die Sperre nach Widerruf.
@@ -58,7 +68,7 @@ Die Schritte beschreiben den Projektablauf. Die internen Qualitätsprüfungen si
 
 ```mermaid
 flowchart LR
-    A[Projektprüfungen und Export] --> B[Store-Build 1.0]
+    A[Projektprüfungen] --> B[Store-Build 1.0]
     B --> C[Inhalte und Datenschutz]
     B --> D[Abos und KI]
     C --> E[Einreichung mit Prüfkonto]
@@ -233,20 +243,39 @@ Der Betreiber bestätigt den Eingang der Testmail „Scrappy Supporttest EQT5“
 
 ### Export von Verschlüsselung
 
-Der Quellcode nutzt Verschlüsselung. Die Einstufung für Exportregeln ist noch offen.
+Der Betreiber hat die Exportfrage am 23.12.2026 für Version 1.0 als geklärt bestätigt.
+Der Vertrieb beschränkt sich auf Deutschland und schließt die USA aus.
 
 - [SQLCipher](../../src/lib/db/local-database-encryption.ts) schützt die lokale Datenbank.
 - MMKV verschlüsselt [Kontodaten](../../src/lib/storage/local-account-storage.ts) und [Feedback](../../src/lib/storage/installation-feedback-store.ts).
 - Die [Sitzungsverwaltung](../../src/lib/storage/local-supabase-session-storage.ts) nutzt AES-256-GCM. SecureStore schützt den Schlüssel.
 - Die iOS-App nutzt SQLCipher, MMKV, Expo Crypto, SecureStore und HTTPS.
-- Der Quellcode belegt keine selbst entwickelte Chiffre. Die eingebundenen Algorithmen und Herstellerklassifizierungen sind noch nicht abschließend erfasst.
-- `app.json` setzt `ITSAppUsesNonExemptEncryption` auf `false`. Die App nutzt jedoch AES-256-GCM für Supabase-Sitzungen, AES-256-MMKV für Kontodaten und SQLCipher für die lokale Datenbank. Apple erlaubt `false`, wenn die App und alle eingebundenen Bibliotheken keine Verschlüsselung oder nur dokumentationsbefreite Verschlüsselung nutzen. Die technische Zuordnung zur Ausnahme ist offen.
-- Apple nennt für Standardalgorithmen außerhalb des Betriebssystems eine französische Erklärung, falls die App in Frankreich vertrieben wird.
-- Scrappy ist für den ersten Store-Start nur in Deutschland vorgesehen. Die USA und Frankreich sind in ASC nicht verfügbar. Apples Tabelle verlangt die französische Erklärung nur bei Vertrieb in Frankreich. Sie verlangt bei Standardalgorithmen außerhalb des Apple-Betriebssystems keine französische Erklärung für einen DE-only-Vertrieb.
-- DE-only hebt die US-Exportprüfung nicht auf. Apple sagt, dass App-Store-Uploads auf US-Server exportiert werden. Für Verschlüsselung ist deshalb weiterhin eine US-Exportentscheidung nötig, auch wenn nur Deutschland als Storefront aktiv ist.
-- BIS sagt, dass bestimmte öffentlich bereitgestellte Verschlüsselungssoftware erst nach passender Klassifizierung beziehungsweise Selbstklassifizierung mit Bericht aus dem EAR fallen kann. Der kostenlose Download allein belegt diese Voraussetzungen für Scrappy nicht. Der Betreiber muss die Produktklassifikation und mögliche Pflichten selbst prüfen.
-- Vor dem Upload muss der Betreiber für SQLCipher und weitere Drittanbieter-Verschlüsselung Algorithmus, Schlüsselstärke, Anbieterklassifizierung und mögliche EAR-/ENC-Meldepflichten bestätigen.
-- Apple verlangt eine Exportentscheidung für die App und ihre Drittanbieterbibliotheken. Die [BIS-FAQ](https://www.bis.gov/media/documents/encryption-faqs) erläutert Klassifizierung und Selbstklassifizierung. Dieser technische Abgleich ersetzt keine Betreiberentscheidung.
+- Der Betreiber belässt `ITSAppUsesNonExemptEncryption` in `app.json` bei `false`.
+- Diese Notiz dokumentiert die Betreiberentscheidung. Sie ist kein behördlicher Bescheid.
+
+### Produktionsupload über GitHub
+
+Der Workflow [Release Please](../../.github/workflows/release-please.yml) trennt die Plattformen.
+Jeder Produktionsbuild benötigt eine erfolgreiche CI für genau diesen Commit auf `main`.
+
+1. Wähle als Quelle `main` für einen direkten Build ohne neue Versionsnummer im Repository.
+2. Wähle alternativ `release-please` für den Versionsablauf. Nur ein neu erzeugtes Release startet dort die ausgewählten Builds.
+3. Wähle `ios`, `android` oder `both`. Bestätige den Build mit `approve_rebuild`.
+
+| Ziel | Übergabe |
+|---|---|
+| iOS | EAS-Profil `production`, Store-Signatur, Produktionskanal, Upload nach App Store Connect. Keine automatische Einreichung zur Prüfung. |
+| Android | EAS-Profil `production`, Android App Bundle als interner Google-Play-Entwurf. Der Upload benötigt `PLAY_CONSOLE_SERVICE_ACCOUNT_JSON`. |
+| Beide | Zwei unabhängige Aufträge nach derselben CI-Prüfung. |
+
+```mermaid
+flowchart LR
+  A[main oder neues Release] --> B{Freigabe und CI erfolgreich?}
+  B -->|Ja| C{Plattform}
+  B -->|Nein| D[Kein Build]
+  C -->|ios oder both| E[App Store Connect]
+  C -->|android oder both| F[Google Play intern]
+```
 
 ### Abhängigkeitsprüfung
 
@@ -294,7 +323,7 @@ Apple verlangt eine Händlererklärung für EU-Vertrieb und kann den Händlersta
 - [ ] Gleiche die Datenschutzantworten mit dem tatsächlichen Verhalten der App und aller eingebundenen Dienste ab.
 - [x] Prüfe Vertrags-, Bank- und Steuerstatus. Der letzte sichtbare Read zeigte diese Statuswerte aktiv.
 - [x] Lies den DSA-Händlerstatus in App Store Connect. Er steht auf „Aktiv“ für 27 EU-Länder/Regionen; zuletzt aktualisiert am 19. Aug. 2026. Vor dem Einreichen erneut kontrollieren.
-- [ ] Halte Nachweise zu den bestätigten Rechten bereit. Kläre die Exportfragen. Die Altersfreigabe beträgt 16+.
+- [ ] Halte Nachweise zu den bestätigten Rechten bereit. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
 - [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
 - [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.

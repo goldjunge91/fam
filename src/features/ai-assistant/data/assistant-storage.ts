@@ -1,5 +1,6 @@
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import type { Json } from '@/lib/database.types';
+import { isSharedTextRejection } from '@/lib/shared-text-guard';
 import { getEncryptedAccountStorage } from '@/lib/storage/local-account-storage';
 import type {
   AssistantAttachmentMetadata,
@@ -19,10 +20,12 @@ const THREADS_TABLE = 'assistant_threads';
 const MAX_THREADS = 20;
 
 class AssistantThreadSyncError extends Error {
-  readonly retryable = true;
+  readonly retryable: boolean;
 
   constructor(cause: unknown) {
-    super('assistant_threads_sync_failed', { cause });
+    const rejected = isSharedTextRejection(cause);
+    super(rejected ? 'shared_text_rejected' : 'assistant_threads_sync_failed', { cause });
+    this.retryable = !rejected;
   }
 }
 

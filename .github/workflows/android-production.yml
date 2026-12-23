@@ -1,0 +1,50 @@
+name: Android Production
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production
+  cancel-in-progress: false
+
+jobs:
+  internal:
+    runs-on: ubuntu-latest
+    env:
+      FAM_HARNESS_UI: "0"
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+    steps:
+      - name: Check Google Play credentials
+        env:
+          PLAY_CREDENTIALS: ${{ secrets.PLAY_CONSOLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [[ -z "$PLAY_CREDENTIALS" ]]; then
+            echo "::error::PLAY_CONSOLE_SERVICE_ACCOUNT_JSON fehlt"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bun-env
+        with:
+          cache-executorch-libs: true
+      - uses: ./.github/actions/setup-expo
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+      - name: Build aab
+        run: |
+          mkdir -p build/cache/eas build/local/eas/android-production
+          eas_workingdir="$(mktemp -d "$GITHUB_WORKSPACE/build/cache/eas/android-production.XXXXXXXX")"
+          export EAS_LOCAL_BUILD_WORKINGDIR="$eas_workingdir"
+          export EAS_LOCAL_BUILD_ARTIFACTS_DIR="$GITHUB_WORKSPACE/build/local/eas/android-production"
+          bun x eas-cli build --local -p android --profile production --non-interactive --output build/local/eas/android-production/app-release.aab
+      - name: Upload to Play Store Internal Testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_CONSOLE_SERVICE_ACCOUNT_JSON }}
+          packageName: com.goldjunge91.fam
+          releaseFiles: build/local/eas/android-production/app-release.aab
+          track: internal
+          status: draft
+          inAppUpdatePriority: 2

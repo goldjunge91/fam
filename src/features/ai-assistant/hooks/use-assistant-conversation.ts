@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ensureAiConsent } from '@/features/ai-consent/ai-consent';
 import { getCurrentAppLanguage } from '@/i18n';
+import { violatesSharedText } from '@/lib/shared-text-guard';
 import { sendAssistantMessage } from '../data/assistant-api';
 import { encodeAssistantAttachments } from '../data/assistant-attachments';
 import {
@@ -112,6 +113,8 @@ export function useAssistantConversation({
             ? errorValue.code
             : errorValue.message;
         switch (errorKey) {
+          case 'shared_text_rejected':
+            return t('common.sharedTextRejected');
           case 'assistant_threads_sync_failed':
             return t('aiAssistant.errors.chatSyncFailed');
           case 'ai_subscription_required':
@@ -320,6 +323,12 @@ export function useAssistantConversation({
   ) {
     const { startNewThread = false, recipeShoppingMode } = options;
     const text = (textOverride ?? message).trim();
+    if (violatesSharedText(text)) {
+      setError(t('common.sharedTextRejected'));
+      setMessage(text);
+      setFailedMessage(null);
+      return;
+    }
     const previousRecipeContext = startNewThread
       ? undefined
       : conversationRecipeContext(activeThread);

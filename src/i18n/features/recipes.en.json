@@ -136,6 +136,7 @@
     "noRating": "No rating yet",
     "ratingsUnavailable": "Ratings are not available for catalog recipes yet.",
     "loading": "Loading recipe…",
+    "unavailable": "This recipe is no longer available.",
     "favoriteAdd": "Add to favorites",
     "favoriteRemove": "Remove from favorites",
     "assistantContext": "Open Assistant with recipe",

@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
-
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
-
 import { PermissionsScreen } from '@/features/settings/permissions-screen';
 import { PrivacyScreen } from '@/features/settings/privacy-screen';
+import de from '@/i18n/features/settings.de.json';
+import en from '@/i18n/features/settings.en.json';
 
 const mockAdsEnabled = jest.fn(() => true);
 const mockShowAdsPrivacyOptions = jest.fn<Promise<boolean>, []>();
@@ -323,4 +323,13 @@ describe('PrivacyScreen', () => {
 
     openUrlSpy.mockRestore();
   });
+});
+
+it('explains which part of the session is kept in secure storage in both languages', () => {
+  expect(de.groups.data.privacy.sections.dataProtection.body).toContain(
+    'Der Schlüssel liegt im geschützten Schlüsselspeicher des Geräts.',
+  );
+  expect(en.groups.data.privacy.sections.dataProtection.body).toContain(
+    'The device stores the key in secure storage.',
+  );
 });

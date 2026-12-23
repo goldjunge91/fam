@@ -3,7 +3,6 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import type React from 'react';
 
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
-import { debugError } from '@/lib/observability/debug-log';
 import {
   uploadRecipeCoverImage,
   uploadRecipeStepImage,
@@ -16,15 +15,13 @@ const mockFileState = {
   bytes: jest.fn<Promise<Uint8Array>, []>(),
 };
 const mockUpload = jest.fn();
-const mockCreateSignedUrl = jest.fn();
+const mockDownload = jest.fn();
 const mockStorageFrom = jest.fn(() => ({
   upload: mockUpload,
-  createSignedUrl: mockCreateSignedUrl,
+  download: mockDownload,
 }));
-const mockGetSession = jest.fn();
 const mockSupabase = {
   storage: { from: mockStorageFrom },
-  auth: { getSession: mockGetSession },
 };
 
 jest.mock('expo-file-system', () => ({
@@ -41,7 +38,6 @@ jest.mock('expo-file-system', () => ({
 jest.mock('@/lib/backend/supabase/remote-client', () => ({
   getSupabase: jest.fn(),
 }));
-jest.mock('@/lib/observability/debug-log', () => ({ debugError: jest.fn() }));
 
 function createWrapper() {
   const client = new QueryClient({
@@ -57,17 +53,36 @@ describe('household recipe images', () => {
     jest.clearAllMocks();
     mockFileState.bytes.mockResolvedValue(new Uint8Array([1, 2, 3]));
     mockUpload.mockResolvedValue({ error: null });
-    mockCreateSignedUrl.mockResolvedValue({
-      data: { signedUrl: 'https://storage.example/signed-image' },
-      error: null,
-    });
-    mockGetSession.mockResolvedValue({
-      data: { session: { user: { id: 'user-1' } } },
+    mockDownload.mockResolvedValue({
+      data: new Blob(['abc'], { type: 'image/jpeg' }),
       error: null,
     });
     jest
       .mocked(getSupabase)
       .mockReturnValue(mockSupabase as unknown as ReturnType<typeof getSupabase>);
+  });
+
+  const originalReader = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'FileReader', {
+      configurable: true,
+      value: class {
+        result = '';
+        onload?: () => void;
+        async readAsDataURL(blob: Blob) {
+          this.result =
+            'data:' +
+            blob.type +
+            ';base64,' +
+            Buffer.from(await blob.arrayBuffer()).toString('base64');
+          this.onload?.();
+        }
+      },
+    });
+  });
+  afterAll(() => {
+    if (originalReader) Object.defineProperty(globalThis, 'FileReader', originalReader);
+    else Reflect.deleteProperty(globalThis, 'FileReader');
   });
 
   it('uploads a JPEG cover and reports storage failures', async () => {
@@ -111,27 +126,42 @@ describe('household recipe images', () => {
     expect(getSupabase).not.toHaveBeenCalled();
   });
 
-  it('signs private cover and step images with the appropriate buckets', async () => {
+  it('downloads private cover and step images with the appropriate buckets', async () => {
     const cover = await renderHook(() => useRecipeCoverUrl('household-1/recipe-1.jpg'), {
       wrapper: createWrapper(),
     });
-    await waitFor(() =>
-      expect(cover.result.current.data).toBe('https://storage.example/signed-image'),
-    );
+    await waitFor(() => expect(cover.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
 
     const step = await renderHook(() => useRecipeStepImageUrl('household-1/step-1/image-1.jpg'), {
       wrapper: createWrapper(),
     });
-    await waitFor(() =>
-      expect(step.result.current.data).toBe('https://storage.example/signed-image'),
-    );
+    await waitFor(() => expect(step.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
     expect(mockStorageFrom).toHaveBeenNthCalledWith(1, 'recipe-covers');
     expect(mockStorageFrom).toHaveBeenNthCalledWith(2, 'recipe-step-images');
-    expect(mockCreateSignedUrl).toHaveBeenCalledWith('household-1/step-1/image-1.jpg', 3600);
+    expect(mockDownload).toHaveBeenCalledWith(
+      'household-1/step-1/image-1.jpg',
+      {},
+      expect.objectContaining({ cache: 'no-store' }),
+    );
   });
 
-  it('logs a signed URL failure in development and exposes the error', async () => {
-    mockCreateSignedUrl.mockResolvedValueOnce({
+  it('loads a legacy cover through the current session without reusing its token', async () => {
+    const hook = await renderHook(
+      () =>
+        useRecipeCoverUrl(
+          'https://storage.example/storage/v1/object/sign/recipe-covers/hh-a/r.jpg?token=old',
+        ),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(hook.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
+    expect(mockDownload).toHaveBeenCalledWith(
+      'hh-a/r.jpg',
+      {},
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
+  it('exposes denied downloads without returning a link', async () => {
+    mockDownload.mockResolvedValueOnce({
       data: null,
       error: { message: 'Not authorized' },
     });
@@ -142,13 +172,6 @@ describe('household recipe images', () => {
 
     await waitFor(() => expect(hook.result.current.isError).toBe(true));
     expect(hook.result.current.error).toEqual(new Error('Not authorized'));
-    if (__DEV__) {
-      expect(mockGetSession).toHaveBeenCalledTimes(1);
-      expect(debugError).toHaveBeenCalledWith('[RecipeStepImage] signed-url:error', {
-        path: 'household-1/private.jpg',
-        authenticated: true,
-        message: 'Not authorized',
-      });
-    }
+    expect(hook.result.current.data).toBeUndefined();
   });
 });

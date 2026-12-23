@@ -6,11 +6,16 @@ describe('subscribeHouseholdMembershipRealtime', () => {
   it('refreshes the household mirror when this user joins on another device', () => {
     const onJoin = jest.fn();
     const onEvent = jest.fn();
+    const onDelete = jest.fn();
     let registration: { event: string; schema: string; table: string; filter: string } | undefined;
 
     const channel = {
       topic: 'realtime:household-memberships:user-1',
       on: jest.fn((_type, config, callback) => {
+        if (config.event === 'DELETE') {
+          onDelete.mockImplementation(callback);
+          return channel;
+        }
         registration = config;
         onEvent.mockImplementation(callback);
         return channel;
@@ -34,9 +39,14 @@ describe('subscribeHouseholdMembershipRealtime', () => {
     onEvent({ new: { household_id: 'household-1', user_id: 'user-1' } });
     expect(onJoin).toHaveBeenCalledTimes(1);
 
-    unsubscribe();
-    onEvent({ new: { household_id: 'household-2', user_id: 'user-1' } });
+    onDelete({ old: { user_id: 'user-2' } });
     expect(onJoin).toHaveBeenCalledTimes(1);
+    onDelete({ old: { user_id: 'user-1' } });
+    expect(onJoin).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    onDelete({ old: { user_id: 'user-1' } });
+    onEvent({ new: { household_id: 'household-2', user_id: 'user-1' } });
+    expect(onJoin).toHaveBeenCalledTimes(2);
     expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
   });
 

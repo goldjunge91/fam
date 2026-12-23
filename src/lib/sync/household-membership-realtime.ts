@@ -4,7 +4,7 @@ import type { TypedSupabaseClient } from '@/lib/backend/supabase/remote-client';
 export function subscribeHouseholdMembershipRealtime(
   supabase: TypedSupabaseClient,
   userId: string,
-  onJoin: () => void,
+  onMembershipChange: () => void,
 ): () => void {
   const topic = `household-memberships:${userId}`;
   for (const stale of supabase.getChannels()) {
@@ -23,7 +23,15 @@ export function subscribeHouseholdMembershipRealtime(
         filter: `user_id=eq.${userId}`,
       },
       () => {
-        if (!stopped) onJoin();
+        if (!stopped) onMembershipChange();
+      },
+    )
+    // DELETE unterstützt keinen Serverfilter. Nur die eigene Mitgliedschaft löst einen erneuten Abruf aus.
+    .on<{ household_id: string; user_id: string }>(
+      'postgres_changes',
+      { event: 'DELETE', schema: 'public', table: 'household_members' },
+      ({ old }) => {
+        if (!stopped && old.user_id === userId) onMembershipChange();
       },
     )
     .subscribe();

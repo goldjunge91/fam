@@ -1234,7 +1234,7 @@
         "sections": {
           "dataProtection": {
             "title": "Wie deine Daten geschützt werden",
-            "body": "Es gibt keine Ende-zu-Ende-Verschlüsselung — der Server muss Daten lesen können, um sie nach Haushalt zu filtern und in Echtzeit zu synchronisieren. Stattdessen: Transportverschlüsselung (TLS), Verschlüsselung at rest auf Datenbankebene, und Zugriffstrennung über Row Level Security — persönliche Gesundheitsdaten (Tagebuch, Gewicht, Ziele, Profil) sind selbst für Haushalts-Administratoren nicht einsehbar. Zugriffstokens liegen ausschließlich im geräteeigenen Keychain/Keystore."
+            "body": "Die App verschlüsselt die Übertragung mit TLS. Die Datenbank verschlüsselt gespeicherte Daten. Der Server liest die Daten für den Haushaltsabgleich. Deshalb gibt es keine Ende-zu-Ende-Verschlüsselung. Zugriffsregeln schützen deine persönlichen Gesundheitsdaten auch vor Haushaltsadministratoren. Die App speichert deine Sitzung verschlüsselt auf dem Gerät. Der Schlüssel liegt im geschützten Schlüsselspeicher des Geräts."
           },
           "dataProcessed": {
             "title": "Welche Daten verarbeitet werden",

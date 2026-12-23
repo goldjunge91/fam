@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { HOUSEHOLDS_QUERY_KEY } from '@/features/household/query-keys';
 import { ALL_ENTITIES, metaOf } from '@/lib/db/entities';
 import type { SqlDatabase } from '@/lib/db/types';
 import { throwIfSyncAborted } from '@/lib/sync/cancellation';
@@ -128,8 +129,13 @@ export function removeLostHouseholdQueries(
   householdIds: readonly string[],
 ): void {
   const removed = new Set(householdIds);
+  // Die aktive Liste muss ihre Beobachter behalten. Sonst sieht der Router den Rechteverlust erst nach einem Neustart.
+  const lists = { queryKey: HOUSEHOLDS_QUERY_KEY };
+  void queryClient.cancelQueries(lists);
+  queryClient.setQueriesData<{ id: string }[]>(lists, (rows) =>
+    rows?.filter((row) => !removed.has(row.id)),
+  );
   const unscopedHouseholdRoots = new Set([
-    'households',
     'recipe-detail',
     'meal-plan-entries',
     'meal-plan-shopping-needs',
@@ -145,7 +151,13 @@ export function removeLostHouseholdQueries(
     return false;
   };
   queryClient.removeQueries({
-    predicate: (query) =>
-      unscopedHouseholdRoots.has(String(query.queryKey[0])) || containsRemovedId(query.queryKey),
+    predicate: ({ queryKey }) => {
+      const [root, path] = queryKey;
+      if (root === 'households' && path === 'by-user') return false;
+      if ((root === 'RecipeCover' || root === 'RecipeStepImage') && typeof path === 'string') {
+        return removed.has(path.split('/')[0]);
+      }
+      return unscopedHouseholdRoots.has(String(root)) || containsRemovedId(queryKey);
+    },
   });
 }

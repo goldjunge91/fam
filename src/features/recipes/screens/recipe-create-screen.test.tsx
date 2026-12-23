@@ -236,6 +236,42 @@ describe('RecipeCreateScreen', () => {
     },
   };
 
+  it.each(['title', 'steps'])(
+    'verhindert das lokale Speichern bei abgelehntem Rezeptfeld %s',
+    async (field) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      try {
+        mockParams = { importDraftId: importedDraft.id };
+        const text = 'Du bist dumm';
+        mockLoadRecipeImportDrafts.mockResolvedValueOnce([
+          {
+            ...importedDraft,
+            draft: { ...importedDraft.draft, [field]: field === 'steps' ? [text] : text },
+          },
+        ]);
+        await renderScreen();
+        const user = userEvent.setup();
+        await user.press(screen.getByRole('button', { name: 'Weiter' }));
+        if (field === 'steps') {
+          await user.press(screen.getByRole('button', { name: 'Weiter' }));
+          await user.press(screen.getByRole('button', { name: 'Weiter' }));
+          await user.press(screen.getByRole('button', { name: 'Speichern' }));
+        }
+        await waitFor(() =>
+          expect(alert).toHaveBeenCalledWith(
+            expect.any(String),
+            'Dieser Text verletzt die Inhaltsregeln. Bitte ändere ihn und versuche es erneut.',
+          ),
+        );
+        expect(screen.getByDisplayValue(text)).toBeOnTheScreen();
+        expect(mockCreateRecipeMutateAsync).not.toHaveBeenCalled();
+        expect(mockReplace).not.toHaveBeenCalled();
+      } finally {
+        alert.mockRestore();
+      }
+    },
+  );
+
   it('lädt einen vorhandenen Importentwurf in den Wizard', async () => {
     mockParams = { importDraftId: importedDraft.id };
     mockLoadRecipeImportDrafts.mockResolvedValueOnce([importedDraft]);

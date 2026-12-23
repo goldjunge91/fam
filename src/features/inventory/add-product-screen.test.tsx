@@ -70,6 +70,22 @@ describe('AddProductScreen', () => {
     expect(screen.getByDisplayValue('Bio-Karotten')).toBeTruthy();
   });
 
+  it('behält abgelehnte Eingaben im Formular', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      mockParams = { prefillName: 'Du bist dumm' };
+      await renderScreen();
+      await userEvent.setup().press(screen.getByRole('button', { name: 'Speichern' }));
+      expect(alert).toHaveBeenCalledWith(
+        expect.any(String),
+        'Dieser Text verletzt die Inhaltsregeln. Bitte ändere ihn und versuche es erneut.',
+      );
+      expect(mockAddProductMutateAsync).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue('Du bist dumm')).toBeOnTheScreen();
+    } finally {
+      alert.mockRestore();
+    }
+  });
   it('legt beim Speichern ein manuelles Produkt an und macht es fuer die aufrufende Stelle verfuegbar', async () => {
     mockAddProductMutateAsync.mockResolvedValue({
       id: 'prod-1',

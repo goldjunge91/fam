@@ -3,6 +3,18 @@ name: Release Please
 on:
   workflow_dispatch:
     inputs:
+      source:
+        description: "Release Please ausführen oder den geprüften main-Stand direkt bauen"
+        type: choice
+        options: [release-please, main]
+        default: release-please
+        required: true
+      platform:
+        description: "Store-Plattformen"
+        type: choice
+        options: [ios, android, both]
+        default: ios
+        required: true
       approve_rebuild:
         description: "Native Store-Rebuilds ausdrücklich freigeben"
         required: true
@@ -10,11 +22,15 @@ on:
         type: boolean
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  actions: read
 
 jobs:
   release-please:
+    if: inputs.source == 'release-please' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -26,71 +42,36 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           release-type: node
-  release2play-internal-test-track:
+
+  verify:
     needs: release-please
+    if: >-
+      ${{ !cancelled() && inputs.approve_rebuild && github.ref == 'refs/heads/main' &&
+          (inputs.source == 'main' ||
+          (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true')) }}
     runs-on: ubuntu-latest
-    if: ${{ needs.release-please.outputs.release_created && inputs.approve_rebuild == true }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-bun-env
-        with:
-          cache-executorch-libs: true
-      - uses: ./.github/actions/setup-expo
-        with:
-          expo-token: ${{ secrets.EXPO_TOKEN }}
-      - name: Build aab
+      - name: Require successful CI for the selected commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p build/cache/eas build/local/eas/android-production
-          eas_workingdir="$(mktemp -d "$GITHUB_WORKSPACE/build/cache/eas/android-production.XXXXXXXX")"
-          export EAS_LOCAL_BUILD_WORKINGDIR="$eas_workingdir"
-          export EAS_LOCAL_BUILD_ARTIFACTS_DIR="$GITHUB_WORKSPACE/build/local/eas/android-production"
-          bun x eas-cli build --local -p android --profile production --non-interactive --output build/local/eas/android-production/app-release.aab
-      - name: Upload to Play Store Internal Testing
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_CONSOLE_SERVICE_ACCOUNT_JSON }}
-          packageName: com.goldjunge91.fam
-          releaseFiles: app-release.aab
-          track: internal
-          status: draft
-          inAppUpdatePriority: 2
-  release2testflight:
-    needs: release-please
-    runs-on: xcode-27
-    if: ${{ needs.release-please.outputs.release_created && inputs.approve_rebuild == true }}
-    env:
-      FAM_HARNESS_UI: "0"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-bun-env
-        with:
-          cache-executorch-libs: true
-      - name: Build iOS app
-        id: build
-        run: |
-          bun run eas:ios:local -- production --output build/local/eas/production/fam.ipa
-          archive_path="$(find "$HOME/Library/Developer/Xcode/Archives" -type d -name '*.xcarchive' -prune -print -quit)"
-          if [[ -z "$archive_path" ]]; then
-            echo "Kein Xcode-Archiv unter ~/Library/Developer/Xcode/Archives gefunden" >&2
+          result="$(gh run list --workflow ci.yml --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --branch main --event push --limit 1 --json conclusion --jq '.[0].conclusion')"
+          if [[ "$result" != success ]]; then
+            echo "::error::Für diesen Commit fehlt eine erfolgreiche CI auf main."
             exit 1
           fi
-          ditto "$archive_path" build/local/eas/production/fam.xcarchive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          EAS_LOCAL_BUILD_ROOT: ${{ runner.temp }}/eas-local
-      - name: Submit IPA to TestFlight via EAS
-        run: >-
-          bun x eas-cli submit --platform ios --profile production
-          --path build/local/eas/production/fam.ipa --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      - name: Archive IPA and Xcode archive
-        if: ${{ always() && steps.build.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ios-build-production-${{ github.run_number }}
-          path: |
-            build/local/eas/production/fam.ipa
-            build/local/eas/production/fam.xcarchive
-          if-no-files-found: error
-          retention-days: 7
+
+  ios:
+    needs: verify
+    if: "!cancelled() && needs.verify.result == 'success' && inputs.approve_rebuild && (inputs.platform == 'ios' || inputs.platform == 'both')"
+    uses: ./.github/workflows/ios-testflight.yml
+    with:
+      profile: production
+      approve_rebuild: true
+    secrets: inherit
+
+  android:
+    needs: verify
+    if: "!cancelled() && needs.verify.result == 'success' && inputs.approve_rebuild && (inputs.platform == 'android' || inputs.platform == 'both')"
+    uses: ./.github/workflows/android-production.yml
+    secrets: inherit

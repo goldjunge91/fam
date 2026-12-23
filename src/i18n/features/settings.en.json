@@ -1234,7 +1234,7 @@
         "sections": {
           "dataProtection": {
             "title": "How your data is protected",
-            "body": "There is no end-to-end encryption — the server needs to read data to filter it by household and sync it in real time. Instead: transport encryption (TLS), encryption at rest on the database level, and access separation via Row Level Security — personal health data (diary, weight, goals, profile) is not visible even to household admins. Access tokens live exclusively in the device's Keychain/Keystore."
+            "body": "The app encrypts data in transit using TLS. The database encrypts stored data. The server reads data to sync your household, so there is no end-to-end encryption. Access rules keep your personal health data private even from household admins. The app encrypts your session on this device. The device stores the key in secure storage."
           },
           "dataProcessed": {
             "title": "What data is processed",

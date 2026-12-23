@@ -26,6 +26,7 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
 import { Button, Press, Txt } from '@/constants/ui';
 import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
+import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { getUnitLabel } from '@/lib/units';
 import { HeartGlyph, HeroArtwork } from '../components/recipe-detail-primitives';
 import { RecipeRatingSheet } from '../components/recipe-rating-sheet';
@@ -636,7 +637,9 @@ export function RecipeDetailScreen() {
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
-  const { data, isLoading } = useRecipeDetail(id);
+  const { activeHouseholdId } = useActiveHousehold();
+  const { data: detail, isLoading } = useRecipeDetail(id);
+  const data = detail?.recipe.household_id === activeHouseholdId ? detail : null;
   const { data: coverUrl } = useRecipeCoverUrl(data?.recipe.cover_image_path);
   const { isFavorite, toggleFavorite } = useRecipeFavorites();
   const deleteMutation = useDeleteRecipeMutation();
@@ -681,7 +684,7 @@ export function RecipeDetailScreen() {
           leading: <BackButton label={t('recipes.detail.back')} variant="header" />,
         }}>
         <Txt variant="body" tone="secondary" style={styles.loading}>
-          {t('recipes.detail.loading')}
+          {isLoading ? t('recipes.detail.loading') : t('recipes.detail.unavailable')}
         </Txt>
       </HubScreen>
     );

@@ -32,6 +32,7 @@ import {
   recipeFormSchema,
 } from '@/lib/db/zod/recipe-form-schema.zod';
 import { useRozeniteRHFDevTools } from '@/lib/optionals/RozeniteDevTools';
+import { violatesSharedText } from '@/lib/shared-text-guard';
 import { toGramsEquivalent } from '@/lib/units';
 import {
   pickRecipeImage,
@@ -438,8 +439,15 @@ export function RecipeCreateScreen() {
     ]);
   }
 
+  function rejectText(step: 1 | 2 | 3) {
+    setWizardStep(step);
+    Alert.alert(t('recipes.wizard.error'), t('common.sharedTextRejected'));
+  }
   function handleNextFromBasics() {
-    void handleSubmit(() => setWizardStep(2))();
+    void handleSubmit(({ title, description, hashtagsInput }) => {
+      if (violatesSharedText(title, description, hashtagsInput)) return rejectText(1);
+      setWizardStep(2);
+    })();
   }
 
   async function saveValidatedRecipe({
@@ -453,6 +461,16 @@ export function RecipeCreateScreen() {
     hashtagsInput,
   }: RecipeFormValues) {
     if (!householdId || !userId) return;
+    if (violatesSharedText(title, description, hashtagsInput)) return rejectText(1);
+    if (
+      components.some(
+        (component) =>
+          violatesSharedText(component.title) ||
+          component.items.some((item) => violatesSharedText(item.sourceText, item.productQuery)),
+      )
+    )
+      return rejectText(2);
+    if (wizardSteps.some((step) => violatesSharedText(step.text))) return rejectText(3);
     let publicationIdentity: RecipePublicationIdentity | null = null;
     if (!isEditing) {
       if (publicationIdentityRef.current === null) {

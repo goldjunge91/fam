@@ -139,4 +139,16 @@ Ein Haushaltsmitglied konnte Bilder hochladen und ersetzen. Der Administrator ko
 Nach der Haushaltssperre scheiterten direkte Abrufe und Schreibversuche des Mitglieds in seiner bestehenden Sitzung.
 Der neuere Simulatorlauf bestätigte den Upload und das Ersetzen mit eingeschränktem Fotozugriff.
 Neue Bildlinks scheiterten nach der Sperre. Vorhandene Links lieferten beide Bilder weiterhin mit HTTP 200 (`fam-17d5`).
-Die App fordert 3.600 Sekunden Gültigkeit an. Der Versuch prüfte den unmittelbaren Abruf und wartete den Ablauf nicht ab.
+Der geprüfte ältere Stand forderte 3.600 Sekunden Gültigkeit an. Der Versuch prüfte den unmittelbaren Abruf und wartete den Ablauf nicht ab.
+
+## Korrekturen nach dem Simulatorlauf vom 23.12.2026
+
+Die automatisierten Tests prüfen den geänderten App-Code. Die historischen Gerätebefunde bleiben im Protokoll erhalten.
+
+- `fam-xevd` reagiert auf die Löschung der eigenen Mitgliedschaft. Die App prüft die Leserechte erneut beim Server.
+  Der regelmäßige Abgleich bleibt aktiv. Offline kann die App eine neue Sperre erst nach dem nächsten Serverkontakt erkennen.
+  Die aktive Haushaltsliste behält ihre Beobachter. Die App entfernt dabei auch gespeicherte Bildabfragen des betroffenen Haushalts.
+- `fam-17d5` lädt private Titelbilder und Schrittbilder direkt mit der Sitzung. Die App erzeugt dafür keine signierten Links mehr.
+  Die Änderung widerruft keine bereits ausgestellten Links. Hochladen, Ersetzen und Melden bleiben verfügbar.
+- `fam-j587` prüft dieselben fünf Textmuster vor dem lokalen Speichern oder Senden.
+  Produktformular, Rezeptassistent und Chat zeigen einen Korrekturhinweis. Der Server prüft weiterhin unabhängig.

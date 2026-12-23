@@ -1,6 +1,14 @@
 name: iOS Release to TestFlight
 
 on:
+  workflow_call:
+    inputs:
+      profile:
+        required: true
+        type: string
+      approve_rebuild:
+        required: true
+        type: boolean
   workflow_dispatch:
     inputs:
       profile:

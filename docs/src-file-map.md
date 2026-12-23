@@ -1565,6 +1565,8 @@
 - `src/lib/platform/microphone-permissions.ts` — Hooks und Hilfstypen für MicrophonePermissionState, useMicrophonePermission.
 - `src/lib/platform/notifications.test.ts` — Automatisierte Tests für notifications: deaktiviert alle bekannten App-Erinnerungen ohne fremde Reminder zu löschen; entfernt die bekannte Ablauf-Erinnerung auch wenn geplante Requests nicht lesbar sind; entfernt beim Account-Cleanup nur die GLP-1-Erinnerung des Nutzers.
 - `src/lib/platform/notifications.ts` — Fachlogik und Exporte EXPIRY_NOTIFICATION_IDENTIFIER, NotificationSettings, DEFAULT_NOTIFICATION_SETTINGS, getNotificationSettings, saveNotificationSettings, disableNotificationReminders und 10 weitere.
+- `src/lib/shared-text-guard.test.ts` — Prüft Inhaltsregeln, Fehlerzuordnung und Übereinstimmung mit den Datenbankmustern.
+- `src/lib/shared-text-guard.ts` — Prüft geteilte Texte vor dem Speichern und erkennt Ablehnungen durch den Server.
 - `src/lib/storage/installation-feedback-store.test.ts` — Automatisierte Tests für installation feedback store: Property 15: installationsbezogenes Completion Feedback; erlaubt hoechstens ein Feedback je Installation und Logical Source Key; haelt Kandidaten pro Account getrennt und loescht Buckets vollstaendig.
 - `src/lib/storage/installation-feedback-store.ts` — Fachlogik und Exporte CompletionFeedbackKey, rememberCompletionFeedbackCandidate, claimCompletionFeedback, hasCompletionFeedbackMarker, listCompletionFeedbackCandidates, claimCompletionFeedbackByDigest und 1 weitere.
 - `src/lib/storage/local-account-cache-registry.test.ts` — Automatisierte Tests für local account cache registry: resets each registered module cache for the signed-out account.

@@ -220,6 +220,26 @@ describe('useCatalogImageUrl', () => {
     expect(mockSignedUrl).toHaveBeenCalledWith('templates/recipe-1.jpg', 3600);
   });
 
+  it('ignores stored bearer links for household images', async () => {
+    const { result } = await renderHook(
+      () =>
+        useCatalogImageUrl(
+          'https://storage.example/storage/v1/object/sign/recipe-covers/hh-a/r.jpg?token=old',
+        ),
+      { wrapper: QueryProviders },
+    );
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(mockStorageFrom).not.toHaveBeenCalled();
+  });
+  it('does not sign a private cover through the catalog fallback', async () => {
+    mockSignedUrl.mockResolvedValue({ data: null, error: { message: 'missing' } });
+    const { result } = await renderHook(() => useCatalogImageUrl('hh-a/recipe.jpg'), {
+      wrapper: QueryProviders,
+    });
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(mockStorageFrom).not.toHaveBeenCalledWith('recipe-covers');
+  });
+
   it('tries the fallback bucket after the catalog bucket cannot sign the path', async () => {
     mockSignedUrl
       .mockResolvedValueOnce({ data: null, error: { message: 'missing' } })
@@ -228,7 +248,7 @@ describe('useCatalogImageUrl', () => {
         error: null,
       });
 
-    const { result } = await renderHook(() => useCatalogImageUrl('waivy/recipe.jpg'), {
+    const { result } = await renderHook(() => useCatalogImageUrl('catalog/recipe.jpg'), {
       wrapper: QueryProviders,
     });
 

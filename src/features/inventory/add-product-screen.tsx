@@ -8,6 +8,7 @@ import { Button, TextField } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { setPendingProductSelection } from '@/features/inventory/pending-product-selection';
 import { useAddProductMutation } from '@/features/inventory/use-product-mutations';
+import { violatesSharedText } from '@/lib/shared-text-guard';
 
 const styles = StyleSheet.create((theme) => ({
   form: {
@@ -50,6 +51,10 @@ export function AddProductScreen() {
 
   async function handleSave() {
     if (!userId || !name.trim()) return;
+    if (violatesSharedText(name, brand)) {
+      Alert.alert(t('inventory.product.error'), t('common.sharedTextRejected'));
+      return;
+    }
 
     try {
       const created = await mutation.mutateAsync({

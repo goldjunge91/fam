@@ -136,6 +136,7 @@
     "noRating": "Noch keine Bewertung",
     "ratingsUnavailable": "Bewertungen sind für Katalogrezepte noch nicht verfügbar.",
     "loading": "Rezept wird geladen…",
+    "unavailable": "Dieses Rezept ist nicht mehr verfügbar.",
     "favoriteAdd": "Zu Favoriten hinzufügen",
     "favoriteRemove": "Aus Favoriten entfernen",
     "assistantContext": "Assistant mit Rezept öffnen",

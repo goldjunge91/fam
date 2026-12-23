@@ -29,7 +29,7 @@ describe('ExecuTorch CI artifact handling', () => {
       readFile('.github/workflows/android-dev-apk.yml', 'utf8'),
       readFile('.github/workflows/ios-simulator-build.yml', 'utf8'),
       readFile('.github/workflows/ios-testflight.yml', 'utf8'),
-      readFile('.github/workflows/release-please.yml', 'utf8'),
+      readFile('.github/workflows/android-production.yml', 'utf8'),
     ]);
 
     expect(ci.match(/skip-executorch-download: true/g)).toHaveLength(3);
@@ -37,6 +37,6 @@ describe('ExecuTorch CI artifact handling', () => {
     expect(android).toContain('cache-executorch-libs: true');
     expect(simulator).toContain('cache-executorch-libs: true');
     expect(testflight).toContain('cache-executorch-libs: true');
-    expect(release.match(/cache-executorch-libs: true/g)).toHaveLength(2);
+    expect(release).toContain('cache-executorch-libs: true');
   });
 });

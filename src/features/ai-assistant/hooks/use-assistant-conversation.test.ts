@@ -57,6 +57,34 @@ describe('useAssistantConversation recipe follow-ups', () => {
     });
   });
 
+  it('keeps rejected text editable without syncing, sending or offering a retry', async () => {
+    const persistThreads = jest.fn();
+    const hook = await renderHook(() =>
+      useAssistantConversation({
+        userId: 'user-1',
+        householdId: 'household-1',
+        hasAI: true,
+        activeThread: null,
+        activeThreadId: null,
+        threads: [],
+        persistThreads,
+        selectThread: jest.fn(),
+        pageContext: null,
+        refreshCreditStatus: jest.fn(),
+      }),
+    );
+    await act(async () => {
+      await hook.result.current.sendMessage('Du bist dumm');
+    });
+    expect(hook.result.current.message).toBe('Du bist dumm');
+    expect(hook.result.current.error).toBe('common.sharedTextRejected');
+    expect(hook.result.current.localizeError(new Error('shared_text_rejected'), 'send')).toBe(
+      'common.sharedTextRejected',
+    );
+    expect(hook.result.current.failedMessage).toBeNull();
+    expect(persistThreads).not.toHaveBeenCalled();
+    expect(mockSendAssistantMessage).not.toHaveBeenCalled();
+  });
   it('keeps the message private and editable when the user declines', async () => {
     const persistThreads = jest.fn();
     jest.mocked(ensureAiConsent).mockResolvedValueOnce(false);

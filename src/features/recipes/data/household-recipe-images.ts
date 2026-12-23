@@ -1,11 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
-import { debugError } from '@/lib/observability/debug-log';
 
 export { pickRecipeImage } from './recipe-image-picker';
-
-/** Cache-Dauer: eine Sitzung, ohne gelöschte Bilder dauerhaft zu behalten. */
-const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 const COVER_BUCKET = 'recipe-covers';
 const STEP_BUCKET = 'recipe-step-images';
@@ -52,49 +48,45 @@ export function uploadRecipeStepImage(
   );
 }
 
-function useSignedImageUrl(
-  bucket: string,
-  queryKeyPrefix: string,
-  path: string | null | undefined,
-) {
-  return useQuery({
-    queryKey: [queryKeyPrefix, path],
-    queryFn: async () => {
-      if (!path) return null;
-      if (/^https?:\/\//i.test(path)) return path;
-
-      const supabase = getSupabase();
-      const { data, error } = await supabase.storage
-        .from(bucket)
-        .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-
-      if (error) {
-        if (__DEV__) {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          debugError(`[${queryKeyPrefix}] signed-url:error`, {
-            path,
-            authenticated: session !== null,
-            message: error.message,
-          });
-        }
-        throw new Error(error.message);
-      }
-
-      return data.signedUrl;
-    },
-    enabled: !!path,
-    staleTime: (SIGNED_URL_TTL_SECONDS - 60) * 1000,
+function readImage(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
   });
 }
 
-/** Signierte URL für ein privates, haushaltsbezogenes Rezept-Cover. */
-export function useRecipeCoverUrl(path: string | null | undefined) {
-  return useSignedImageUrl(COVER_BUCKET, 'RecipeCover', path);
+// Jeder Abruf prüft die aktuelle Mitgliedschaft. Die App erzeugt keine weitergebbaren Bildlinks.
+function useHouseholdImage(
+  bucket: string,
+  queryKeyPrefix: string,
+  source: string | null | undefined,
+) {
+  // Alte Supabase-Links nie mit ihrem Token abrufen oder als Cache-Schlüssel speichern.
+  const path = source?.split(`/storage/v1/object/sign/${bucket}/`)[1]?.split('?')[0] ?? source;
+  return useQuery({
+    queryKey: [queryKeyPrefix, path],
+    queryFn: async ({ signal }) => {
+      if (!path) return null;
+      if (/^https?:\/\//i.test(path)) return path;
+      const { data, error } = await getSupabase()
+        .storage.from(bucket)
+        .download(path, {}, { signal, cache: 'no-store' });
+      if (error) throw new Error(error.message);
+      return readImage(data);
+    },
+    enabled: !!path,
+    staleTime: 60_000,
+    gcTime: 0,
+    retry: false,
+  });
 }
 
-/** Signierte URL für ein privates, haushaltsbezogenes Schritt-Bild. */
+export function useRecipeCoverUrl(path: string | null | undefined) {
+  return useHouseholdImage(COVER_BUCKET, 'RecipeCover', path);
+}
+
 export function useRecipeStepImageUrl(path: string | null | undefined) {
-  return useSignedImageUrl(STEP_BUCKET, 'RecipeStepImage', path);
+  return useHouseholdImage(STEP_BUCKET, 'RecipeStepImage', path);
 }

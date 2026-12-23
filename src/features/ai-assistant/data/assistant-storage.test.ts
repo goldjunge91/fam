@@ -962,6 +962,17 @@ describe('assistant account storage', () => {
     await expect(loadAssistantThreads('user-1', 'household-2')).resolves.toEqual([]);
   });
 
+  it('distinguishes content rejection from a temporary sync failure', async () => {
+    mockUpsert.mockRejectedValueOnce({
+      code: '23514',
+      message: 'Geteilter Text verletzt die Inhaltsregeln',
+    });
+    await expect(
+      saveAssistantThreads('user-1', 'household-1', [
+        thread('rejected', '2026-12-06T11:00:00.000Z'),
+      ]),
+    ).rejects.toMatchObject({ message: 'shared_text_rejected', retryable: false });
+  });
   it('keeps the encrypted local copy if the household save fails', async () => {
     const pendingThread = thread('pending-chat', '2026-12-06T11:00:00.000Z');
     mockUpsert.mockRejectedValueOnce(new Error('network unavailable'));

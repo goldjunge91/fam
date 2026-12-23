@@ -10,6 +10,10 @@ import type { RecipeRating } from '../domain/recipe-ratings';
 import type { RecipeDetail } from '../hooks/use-recipes';
 import { RecipeDetailScreen } from './recipe-detail-screen';
 
+let mockHouseholdId = 'household-1';
+jest.mock('@/features/household/active-household-provider', () => ({
+  useActiveHousehold: () => ({ activeHouseholdId: mockHouseholdId }),
+}));
 let mockFontScale = 1;
 let mockReportTarget: ReportTarget | null = null;
 jest.mock('@/features/feedback/report-content-sheet', () => ({
@@ -303,6 +307,22 @@ describe('RecipeDetailScreen', () => {
       subtargetId: 'household-1/step-1.jpg',
       preview: 'Geröstetes Ofengemüse · Bild 1 für Schritt 1',
     });
+  });
+
+  it('blendet das offene Rezept beim Haushaltswechsel aus', async () => {
+    mockHouseholdId = 'household-2';
+    try {
+      await renderScreen();
+      expect(screen.queryByText(mockDetail.recipe.title)).toBeNull();
+      expect(screen.getByText('Dieses Rezept ist nicht mehr verfügbar.')).toBeOnTheScreen();
+    } finally {
+      mockHouseholdId = 'household-1';
+    }
+  });
+  it('beendet das Laden eines nicht mehr verfügbaren Rezepts', async () => {
+    mockCurrentDetail = null;
+    await renderScreen();
+    expect(screen.getByText('Dieses Rezept ist nicht mehr verfügbar.')).toBeOnTheScreen();
   });
 
   it('zeigt den Ladezustand bevor das lokale Rezept vorliegt', async () => {
