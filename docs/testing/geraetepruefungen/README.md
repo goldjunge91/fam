@@ -26,7 +26,7 @@ Das [vollständige Verzeichnis](VERZEICHNIS.md) verlinkt alle Einzelakten.
 | 2026-12 | [`fam-lt99`](2026-12/fam-lt99.md) | PR- und Expo-Berichte, darunter Gateway v134. |
 | 2026-12 | [Zwei Offline-Installationen](2026-12/fam-3ukk.md), [Kochablauf](2026-12/fam-usfv.18.md) | Nachkauf sowie Gateway v120 bis v128. |
 | 2026-12 | [fam-ouhz](2026-12/fam-ouhz.md) | GitHub-Simulator 1.0 (1), Käufe, KI, Bilder, Meldungen, Sperre und Datenschutz. TestFlight 153 bei Apple bestätigt. |
-| 2026-12 | [fam-nh70](2026-12/fam-nh70.md) | Ursprünglicher iPhone-12-mini-Simulator, Remote-Datenbank. Nach Startfehler zweimal mit lokaler Reparatur bis zur Anmeldung gestartet. Acht relevante Dateien bytegleich. |
+| 2026-12 | [fam-nh70](2026-12/fam-nh70.md) | Ursprünglicher iPhone-12-mini-Simulator und Remote-Datenbank. GitHub-Build `ab69e1e0` startet nach Update zweimal bis zur Anmeldung. Acht relevante Dateien bytegleich. |
 
 ## Abdeckung
 

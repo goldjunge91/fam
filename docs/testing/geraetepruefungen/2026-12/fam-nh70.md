@@ -86,3 +86,52 @@ Die Prüfsummen und Dateinamen mit Kontobezug bleiben lokal.
 - `remote-client.test.ts` und `sign-out.test.ts` prüfen den Client und die reguläre Abmeldung.
 - `bun run typecheck`, `bun run check` und `git diff --check` bestanden. Keine vollständige Testsuite und keine GitHub-Prüfung.
 - TestFlight 153 enthält diese lokale Änderung nicht. Die Herkunft der beschädigten Sitzung bleibt unbekannt.
+
+## 2026-12-23 13:21:32 UTC · Codex · fam-nh70 · Neues GitHub-Paket über den Altbestand installieren
+
+- Ursprünglicher iPhone-12-mini-Simulator, iOS 26.2. Agent Device, simctl und SHA-256-Dateivergleich.
+- Version 1.0 (1), Profil `development-local`, [GitHub-Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320), Artefakt `17664664589`.
+- Commit `ab69e1e07e03d9b3f5f19d7540f162c94a20ac9c`. Kein lokal geänderter App-Code. Metro 8081, kein separates Update.
+- Nur gehostete Supabase. Version des Auth-Dienstes und ursprüngliche Kontorolle unbekannt. OrbStack gestoppt. Keine Käufe.
+- Vorlauf heute um 11:45 UTC mit Startfehler. Um 11:57 und 11:58 UTC gelang der Start mit lokaler Reparatur.
+- Abgleich mit `fam-nh70`, `fam-ouhz`, `fam-rvzb.2`, [Freigabeübersicht](../../../app-store/RELEASE_CHECKLIST_EXTERNAL.md), Git-Verlauf und [CI](https://github.com/goldjunge91/fam/actions/runs/51333649551).
+- Der neue Build enthält die Reparatur aus `643ee5a5`. Der Folgecommit ergänzt zwei Tests. Das frühere native Paket stammte aus `c43482ad`.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Paket und Herkunft prüfen | Passender Commit, iOS-Simulator und unverändertes Archiv | ZIP mit 77.776.569 Bytes. SHA-256 entspricht GitHub. App-ID und Zielplattform stimmen. | BESTANDEN | Der Upload war abgeschlossen. GitHub führte noch Abschlussarbeiten aus. |
+| Alte Anmeldung prüfen, Prozess beenden und Dateistand erfassen | Ursprünglicher Bestand vorhanden | 13:21:15 UTC. 139 Dateien. Alle acht relevanten Dateien entsprechen dem Stand vor der ersten Reparaturprüfung. | BESTANDEN | Documents, Application Support und gemeinsame App-Gruppe. Keine Einsicht in private Kontoinhalte. |
+| App ohne Deinstallation aktualisieren und Programmdatei vergleichen | Neuer Build installiert, Bestand erhalten | 13:21:32 UTC. Programmdatei entspricht dem neuen Paket und unterscheidet sich vom Vorgänger. Alle 139 Dateien bytegleich. | BESTANDEN | Der Datenordner wechselte. Relative Pfade, Größen und SHA-256 stimmen. Kein Zurücksetzen. |
+
+## 2026-12-23 13:22:27 UTC · Codex · fam-nh70 · Erster Start nach dem Update
+
+- Ursprünglicher iPhone-12-mini-Simulator, iOS 26.2. Agent Device, simctl und SHA-256-Dateivergleich.
+- Version 1.0 (1), Profil `development-local`, [GitHub-Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320), Artefakt `17664664589`.
+- Commit `ab69e1e07e03d9b3f5f19d7540f162c94a20ac9c`. Kein lokal geänderter App-Code. Metro 8081, kein separates Update.
+- Nur gehostete Supabase. Version des Auth-Dienstes und ursprüngliche Kontorolle unbekannt. OrbStack gestoppt. Keine Käufe.
+- Vergleich mit dem Bestand um 13:21:15 UTC. Die Entwicklungskonfiguration erzwingt die Einführung.
+- Das vorab abgerufene JavaScript enthält die Sitzungsreparatur. Es stimmt mit dem geprüften Paket des lokalen Reparaturtests überein.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Ziel und JavaScript prüfen | Nur verknüpftes Remote-Projekt | HTTP 200, 31.396.862 Bytes. Genau ein passendes Supabase-Ziel. | BESTANDEN | Der Vergleich belegt die Konfiguration. Er belegt keinen erfolgreichen Serverzugriff. |
+| 13:21:52 UTC. Aktualisierte App starten | Kein Startfehler | Nach dem Laden erscheint „Willkommen“. Metro meldet keinen Startfehler. | BESTANDEN | Der Fehler aus dem Lauf um 11:45 UTC tritt hier nicht auf. |
+| Zweimal „Weiter“, „Jetzt starten“ und „Ich habe schon ein Konto“ wählen | Anmeldung erreichbar | Um 13:22:21 UTC zeigt die App E-Mail, Passwort und „Anmelden“. | BESTANDEN | Keine Eingaben und keine Anmeldung. |
+| Prozess beenden und Dateistand vergleichen | Kontodaten und Sitzung unverändert | 139 von 139 Pfaden vorhanden. 128 Dateien bytegleich, darunter alle acht relevanten Dateien. | BESTANDEN | Zwei Konto-MMKV-Dateien, drei Dateien von fam-v2.db und drei AsyncStorage-Dateien stimmen mit beiden Ausgangsständen überein. |
+
+Elf andere Dateien änderten sich. Dazu gehören Geräteeinstellungen, Metriken und Dateien der Medienverwaltung.
+Der Vergleich umfasst keine Schlüsselbundinhalte. Er prüft keine Kontodaten nach erfolgreicher Anmeldung.
+
+## 2026-12-23 13:23:11 UTC · Codex · fam-nh70 · Zweiter Kaltstart mit dem neuen GitHub-Build
+
+- Ursprünglicher iPhone-12-mini-Simulator, iOS 26.2. Agent Device, simctl und SHA-256-Dateivergleich.
+- Version 1.0 (1), Profil `development-local`, [GitHub-Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320), Artefakt `17664664589`.
+- Commit `ab69e1e07e03d9b3f5f19d7540f162c94a20ac9c`. Kein lokal geänderter App-Code. Metro 8081, kein separates Update.
+- Nur gehostete Supabase. Version des Auth-Dienstes und ursprüngliche Kontorolle unbekannt. OrbStack gestoppt. Keine Käufe.
+- Wiederholung nach vollständigem Prozessende. GitHub meldet den erfolgreichen Abschluss des Simulator-Laufs. TestFlight lief zu diesem Zeitpunkt noch.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| 13:22:43 UTC. App erneut starten | Einführung erreichbar | „Willkommen“ mit „Weiter“. Keine Startfehlermeldung. | BESTANDEN | Kein neuer Fehler im Metro-Protokoll. |
+| Zweimal „Weiter“, „Jetzt starten“ und „Ich habe schon ein Konto“ wählen | Anmeldeformular erreichbar | E-Mail, Passwort und „Anmelden“ sichtbar. | BESTANDEN | App bleibt dort geöffnet. Keine Anmeldung mit dem ursprünglichen Konto. |
+| Alle erfassten Dateien bei geöffneter Anmeldung prüfen | Lokaler Bestand erhalten | 139 von 139 Pfaden vorhanden. 128 Dateien bytegleich. Die acht relevanten Dateien stimmen mit beiden Ausgangsständen überein. | BESTANDEN | Gleicher Prüfumfang wie um 13:22:27 UTC. Kein Nachweis für Zugriff oder Synchronisierung nach Anmeldung. |

@@ -62,7 +62,7 @@ Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Rezepteditor bei 375 Punkten | [fam-11do](2026-12/fam-11do.md) | Bestanden, Blockiert |
 | Rezepttitel und Kochschritte | [fam-ylrr](2026-12/fam-ylrr.md) | Bestanden |
 | Scrappy 1.0, sechs Prüfbereiche auf c43482ad | [fam-ouhz](2026-12/fam-ouhz.md) | Bestanden, Fehlgeschlagen, Blockiert |
-| Scrappy 1.0, Start mit Altbestand und Remote-Datenbank, lokale Reparatur bis zur Anmeldung bestätigt | [fam-nh70](2026-12/fam-nh70.md) | Bestanden, Fehlgeschlagen, Blockiert |
+| Scrappy 1.0, Update mit Altbestand und Remote-Datenbank, zwei erfolgreiche Starts mit GitHub-Build `ab69e1e0` | [fam-nh70](2026-12/fam-nh70.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | Bestanden, Blockiert |
 | Scrollbereich unter der Kopfzeile | [fam-7dwu](2026-12/fam-7dwu.md) | Bestanden |
 | Sichtbare Beschriftung für KI-Einwilligung | [fam-h4vw](2026-12/fam-h4vw.md) | Bestanden |
