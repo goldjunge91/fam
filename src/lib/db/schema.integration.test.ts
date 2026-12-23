@@ -524,11 +524,11 @@ describe('lokales Schema', () => {
     }
   });
 
-  it('spiegelt OFF-Tags als JSON-Text und den OFF-Zeitstempel im lokalen Products-Cache', async () => {
+  it('spiegelt OFF-Daten und den Moderationsstatus im lokalen Products-Cache', async () => {
     const productColumns = (await columnsOf(db, 'products')).map((column) => column.name);
 
     expect(productColumns).toEqual(
-      expect.arrayContaining(['off_category_tags', 'off_last_modified_at']),
+      expect.arrayContaining(['off_category_tags', 'off_last_modified_at', 'moderation_hidden_at']),
     );
 
     await db.runAsync(

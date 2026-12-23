@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { space } from '@/components/theme/index';
+import type { ReportTarget } from '@/features/feedback/report-content-sheet';
 import {
   calculateProductPanelLayout,
   ProductSearchDropdown,
@@ -38,6 +39,14 @@ jest.mock('expo-router', () => ({
 // Die Suchlogik selbst ist am Katalog-Seam getestet (product-catalog.test.ts,
 // use-product-search.test.ts). Hier zaehlt nur, was die Komponente daraus macht.
 const mockUseProductSearch = jest.fn();
+let mockReportTarget: ReportTarget | null = null;
+
+jest.mock('@/features/feedback/report-content-sheet', () => ({
+  ReportContentSheet: ({ target }: { target: ReportTarget | null }) => {
+    mockReportTarget = target;
+    return null;
+  },
+}));
 
 jest.mock('@/features/product-search/hooks/use-product-search', () => ({
   useProductSearch: (...args: unknown[]) => mockUseProductSearch(...args),
@@ -76,6 +85,7 @@ beforeEach(() => {
   mockUseProductSearch.mockReset();
   mockUseProductSearch.mockReturnValue(searchState());
   loadMore.mockReset();
+  mockReportTarget = null;
   (router.push as jest.Mock).mockReset();
 });
 
@@ -126,6 +136,46 @@ it('zeigt die Treffer der Suche', async () => {
   expect(await screen.findByText('Hafermilch')).toBeOnTheScreen();
   expect(screen.getByText('EAN 123')).toBeOnTheScreen();
   expect(screen.queryByText(/manuell anlegen/)).not.toBeOnTheScreen();
+});
+
+it('meldet ein globales manuelles Produkt direkt aus der Suche', async () => {
+  const onSelectProduct = jest.fn();
+  mockUseProductSearch.mockReturnValue(
+    searchState({
+      searched: true,
+      results: [
+        product({
+          name: 'Hafermilch',
+          brand: 'Marke',
+          productId: 'p1',
+          reportableManualProduct: true,
+        }),
+      ],
+    }),
+  );
+  await render(<ControlledDropdown onSelectProduct={onSelectProduct} />);
+  await fireEvent.changeText(screen.getByPlaceholderText('z. B. Milch oder Barcode-Name'), 'Hafer');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Hafermilch melden' }));
+  expect(onSelectProduct).not.toHaveBeenCalled();
+  expect(mockReportTarget).toEqual({
+    kind: 'product',
+    targetId: 'p1',
+    householdId: null,
+    subtargetId: null,
+    preview: 'Hafermilch · Marke',
+  });
+});
+
+it('zeigt für importierte Produkte keine Meldeaktion', async () => {
+  mockUseProductSearch.mockReturnValue(
+    searchState({
+      searched: true,
+      results: [product({ name: 'Hafermilch', productId: 'p1', reportableManualProduct: false })],
+    }),
+  );
+  await render(<ControlledDropdown onSelectProduct={() => {}} />);
+  await fireEvent.changeText(screen.getByPlaceholderText('z. B. Milch oder Barcode-Name'), 'Hafer');
+  expect(screen.queryByRole('button', { name: 'Hafermilch melden' })).not.toBeOnTheScreen();
 });
 
 it('meldet den gewaehlten Treffer vollstaendig an den Aufrufer', async () => {

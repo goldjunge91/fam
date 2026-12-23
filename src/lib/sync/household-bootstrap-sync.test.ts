@@ -5,6 +5,11 @@ const mockServerNowMs = jest.fn(() => null);
 const mockBeginAccountSyncRun = jest.fn();
 const mockRegisterAccountSyncStopper = jest.fn();
 const mockStartNetworkReconnectTrigger = jest.fn();
+const mockPurgeAssistantThreads = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('@/features/ai-assistant/data/assistant-storage', () => ({
+  purgeAssistantThreadsForHouseholds: (...args: unknown[]) => mockPurgeAssistantThreads(...args),
+}));
 
 jest.mock('@/lib/sync/pull', () => ({
   pullHousehold: (...args: unknown[]) => mockPullHousehold(...args),
@@ -49,7 +54,7 @@ import {
 import type { PullOutcome } from '@/lib/sync/pull';
 
 function fakeQueryClient() {
-  return { invalidateQueries: jest.fn() };
+  return { invalidateQueries: jest.fn(), removeQueries: jest.fn() };
 }
 
 describe('triggerHouseholdsPull', () => {
@@ -61,6 +66,7 @@ describe('triggerHouseholdsPull', () => {
     mockBeginAccountSyncRun.mockReturnValue(jest.fn());
     mockRegisterAccountSyncStopper.mockReturnValue(jest.fn());
     mockStartNetworkReconnectTrigger.mockReturnValue(jest.fn());
+    mockPurgeAssistantThreads.mockClear();
   });
 
   afterEach(() => {
@@ -78,6 +84,23 @@ describe('triggerHouseholdsPull', () => {
     const call = mockPullHousehold.mock.calls[0][0];
     expect(call.entities).toEqual(['households']);
     expect(call.householdIds).toEqual([]);
+  });
+
+  it('entfernt Chat- und Query-Caches vor dem Haushalts-Refetch', async () => {
+    const queryClient = fakeQueryClient();
+    mockPullHousehold.mockImplementation(async (input) => {
+      await input.onHouseholdAccessLost(['hh-a']);
+      return [{ entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 }];
+    });
+
+    // biome-ignore lint/suspicious/noExplicitAny: Der Test-Double implementiert nur benutzte QueryClient-Methoden.
+    await triggerHouseholdsPull('user-1', queryClient as any);
+
+    expect(mockPurgeAssistantThreads).toHaveBeenCalledWith('user-1', ['hh-a']);
+    expect(queryClient.removeQueries).toHaveBeenCalledTimes(1);
+    expect(queryClient.removeQueries.mock.invocationCallOrder[0]).toBeLessThan(
+      queryClient.invalidateQueries.mock.invocationCallOrder[0],
+    );
   });
 
   it('teilt denselben laufenden Pull mit parallelen Aufrufen desselben Nutzers', async () => {

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
+import type { ReportTarget } from '@/features/feedback/report-content-sheet';
 import type { LocalProduct } from '@/features/inventory/use-product';
 import type { CatalogProduct } from '@/features/product-search/types';
 import { i18n } from '@/i18n';
@@ -11,6 +11,14 @@ import { ProductInformation, type ProductInformationItem } from './product-infor
 let mockLocalProduct: LocalProduct | null;
 let mockOffProduct: CatalogProduct | null;
 const mockFindByBarcode = jest.fn();
+let mockReportTarget: ReportTarget | null = null;
+
+jest.mock('@/features/feedback/report-content-sheet', () => ({
+  ReportContentSheet: ({ target }: { target: ReportTarget | null }) => {
+    mockReportTarget = target;
+    return null;
+  },
+}));
 
 jest.mock('@/features/inventory/use-product', () => ({
   useProduct: () => ({ data: mockLocalProduct, isLoading: false }),
@@ -100,7 +108,9 @@ describe('ProductInformation', () => {
 
   afterEach(async () => {
     jest.clearAllMocks();
-    await i18n.changeLanguage('de');
+    await act(async () => {
+      await i18n.changeLanguage('de');
+    });
   });
 
   it('zeigt Produktdaten, Nutri-Score, Zutaten und Allergene aus Open Food Facts', async () => {
@@ -111,6 +121,24 @@ describe('ProductInformation', () => {
     expect(screen.getByText('Wasser, Hafer')).toBeOnTheScreen();
     expect(screen.getByText('Hafer')).toBeOnTheScreen();
     expect(screen.getByText('Nährwerte pro 100 ml')).toBeOnTheScreen();
+  });
+
+  it('meldet nur manuell angelegte globale Produkte', async () => {
+    mockLocalProduct = { ...createLocalProduct(), source: 'manual' };
+    await renderSheet();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Produkt melden' }));
+    expect(mockReportTarget).toEqual({
+      kind: 'product',
+      targetId: 'product-1',
+      householdId: null,
+      subtargetId: null,
+      preview: 'Haferdrink · Fam',
+    });
+  });
+
+  it('bietet für lokale oder externe Produkte keine globale Meldung an', async () => {
+    await renderSheet();
+    expect(screen.queryByRole('button', { name: 'Produkt melden' })).not.toBeOnTheScreen();
   });
 
   it('zeigt einen neutralen Fallback, wenn Open Food Facts keinen Nutri-Score liefert', async () => {

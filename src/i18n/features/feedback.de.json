@@ -2,7 +2,41 @@
   "types": {
     "bug": "Fehler",
     "suggestion": "Anregung",
-    "other": "Sonstiges"
+    "other": "Sonstiges",
+    "report": "Inhalt melden"
+  },
+  "report": {
+    "title": "Inhalt melden",
+    "entry": "Melden",
+    "messageEntry": "Nachricht melden: {{preview}}",
+    "attachmentMessage": "Nachricht mit Anhang",
+    "recipeEntry": "Rezept melden",
+    "imageEntry": "Bild melden",
+    "cover": "Titelbild",
+    "imageStepEntry": "Bild {{image}} aus Schritt {{step}} melden",
+    "productEntry": "Produkt melden",
+    "productEntryNamed": "{{name}} melden",
+    "householdEntry": "Haushalt melden",
+    "submit": "Meldung senden",
+    "cancel": "Abbrechen",
+    "successTitle": "Meldung eingegangen",
+    "successBody": "Ticket #{{number}} ist eingegangen. Das Team prüft deine Meldung.",
+    "errorTitle": "Meldung nicht gesendet",
+    "context": {
+      "chat_message": "Nachricht im KI-Gespräch",
+      "recipe": "Rezept",
+      "recipe_image": "Rezeptbild",
+      "product": "Produktname oder Marke",
+      "household": "Haushalt"
+    },
+    "reason": {
+      "harassment": "Belästigung",
+      "hate": "Hass oder Diskriminierung",
+      "sexual": "Sexuelle Inhalte",
+      "violence": "Gewalt",
+      "privacy": "Private Daten",
+      "other": "Anderer Grund"
+    }
   },
   "statuses": {
     "open": "Offen",

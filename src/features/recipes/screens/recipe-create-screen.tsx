@@ -35,6 +35,7 @@ import { useRozeniteRHFDevTools } from '@/lib/optionals/RozeniteDevTools';
 import { toGramsEquivalent } from '@/lib/units';
 import {
   pickRecipeImage,
+  RECIPE_IMAGE_WRITES_ENABLED,
   uploadRecipeCoverImage,
   uploadRecipeStepImage,
   useRecipeCoverUrl,
@@ -398,7 +399,9 @@ export function RecipeCreateScreen() {
           dietaryTags: imported.draft.dietaryTags ?? [],
           hashtagsInput: (imported.draft.hashtags ?? []).map((tag) => `#${tag}`).join(' '),
         });
-        setLocalCoverUri(imported.draft.coverImageUri ?? null);
+        setLocalCoverUri(
+          RECIPE_IMAGE_WRITES_ENABLED ? (imported.draft.coverImageUri ?? null) : null,
+        );
         setImportedDraftComponents(imported, t('recipes.wizard.ingredientsTab'));
         setWizardSteps(
           imported.draft.steps.map((text) => ({
@@ -421,6 +424,7 @@ export function RecipeCreateScreen() {
   }, [data, importDraftId, reset, userId, t, setImportedDraftComponents]);
 
   async function handlePickCover() {
+    if (!RECIPE_IMAGE_WRITES_ENABLED) return;
     const uri = await pickRecipeImage();
     if (uri) setLocalCoverUri(uri);
   }
@@ -645,7 +649,7 @@ export function RecipeCreateScreen() {
         publicationCandidate &&
         isCompleteRecipePublication(publicationCandidate)
       ) {
-        if (localCoverUri) {
+        if (RECIPE_IMAGE_WRITES_ENABLED && localCoverUri) {
           coverPath = await uploadRecipeCoverImage(localCoverUri, householdId, newRecipeId);
           await queryClient.invalidateQueries({ queryKey: ['RecipeCover', coverPath] });
         }
@@ -788,7 +792,10 @@ export function RecipeCreateScreen() {
           if (step.localImageUris.length > MAX_RECIPE_STEP_IMAGES) {
             throw new Error('Ein Rezeptschritt darf höchstens drei Bilder enthalten.');
           }
-          for (const [imagePosition, uri] of step.localImageUris.entries()) {
+          for (const [imagePosition, uri] of (RECIPE_IMAGE_WRITES_ENABLED
+            ? step.localImageUris
+            : []
+          ).entries()) {
             const imageId = Crypto.randomUUID();
             const storagePath = await uploadRecipeStepImage(uri, householdId, stepId, imageId);
             await queryClient.invalidateQueries({ queryKey: ['RecipeStepImage', storagePath] });
@@ -872,7 +879,7 @@ export function RecipeCreateScreen() {
         ).id;
       }
 
-      if (localCoverUri) {
+      if (RECIPE_IMAGE_WRITES_ENABLED && localCoverUri) {
         coverPath = await uploadRecipeCoverImage(localCoverUri, householdId, newRecipeId);
         await queryClient.invalidateQueries({ queryKey: ['RecipeCover', coverPath] });
       }
@@ -1056,7 +1063,7 @@ export function RecipeCreateScreen() {
           }
 
           const uploadedImages = await Promise.all(
-            step.localImageUris.map(async (uri) => {
+            (RECIPE_IMAGE_WRITES_ENABLED ? step.localImageUris : []).map(async (uri) => {
               const imageId = Crypto.randomUUID();
               const storagePath = await uploadRecipeStepImage(uri, householdId, stepId, imageId);
               await queryClient.invalidateQueries({ queryKey: ['RecipeStepImage', storagePath] });
@@ -1133,7 +1140,10 @@ export function RecipeCreateScreen() {
           if (step.localImageUris.length > MAX_RECIPE_STEP_IMAGES) {
             throw new Error(t('recipes.wizard.maxImages'));
           }
-          for (const [imagePosition, uri] of step.localImageUris.entries()) {
+          for (const [imagePosition, uri] of (RECIPE_IMAGE_WRITES_ENABLED
+            ? step.localImageUris
+            : []
+          ).entries()) {
             const imageId = Crypto.randomUUID();
             const storagePath = await uploadRecipeStepImage(uri, householdId, stepId, imageId);
             await queryClient.invalidateQueries({ queryKey: ['RecipeStepImage', storagePath] });

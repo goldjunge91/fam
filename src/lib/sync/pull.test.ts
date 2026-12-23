@@ -1216,12 +1216,14 @@ describe('pullHousehold – lokale Wins und Reconciliation', () => {
     // R2: Verwaiste Haushalte loesen eine Lesbarkeitspruefung der Contributions
     // aus. Leere Antwort = Server-Loeschung, der Purge laeuft (hier no-op).
     const contributionsCheck = responseQuery({ data: [], error: null });
+    const onHouseholdAccessLost = jest.fn().mockResolvedValue(undefined);
     await pullHousehold({
       db,
       supabase: fakeSupabase([pull, reconcile, contributionsCheck]).client,
       householdIds: [],
       clockCeilingMs: 10_000,
       entities: ['households'],
+      onHouseholdAccessLost,
     });
 
     expect(await db.getAllAsync<{ id: string }>('select id from households')).toEqual([
@@ -1230,6 +1232,35 @@ describe('pullHousehold – lokale Wins und Reconciliation', () => {
     expect(contributionsCheck.call.inFilters).toEqual([
       { column: 'household_id', values: ['orphan-household'] },
     ]);
+    expect(onHouseholdAccessLost).toHaveBeenCalledWith(['orphan-household']);
+  });
+
+  it('bewahrt lokale Haushalte und Caches bei einem Mitgliedschafts-Lesefehler', async () => {
+    await db.runAsync('insert into households (id, name, updated_at) values (?, ?, ?)', [
+      'offline-household',
+      'Offline verfügbar',
+      1,
+    ]);
+    const onHouseholdAccessLost = jest.fn();
+    const pull = responseQuery({ data: [], error: null });
+    const reconcile = responseQuery({
+      data: null,
+      error: { code: 'NETWORK_ERROR', message: 'Verbindung unterbrochen' },
+    });
+
+    await pullHousehold({
+      db,
+      supabase: fakeSupabase([pull, reconcile]).client,
+      householdIds: [],
+      clockCeilingMs: 10_000,
+      entities: ['households'],
+      onHouseholdAccessLost,
+    });
+
+    expect(await db.getAllAsync<{ id: string }>('select id from households')).toEqual([
+      { id: 'offline-household' },
+    ]);
+    expect(onHouseholdAccessLost).not.toHaveBeenCalled();
   });
 });
 

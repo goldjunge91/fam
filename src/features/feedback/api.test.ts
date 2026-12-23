@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import {
   type CreateTicketInput,
+  createReport,
   createTicket,
   type FeedbackMessage,
   type FeedbackTicket,
@@ -23,6 +24,7 @@ const mockInsert = jest.fn();
 const mockOrder = jest.fn();
 const mockEq = jest.fn();
 const mockFrom = jest.fn();
+const mockRpc = jest.fn();
 const mockUseQuery = jest.fn<unknown, [unknown]>();
 const mockUseMutation = jest.fn<unknown, [unknown]>();
 const mockInvalidateQueries = jest.fn();
@@ -58,9 +60,10 @@ beforeEach(() => {
   mockOrder.mockResolvedValue({ data: [], error: null });
   mockEq.mockReturnValue(queryBuilder);
   mockFrom.mockReturnValue(queryBuilder);
+  mockRpc.mockResolvedValue({ data: 'ticket-1', error: null });
   jest
     .mocked(getSupabase)
-    .mockReturnValue({ from: mockFrom } as unknown as ReturnType<typeof getSupabase>);
+    .mockReturnValue({ from: mockFrom, rpc: mockRpc } as unknown as ReturnType<typeof getSupabase>);
 });
 
 it('trennt Ticket-Listen nach Nutzer', () => {
@@ -162,6 +165,43 @@ it('wirft die Postgres-Fehlermeldung, wenn die initiale Nachricht fehlschlaegt',
     createTicket({ userId: 'user-1', type: 'suggestion', subject: 'Titel', body: 'Text' }),
   ).rejects.toThrow('message insert failed');
   expect(mockInsert).toHaveBeenCalledTimes(2);
+});
+
+it('meldet ein konkretes Rezept ohne Inhaltskopie ueber den geprueften RPC', async () => {
+  const ticket = await createReport({
+    userId: 'user-1',
+    kind: 'recipe',
+    targetId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    householdId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    subtargetId: null,
+    reason: 'hate',
+  });
+
+  expect(mockRpc).toHaveBeenCalledWith('report_shared_content', {
+    p_kind: 'recipe',
+    p_target_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    p_household_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    p_subtarget_id: null,
+    p_reason: 'hate',
+  });
+  expect(mockFrom).toHaveBeenCalledWith('feedback_tickets');
+  expect(mockEq).toHaveBeenCalledWith('id', 'ticket-1');
+  expect(ticket).toMatchObject({ id: 'ticket-1', status: 'open' });
+});
+
+it('gibt eine serverseitig abgelehnte Meldung weiter, ohne ein Ticket zu lesen', async () => {
+  mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'Meldeziel nicht gefunden' } });
+  await expect(
+    createReport({
+      userId: 'user-1',
+      kind: 'product',
+      targetId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      householdId: null,
+      subtargetId: null,
+      reason: 'other',
+    }),
+  ).rejects.toThrow('Meldeziel nicht gefunden');
+  expect(mockFrom).not.toHaveBeenCalled();
 });
 
 it('trennt Thread-Abfragen nach Ticket', () => {

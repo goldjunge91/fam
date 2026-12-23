@@ -21,6 +21,8 @@ export function getFeedbackTypeLabel(t: TFunction, type: FeedbackType): string {
       return t('feedback.types.suggestion');
     case 'other':
       return t('feedback.types.other');
+    case 'report':
+      return t('feedback.types.report');
   }
 }
 

@@ -24,6 +24,7 @@ import {
   GAMIFICATION_DEPLOYED_PULL_ENTITIES,
   gamificationCursorScope,
 } from '@/lib/sync/gamification-sync-metadata';
+import { purgeLostHouseholdContent } from '@/lib/sync/household-access-cleanup';
 import { applyRemoteRow, GamificationIntegrityError } from '@/lib/sync/mirror-write';
 import { addDiagnosticStep, reportError, reportWarning } from '@/lib/telemetry';
 
@@ -344,6 +345,7 @@ async function reconcileHouseholdOrphans(
   db: SqlDatabase,
   supabase: TypedSupabaseClient,
   signal?: AbortSignal,
+  onHouseholdAccessLost?: (householdIds: readonly string[]) => Promise<void>,
 ) {
   throwIfSyncAborted(signal);
   let query = (supabase.from('households') as unknown as GenericQuery<PullResponse>).select('id');
@@ -361,10 +363,9 @@ async function reconcileHouseholdOrphans(
 
   if (orphanIds.length > 0) {
     throwIfSyncAborted(signal);
-    await db.runAsync(
-      `delete from households where id in (${orphanIds.map(() => '?').join(',')})`,
-      orphanIds,
-    );
+    await onHouseholdAccessLost?.(orphanIds);
+    throwIfSyncAborted(signal);
+    await purgeLostHouseholdContent(db, orphanIds, signal);
     // Design 16 / Requirement 19.22: Household-Spiegel folgen der Membership.
     // Contributions bleiben, solange der Account sie noch lesen kann. Eine
     // leere Antwort heisst: der Server hat sie geloescht (Household-Delete).
@@ -383,9 +384,11 @@ async function reconcileOrphans(
   entity: Entity,
   householdIds: readonly string[],
   signal?: AbortSignal,
+  onHouseholdAccessLost?: (householdIds: readonly string[]) => Promise<void>,
 ) {
   throwIfSyncAborted(signal);
-  if (entity === 'households') return reconcileHouseholdOrphans(db, supabase, signal);
+  if (entity === 'households')
+    return reconcileHouseholdOrphans(db, supabase, signal, onHouseholdAccessLost);
 
   const meta = metaOf(entity);
   if (meta.pushOnly || meta.appendOnly || meta.scope !== 'household' || householdIds.length === 0)
@@ -459,6 +462,7 @@ export async function pullHousehold(deps: {
   /** Account des geoeffneten lokalen Stores; Default: aktiver DB-Account. */
   accountId?: string;
   signal?: AbortSignal;
+  onHouseholdAccessLost?: (householdIds: readonly string[]) => Promise<void>;
 }): Promise<PullOutcome[]> {
   const householdIds = [...new Set(deps.householdIds)].sort();
   // Pull-Reihenfolge (Design 11.1): bestehender Bestand, dann die deployte
@@ -498,7 +502,14 @@ export async function pullHousehold(deps: {
       if (entity === 'gamification_household_intervals') {
         await purgeDisabledHouseholdMirrors(deps.db, deps.signal);
       }
-      await reconcileOrphans(deps.db, deps.supabase, entity, householdIds, deps.signal);
+      await reconcileOrphans(
+        deps.db,
+        deps.supabase,
+        entity,
+        householdIds,
+        deps.signal,
+        deps.onHouseholdAccessLost,
+      );
     }
     return outcomes;
   };

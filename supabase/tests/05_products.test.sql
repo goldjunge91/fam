@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(9);
+select plan(15);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob@example.com');
@@ -118,6 +118,56 @@ select throws_ok(
   '23505',
   null,
   'derselbe Barcode kann nicht zweimal angelegt werden'
+);
+
+-- Ein gemeldetes manuelles Produkt verliert seine global sichtbaren Texte.
+insert into public.products (barcode, name, brand, source, created_by)
+values ('9912345678901', 'Unerlaubter Name', 'Unerlaubte Marke', 'manual',
+  '11111111-1111-1111-1111-111111111111')
+returning id as reported_product_id \gset
+
+select tests.authenticate_as('11111111-1111-1111-1111-111111111111');
+select is(
+  has_function_privilege('authenticated', 'public.hide_manual_product(uuid)', 'execute'),
+  false,
+  'angemeldete Konten koennen die Betreiberfunktion nicht aufrufen'
+);
+select throws_ok(
+  format('select public.hide_manual_product(%L)', :'reported_product_id'),
+  '42501',
+  'permission denied for function hide_manual_product',
+  'der Produktersteller kann die Moderation nicht selbst ausloesen'
+);
+
+select tests.as_postgres();
+set local role service_role;
+select lives_ok(
+  format('select public.hide_manual_product(%L)', :'reported_product_id'),
+  'der Betreiber kann ein manuelles Produkt verbergen'
+);
+reset role;
+
+select ok(
+  (select name = 'Produkt entfernt' and brand is null and barcode is null
+    and moderation_hidden_at is not null
+   from public.products where id = :'reported_product_id'),
+  'globale Texte und Barcode sind nach der Moderation entfernt'
+);
+
+select tests.authenticate_as('11111111-1111-1111-1111-111111111111');
+with attempted as (
+  update public.products set name = 'Wieder sichtbar'
+  where id = :'reported_product_id'
+  returning id
+)
+select is((select count(*)::int from attempted), 0,
+  'der Ersteller kann den verborgenen Eintrag nicht wiederherstellen');
+
+select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
+select is(
+  (select name from public.products where id = :'reported_product_id'),
+  'Produkt entfernt',
+  'andere Konten lesen nur den neutralen Platzhalter'
 );
 
 select * from finish();

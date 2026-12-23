@@ -8,6 +8,7 @@ type LocalProductRow = {
   barcode: string | null;
   name: string;
   brand: string | null;
+  source: string;
   kcal_per_100: number | null;
   protein_g_per_100: number | null;
   carbs_g_per_100: number | null;
@@ -19,11 +20,12 @@ type LocalProductRow = {
 };
 
 const COLUMNS =
-  'id, barcode, name, brand, kcal_per_100, protein_g_per_100, carbs_g_per_100, fat_g_per_100, off_category_tags, off_last_modified_at, updated_at';
+  'id, barcode, name, brand, source, kcal_per_100, protein_g_per_100, carbs_g_per_100, fat_g_per_100, off_category_tags, off_last_modified_at, updated_at';
 
 export function toCatalogProductFromLocalRow(row: LocalProductRow): CatalogProduct {
   return {
     productId: row.id,
+    reportableManualProduct: row.source === 'manual',
     barcode: row.barcode ?? '',
     name: row.name,
     brand: row.brand ?? undefined,
@@ -54,7 +56,8 @@ export function createLocalProductSource(): CatalogSource {
         const rows = await db.getAllAsync<LocalProductRow>(
           `select ${COLUMNS}
            from products
-           where deleted_at is null and (${conditions.join(' or ')})
+           where deleted_at is null and moderation_hidden_at is null
+             and (${conditions.join(' or ')})
            order by name
            limit ? offset ?`,
           [...params, limit, offset],
@@ -77,7 +80,7 @@ export function createLocalProductSource(): CatalogSource {
         const row = await db.getFirstAsync<LocalProductRow>(
           `select ${COLUMNS}
            from products
-           where deleted_at is null and barcode = ?
+           where deleted_at is null and moderation_hidden_at is null and barcode = ?
            limit 1`,
           [trimmed],
         );

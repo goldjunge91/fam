@@ -20,6 +20,7 @@ import { startPerformanceSpan } from '@/lib/observability/performance';
 import { activeAccountId } from '@/lib/sync/active-account';
 import { isSyncAbortError } from '@/lib/sync/cancellation';
 import { gamificationInvalidationQueryKeys } from '@/lib/sync/gamification-query-invalidation';
+import { removeLostHouseholdQueries } from '@/lib/sync/household-access-cleanup';
 import { startNetworkReconnectTrigger } from '@/lib/sync/network-trigger';
 import { type RealtimeSubscribeState, subscribeHouseholdRealtime } from '@/lib/sync/realtime';
 import { type SyncRunResult, syncHousehold } from '@/lib/sync/remote-sync-engine';
@@ -304,6 +305,10 @@ async function performHouseholdSync(
       supabase,
       serverClock,
       householdIds,
+      accountId: activeAccountId() ?? undefined,
+      onHouseholdAccessLost: async (ids) => {
+        if (queryClient) removeLostHouseholdQueries(queryClient, ids);
+      },
       signal,
     });
 

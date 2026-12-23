@@ -183,6 +183,7 @@ describe('background sync task contract', () => {
       supabase: expect.objectContaining({ auth: expect.any(Object) }),
       serverClock: mockServerClock,
       householdIds: ['household-a'],
+      accountId: 'user-a',
       signal: expect.any(AbortSignal),
     });
     expect(mockBeginAccountSyncRun).toHaveBeenCalledTimes(1);

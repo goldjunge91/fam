@@ -2,7 +2,41 @@
   "types": {
     "bug": "Bug",
     "suggestion": "Suggestion",
-    "other": "Other"
+    "other": "Other",
+    "report": "Content report"
+  },
+  "report": {
+    "title": "Report content",
+    "entry": "Report",
+    "messageEntry": "Report message: {{preview}}",
+    "attachmentMessage": "Message with attachment",
+    "recipeEntry": "Report recipe",
+    "imageEntry": "Report image",
+    "cover": "Cover image",
+    "imageStepEntry": "Report image {{image}} from step {{step}}",
+    "productEntry": "Report product",
+    "productEntryNamed": "Report {{name}}",
+    "householdEntry": "Report household",
+    "submit": "Send report",
+    "cancel": "Cancel",
+    "successTitle": "Report received",
+    "successBody": "Ticket #{{number}} was received. Our team will review your report.",
+    "errorTitle": "Report not sent",
+    "context": {
+      "chat_message": "Message in AI conversation",
+      "recipe": "Recipe",
+      "recipe_image": "Recipe image",
+      "product": "Product name or brand",
+      "household": "Household"
+    },
+    "reason": {
+      "harassment": "Harassment",
+      "hate": "Hate or discrimination",
+      "sexual": "Sexual content",
+      "violence": "Violence",
+      "privacy": "Private information",
+      "other": "Other reason"
+    }
   },
   "statuses": {
     "open": "Open",

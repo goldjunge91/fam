@@ -52,6 +52,16 @@ create table if not exists public.household_members (
   primary key (household_id, user_id)
 );
 
+-- Eine Sperre bleibt nach dem Entfernen der Mitgliedschaft bestehen.
+-- Nur ein Haushalts-Admin kann sie ueber die beiden RPCs aendern.
+create table if not exists public.household_member_blocks (
+  household_id uuid not null references public.households (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  blocked_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (household_id, user_id)
+);
+
 -- Der Primaerschluessel deckt (household_id, user_id) ab und damit jede Suche,
 -- die mit household_id beginnt. Die Gegenrichtung "alle Haushalte eines
 -- Nutzers" braucht einen eigenen Index — genau die Query laeuft beim App-Start.
@@ -245,6 +255,85 @@ create or replace trigger household_members_guard_last_admin
   before update or delete on public.household_members
   for each row
   execute function private.guard_last_admin();
+
+-- Der gleiche Schutz gilt fuer RPC-Beitritte und direkte Admin-Inserts.
+-- Die Haushaltssperre serialisiert parallele Sperr- und Beitrittsversuche.
+create or replace function private.guard_blocked_household_member()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1 from public.households where id = new.household_id for update;
+
+  if exists (
+    select 1 from public.household_member_blocks
+    where household_id = new.household_id and user_id = new.user_id
+  ) then
+    raise exception 'Beitritt zu diesem Haushalt gesperrt';
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace trigger household_members_guard_blocked
+  before insert or update of household_id, user_id on public.household_members
+  for each row
+  execute function private.guard_blocked_household_member();
+
+create or replace function public.block_household_member(hid uuid, blocked_uid uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1 from public.households where id = hid for update;
+
+  if not (select private.is_household_admin(hid)) then
+    raise exception 'Nur Haushalts-Admins duerfen Mitglieder sperren';
+  end if;
+
+  if blocked_uid = (select auth.uid()) then
+    raise exception 'Eigene Mitgliedschaft kann nicht gesperrt werden';
+  end if;
+
+  if not exists (
+    select 1 from public.household_members
+    where household_id = hid and user_id = blocked_uid
+  ) then
+    raise exception 'Mitglied nicht gefunden';
+  end if;
+
+  insert into public.household_member_blocks (household_id, user_id, blocked_by)
+  values (hid, blocked_uid, (select auth.uid()))
+  on conflict (household_id, user_id) do nothing;
+
+  -- Der bestehende Trigger schuetzt weiterhin den letzten Admin.
+  delete from public.household_members
+  where household_id = hid and user_id = blocked_uid;
+end;
+$$;
+
+create or replace function public.unblock_household_member(hid uuid, blocked_uid uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1 from public.households where id = hid for update;
+
+  if not (select private.is_household_admin(hid)) then
+    raise exception 'Nur Haushalts-Admins duerfen Sperren aufheben';
+  end if;
+
+  delete from public.household_member_blocks
+  where household_id = hid and user_id = blocked_uid;
+end;
+$$;
 
 -- Reihenfolge ist hier relevant: Postgres feuert BEFORE-Row-Trigger in
 -- alphabetischer Reihenfolge ihres Namens. `..._guard_last_admin` laeuft also
@@ -991,6 +1080,7 @@ $$;
 -- ------------------------------------------------------------------------- RLS
 alter table public.households enable row level security;
 alter table public.household_members enable row level security;
+alter table public.household_member_blocks enable row level security;
 alter table public.revenuecat_ai_assignments enable row level security;
 alter table public.revenuecat_plus_assignments enable row level security;
 alter table public.revenuecat_processed_events enable row level security;
@@ -1040,6 +1130,10 @@ create policy household_members_delete on public.household_members
     (select private.is_household_admin(household_id))
     or user_id = (select auth.uid())
   );
+
+create policy household_member_blocks_select_admin on public.household_member_blocks
+  for select to authenticated
+  using ((select private.is_household_admin(household_id)));
 
 -- ------------------------------------------------- Mitgliederliste mit Namen
 --
@@ -1091,3 +1185,19 @@ comment on function public.household_member_profiles(uuid) is
   'Mitglieder eines Haushalts mit Anzeigename und Avatar. Gibt bewusst NUR '
   'diese beiden Profilspalten heraus — die Gesundheitsdaten in profiles '
   'bleiben privat.';
+
+-- Admins sehen nur die Identitaet, die sie fuer eine Ruecknahme brauchen.
+create or replace function public.household_blocked_member_profiles(hid uuid)
+returns table (user_id uuid, display_name text)
+language sql
+security definer
+stable
+set search_path = ''
+as $$
+  select block.user_id, profile.display_name
+  from public.household_member_blocks block
+  left join public.profiles profile on profile.id = block.user_id
+  where block.household_id = hid
+    and (select private.is_household_admin(hid))
+  order by block.created_at;
+$$;

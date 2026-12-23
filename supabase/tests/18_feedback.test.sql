@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(11);
+select plan(13);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice-feedback@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob-feedback@example.com');
@@ -95,7 +95,22 @@ select is(
   'service_role kann eine staff-Antwort anhaengen'
 );
 
+select tests.authenticate_as('11111111-1111-1111-1111-111111111111');
+
+select is(
+  (select status from public.feedback_tickets where id = :'tid'),
+  'in_progress',
+  'die meldende Person sieht den Bearbeitungsstatus'
+);
+
+select is(
+  (select body from public.feedback_messages where ticket_id = :'tid' and author_type = 'staff'),
+  'Danke fuer die Meldung, wir schauen uns das an.',
+  'die meldende Person sieht die staff-Antwort'
+);
+
 -- --------------------------------------------------- geschlossenes Ticket sperrt Antworten
+select tests.as_postgres();
 update public.feedback_tickets set status = 'closed' where id = :'tid';
 
 select tests.authenticate_as('11111111-1111-1111-1111-111111111111');

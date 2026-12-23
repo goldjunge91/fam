@@ -436,6 +436,22 @@ export async function saveAssistantThreads(
   }
 }
 
+/** Entfernt lokale Chats sofort nach bestaetigtem Verlust der Mitgliedschaft. */
+export async function purgeAssistantThreadsForHouseholds(
+  userId: string,
+  householdIds: readonly string[],
+): Promise<void> {
+  if (householdIds.length === 0) return;
+  const storage = await getEncryptedAccountStorage(userId);
+  for (const householdId of householdIds) {
+    storage.remove(`${THREADS_KEY_PREFIX}${householdId}`);
+  }
+  if (householdIds.includes(storage.getString(LEGACY_MIGRATION_KEY) ?? '')) {
+    storage.remove(LEGACY_MIGRATION_KEY);
+  }
+  storage.remove(LEGACY_THREADS_KEY);
+}
+
 export async function deleteAssistantThread(householdId: string, threadId: string): Promise<void> {
   const supabase = getSupabase();
   const deletedAt = new Date().toISOString();

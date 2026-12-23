@@ -4,6 +4,8 @@ import type React from 'react';
 
 import {
   useAddChildProfileMutation,
+  useBlockedHouseholdMembers,
+  useBlockHouseholdMemberMutation,
   useChildProfiles,
   useCreateHouseholdMutation,
   useCreateInviteMutation,
@@ -16,6 +18,7 @@ import {
   useRedeemInviteMutation,
   useRemoveMemberMutation,
   useRevokeInviteMutation,
+  useUnblockHouseholdMemberMutation,
   useUpdateChildProfileMutation,
   useUpdateMemberRoleMutation,
 } from '@/features/household/api';
@@ -162,6 +165,64 @@ describe('household api', () => {
 
     expect(result.current.fetchStatus).toBe('paused');
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('lädt gesperrte Personen nur bei Adminfreigabe', async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ user_id: 'user-2', display_name: 'Erika' }],
+      error: null,
+    });
+    const disabled = await renderHook(() => useBlockedHouseholdMembers('hh-1', false), {
+      wrapper: HouseholdApiProviders,
+    });
+    expect(disabled.result.current.fetchStatus).toBe('idle');
+    expect(mockRpc).not.toHaveBeenCalled();
+    await disabled.unmount();
+
+    const enabled = await renderHook(() => useBlockedHouseholdMembers('hh-1', true), {
+      wrapper: HouseholdApiProviders,
+    });
+    await waitFor(() => expect(enabled.result.current.data?.[0]?.display_name).toBe('Erika'));
+    expect(mockRpc).toHaveBeenCalledWith('household_blocked_member_profiles', { hid: 'hh-1' });
+  });
+
+  it('sperrt und entsperrt ein Konto über die Admin-RPCs', async () => {
+    const block = await renderHook(() => useBlockHouseholdMemberMutation(), {
+      wrapper: HouseholdApiProviders,
+    });
+    await act(async () =>
+      block.result.current.mutateAsync({ householdId: 'hh-1', userId: 'user-2' }),
+    );
+    await waitFor(() => expect(block.result.current.isSuccess).toBe(true));
+    expect(mockRpc).toHaveBeenCalledWith('block_household_member', {
+      hid: 'hh-1',
+      blocked_uid: 'user-2',
+    });
+
+    const unblock = await renderHook(() => useUnblockHouseholdMemberMutation(), {
+      wrapper: HouseholdApiProviders,
+    });
+    await act(async () =>
+      unblock.result.current.mutateAsync({ householdId: 'hh-1', userId: 'user-2' }),
+    );
+    await waitFor(() => expect(unblock.result.current.isSuccess).toBe(true));
+    expect(mockRpc).toHaveBeenCalledWith('unblock_household_member', {
+      hid: 'hh-1',
+      blocked_uid: 'user-2',
+    });
+  });
+
+  it('gibt eine abgelehnte Sperre als Fehler zurück', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'Keine Adminrechte' } });
+    const block = await renderHook(() => useBlockHouseholdMemberMutation(), {
+      wrapper: HouseholdApiProviders,
+    });
+    await act(async () => {
+      await expect(
+        block.result.current.mutateAsync({ householdId: 'hh-1', userId: 'user-2' }),
+      ).rejects.toThrow('Keine Adminrechte');
+    });
+    await waitFor(() => expect(block.result.current.isError).toBe(true));
   });
 
   it('liest getrennte Plus- und AI-Zustaende und konvertiert SQLite 0/1 in Booleans', async () => {

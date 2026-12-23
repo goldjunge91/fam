@@ -107,6 +107,7 @@ async function runBackgroundSync(
     supabase,
     serverClock,
     householdIds: [householdId],
+    accountId: userId,
     signal,
   });
 }

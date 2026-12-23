@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type { ReportTarget } from '@/features/feedback/report-content-sheet';
 
 import { MembersScreen } from '@/features/household/members-screen';
 
@@ -9,7 +10,17 @@ const mockUpdateRoleMutateAsync = jest.fn().mockResolvedValue({});
 const mockRemoveMemberMutateAsync = jest.fn().mockResolvedValue({});
 const mockLeaveMutateAsync = jest.fn().mockResolvedValue({});
 const mockDeleteHouseholdMutateAsync = jest.fn().mockResolvedValue({});
+const mockBlockMutateAsync = jest.fn().mockResolvedValue({});
+const mockUnblockMutateAsync = jest.fn().mockResolvedValue({});
 const mockReplace = jest.fn();
+let mockReportTarget: ReportTarget | null = null;
+
+jest.mock('@/features/feedback/report-content-sheet', () => ({
+  ReportContentSheet: ({ target }: { target: ReportTarget | null }) => {
+    mockReportTarget = target;
+    return null;
+  },
+}));
 
 type MockMember = {
   user_id: string;
@@ -19,6 +30,7 @@ type MockMember = {
   joined_at: string;
 };
 let mockMembers: MockMember[] = [];
+let mockBlockedMembers: { user_id: string; display_name: string | null }[] = [];
 let mockHouseholds = [{ id: 'hh-1', name: 'Familie Schmidt' }];
 
 function updateMockMember(index: number, changes: Partial<MockMember>) {
@@ -45,6 +57,9 @@ jest.mock('@/features/household/active-household-provider', () => ({
 
 jest.mock('@/features/household/api', () => ({
   useHouseholdMembers: () => ({ data: mockMembers, isLoading: false }),
+  useBlockedHouseholdMembers: () => ({ data: mockBlockedMembers, error: null }),
+  useBlockHouseholdMemberMutation: () => ({ mutateAsync: mockBlockMutateAsync }),
+  useUnblockHouseholdMemberMutation: () => ({ mutateAsync: mockUnblockMutateAsync }),
   useHouseholdInvites: () => ({ data: [], isLoading: false }),
   useCreateInviteMutation: () => ({ mutateAsync: jest.fn() }),
   useRevokeInviteMutation: () => ({ mutateAsync: jest.fn() }),
@@ -100,6 +115,9 @@ describe('MembersScreen', () => {
     mockRemoveMemberMutateAsync.mockReset().mockResolvedValue({});
     mockLeaveMutateAsync.mockReset().mockResolvedValue({});
     mockDeleteHouseholdMutateAsync.mockReset().mockResolvedValue({});
+    mockBlockMutateAsync.mockReset().mockResolvedValue({});
+    mockUnblockMutateAsync.mockReset().mockResolvedValue({});
+    mockBlockedMembers = [];
     mockHouseholds = [{ id: 'hh-1', name: 'Familie Schmidt' }];
     mockMembers = [
       {
@@ -127,6 +145,54 @@ describe('MembersScreen', () => {
     expect(screen.getByRole('header', { name: 'Mitglieder' })).toBeTruthy();
     expect(screen.getByText(/Max Admin/)).toBeTruthy();
     expect(screen.getByText(/Erika Mitglied/)).toBeTruthy();
+  });
+
+  it('meldet den aktiven Haushalt mit seiner ID', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Haushalt melden' }));
+    expect(mockReportTarget).toEqual({
+      kind: 'household',
+      targetId: 'hh-1',
+      householdId: 'hh-1',
+      subtargetId: null,
+      preview: 'Familie Schmidt',
+    });
+  });
+
+  it('sperrt ein Mitglied erst nach Bestätigung', async () => {
+    let confirm: (() => void) | undefined;
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      confirm = buttons?.find((button) => button.text === 'Sperren')?.onPress;
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Erika Mitglied sperren' }));
+    expect(mockBlockMutateAsync).not.toHaveBeenCalled();
+    await act(async () => confirm?.());
+    expect(mockBlockMutateAsync).toHaveBeenCalledWith({ householdId: 'hh-1', userId: 'user-2' });
+    alert.mockRestore();
+  });
+
+  it('zeigt gesperrte Konten und hebt die Sperre nach Bestätigung auf', async () => {
+    mockBlockedMembers = [{ user_id: 'user-2', display_name: 'Erika Mitglied' }];
+    let confirm: (() => void) | undefined;
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      confirm = buttons?.find((button) => button.text === 'Entsperren')?.onPress;
+    });
+    await renderScreen();
+    expect(screen.getByRole('header', { name: 'Gesperrte Konten' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Erika Mitglied entsperren' }));
+    expect(mockUnblockMutateAsync).not.toHaveBeenCalled();
+    await act(async () => confirm?.());
+    expect(mockUnblockMutateAsync).toHaveBeenCalledWith({ householdId: 'hh-1', userId: 'user-2' });
+    alert.mockRestore();
+  });
+
+  it('zeigt Mitgliedern ohne Adminrolle keine Sperraktionen', async () => {
+    updateMockMember(0, { role: 'member' });
+    mockBlockedMembers = [{ user_id: 'user-3', display_name: 'Gesperrt' }];
+    await renderScreen();
+    expect(screen.queryByRole('button', { name: 'Erika Mitglied sperren' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Gesperrte Konten' })).not.toBeOnTheScreen();
   });
 
   it('gibt Profilbildern von Mitgliedern eine explizite Groesse', async () => {

@@ -43,6 +43,11 @@ create table if not exists public.products (
   off_last_modified_at timestamptz,
 
   source text not null default 'manual' check (source in ('off', 'manual')),
+  moderation_hidden_at timestamptz,
+  constraint products_hidden_content_redacted check (
+    moderation_hidden_at is null
+    or (name = 'Produkt entfernt' and brand is null and barcode is null)
+  ),
 
   -- on delete set null statt cascade: Loescht ein Nutzer seinen Account, bleibt
   -- das Produkt bestehen. Andere Haushalte haben es laengst in ihren
@@ -88,6 +93,7 @@ create policy products_insert_own on public.products
   for insert to authenticated
   with check (
     (select auth.uid()) = created_by
+    and moderation_hidden_at is null
     and off_category_tags = '{}'::text[]
     and off_last_modified_at is null
   );
@@ -97,5 +103,26 @@ create policy products_insert_own on public.products
 -- nicht von einem einzelnen Nutzer veraendert werden.
 create policy products_update_own_manual on public.products
   for update to authenticated
-  using ((select auth.uid()) = created_by and source = 'manual')
-  with check ((select auth.uid()) = created_by and source = 'manual');
+  using ((select auth.uid()) = created_by and source = 'manual' and moderation_hidden_at is null)
+  with check ((select auth.uid()) = created_by and source = 'manual' and moderation_hidden_at is null);
+
+-- Der Betreiber entfernt gemeldete Inhalte atomar aus dem globalen Katalog.
+-- Der Produkt-Datensatz bleibt fuer bestehende Fremdschluessel erhalten.
+create or replace function public.hide_manual_product(pid uuid)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  update public.products
+  set name = 'Produkt entfernt',
+      brand = null,
+      barcode = null,
+      moderation_hidden_at = now()
+  where id = pid and source = 'manual' and moderation_hidden_at is null;
+
+  if not found then
+    raise exception 'Manuelles Produkt nicht gefunden';
+  end if;
+end;
+$$;

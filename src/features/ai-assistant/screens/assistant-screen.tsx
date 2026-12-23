@@ -21,6 +21,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Badge, Button, Card, IconButton, Press, Surface, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
+import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { RecipePreviewCard } from '@/features/recipes/components/recipe-preview-card';
 import { formatIsoDate } from '@/lib/format/format-date';
@@ -174,6 +175,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.space.sm,
     marginTop: theme.space.sm,
   },
+  messageReport: { minHeight: controlSizes.touchTarget, justifyContent: 'center' },
   recipeReferences: {
     width: '100%',
     gap: theme.space.sm,
@@ -463,6 +465,7 @@ export function AssistantScreen() {
     [pageContextKind, pageContextRecipeId, pageContextWeekStart],
   );
   const { session } = useSession();
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const userId = session?.user.id;
   const { activeHouseholdId } = useActiveHousehold();
   const assistantThreads = useAssistantThreads(userId, activeHouseholdId);
@@ -929,6 +932,28 @@ export function AssistantScreen() {
                           {item.text}
                         </Txt>
                       </View>
+                      {activeThreadId && activeHouseholdId ? (
+                        <Press
+                          accessibilityRole="button"
+                          accessibilityLabel={t('feedback.report.messageEntry', {
+                            preview:
+                              item.text.slice(0, 40) || t('feedback.report.attachmentMessage'),
+                          })}
+                          onPress={() =>
+                            setReportTarget({
+                              kind: 'chat_message',
+                              targetId: activeThreadId,
+                              householdId: activeHouseholdId,
+                              subtargetId: item.id,
+                              preview: item.text || t('feedback.report.attachmentMessage'),
+                            })
+                          }
+                          style={styles.messageReport}>
+                          <Txt variant="caption" tone="accent">
+                            {t('feedback.report.entry')}
+                          </Txt>
+                        </Press>
+                      ) : null}
                       {item.role === 'assistant' && item.toolTrace?.length ? (
                         <View style={styles.toolTraceRow}>
                           {item.toolTrace.map((tool) => (
@@ -1192,6 +1217,7 @@ export function AssistantScreen() {
           )}
         </View>
       </HubScreen>
+      <ReportContentSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </KeyboardAvoidingView>
   );
 }

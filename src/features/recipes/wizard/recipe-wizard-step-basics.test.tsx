@@ -194,14 +194,15 @@ describe('RecipeWizardStepBasics', () => {
     }
   });
 
-  it('edits details, toggles tags, bounds servings, and calls its actions', async () => {
+  it('edits details without offering a new cover upload', async () => {
     const user = userEvent.setup();
     const onPickCover = jest.fn();
     const onCancel = jest.fn();
     const onNext = jest.fn();
     await renderBasics({ onPickCover, onCancel, onNext });
 
-    await user.press(screen.getByText('Titelbild hinzufügen'));
+    expect(screen.getByText('Neue Rezeptbilder sind derzeit nicht verfügbar.')).toBeOnTheScreen();
+    expect(screen.queryByText('Titelbild hinzufügen')).not.toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Mittel' }));
     expect(screen.getByRole('button', { name: 'Mittel' })).toBeSelected();
     await user.press(screen.getByRole('button', { name: 'Mittel' }));
@@ -216,7 +217,7 @@ describe('RecipeWizardStepBasics', () => {
     await user.press(screen.getByText('Abbrechen'));
     await user.press(screen.getByRole('button', { name: 'Weiter' }));
 
-    expect(onPickCover).toHaveBeenCalledTimes(1);
+    expect(onPickCover).not.toHaveBeenCalled();
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
   });

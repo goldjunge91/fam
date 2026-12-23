@@ -7,7 +7,7 @@ import { Screen } from '@/components/layout/screen';
 import { ContentCard } from '@/components/ui/content-card';
 import { Button, SegmentedControl, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
-import { type FeedbackType, useCreateTicketMutation } from '@/features/feedback/api';
+import { type FeedbackFormType, useCreateTicketMutation } from '@/features/feedback/api';
 import { FEEDBACK_TYPE_VALUES, getFeedbackTypeLabel } from '@/features/feedback/labels';
 
 const styles = StyleSheet.create((theme) => ({
@@ -21,7 +21,7 @@ export function FeedbackFormScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
 
-  const [type, setType] = useState<FeedbackType>('bug');
+  const [type, setType] = useState<FeedbackFormType>('bug');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

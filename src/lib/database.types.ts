@@ -267,6 +267,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      assistant_message_origins: {
+        Row: {
+          content_hash: string;
+          created_at: string;
+          household_id: string;
+          message_id: string;
+          message_role: string;
+          synced_by_user_id: string | null;
+          thread_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_hash: string;
+          created_at?: string;
+          household_id: string;
+          message_id: string;
+          message_role: string;
+          synced_by_user_id?: string | null;
+          thread_id: string;
+        };
+        Update: {
+          content_hash?: string;
+          created_at?: string;
+          household_id?: string;
+          message_id?: string;
+          message_role?: string;
+          synced_by_user_id?: string | null;
+          thread_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_message_origins_household_id_thread_id_fkey";
+            columns: ["household_id", "thread_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_threads";
+            referencedColumns: ["household_id", "thread_id"];
+          },
+          {
+            foreignKeyName: "assistant_message_origins_synced_by_user_id_fkey";
+            columns: ["synced_by_user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assistant_threads: {
         Row: {
           created_at: string;
@@ -1248,6 +1294,10 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
+          report_household_id: string | null;
+          report_kind: string | null;
+          report_subtarget_id: string | null;
+          report_target_id: string | null;
           status: string;
           subject: string;
           ticket_number: number;
@@ -1259,6 +1309,10 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
+          report_household_id?: string | null;
+          report_kind?: string | null;
+          report_subtarget_id?: string | null;
+          report_target_id?: string | null;
           status?: string;
           subject: string;
           ticket_number?: never;
@@ -1269,6 +1323,10 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
+          report_household_id?: string | null;
+          report_kind?: string | null;
+          report_subtarget_id?: string | null;
+          report_target_id?: string | null;
           status?: string;
           subject?: string;
           ticket_number?: never;
@@ -3490,6 +3548,50 @@ export type Database = {
           },
         ];
       };
+      household_member_blocks: {
+        Row: {
+          blocked_by: string | null;
+          created_at: string;
+          household_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          blocked_by?: string | null;
+          created_at?: string;
+          household_id: string;
+          user_id: string;
+        };
+        Update: {
+          blocked_by?: string | null;
+          created_at?: string;
+          household_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "household_member_blocks_blocked_by_fkey";
+            columns: ["blocked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "household_member_blocks_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "household_member_blocks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       household_members: {
         Row: {
           household_id: string;
@@ -4227,6 +4329,7 @@ export type Database = {
           fiber_g_per_100: number | null;
           id: string;
           kcal_per_100: number | null;
+          moderation_hidden_at: string | null;
           name: string;
           off_category_tags: string[];
           off_last_modified_at: string | null;
@@ -4248,6 +4351,7 @@ export type Database = {
           fiber_g_per_100?: number | null;
           id?: string;
           kcal_per_100?: number | null;
+          moderation_hidden_at?: string | null;
           name: string;
           off_category_tags?: string[];
           off_last_modified_at?: string | null;
@@ -4268,6 +4372,7 @@ export type Database = {
           fiber_g_per_100?: number | null;
           id?: string;
           kcal_per_100?: number | null;
+          moderation_hidden_at?: string | null;
           name?: string;
           off_category_tags?: string[];
           off_last_modified_at?: string | null;
@@ -6935,6 +7040,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      block_household_member: { Args: { blocked_uid: string; hid: string }; Returns: undefined };
       book_ai_credit: {
         Args: {
           p_action: string;
@@ -7037,6 +7143,14 @@ export type Database = {
           zip_code: string;
         }[];
       };
+      hide_manual_product: { Args: { pid: string }; Returns: undefined };
+      household_blocked_member_profiles: {
+        Args: { hid: string };
+        Returns: {
+          display_name: string;
+          user_id: string;
+        }[];
+      };
       household_member_profiles: {
         Args: { hid: string };
         Returns: {
@@ -7099,6 +7213,16 @@ export type Database = {
         Returns: boolean;
       };
       replace_brochure_zip: { Args: { p_records: Json; p_zip_code: string }; Returns: undefined };
+      report_shared_content: {
+        Args: {
+          p_household_id: string;
+          p_kind: string;
+          p_reason: string;
+          p_subtarget_id: string;
+          p_target_id: string;
+        };
+        Returns: string;
+      };
       request_brochure_zip_scan: {
         Args: { p_zip_code: string };
         Returns: {
@@ -7233,6 +7357,7 @@ export type Database = {
         };
         Returns: string;
       };
+      unblock_household_member: { Args: { blocked_uid: string; hid: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

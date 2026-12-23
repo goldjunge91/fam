@@ -1,0 +1,74 @@
+# Betrieb für Meldungen geteilter Inhalte
+
+Marco prüft Meldungen zu geteilten Inhalten und entscheidet über Maßnahmen. Es gibt keine Vertretung.
+
+## Eingang und Zuständigkeit
+
+- Öffentliche Kontaktseite: `https://scrappy.tozzi-test.de/support`.
+- In der App öffnet die Meldeaktion ein Ticket mit `type = report`.
+- Nur Marco nutzt Supabase Studio oder eine kontrollierte Serverumgebung für Staff-Aktionen.
+- Der Secret API Key bleibt auf dem Server. Er gehört niemals in die App oder ein Ticket.
+- Marco muss offene Meldungen mindestens einmal täglich prüfen, auch an Wochenenden.
+- Bei Abwesenheit kann ohne Vertretung keine zeitnahe Reaktion garantiert werden.
+
+## Bearbeitung
+
+```mermaid
+flowchart TD
+  A[Offenes Ticket] --> B[Marco prüft Grund und Ziel]
+  B --> C{Akute Gefahr?}
+  C -->|Ja| D[Sofort prüfen und zuständige Stelle kontaktieren]
+  C -->|Nein| E[Status in_progress]
+  D --> E
+  E --> F{Verstoß bestätigt?}
+  F -->|Ja| G[Inhalt am Ursprung entfernen]
+  F -->|Nein| H[Entscheidung erklären]
+  G --> I[Weitere Zugriffe und Kopien prüfen]
+  I --> J[Kontosperre bei Missbrauch prüfen]
+  J --> K[Betroffene Person informieren]
+  H --> K
+  K --> L[Status answered oder closed]
+```
+
+1. Öffne `feedback_tickets` in Supabase Studio.
+2. Filtere `type = report` und `status = open`. Sortiere nach `created_at` aufsteigend.
+3. Öffne die erste Nachricht aus `feedback_messages`. Ihr Text enthält den Meldegrund.
+4. Setze das Ticket auf `in_progress`, sobald du die Prüfung beginnst.
+5. Prüfe `report_kind`, Ziel-ID und Haushalts-ID am Ursprung. Kopiere den Inhalt nicht ins Ticket.
+6. Prüfe bei Chats `assistant_message_origins`. `synced_by_user_id` ist bei KI-Antworten kein menschlicher Autor.
+7. Prüfe den aktuellen Inhalt und die gespeicherten Bilder. Alte Chatnachrichten besitzen keine sichere Autorzuordnung.
+8. Entferne bestätigte Verstöße am Ursprung. Prüfe danach, ob der Inhalt noch sichtbar oder erneut schreibbar ist.
+9. Sperre bei wiederholtem oder schwerem Missbrauch den Account über Supabase Auth.
+10. Antworte über `feedback_messages` mit `author_type = staff`. Nenne Maßnahme oder Ablehnungsgrund ohne private Kopien.
+11. Setze den Status auf `answered` oder `closed`. Prüfe, ob die meldende Person die Antwort sieht.
+
+## Priorität und Eskalation
+
+- Prüfe Hinweise auf akute Gewalt, Gefahren für Kinder und intime Bilder zuerst.
+- Kontaktiere bei unmittelbarer Gefahr die zuständige Notfallstelle. Beurteile keine Straftat allein anhand eines Meldetexts.
+- Entferne gefährliche Inhalte zügig. Eine starre Stundenfrist gilt nicht.
+- Bei unklarer Rechtslage stoppe die weitere Verbreitung und hole fachlichen Rat ein.
+
+## Maßnahmen nach Ziel
+
+| Ziel | Maßnahme | Kontrollschritt |
+| --- | --- | --- |
+| Chatnachricht | Entferne die betroffene Nachricht oder den Thread in der kontrollierten Serverumgebung. | Lade den Thread erneut. Prüfe lokale Wiederveröffentlichung. |
+| Rezept | Entferne oder korrigiere das Rezept mit seinen Unterzeilen. | Prüfe Outbox und weitere Haushaltsansichten. |
+| Rezeptbild | Entferne das Storage-Objekt und den Rezeptverweis. | Prüfe den Bildpfad und den gesperrten Uploadweg. |
+| Manuelles Produkt | Rufe `hide_manual_product` mit Secret API Key auf. | Prüfe neutralen Namen, leere Marke und lokale Suche. |
+| Haushaltsmetadaten | Korrigiere das betroffene Feld. | Prüfe die Ansicht eines zweiten Mitglieds. |
+| Account | Setze einen Auth-Ban und entferne betroffene Haushaltsmitgliedschaften. | Prüfe vorhandenes JWT, Refresh und neue Anmeldung. |
+
+Ein Auth-Ban verhindert neue Anmeldungen und Token-Refresh. Ein bereits ausgegebenes JWT kann bis zu seinem Ablauf Daten abrufen.
+Der Datenbank-Trigger sperrt geteilte Textfelder, globale manuelle Produkte und Einladungswege für dieses JWT sofort.
+Andere Lesewege und bereits bestehende Realtime-Verbindungen bleiben bis zum Tokenablauf ein Restrisiko.
+
+## Nachweis vor Release
+
+- Prüfe mit erfundenen Testdaten Eingang, Ticketstatus und Staff-Antwort auf iOS.
+- Prüfe jede Zielart und einen abgewiesenen Meldeversuch ohne Leserecht.
+- Prüfe eine Haushaltssperre mit altem und neuem Einladungscode.
+- Prüfe eine Kontosperre mit bestehendem JWT und einem neuen Anmeldeversuch.
+- Prüfe die öffentliche Support-Seite und eine tatsächlich beantwortete Testnachricht.
+- Dokumentiere Datum, Ticketnummer, Maßnahme und Ergebnis ohne Kopie des gemeldeten Inhalts.

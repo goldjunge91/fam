@@ -24,6 +24,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
+import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
 import { useOptionalActiveHousehold } from '@/features/household/active-household-provider';
 import { useProductSearch } from '@/features/product-search/hooks/use-product-search';
 import { usePreferredProductMarketName } from '@/features/product-search/preferred-market';
@@ -135,6 +136,18 @@ const styles = StyleSheet.create((theme) => ({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.border,
   },
+  reportAction: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: theme.space.sm,
+  },
+  resultSelect: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
   thumb: {
     width: theme.space.xxl,
     height: theme.space.xxl,
@@ -208,6 +221,7 @@ export const ProductSearchDropdown = forwardRef<
     activeHousehold?.activeHouseholdId ?? undefined,
   );
   const [showDropdown, setShowDropdown] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   // Dynamische Panel-Hoehe (#Performance-Feedback: "Dropdown soll bis zum
   // Bildschirmrand gehen, nicht bei 3 Treffern abschneiden"), siehe
   // `updatePanelMaxHeight` weiter unten.
@@ -242,6 +256,18 @@ export const ProductSearchDropdown = forwardRef<
     dismissedQueryRef.current = currentValueRef.current;
     setShowDropdown(false);
     Keyboard.dismiss();
+  }
+
+  function reportProduct(product: CatalogProduct) {
+    if (!product.reportableManualProduct || !product.productId) return;
+    dismiss();
+    setReportTarget({
+      kind: 'product',
+      targetId: product.productId,
+      householdId: null,
+      subtargetId: null,
+      preview: [product.name, product.brand].filter(Boolean).join(' · '),
+    });
   }
 
   useImperativeHandle(ref, () => ({
@@ -449,46 +475,56 @@ export const ProductSearchDropdown = forwardRef<
             </View>
           ) : null}
           {suggestions.map((item) => (
-            <Press
-              key={item.productId || item.barcode || item.name}
-              haptic="selection"
-              accessibilityRole="button"
-              accessibilityLabel={item.name}
-              onPress={() => {
-                dismissedQueryRef.current = item.name;
-                setSelectedName(item.name);
-                onSelectProduct(item);
-                setShowDropdown(false);
-                // Auswahl beendet die Sucheingabe — Tastatur soll mitgehen
-                // (#UI-Feedback: "Artikel auswählen schließt die Tastatur
-                // nicht"), sonst bleibt sie ohne erkennbaren Grund offen.
-                Keyboard.dismiss();
-              }}
-              style={styles.row}>
-              {item.imageUrl ? (
-                <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
-              ) : (
-                <View style={[styles.thumb, styles.thumbFallback]}>
-                  <Txt variant="body">🥫</Txt>
-                </View>
-              )}
+            <View key={item.productId || item.barcode || item.name} style={styles.row}>
+              <Press
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityLabel={item.name}
+                containerStyle={styles.flex}
+                onPress={() => {
+                  dismissedQueryRef.current = item.name;
+                  setSelectedName(item.name);
+                  onSelectProduct(item);
+                  setShowDropdown(false);
+                  Keyboard.dismiss();
+                }}
+                style={styles.resultSelect}>
+                {item.imageUrl ? (
+                  <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbFallback]}>
+                    <Txt variant="body">🥫</Txt>
+                  </View>
+                )}
 
-              <View style={styles.flex}>
-                <Txt variant="body" weight="700" numberOfLines={1}>
-                  {item.name}
-                </Txt>
-                <Txt variant="body" tone="secondary" numberOfLines={1}>
-                  {item.brand ? `${item.brand} · ` : ''}
-                  {item.quantity !== undefined ? `${item.quantity} ${item.unit ?? ''}` : ''}
-                  {item.caloriesPer100g ? ` · ${item.caloriesPer100g} kcal/100g` : ''}
-                </Txt>
-                {item.barcode ? (
-                  <Txt variant="caption" tone="secondary" numberOfLines={1}>
-                    {t('inventory.search.ean')} {item.barcode}
+                <View style={styles.flex}>
+                  <Txt variant="body" weight="700" numberOfLines={1}>
+                    {item.name}
                   </Txt>
-                ) : null}
-              </View>
-            </Press>
+                  <Txt variant="body" tone="secondary" numberOfLines={1}>
+                    {item.brand ? `${item.brand} · ` : ''}
+                    {item.quantity !== undefined ? `${item.quantity} ${item.unit ?? ''}` : ''}
+                    {item.caloriesPer100g ? ` · ${item.caloriesPer100g} kcal/100g` : ''}
+                  </Txt>
+                  {item.barcode ? (
+                    <Txt variant="caption" tone="secondary" numberOfLines={1}>
+                      {t('inventory.search.ean')} {item.barcode}
+                    </Txt>
+                  ) : null}
+                </View>
+              </Press>
+              {item.reportableManualProduct && item.productId ? (
+                <Press
+                  accessibilityRole="button"
+                  accessibilityLabel={t('feedback.report.productEntryNamed', { name: item.name })}
+                  onPress={() => reportProduct(item)}
+                  style={styles.reportAction}>
+                  <Txt variant="caption" tone="accent">
+                    {t('feedback.report.entry')}
+                  </Txt>
+                </Press>
+              ) : null}
+            </View>
           ))}
           {loadingMore && (
             <View style={styles.loadingMore}>
@@ -504,6 +540,7 @@ export const ProductSearchDropdown = forwardRef<
           />
         </ScrollView>
       )}
+      <ReportContentSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </View>
   );
 });

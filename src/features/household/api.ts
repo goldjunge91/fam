@@ -95,6 +95,53 @@ export function useHouseholdMembers(householdId: string, enabled = true) {
   });
 }
 
+export function useBlockedHouseholdMembers(householdId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['households', householdId, 'blocked-members'],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc('household_blocked_member_profiles', {
+        hid: householdId,
+      });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    enabled: !!householdId && enabled,
+  });
+}
+
+export function useBlockHouseholdMemberMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ householdId, userId }: { householdId: string; userId: string }) => {
+      const { error } = await getSupabase().rpc('block_household_member', {
+        hid: householdId,
+        blocked_uid: userId,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: (_, { householdId }) => {
+      queryClient.invalidateQueries({ queryKey: ['households', householdId, 'members'] });
+      queryClient.invalidateQueries({ queryKey: ['households', householdId, 'blocked-members'] });
+    },
+  });
+}
+
+export function useUnblockHouseholdMemberMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ householdId, userId }: { householdId: string; userId: string }) => {
+      const { error } = await getSupabase().rpc('unblock_household_member', {
+        hid: householdId,
+        blocked_uid: userId,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: (_, { householdId }) => {
+      queryClient.invalidateQueries({ queryKey: ['households', householdId, 'blocked-members'] });
+    },
+  });
+}
+
 export function useUpdateMemberRoleMutation() {
   const queryClient = useQueryClient();
 

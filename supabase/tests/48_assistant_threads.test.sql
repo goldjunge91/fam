@@ -1,7 +1,7 @@
 begin;
 \ir helpers.sql
 
-select plan(13);
+select plan(19);
 
 select tests.create_user('84848484-8484-4848-8484-848484848484', 'assistant-owner@example.com');
 select tests.create_user('85858585-8585-4858-8585-858585858585', 'assistant-member@example.com');
@@ -36,10 +36,52 @@ values (
 );
 select is((select count(*)::integer from public.assistant_threads), 1, 'Ersteller sieht den Chat');
 
+select tests.as_postgres();
+select is(
+  (select synced_by_user_id from public.assistant_message_origins where message_id = 'm1'),
+  '84848484-8484-4848-8484-848484848484'::uuid,
+  'der Server ordnet die neue Nachricht dem schreibenden Konto zu'
+);
+
 select tests.authenticate_as('85858585-8585-4858-8585-858585858585');
 select is((select count(*)::integer from public.assistant_threads), 1, 'Anderes Haushaltsmitglied sieht den Chat');
 update public.assistant_threads set title = 'Weitergeführt' where thread_id = 'chat_test_1';
 select is((select title from public.assistant_threads where thread_id = 'chat_test_1'), 'Weitergeführt', 'Haushaltsmitglied kann den Chat fortsetzen');
+update public.assistant_threads
+set messages = messages || '[{"id":"m2","role":"user","text":"Antwort","authorId":"84848484-8484-4848-8484-848484848484"}]'::jsonb
+where thread_id = 'chat_test_1';
+select tests.as_postgres();
+select is(
+  (select synced_by_user_id from public.assistant_message_origins where message_id = 'm2'),
+  '85858585-8585-4858-8585-858585858585'::uuid,
+  'ein gefaelschtes Client-Autorfeld ersetzt die Server-Herkunft nicht'
+);
+select tests.authenticate_as('85858585-8585-4858-8585-858585858585');
+select lives_ok(
+  $$ update public.assistant_threads
+     set messages = jsonb_set(messages, '{0,recipeShoppingMode}', '"shopping_allowed"'::jsonb)
+     where thread_id = 'chat_test_1' $$,
+  'Metadaten einer bestehenden Nachricht lassen sich aktualisieren'
+);
+select tests.as_postgres();
+select is(
+  (select synced_by_user_id from public.assistant_message_origins where message_id = 'm1'),
+  '84848484-8484-4848-8484-848484848484'::uuid,
+  'Metadaten-Updates aendern die gespeicherte Herkunft nicht'
+);
+select tests.authenticate_as('85858585-8585-4858-8585-858585858585');
+select throws_ok(
+  $$ update public.assistant_threads
+     set messages = jsonb_set(messages, '{0,text}', '"Gefälscht"'::jsonb)
+     where thread_id = 'chat_test_1' $$,
+  'P0001', 'Gespeicherte Chatnachricht kann nicht geaendert werden',
+  'ein Mitglied kann einer anderen Person keinen neuen Text zuschreiben'
+);
+select throws_ok(
+  $$ select synced_by_user_id from public.assistant_message_origins $$,
+  '42501', 'permission denied for table assistant_message_origins',
+  'Clients koennen Server-Herkunft nicht direkt lesen oder aendern'
+);
 update public.assistant_threads
 set deleted_at = now(), title = '', model = '', messages = '[]'::jsonb
 where thread_id = 'chat_test_1';

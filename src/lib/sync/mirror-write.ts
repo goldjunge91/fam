@@ -375,6 +375,15 @@ export async function applyRemoteRow(
     [remoteRow.id],
   );
 
+  if (entity === 'products' && typeof remoteRow.moderation_hidden_at === 'string') {
+    await upsertMirrorRow(txn, entity, remoteRow, { dirty: 0 });
+    await txn.runAsync('delete from outbox where entity = ? and entity_id = ?', [
+      entity,
+      remoteRow.id,
+    ]);
+    return 'written';
+  }
+
   // Zwei Entscheidungen können denselben Millisekundenwert haben.
   if (
     local?._dirty === 0 &&

@@ -180,6 +180,43 @@ describe('Auth Integration Tests', () => {
     expect(error).not.toBeNull();
   }, 30_000);
 
+  it('ein Auth-Ban sperrt geteilte Schreibwege sofort, aber ein altes Zugriffstoken liest noch', async () => {
+    const email = uniqueEmail();
+    const password = 'langgenug1';
+
+    const session = await signUpConfirmed(client, email, password);
+    const userId = session.user.id;
+
+    expect(session.expires_in).toBe(3600);
+
+    const { error: banError } = await adminClient().auth.admin.updateUserById(userId, {
+      ban_duration: '876000h',
+    });
+    expect(banError).toBeNull();
+
+    const { data: profile, error: profileError } = await client
+      .from('profiles')
+      .select('id')
+      .eq('id', userId)
+      .single();
+
+    expect(profileError).toBeNull();
+    expect(profile?.id).toBe(userId);
+
+    const { data: householdId, error: householdError } = await client.rpc('create_household', {
+      household_name: 'Sperrtest',
+    });
+    expect(householdError?.code).toBe('42501');
+    expect(householdId).toBeNull();
+
+    const { error: refreshError } = await client.auth.refreshSession();
+    expect(refreshError).not.toBeNull();
+
+    const newClient = makeClient(createMemoryStore().store);
+    const { error: signInError } = await newClient.auth.signInWithPassword({ email, password });
+    expect(signInError).not.toBeNull();
+  }, 30_000);
+
   it('laesst einen angemeldeten Nutzer einen Haushalt ueber RPC anlegen', async () => {
     const email = uniqueEmail();
     const password = 'langgenug1';

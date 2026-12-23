@@ -4,12 +4,20 @@ import { router } from 'expo-router';
 import { Alert, Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { controlSizes } from '@/components/theme/index';
+import type { ReportTarget } from '@/features/feedback/report-content-sheet';
 import { i18n } from '@/i18n';
 import type { RecipeRating } from '../domain/recipe-ratings';
 import type { RecipeDetail } from '../hooks/use-recipes';
 import { RecipeDetailScreen } from './recipe-detail-screen';
 
 let mockFontScale = 1;
+let mockReportTarget: ReportTarget | null = null;
+jest.mock('@/features/feedback/report-content-sheet', () => ({
+  ReportContentSheet: ({ target }: { target: ReportTarget | null }) => {
+    mockReportTarget = target;
+    return null;
+  },
+}));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 375, height: 812, scale: 3, fontScale: mockFontScale }),
@@ -271,6 +279,30 @@ describe('RecipeDetailScreen', () => {
     expect(screen.getByLabelText('Bild für Schritt 2')).toBeOnTheScreen();
     expect(screen.getByLabelText('Bild 2 für Schritt 2')).toBeOnTheScreen();
     expect(screen.getByText('Gemüse schneiden und auf dem Blech verteilen.')).toBeOnTheScreen();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Bild 2 aus Schritt 2 melden' }));
+    expect(mockReportTarget).toEqual({
+      kind: 'recipe_image',
+      targetId: 'recipe-1',
+      householdId: 'household-1',
+      subtargetId: 'household-1/step-2-b.jpg',
+      preview: 'Geröstetes Ofengemüse · Bild 2 für Schritt 2',
+    });
+  });
+
+  it('meldet den gespeicherten Pfad eines Schrittbildes', async () => {
+    await renderScreen();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Bild 1 aus Schritt 1 melden' }));
+    expect(mockReportTarget).toEqual({
+      kind: 'recipe_image',
+      targetId: 'recipe-1',
+      householdId: 'household-1',
+      subtargetId: 'household-1/step-1.jpg',
+      preview: 'Geröstetes Ofengemüse · Bild 1 für Schritt 1',
+    });
   });
 
   it('zeigt den Ladezustand bevor das lokale Rezept vorliegt', async () => {

@@ -8,12 +8,16 @@ import { Screen } from '@/components/layout/screen';
 import { withAlpha } from '@/components/theme/index';
 import { Button, Press, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
+import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import {
+  useBlockedHouseholdMembers,
+  useBlockHouseholdMemberMutation,
   useDeleteHouseholdMutation,
   useHouseholdMembers,
   useLeaveHouseholdMutation,
   useRemoveMemberMutation,
+  useUnblockHouseholdMemberMutation,
   useUpdateMemberRoleMutation,
 } from '@/features/household/api';
 import { canAdminLeaveHousehold, isHouseholdAdmin } from '@/features/household/household-helpers';
@@ -75,6 +79,9 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     gap: theme.space.sm,
     alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    maxWidth: 180,
   },
   roleTag: {
     minHeight: 44,
@@ -95,6 +102,9 @@ const styles = StyleSheet.create((theme) => ({
   footer: {
     marginTop: theme.space.xxxl,
   },
+  blockedSection: { gap: theme.space.sm, marginBottom: theme.space.xl },
+  blockedRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
+  blockedName: { flex: 1 },
   footerButton: {
     marginBottom: theme.space.lg,
   },
@@ -117,13 +127,20 @@ export function MembersScreen() {
   const removeMemberMutation = useRemoveMemberMutation();
   const leaveMutation = useLeaveHouseholdMutation();
   const deleteMutation = useDeleteHouseholdMutation();
+  const blockMutation = useBlockHouseholdMemberMutation();
+  const unblockMutation = useUnblockHouseholdMemberMutation();
 
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSwitcherModal, setShowSwitcherModal] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const myMembership = members?.find((m) => m.user_id === currentUserId);
   const isAdmin = isHouseholdAdmin(myMembership?.role);
+  const { data: blockedMembers, error: blockedError } = useBlockedHouseholdMembers(
+    householdId,
+    isAdmin,
+  );
   const canAdminLeave = canAdminLeaveHousehold(members ?? []);
 
   async function handleToggleRole(userId: string, currentRole: string, name: string) {
@@ -170,6 +187,47 @@ export function MembersScreen() {
             Alert.alert(
               t('common.errors.generic'),
               err instanceof Error ? err.message : t('common.errors.generic'),
+            );
+          }
+        },
+      },
+    ]);
+  }
+
+  function handleBlockMember(userId: string, name: string) {
+    if (!isAdmin || !householdId) return;
+    Alert.alert(t('household.members.block'), t('household.members.blockConfirm', { name }), [
+      { text: t('common.actions.cancel'), style: 'cancel' },
+      {
+        text: t('household.members.block'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await blockMutation.mutateAsync({ householdId, userId });
+          } catch (error) {
+            Alert.alert(
+              t('common.errors.generic'),
+              error instanceof Error ? error.message : t('common.errors.generic'),
+            );
+          }
+        },
+      },
+    ]);
+  }
+
+  function handleUnblockMember(userId: string, name: string) {
+    if (!isAdmin || !householdId) return;
+    Alert.alert(t('household.members.unblock'), t('household.members.unblockConfirm', { name }), [
+      { text: t('common.actions.cancel'), style: 'cancel' },
+      {
+        text: t('household.members.unblock'),
+        onPress: async () => {
+          try {
+            await unblockMutation.mutateAsync({ householdId, userId });
+          } catch (error) {
+            Alert.alert(
+              t('common.errors.generic'),
+              error instanceof Error ? error.message : t('common.errors.generic'),
             );
           }
         },
@@ -245,6 +303,23 @@ export function MembersScreen() {
         <Txt variant="label" weight="700" accessibilityRole="text">
           {currentHousehold.name}
         </Txt>
+      ) : null}
+      {currentHousehold ? (
+        <Button
+          title={t('feedback.report.householdEntry')}
+          variant="link"
+          size="sm"
+          onPress={() =>
+            setReportTarget({
+              kind: 'household',
+              targetId: currentHousehold.id,
+              householdId: currentHousehold.id,
+              subtargetId: null,
+              preview: currentHousehold.name,
+            })
+          }
+          flat
+        />
       ) : null}
       {/* Button zum Wechseln oder Beitreten eines anderen Haushalts */}
       <View style={styles.switcher}>
@@ -353,6 +428,17 @@ export function MembersScreen() {
                       {t('household.members.remove')}
                     </Txt>
                   </Press>
+                  <Press
+                    onPress={() => handleBlockMember(item.user_id, displayName)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('household.members.blockAccessibility', {
+                      name: displayName,
+                    })}
+                    style={styles.removeTag}>
+                    <Txt variant="caption" tone="danger">
+                      {t('household.members.block')}
+                    </Txt>
+                  </Press>
                 </View>
               )}
             </View>
@@ -362,6 +448,36 @@ export function MembersScreen() {
           !isLoading ? (
             /* Footer-Bereich: Kinder-Profile (Nicht-Admins), Verlassen & Löschen */
             <View style={styles.footer}>
+              {isAdmin && blockedError ? (
+                <Txt variant="caption" tone="danger">
+                  {t('household.members.blockedLoadError')}
+                </Txt>
+              ) : null}
+              {isAdmin && blockedMembers?.length ? (
+                <View style={styles.blockedSection}>
+                  <Txt variant="heading" accessibilityRole="header">
+                    {t('household.members.blockedTitle')}
+                  </Txt>
+                  {blockedMembers.map((blocked) => {
+                    const name = blocked.display_name || blocked.user_id;
+                    return (
+                      <View key={blocked.user_id} style={styles.blockedRow}>
+                        <Txt variant="body" style={styles.blockedName}>
+                          {name}
+                        </Txt>
+                        <Button
+                          title={t('household.members.unblock')}
+                          accessibilityLabel={t('household.members.unblockAccessibility', { name })}
+                          variant="secondary"
+                          size="sm"
+                          flat
+                          onPress={() => handleUnblockMember(blocked.user_id, name)}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
               {!isAdmin && (
                 <View style={styles.footerButton}>
                   <Button
@@ -426,6 +542,7 @@ export function MembersScreen() {
         selectedHouseholdId={currentHousehold?.id}
         onClose={() => setShowSwitcherModal(false)}
       />
+      <ReportContentSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </Screen>
   );
 }

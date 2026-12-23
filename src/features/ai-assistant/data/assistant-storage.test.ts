@@ -3,6 +3,7 @@ import type { AssistantThread } from '../types';
 import {
   deleteAssistantThread,
   loadAssistantThreads,
+  purgeAssistantThreadsForHouseholds,
   saveAssistantThreads,
 } from './assistant-storage';
 
@@ -118,6 +119,20 @@ describe('assistant account storage', () => {
     jest.clearAllMocks();
     mockFrom.mockImplementation(defaultSupabaseTable);
     jest.mocked(getEncryptedAccountStorage).mockResolvedValue(mockStorage as never);
+  });
+
+  it('entfernt Chat-Caches nur fuer verlorene Haushalte und alte Migrationen', async () => {
+    values.set('ai-assistant.threads.v2.hh-a', 'verloren');
+    values.set('ai-assistant.threads.v2.hh-b', 'erhalten');
+    values.set('ai-assistant.threads.v2.legacy-household', 'hh-a');
+    values.set('ai-assistant.threads.v1', 'alt');
+
+    await purgeAssistantThreadsForHouseholds('user-a', ['hh-a']);
+
+    expect(values.get('ai-assistant.threads.v2.hh-a')).toBeUndefined();
+    expect(values.get('ai-assistant.threads.v2.hh-b')).toBe('erhalten');
+    expect(values.get('ai-assistant.threads.v2.legacy-household')).toBeUndefined();
+    expect(values.get('ai-assistant.threads.v1')).toBeUndefined();
   });
 
   it('returns empty history when there is no saved value or it cannot be parsed', async () => {

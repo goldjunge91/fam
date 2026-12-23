@@ -3,7 +3,7 @@
 begin;
 \ir helpers.sql
 
-select plan(28);
+select plan(32);
 
 select tests.create_user('11111111-1111-1111-1111-111111111111', 'alice@example.com');
 select tests.create_user('22222222-2222-2222-2222-222222222222', 'bob@example.com');
@@ -315,8 +315,8 @@ select throws_ok(
 -- Policies nach einem Reset/Push nicht manuell nachgezogen wurden.
 select set_eq(
   $$ select policyname from pg_policies where tablename = 'objects' and policyname like 'recipe_covers_%' $$,
-  $$ values ('recipe_covers_select'), ('recipe_covers_insert'), ('recipe_covers_update'), ('recipe_covers_delete') $$,
-  'RLS-Policies fuer den recipe-covers-Bucket sind vorhanden (siehe 12_recipe_storage.sql)'
+  $$ values ('recipe_covers_select'), ('recipe_covers_delete') $$,
+  'Cover bleiben lesbar und loeschbar, aber nicht hochladbar'
 );
 
 select ok(
@@ -332,9 +332,46 @@ select ok(
 
 select set_eq(
   $$ select policyname from pg_policies where tablename = 'objects' and policyname like 'recipe_step_images_%' $$,
-  $$ values ('recipe_step_images_select'), ('recipe_step_images_insert'), ('recipe_step_images_update'), ('recipe_step_images_delete') $$,
-  'RLS-Policies fuer den recipe-step-images-Bucket sind vorhanden (siehe 13_recipe_step_storage.sql)'
+  $$ values ('recipe_step_images_select'), ('recipe_step_images_delete') $$,
+  'Schrittbilder bleiben lesbar und loeschbar, aber nicht hochladbar'
 );
+
+select tests.as_postgres();
+insert into storage.objects (bucket_id, name)
+values
+  ('recipe-covers', :'hid' || '/existing-cover.jpg'),
+  ('recipe-step-images', :'hid' || '/existing-step.jpg');
+
+select tests.authenticate_as('11111111-1111-1111-1111-111111111111');
+select is(
+  (select count(*)::int from storage.objects
+   where bucket_id in ('recipe-covers', 'recipe-step-images')
+     and name like :'hid' || '/existing-%'),
+  2,
+  'bestehende Haushaltsbilder bleiben lesbar'
+);
+
+select throws_ok(
+  format($$ insert into storage.objects (bucket_id, name)
+    values ('recipe-covers', %L) $$, :'hid' || '/new-cover.jpg'),
+  '42501',
+  'new row violates row-level security policy for table "objects"',
+  'ein neues Cover wird vor dem Upload abgewiesen'
+);
+select throws_ok(
+  format($$ insert into storage.objects (bucket_id, name)
+    values ('recipe-step-images', %L) $$, :'hid' || '/new-step.jpg'),
+  '42501',
+  'new row violates row-level security policy for table "objects"',
+  'ein neues Schrittbild wird vor dem Upload abgewiesen'
+);
+with attempted as (
+  update storage.objects set name = :'hid' || '/replaced-cover.jpg'
+  where bucket_id = 'recipe-covers' and name = :'hid' || '/existing-cover.jpg'
+  returning id
+)
+select is((select count(*)::int from attempted), 0,
+  'ein bestehendes Cover kann nicht ersetzt werden');
 
 select * from finish();
 rollback;

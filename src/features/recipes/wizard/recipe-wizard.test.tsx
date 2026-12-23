@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type React from 'react';
 import { useState } from 'react';
@@ -80,14 +81,17 @@ describe('Recipe Wizard Steps', () => {
   };
 
   async function renderWithProviders(component: React.ReactElement) {
+    const queryClient = new QueryClient();
     return render(
-      <SafeAreaProvider
-        initialMetrics={{
-          frame: { x: 0, y: 0, width: 390, height: 844 },
-          insets: { top: 47, left: 0, right: 0, bottom: 34 },
-        }}>
-        {component}
-      </SafeAreaProvider>,
+      <QueryClientProvider client={queryClient}>
+        <SafeAreaProvider
+          initialMetrics={{
+            frame: { x: 0, y: 0, width: 390, height: 844 },
+            insets: { top: 47, left: 0, right: 0, bottom: 34 },
+          }}>
+          {component}
+        </SafeAreaProvider>
+      </QueryClientProvider>,
     );
   }
 

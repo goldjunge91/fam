@@ -70,33 +70,15 @@ describe('household recipe images', () => {
       .mockReturnValue(mockSupabase as unknown as ReturnType<typeof getSupabase>);
   });
 
-  it('uploads a JPEG cover and reports storage failures', async () => {
+  it('blocks new cover and step images before reading files or contacting Storage', async () => {
     await expect(
       uploadRecipeCoverImage('file://cover.jpg', 'household-1', 'recipe-1'),
-    ).resolves.toBe('household-1/recipe-1.jpg');
-
-    expect(mockFileState.uri).toBe('file://cover.jpg');
-    expect(mockStorageFrom).toHaveBeenCalledWith('recipe-covers');
-    expect(mockUpload).toHaveBeenCalledWith('household-1/recipe-1.jpg', new Uint8Array([1, 2, 3]), {
-      contentType: 'image/jpeg',
-      upsert: true,
-    });
-
-    mockUpload.mockResolvedValueOnce({ error: { message: 'Storage unavailable' } });
-    await expect(
-      uploadRecipeCoverImage('file://cover.jpg', 'household-1', 'recipe-1'),
-    ).rejects.toThrow('Storage unavailable');
-  });
-
-  it('uses distinct step-image paths with and without a stable image id', async () => {
+    ).rejects.toThrow('Neue Rezeptbilder sind derzeit nicht verfügbar.');
     await expect(
       uploadRecipeStepImage('file://step.jpg', 'household-1', 'step-1', 'image-1'),
-    ).resolves.toBe('household-1/step-1/image-1.jpg');
-    await expect(uploadRecipeStepImage('file://step.jpg', 'household-1', 'step-1')).resolves.toBe(
-      'household-1/step-1.jpg',
-    );
-
-    expect(mockStorageFrom).toHaveBeenCalledWith('recipe-step-images');
+    ).rejects.toThrow('Neue Rezeptbilder sind derzeit nicht verfügbar.');
+    expect(mockFileState.bytes).not.toHaveBeenCalled();
+    expect(getSupabase).not.toHaveBeenCalled();
   });
 
   it('skips empty paths and uses an existing URL directly', async () => {

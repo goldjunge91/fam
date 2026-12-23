@@ -10,11 +10,17 @@ const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const COVER_BUCKET = 'recipe-covers';
 const STEP_BUCKET = 'recipe-step-images';
 
+/** Release 1.0: Storage verweigert neue Rezeptbilder bis zur Vorpruefung. */
+export const RECIPE_IMAGE_WRITES_ENABLED = false;
+
 async function uploadImageToBucket(
   bucket: string,
   path: string,
   localUri: string,
 ): Promise<string> {
+  if (!RECIPE_IMAGE_WRITES_ENABLED) {
+    throw new Error('Neue Rezeptbilder sind derzeit nicht verfügbar.');
+  }
   const { File } = require('expo-file-system') as typeof import('expo-file-system');
   const bytes = await new File(localUri).bytes();
 

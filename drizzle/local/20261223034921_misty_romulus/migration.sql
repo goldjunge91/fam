@@ -1,0 +1,1 @@
+ALTER TABLE `products` ADD `moderation_hidden_at` text;

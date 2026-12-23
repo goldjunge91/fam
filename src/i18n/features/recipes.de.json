@@ -175,6 +175,7 @@
     "steps": "Zubereitungsschritte",
     "stepHint": "Zutat mit @ einfügen (z. B. @Wurst50 = 50 g Wurst). Zum Umsortieren einen Schritt gedrückt halten und ziehen.",
     "coverAdd": "Titelbild hinzufügen",
+    "imageUploadUnavailable": "Neue Rezeptbilder sind derzeit nicht verfügbar.",
     "title": "Titel",
     "titleLabel": "Titel",
     "titlePlaceholder": "Rezepttitel",

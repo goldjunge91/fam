@@ -21,6 +21,7 @@ export const products = sqliteTable(
     offCategoryTags: text('off_category_tags').default('[]'),
     offLastModifiedAt: text('off_last_modified_at'),
     source: text('source').notNull().default('manual'),
+    moderationHiddenAt: text('moderation_hidden_at'),
     createdBy: text('created_by'),
     ...mirrorColumns(),
   },

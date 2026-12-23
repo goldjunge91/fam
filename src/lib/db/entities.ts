@@ -323,6 +323,7 @@ export const ENTITIES: Readonly<Record<Entity, EntityMeta>> = {
       'off_category_tags',
       'off_last_modified_at',
       'source',
+      'moderation_hidden_at',
       'created_by',
       'created_at',
     ],

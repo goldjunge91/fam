@@ -16,6 +16,7 @@ import { inputTextStyles, MIN_TOUCH_SIZE, Press, Txt } from '@/constants/ui';
 import { StepMentionText } from '@/features/recipes/components/step-mention-text';
 import {
   pickRecipeImage,
+  RECIPE_IMAGE_WRITES_ENABLED,
   useRecipeStepImageUrl,
 } from '@/features/recipes/data/household-recipe-images';
 import {
@@ -526,7 +527,8 @@ const StepCard = memo(function StepCard({
           ))}
         </View>
       ) : null}
-      {step.existingImages.length + step.localImageUris.length < MAX_RECIPE_STEP_IMAGES ? (
+      {RECIPE_IMAGE_WRITES_ENABLED &&
+      step.existingImages.length + step.localImageUris.length < MAX_RECIPE_STEP_IMAGES ? (
         <Press style={styles.inlineLink} onPress={() => onPickImage(step.id)}>
           <Txt variant="body" tone="primary" weight="600">
             {t('recipes.wizard.addImage')}
@@ -714,6 +716,7 @@ export function RecipeWizardStepSteps({
   }
 
   async function pickImageFor(stepId: string) {
+    if (!RECIPE_IMAGE_WRITES_ENABLED) return;
     const step = steps.find((item) => item.id === stepId);
     if (
       !step ||

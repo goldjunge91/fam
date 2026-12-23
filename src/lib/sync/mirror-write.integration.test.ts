@@ -265,6 +265,37 @@ describe('upsertMirrorRow', () => {
     expect(row?.off_last_modified_at).toBe('2024-01-14T09:00:00Z');
   });
 
+  it('uebernimmt die serverseitige Entfernung eines globalen Produktnamens', async () => {
+    await upsertMirrorRow(
+      db,
+      'products',
+      {
+        id: 'moderated-product',
+        name: 'Produkt entfernt',
+        brand: null,
+        barcode: null,
+        source: 'manual',
+        moderation_hidden_at: '2024-01-16T00:00:00Z',
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-16T00:00:00Z',
+      },
+      { dirty: 0 },
+    );
+
+    const row = await db.getFirstAsync<{
+      name: string;
+      brand: string | null;
+      moderation_hidden_at: string | null;
+    }>('select name, brand, moderation_hidden_at from products where id = ?', [
+      'moderated-product',
+    ]);
+    expect(row).toMatchObject({
+      name: 'Produkt entfernt',
+      brand: null,
+      moderation_hidden_at: '2024-01-16T00:00:00Z',
+    });
+  });
+
   // Live-Fund: eine Remote-Zeile mit `off_category_tags: null` (Schema-Drift/
   // veralteter PostgREST-Cache — der Server-Constraint ist `not null default
   // '{}'`, garantiert das also eigentlich nicht) liess den kompletten
@@ -583,6 +614,54 @@ describe('applyRemoteRow', () => {
       ['loc-remote-1'],
     );
     expect(row?.deleted_at).not.toBeNull();
+  });
+
+  it('eine Produktmoderation schlaegt lokale Aenderungen und entfernt deren Outbox-Eintrag', async () => {
+    await upsertMirrorRow(
+      db,
+      'products',
+      {
+        id: 'moderated-product',
+        name: 'Lokal bearbeitet',
+        source: 'manual',
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-15T15:00:00Z',
+      },
+      { dirty: 1 },
+    );
+    await db.runAsync(
+      `insert into outbox (entity, entity_id, op, payload, created_at, attempts, next_attempt_at)
+       values ('products', 'moderated-product', 'update', ?, ?, 0, 0)`,
+      [JSON.stringify({ name: 'Lokal bearbeitet' }), Date.now()],
+    );
+
+    const result = await applyRemoteRow(
+      db,
+      'products',
+      {
+        id: 'moderated-product',
+        name: 'Produkt entfernt',
+        brand: null,
+        barcode: null,
+        source: 'manual',
+        moderation_hidden_at: '2024-01-15T12:00:00Z',
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-15T12:00:00Z',
+      },
+      Date.now(),
+    );
+
+    const row = await db.getFirstAsync<{ name: string; _dirty: number }>(
+      'select name, _dirty from products where id = ?',
+      ['moderated-product'],
+    );
+    const pending = await db.getFirstAsync<{ count: number }>(
+      `select count(*) as count from outbox where entity = 'products' and entity_id = ?`,
+      ['moderated-product'],
+    );
+    expect(result).toBe('written');
+    expect(row).toMatchObject({ name: 'Produkt entfernt', _dirty: 0 });
+    expect(pending?.count).toBe(0);
   });
 });
 

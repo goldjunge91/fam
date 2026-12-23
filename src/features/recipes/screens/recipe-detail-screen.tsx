@@ -24,7 +24,8 @@ import { borderWidth, font, radius, rs } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { HeaderIconButton } from '@/components/ui/header-icon-button';
-import { Press, Txt } from '@/constants/ui';
+import { Button, Press, Txt } from '@/constants/ui';
+import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
 import { getUnitLabel } from '@/lib/units';
 import { HeartGlyph, HeroArtwork } from '../components/recipe-detail-primitives';
 import { RecipeRatingSheet } from '../components/recipe-rating-sheet';
@@ -371,11 +372,13 @@ function RecipeStepItem({
   index,
   isLast,
   ingredients,
+  onReportImage,
 }: {
   step: RecipeStep;
   index: number;
   isLast: boolean;
   ingredients: MentionableIngredient[];
+  onReportImage: (path: string, imageIndex: number) => void;
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -417,6 +420,25 @@ function RecipeStepItem({
             variant="body"
             weight="500"
           />
+          {(step.images?.length
+            ? step.images.map((image) => image.storage_path)
+            : step.image_path
+              ? [step.image_path]
+              : []
+          ).map((path, imageIndex) => (
+            <Button
+              key={path}
+              title={t('feedback.report.imageEntry')}
+              accessibilityLabel={t('feedback.report.imageStepEntry', {
+                step: index + 1,
+                image: imageIndex + 1,
+              })}
+              onPress={() => onReportImage(path, imageIndex)}
+              variant="link"
+              size="sm"
+              flat
+            />
+          ))}
           {step.timer_minutes !== null ? (
             <Txt variant="caption" tone="secondary">
               {t('recipes.detail.timer', { count: step.timer_minutes })}
@@ -613,6 +635,7 @@ export function RecipeDetailScreen() {
   const [manageOpen, setManageOpen] = useState(false);
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [ratingOpen, setRatingOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const { data, isLoading } = useRecipeDetail(id);
   const { data: coverUrl } = useRecipeCoverUrl(data?.recipe.cover_image_path);
   const { isFavorite, toggleFavorite } = useRecipeFavorites();
@@ -921,6 +944,18 @@ export function RecipeDetailScreen() {
                     index={index}
                     isLast={index === data.steps.length - 1}
                     ingredients={mentionIngredients}
+                    onReportImage={(path, imageIndex) =>
+                      setReportTarget({
+                        kind: 'recipe_image',
+                        targetId: recipe.id,
+                        householdId: recipe.household_id,
+                        subtargetId: path,
+                        preview: `${recipe.title} · ${t('recipes.detail.stepImageNumbered', {
+                          step: index + 1,
+                          image: imageIndex + 1,
+                        })}`,
+                      })
+                    }
                   />
                 ))}
               </View>
@@ -1081,6 +1116,34 @@ export function RecipeDetailScreen() {
               }}
             />
             <ManageRow
+              label={t('feedback.report.recipeEntry')}
+              onPress={() => {
+                setManageOpen(false);
+                setReportTarget({
+                  kind: 'recipe',
+                  targetId: recipe.id,
+                  householdId: recipe.household_id,
+                  subtargetId: null,
+                  preview: recipe.title,
+                });
+              }}
+            />
+            {recipe.cover_image_path ? (
+              <ManageRow
+                label={t('feedback.report.imageEntry')}
+                onPress={() => {
+                  setManageOpen(false);
+                  setReportTarget({
+                    kind: 'recipe_image',
+                    targetId: recipe.id,
+                    householdId: recipe.household_id,
+                    subtargetId: recipe.cover_image_path,
+                    preview: `${recipe.title} · ${t('feedback.report.cover')}`,
+                  });
+                }}
+              />
+            ) : null}
+            <ManageRow
               label={t('recipes.detail.delete')}
               danger
               isLast
@@ -1107,6 +1170,7 @@ export function RecipeDetailScreen() {
         visible={ratingOpen}
         onClose={() => setRatingOpen(false)}
       />
+      <ReportContentSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </HubScreen>
   );
 }

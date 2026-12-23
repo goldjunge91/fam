@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,8 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { space } from '@/components/theme/index';
 import { useTheme } from '@/components/theme/ThemeProvider';
-import { CloseButton, Press, Txt } from '@/constants/ui';
+import { Button, CloseButton, Press, Txt } from '@/constants/ui';
+import { ReportContentSheet, type ReportTarget } from '@/features/feedback/report-content-sheet';
 import { useProduct } from '@/features/inventory/use-product';
 import { offApiSource } from '@/features/product-search/sources/off-api-source';
 import { formatAmount } from '@/lib/format/package-size';
@@ -172,6 +173,7 @@ function formatExpiry(value: string | null | undefined, locale: string, fallback
 export function ProductInformation({ visible, item, onClose }: ProductInformationProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const insets = useSafeAreaInsets();
   const itemId = item?.product_id ?? null;
@@ -231,120 +233,144 @@ export function ProductInformation({ visible, item, onClose }: ProductInformatio
       : t('inventory.information.per100G');
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Press
-          haptic="none"
-          scaleTo={1}
-          containerStyle={StyleSheet.absoluteFill}
-          style={[styles.backdrop, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('inventory.information.close')}
-        />
+    <>
+      <Modal
+        visible={visible && reportTarget === null}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}>
+        <View style={styles.overlay}>
+          <Press
+            haptic="none"
+            scaleTo={1}
+            containerStyle={StyleSheet.absoluteFill}
+            style={[styles.backdrop, { backgroundColor: colors.scrim }]}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t('inventory.information.close')}
+          />
 
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
-          <View style={styles.grabHandle} />
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            <View style={styles.header}>
-              <View style={[styles.titleGroup, styles.metaStack]}>
-                <Txt variant="title" weight="600" selectable>
-                  {item.name}
-                </Txt>
-                <Txt variant="body" tone="secondary" weight="500" selectable>
-                  {brand}
-                </Txt>
-              </View>
-              <CloseButton
-                onPress={onClose}
-                accessibilityLabel={t('common.actions.close')}
-                style={styles.closeButton}
-              />
-            </View>
-
-            <View style={styles.scoreCard}>
-              <View
-                style={[
-                  styles.scoreBadge,
-                  {
-                    backgroundColor: score ? NUTRI_BADGE_COLORS[score] : colors.backgroundSoft,
-                  },
-                ]}>
-                <Txt variant="subheading" weight="700" tone={score ? 'onAccent' : 'primary'}>
-                  {score?.toUpperCase() ?? '–'}
-                </Txt>
-              </View>
-              <View style={[styles.scoreContent, styles.metaStack]}>
-                <Txt variant="body" weight="700">
-                  {t('inventory.information.nutriScore')} {score?.toUpperCase() ?? '–'}
-                </Txt>
-                <Txt variant="body" tone="secondary" weight="500">
-                  {t('inventory.information.source')}
-                </Txt>
-              </View>
-              {isFetching ? <ActivityIndicator size="small" color={colors.accent} /> : null}
-            </View>
-
-            <View style={styles.details}>
-              <View style={[styles.detailRow, styles.detailRowWithDivider]}>
-                <Txt variant="body" tone="secondary" weight="500" style={styles.detailLabel}>
-                  {t('inventory.information.amountAndUnit')}
-                </Txt>
-                <Txt variant="body" weight="700" selectable style={styles.detailValue}>
-                  {formatAmount(item.quantity, item.unit, t, i18n.language)}
-                </Txt>
-              </View>
-              <View style={styles.detailRow}>
-                <Txt variant="body" tone="secondary" weight="500" style={styles.detailLabel}>
-                  {t('inventory.information.expiry')}
-                </Txt>
-                <Txt variant="body" weight="700" selectable style={styles.detailValue}>
-                  {formatExpiry(
-                    item.expiry_date,
-                    i18n.language,
-                    t('inventory.information.notSpecified'),
-                  )}
-                </Txt>
-              </View>
-            </View>
-
-            <View style={styles.section}>
-              <Txt variant="body" weight="700">
-                {t('inventory.information.ingredients')}
-              </Txt>
-              <Txt variant="body" tone="secondary" weight="500" selectable>
-                {openFoodFactsProduct?.ingredients ?? t('inventory.information.noIngredients')}
-              </Txt>
-            </View>
-
-            <View style={styles.section}>
-              <Txt variant="body" weight="700">
-                {t('inventory.information.allergens')}
-              </Txt>
-              <Txt variant="body" tone="secondary" weight="500" selectable>
-                {openFoodFactsProduct?.allergens?.join(', ') ??
-                  t('inventory.information.noAllergens')}
-              </Txt>
-            </View>
-
-            <Txt variant="body" weight="700">
-              {t('inventory.information.nutritionPer', { unit: referenceUnit })}
-            </Txt>
-            <View style={styles.nutrients}>
-              {nutrients.map((nutrient) => (
-                <View key={nutrient.label} style={styles.nutrientCard}>
-                  <Txt variant="body" weight="700" selectable>
-                    {nutrient.value}
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
+            <View style={styles.grabHandle} />
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+              <View style={styles.header}>
+                <View style={[styles.titleGroup, styles.metaStack]}>
+                  <Txt variant="title" weight="600" selectable>
+                    {item.name}
                   </Txt>
-                  <Txt variant="body" tone="secondary" weight="500">
-                    {nutrient.label}
+                  <Txt variant="body" tone="secondary" weight="500" selectable>
+                    {brand}
                   </Txt>
                 </View>
-              ))}
-            </View>
-          </ScrollView>
+                <CloseButton
+                  onPress={onClose}
+                  accessibilityLabel={t('common.actions.close')}
+                  style={styles.closeButton}
+                />
+              </View>
+
+              <View style={styles.scoreCard}>
+                <View
+                  style={[
+                    styles.scoreBadge,
+                    {
+                      backgroundColor: score ? NUTRI_BADGE_COLORS[score] : colors.backgroundSoft,
+                    },
+                  ]}>
+                  <Txt variant="subheading" weight="700" tone={score ? 'onAccent' : 'primary'}>
+                    {score?.toUpperCase() ?? '–'}
+                  </Txt>
+                </View>
+                <View style={[styles.scoreContent, styles.metaStack]}>
+                  <Txt variant="body" weight="700">
+                    {t('inventory.information.nutriScore')} {score?.toUpperCase() ?? '–'}
+                  </Txt>
+                  <Txt variant="body" tone="secondary" weight="500">
+                    {t('inventory.information.source')}
+                  </Txt>
+                </View>
+                {isFetching ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+              </View>
+
+              <View style={styles.details}>
+                <View style={[styles.detailRow, styles.detailRowWithDivider]}>
+                  <Txt variant="body" tone="secondary" weight="500" style={styles.detailLabel}>
+                    {t('inventory.information.amountAndUnit')}
+                  </Txt>
+                  <Txt variant="body" weight="700" selectable style={styles.detailValue}>
+                    {formatAmount(item.quantity, item.unit, t, i18n.language)}
+                  </Txt>
+                </View>
+                <View style={styles.detailRow}>
+                  <Txt variant="body" tone="secondary" weight="500" style={styles.detailLabel}>
+                    {t('inventory.information.expiry')}
+                  </Txt>
+                  <Txt variant="body" weight="700" selectable style={styles.detailValue}>
+                    {formatExpiry(
+                      item.expiry_date,
+                      i18n.language,
+                      t('inventory.information.notSpecified'),
+                    )}
+                  </Txt>
+                </View>
+              </View>
+
+              <View style={styles.section}>
+                <Txt variant="body" weight="700">
+                  {t('inventory.information.ingredients')}
+                </Txt>
+                <Txt variant="body" tone="secondary" weight="500" selectable>
+                  {openFoodFactsProduct?.ingredients ?? t('inventory.information.noIngredients')}
+                </Txt>
+              </View>
+
+              <View style={styles.section}>
+                <Txt variant="body" weight="700">
+                  {t('inventory.information.allergens')}
+                </Txt>
+                <Txt variant="body" tone="secondary" weight="500" selectable>
+                  {openFoodFactsProduct?.allergens?.join(', ') ??
+                    t('inventory.information.noAllergens')}
+                </Txt>
+              </View>
+
+              <Txt variant="body" weight="700">
+                {t('inventory.information.nutritionPer', { unit: referenceUnit })}
+              </Txt>
+              <View style={styles.nutrients}>
+                {nutrients.map((nutrient) => (
+                  <View key={nutrient.label} style={styles.nutrientCard}>
+                    <Txt variant="body" weight="700" selectable>
+                      {nutrient.value}
+                    </Txt>
+                    <Txt variant="body" tone="secondary" weight="500">
+                      {nutrient.label}
+                    </Txt>
+                  </View>
+                ))}
+              </View>
+              {localProduct?.source === 'manual' ? (
+                <Button
+                  title={t('feedback.report.productEntry')}
+                  variant="secondary"
+                  onPress={() =>
+                    setReportTarget({
+                      kind: 'product',
+                      targetId: localProduct.id,
+                      householdId: null,
+                      subtargetId: null,
+                      preview: [localProduct.name, localProduct.brand].filter(Boolean).join(' · '),
+                    })
+                  }
+                  full
+                  flat
+                />
+              ) : null}
+            </ScrollView>
+          </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+      <ReportContentSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+    </>
   );
 }

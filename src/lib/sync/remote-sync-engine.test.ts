@@ -7,6 +7,20 @@ import { syncHousehold } from './remote-sync-engine';
 
 const mockPushOutbox = jest.fn();
 const mockPullHousehold = jest.fn();
+const mockPurgeAssistantThreads = jest.fn().mockResolvedValue(undefined);
+const mockClearDiskCache = jest.fn().mockResolvedValue(true);
+const mockClearMemoryCache = jest.fn().mockResolvedValue(true);
+
+jest.mock('expo-image', () => ({
+  Image: {
+    clearDiskCache: (...args: unknown[]) => mockClearDiskCache(...args),
+    clearMemoryCache: (...args: unknown[]) => mockClearMemoryCache(...args),
+  },
+}));
+
+jest.mock('@/features/ai-assistant/data/assistant-storage', () => ({
+  purgeAssistantThreadsForHouseholds: (...args: unknown[]) => mockPurgeAssistantThreads(...args),
+}));
 
 jest.mock('@/lib/sync/push', () => ({
   pushOutbox: (...args: unknown[]) => mockPushOutbox(...args),
@@ -27,6 +41,9 @@ const householdIds = ['household-a'];
 beforeEach(() => {
   mockPushOutbox.mockReset().mockResolvedValue(push);
   mockPullHousehold.mockReset().mockResolvedValue(pull);
+  mockPurgeAssistantThreads.mockClear();
+  mockClearDiskCache.mockClear();
+  mockClearMemoryCache.mockClear();
 });
 
 afterEach(() => {
@@ -34,6 +51,36 @@ afterEach(() => {
 });
 
 describe('syncHousehold', () => {
+  it('gleicht Mitgliedschaften vor dem Push ab und entfernt verlorene Chat-Caches', async () => {
+    const scopedDb = {
+      getAllAsync: jest.fn(async () => [{ id: 'household-b' }]),
+    } as unknown as SqlDatabase;
+    mockPullHousehold.mockImplementationOnce(async (input) => {
+      await input.onHouseholdAccessLost(['household-a']);
+      return [{ entity: 'households', pagesFetched: 1, rowsWritten: 0, rowsSkippedAsLocalWins: 0 }];
+    });
+
+    await syncHousehold({
+      db: scopedDb,
+      supabase,
+      serverClock: { fetch, serverNowMs: () => 9_500 },
+      householdIds: ['household-a', 'household-b'],
+      accountId: 'user-a',
+    });
+
+    expect(mockPurgeAssistantThreads).toHaveBeenCalledWith('user-a', ['household-a']);
+    expect(mockClearDiskCache).toHaveBeenCalledTimes(1);
+    expect(mockClearMemoryCache).toHaveBeenCalledTimes(1);
+    expect(mockPullHousehold.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ entities: ['households'], householdIds: [] }),
+    );
+    expect(mockPullHousehold.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({ householdIds: ['household-b'] }),
+    );
+    expect(mockPullHousehold.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPushOutbox.mock.invocationCallOrder[0],
+    );
+  });
   it('passes one captured client time through push and pull alongside the server clock', async () => {
     const serverNowMs = jest.fn(() => 9_500);
     const serverClock: ServerClock = {

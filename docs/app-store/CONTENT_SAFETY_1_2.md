@@ -1,0 +1,131 @@
+# Apple 1.2: Geteilte Inhalte
+
+Diese Matrix erfasst die aktuellen Schreibwege für Inhalte, die andere Konten sehen. Sie trennt lokale Änderungen von noch offenen Release-Prüfungen.
+
+Stand: 2026-12-23. Quelle: [App Review Guideline 1.2](https://developer.apple.com/app-store/review/guidelines/).
+
+## Datenfluss
+
+```mermaid
+flowchart LR
+  A[App-Eingabe] --> B{Schreibweg}
+  B --> C[Lokaler Spiegel und Outbox]
+  B --> D[Direktes Supabase-RPC oder Upsert]
+  B --> E[Storage-Upload]
+  C --> F[Postgres mit RLS]
+  D --> F
+  E --> G[Storage mit RLS]
+  F --> H[Andere Haushaltsmitglieder oder alle Konten]
+  G --> H
+  H --> I[Meldung und Betreiberprüfung]
+```
+
+RLS begrenzt den Lesezugriff auf Zeilen. RLS prüft weder Text noch Bildinhalt.
+
+Der Postgres-Trigger prüft neue geteilte Texte vor dem Schreiben auf wenige klare Muster aus fünf Kategorien.
+Er ist ein Mindestschutz und erkennt sinngleiche, umformulierte oder neue Missbrauchstexte nicht zuverlässig.
+Die App sperrt neue Rezeptbild-Uploads bis eine wirksame Bildprüfung verfügbar ist.
+
+## Nutzungsregeln für geteilte Inhalte
+
+Diese Regeln stehen nun im lokalen Quelltext von `website/agb.html`. Die öffentliche Seite benötigt noch ein Deployment.
+
+- Keine Belästigung, Einschüchterung, Drohung oder gezielte Herabsetzung.
+- Keine Hassrede oder Inhalte gegen Menschen wegen geschützter Merkmale.
+- Keine pornografischen Inhalte und keine intimen Bilder ohne Einwilligung. Das gilt auch für KI-Ausgaben.
+- Keine Gewaltaufrufe und keine Anleitung zu schweren Straftaten.
+- Keine fremden persönlichen Daten ohne Erlaubnis.
+- Keine Inhalte, die Rechte anderer verletzen.
+
+Meldegründe im Ticket-RPC: `harassment`, `hate`, `sexual`, `violence`, `privacy`, `other`. `other` deckt weitere Verstöße ab.
+
+## Sichtbarkeitsmatrix
+
+| Quelle und freie Felder | Autorbezug | Sichtbarkeit und Speicher | Schreibweg und Prüfpunkt heute | Meldung heute | Entfernen heute |
+| --- | --- | --- | --- | --- | --- |
+| KI-Gespräch: `title`, `messages[].text`, Vorschläge | Server-Herkunft für neue Nachrichten; alte ohne sichere Zuordnung | Haushalt; `assistant_threads.messages` als JSONB, verschlüsselte lokale Kopie | Direktes Upsert in `assistant-storage.ts`; Postgres prüft Textmuster | Nachricht-Aktion im Chat und geprüftes Ticket-RPC; iOS-Abnahme fehlt | Mitglied kann Thread löschen; einzelne Nachricht ohne Betreiberweg |
+| Haushaltsrezept: `title`, `instructions`, weitere Rezepttexte | `recipes.created_by`; Unterzeilen ohne eigene Autor-ID | Haushalt; Rezepttabellen und lokaler Spiegel | Rezept-Outbox und Sync; Postgres prüft Textmuster | Rezeptmenü und geprüftes Ticket-RPC; iOS-Abnahme fehlt | Soft-Delete des Rezepts; Betreiber kann Zeilen bearbeiten |
+| Rezeptbestandteile: `recipe_components.name`, `recipe_component_items.note`, `recipe_steps.text` | Rezept-Autor, kein Unterzeilen-Autor | Haushalt; Rezepttabellen und lokaler Spiegel | Rezept-Outbox und Sync; Postgres prüft Textmuster | Allgemeines Feedback | Mit Rezept entfernen oder gezielt ändern |
+| Cover und Schrittbilder | Rezept-Autor; Uploadkonto nicht dauerhaft erfasst | Haushalt; `recipe-covers`, `recipe-step-images`, Bildpfade in Rezepttabellen | Im lokalen Stand sperren Storage-RLS und App neue Uploads und Ersetzungen; Bestandsbilder bleiben lesbar | Cover im Rezeptmenü, Schrittbild am Schritt; geprüftes Ticket-RPC | Storage-Objekt löschen; Pfadbezug bereinigen |
+| Wochenplan: `meal_plans.name`, `meal_plan_entries.custom_title`, `custom_ingredients` | `created_by` auf Plan und Eintrag | Haushalt; Plandaten und lokaler Spiegel | Plan-Outbox und Sync; Postgres prüft Textmuster | Allgemeines Feedback | Eintrag ändern oder Plan löschen |
+| Einkauf: `shopping_list_items.name`, `recipe_names` | Kein verlässlicher Autor je Feld | Haushalt; Einkaufstabelle und lokaler Spiegel | Outbox und Sync; Postgres prüft Textmuster | Allgemeines Feedback | Position ändern oder soft-löschen |
+| Vorrat: `fridge_items.name`, `storage_locations.name`, `stores.name`, `transactions.notes` | Buchung hat Nutzerbezug; übrige Felder nicht durchgehend | Haushalt; Vorratsdaten und lokaler Spiegel | Outbox, Sync und Vorrats-RPCs; Postgres prüft Textmuster | Allgemeines Feedback | Positionen ändern oder löschen; Buchungen bleiben als Verlauf |
+| Haushalt und Kind: `households.name`, `child_profiles.display_name` | Haushalt-Ersteller; Kindprofil-Manager | Haushalt; Postgres, Haushalt auch im lokalen Spiegel | Haushalts-RPC/Update und Kindprofil-API; Postgres prüft Textmuster | Allgemeines Feedback | Umbenennen oder Kindprofil löschen |
+| Mitgliedsname: `profiles.display_name` | Profilkonto | Mitglieder über `household_member_profiles()`; privates Profil | Profilbearbeitung; Postgres prüft Textmuster | Allgemeines Feedback | Profilinhaber ändert Namen; Betreiber kann Konto sperren |
+| Manuelles Produkt: `products.name`, `brand` | `created_by`, beim Kontolöschen null | **Alle angemeldeten Konten**; globale Produkttabelle und lokaler Spiegel | Produkt-Outbox und Sync; Postgres prüft Textmuster | Vorrats-Produktinfo und Produktsuche öffnen das geprüfte Ticket-RPC | Betreiber-RPC ersetzt Name, Marke und Barcode; lokaler Spiegel übernimmt den neutralen Zustand |
+
+Die Tabelle nennt die maßgeblichen Pfade. Direkte SQL-Schreibrechte und weitere RPCs müssen dieselben Regeln tragen.
+
+## Vor der Einreichung offen
+
+- **Filter:** Der Datenbank-Trigger prüft 17 geteilte Texttabellen und KI-Antworten vor dem Speichern. Seine Muster decken Missbrauch nicht vollständig ab.
+- **Bilder:** Neue Rezeptbild-Uploads und Ersetzungen sind auf dem Server gesperrt. Die iOS-Abnahme fehlt.
+- **Meldungen:** Chat, Rezept, Bild, manuelles Produkt und Haushalt öffnen das Melde-Sheet. Die Produktsuche bietet den Weg auch außerhalb des Vorrats.
+- **Vorschau:** Das Sheet zeigt eine kurze Zielvorschau. Das Ticket speichert nur Ziel-IDs und Meldegrund.
+- **Zuordnung:** `assistant_message_origins` erfasst neue Message-IDs serverseitig. Alte Nachrichten bleiben ohne sicheren Autor.
+- **KI-Antworten:** `synced_by_user_id` nennt das synchronisierende Konto. Es nennt keinen menschlichen Autor der Modellantwort.
+- **Sperren:** Admins können Mitglieder sperren und über eine begrenzte Liste entsperren. Die iOS-Abnahme fehlt.
+- **Auth-Ban:** Das alte JWT liest weiter. Token-Refresh und neue Anmeldung scheitern. Der neue Trigger stoppt geteilte Schreibwege sofort. Die lokale JWT-Laufzeit beträgt 3600 Sekunden.
+- **Betrieb:** Marco übernimmt die Meldungen ohne Vertretung. Der Ablauf steht in `CONTENT_MODERATION_RUNBOOK.md`; seine praktische Probe fehlt.
+- **Kontakt:** Marco wählt `https://scrappy.tozzi-test.de/support` für Release 1.0. Die Seite ist erreichbar und nennt `scrappy@tozzi.info`.
+- **Abnahme:** Ein freigegebener Release-Kandidat braucht eine iOS-Prüfung mit Meldung, Sperre und Ablehnung.
+
+Private Gesundheitsdaten, private Feedbacktexte und externe Share-Sheets gehören nicht zu diesem Datenfluss. Kuratierte Katalogrezepte und Broschüren sind keine Nutzerbeiträge.
+
+## Betreiberablauf
+
+Der konkrete Ablauf steht in [CONTENT_MODERATION_RUNBOOK.md](CONTENT_MODERATION_RUNBOOK.md). Marco ist allein zuständig.
+
+Das vorhandene Feedbackticketsystem zeigt dem meldenden Konto Eingang, Status und Antwort. Es hat keine eigene Staff-Rolle in der App.
+
+1. Ein benannter Betreiber prüft neue Tickets mit `type = report` im geschützten Supportprozess.
+2. Der Betreiber setzt den Status auf `in_progress` und priorisiert akute Gewalt, intime Bilder und Gefahren für Kinder.
+3. Der Betreiber prüft `report_kind`, Ziel-ID, Unterziel und Haushalt gegen den aktuellen Inhalt.
+4. Bei Chats prüft er `assistant_message_origins`. `synced_by_user_id` zeigt nur das synchronisierende Konto.
+5. Bei bestätigtem Verstoß entfernt er den Inhalt am Ursprung und kontrolliert Bilddateien sowie lokale Wiederveröffentlichung.
+6. Bei missbräuchlichen Konten nutzt er den Auth-Betrieb und prüft verbleibende Zugriffe.
+7. Er setzt den Ticketstatus auf `answered` oder `closed` und antwortet der meldenden Person.
+8. Bei akuter Gefahr eskaliert er sofort an die zuständige Person. Eine starre Stundenfrist folgt daraus nicht.
+
+| Ziel | Prüfbasis | Maßnahme und offene Grenze |
+| --- | --- | --- |
+| Chatnachricht | Haushalt, Thread-ID, Message-ID, Server-Herkunft | Thread verbergen oder bereinigen; einzelne Nachrichten haben keinen fertigen Betreiberweg. |
+| Rezept | Rezept-ID und Haushalt | Rezept soft-löschen; erneuten Outbox-Push prüfen. |
+| Rezeptbild | Rezept-ID und gespeicherter Pfad | Storage-Objekt und Rezeptverweis entfernen; erneuten Upload prüfen. |
+| Manuelles Produkt | Produkt-ID und `source = manual` | `hide_manual_product` entfernt Name, Marke und Barcode. `moderation_hidden_at` verhindert spätere Client-Änderungen. Lokale Suche blendet den Eintrag nach Sync aus. |
+| Haushaltsmetadaten | Haushalt-ID und Mitgliedschaft | Namen oder Notizen korrigieren; betroffene Zeile gezielt prüfen. |
+
+Der Betreiber nutzt für Status und Antworten den vorhandenen Staff-Weg über Supabase Studio oder eine kontrollierte Serverumgebung. Er kopiert keine privaten Inhalte in neue Tickets.
+
+Marco übernimmt die Meldungen allein. Der Weg für dringende Meldungen braucht eine praktische Probe.
+
+Der Ablauf ist noch nicht praktisch abgenommen. [Supabase erklärt die Restlaufzeit bestehender Tokens](https://supabase.com/docs/guides/auth/managing-user-data).
+
+Am 23.12.2026 lieferte `https://scrappy.tozzi-test.de/support` HTTP 200 und nannte `scrappy@tozzi.info`. Marco bestätigte diese Release-Domain. `https://fam-app.de/support` scheiterte beim TLS-Handshake.
+
+## App-Review-Notizen, Entwurf
+
+Diese Notizen dürfen erst nach einer iOS-Abnahme in App Store Connect stehen. Sie enthalten keine Zugangsdaten.
+
+| Schutzweg aus Richtlinie 1.2 | Geplanter Prüfschritt im Testkonto | Stand |
+| --- | --- | --- |
+| Filter vor Veröffentlichung | Einen unzulässigen Beispieltext in Chat, Rezept und manuelles Produkt eingeben. Die App zeigt die Ablehnung vor dem Teilen. | **NEEDS EVIDENCE:** Postgres-Musterfilter vorhanden; iOS-Abnahme und breitere Wirksamkeit offen. |
+| Melden und Reaktion | Eine Chatnachricht, ein Rezeptbild und ein manuelles Produkt melden. Ticketnummer, Status und Betreiberantwort prüfen. | **NEEDS EVIDENCE:** App-Aktionen und RPC vorhanden; iOS-Abnahme und Betreiberantwort fehlen. |
+| Missbräuchliches Konto blockieren | Ein Mitglied im Testhaushalt sperren. Alten und neuen Einladungscode prüfen. Sperre wieder aufheben. | **NEEDS EVIDENCE:** Admin-Aktionen und RPC vorhanden; iOS-Abnahme und laufende Auth-Tokens offen. |
+| Kontakt | Einstellungen → Datenschutz → Support öffnen. Öffentliche Kontaktadresse und Antwortweg prüfen. | **NEEDS EVIDENCE:** Testdomain geprüft, Release-Domain offen. |
+
+Die Testdaten enthalten nur erfundene Namen und Texte. Ein Testfall mit nicht einvernehmlichen Bildern nutzt keine echten Personenbilder.
+
+## Release-Gates
+
+- **NEEDS EVIDENCE:** Der einfache Postgres-Filter deckt bekannte Textmuster ab. Seine Wirksamkeit gegen andere Formulierungen und die iOS-Ablehnung brauchen eine Abnahme.
+- **DEPLOYED:** Migration `20261223033705_declarative_sync.sql` entfernt INSERT- und UPDATE-Policies für beide Rezeptbild-Buckets. pgTAP bestätigt: Bestandsbilder bleiben lesbar, neue Uploads und Ersetzungen scheitern. Die App blendet Bildaktionen aus. Kopien aus dem kuratierten Katalog erhalten vorerst keine neuen Bilddateien.
+- **NEEDS EVIDENCE:** Produkt-Schnellvorschläge und weitere reine Anzeigen brauchen eine Sichtprüfung auf erreichbare Meldewege.
+- **DEPLOYED:** Der Betreiber kann manuelle Produkte mit `hide_manual_product` global neutralisieren. Der lokale Spiegel übernimmt den Status und entfernt Treffer nach Sync. Bereits gespeicherte Freitextkopien bleiben bis zur gesonderten Bereinigung offen.
+- **NEEDS EVIDENCE:** Ein Auth-Ban stoppt vorhandene JWTs nicht sofort. Der lokale Test bestätigt weiter lesbare Profildaten, abgewiesenen Refresh und gesperrte geteilte Schreibwege. Der Produktionsvergleich meldet keine Abweichung bei `auth.jwt_expiry = 3600`. Realtime und andere Lesewege brauchen eine Geräteprüfung.
+- **NEEDS EVIDENCE:** Der Client entfernt SQLite-Daten, Chat-Speicher und Query-Caches nach bestätigtem Rechteverlust. Er leert auch den Expo-Bildcache. Die iOS-Abnahme und ein fehlgeschlagener Cache-Clear im Android-Hintergrund bleiben offen.
+- **NEEDS EVIDENCE:** Marco ist alleiniger Betreiber. Tägliche Prüfung, Eskalation und Antworten sind noch nicht praktisch erprobt.
+- **NEEDS DEPLOYMENT:** Die Nutzungsregeln und der Meldehinweis liegen lokal in `website/agb.html` und `website/support.html`.
+- **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. App-Review-Testkonto und iOS-Release-Kandidat fehlen.
+
+Am 23.12.2026 gingen zwölf generierte Migrationen auf Produktion. Der anschließende Probelauf meldete keine offenen Migrationen. Die Remote-Rechteprüfung bestand.

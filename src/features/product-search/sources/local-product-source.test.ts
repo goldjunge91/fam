@@ -12,6 +12,7 @@ const row = {
   barcode: '400',
   name: 'Hafermilch',
   brand: 'Marke',
+  source: 'manual',
   kcal_per_100: 45,
   protein_g_per_100: 1,
   carbs_g_per_100: 6,
@@ -34,6 +35,7 @@ describe('createLocalProductSource.search', () => {
     expect(result.products).toEqual([
       expect.objectContaining({
         productId: 'p1',
+        reportableManualProduct: true,
         barcode: '400',
         name: 'Hafermilch',
         brand: 'Marke',
@@ -41,6 +43,7 @@ describe('createLocalProductSource.search', () => {
         categoryTags: ['en:plant-milks'],
       }),
     ]);
+    expect(mockGetAllAsync.mock.calls[0][0]).toContain('moderation_hidden_at is null');
   });
 
   it('lässt fehlende Barcode-, Nährwert- und Open-Food-Felder weg', async () => {
@@ -70,6 +73,12 @@ describe('createLocalProductSource.search', () => {
       categoryTags: [],
     });
     expect(result.products[0]).not.toHaveProperty('offLastModifiedAt');
+  });
+
+  it('kennzeichnet importierte Produkte nicht als meldbares manuelles Produkt', async () => {
+    mockGetAllAsync.mockResolvedValue([{ ...row, source: 'off' }]);
+    const result = await createLocalProductSource().search('Hafermilch', { offset: 0, limit: 20 });
+    expect(result.products[0]?.reportableManualProduct).toBe(false);
   });
 
   it('reicht Offset und Limit an die Abfrage durch', async () => {
@@ -110,6 +119,7 @@ describe('createLocalProductSource.findByBarcode', () => {
     const found = await createLocalProductSource().findByBarcode(' 400 ');
 
     expect(mockGetFirstAsync.mock.calls[0][1]).toEqual(['400']);
+    expect(mockGetFirstAsync.mock.calls[0][0]).toContain('moderation_hidden_at is null');
     expect(found?.productId).toBe('p1');
   });
 

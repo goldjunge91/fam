@@ -40,6 +40,9 @@ grant insert, select, update on public.child_profile_food_rules to authenticated
 grant delete, insert, select, update on public.child_profile_food_rules to service_role;
 grant delete, insert, select, update on public.households to anon, authenticated, service_role;
 grant delete, insert, select, update on public.household_members to anon, authenticated, service_role;
+revoke all on public.household_member_blocks from public, anon, authenticated, service_role;
+grant select on public.household_member_blocks to authenticated;
+grant delete, insert, select on public.household_member_blocks to service_role;
 revoke all on public.revenuecat_ai_assignments from anon, authenticated, service_role;
 grant delete, insert, select, update on public.revenuecat_ai_assignments to service_role;
 revoke all on public.revenuecat_plus_assignments from anon, authenticated, service_role;
@@ -58,6 +61,8 @@ revoke all on public.ai_usage_events from anon, authenticated, service_role;
 grant insert, select on public.ai_usage_events to service_role;
 revoke all on public.assistant_threads from anon, authenticated, service_role;
 grant delete, insert, select, update on public.assistant_threads to authenticated, service_role;
+revoke all on public.assistant_message_origins from public, anon, authenticated, service_role;
+grant select on public.assistant_message_origins to service_role;
 grant delete, insert, select, update on public.products to anon, authenticated, service_role;
 revoke all on public.allergen_taxonomy, public.food_ingredients,
   public.food_ingredient_aliases, public.ingredient_allergen_assessments
@@ -188,6 +193,10 @@ grant delete, insert, select, update on public.feedback_tickets to service_role;
 revoke all on public.feedback_messages from anon, authenticated, service_role;
 grant select, insert on public.feedback_messages to authenticated;
 grant delete, insert, select, update on public.feedback_messages to service_role;
+revoke execute on function public.report_shared_content(text, text, uuid, text, text)
+  from public, anon;
+grant execute on function public.report_shared_content(text, text, uuid, text, text)
+  to authenticated;
 -- -------------------------------------------- Entitlement-Spalten schuetzen
 -- RLS wirkt auf Zeilen, nicht auf Spalten (siehe Kommentar in 03_households.sql
 -- bei household_member_profiles): `households_update_admin` erlaubt jedem
@@ -233,6 +242,10 @@ revoke execute on function private.set_updated_at() from public, anon, authentic
 revoke execute on function private.guard_profile_onboarding_state() from public, anon, authenticated;
 revoke execute on function private.handle_new_user() from public, anon, authenticated;
 revoke execute on function private.guard_last_admin() from public, anon, authenticated;
+revoke execute on function private.guard_blocked_household_member() from public, anon, authenticated;
+revoke execute on function private.shared_text_violation(jsonb) from public, anon, authenticated;
+revoke execute on function private.reject_shared_text_violation() from public, anon, authenticated;
+revoke execute on function private.record_assistant_message_origins() from public, anon, authenticated;
 revoke execute on function private.delete_orphaned_household() from public, anon, authenticated;
 revoke execute on function private.assign_transaction_sync_sequence() from public, anon, authenticated;
 revoke execute on function private.broadcast_brochure_zip_scan_finished()
@@ -337,6 +350,16 @@ revoke execute on function public.redeem_invite(uuid) from public, anon;
 grant execute on function public.redeem_invite(uuid) to authenticated;
 revoke execute on function public.redeem_invite(text) from public, anon;
 grant execute on function public.redeem_invite(text) to authenticated, service_role;
+
+revoke execute on function public.hide_manual_product(uuid) from public, anon, authenticated;
+grant execute on function public.hide_manual_product(uuid) to service_role;
+
+revoke execute on function public.block_household_member(uuid, uuid) from public, anon;
+grant execute on function public.block_household_member(uuid, uuid) to authenticated;
+revoke execute on function public.unblock_household_member(uuid, uuid) from public, anon;
+grant execute on function public.unblock_household_member(uuid, uuid) to authenticated;
+revoke execute on function public.household_blocked_member_profiles(uuid) from public, anon;
+grant execute on function public.household_blocked_member_profiles(uuid) to authenticated;
 
 -- prepare_account_deletion() liest ausschliesslich auth.uid() selbst — fuer
 -- `anon` gaebe es niemanden, aber der Entzug bleibt trotzdem ausdruecklich

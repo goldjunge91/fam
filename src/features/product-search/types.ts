@@ -2,13 +2,15 @@ export type NutrientLevel = 'low' | 'moderate' | 'high';
 
 /**
  * Quellneutrale Produktdarstellung fuer Suche und Barcode-Scan. Kann aus dem
- * eigenen Produktspiegel, dem lokalen OFF-Dump oder der OFF-API stammen — die
- * Quelle ist fuer Konsumenten bewusst nicht erkennbar. Keine Identitaet mit
+ * eigenen Produktspiegel, dem lokalen OFF-Dump oder der OFF-API stammen.
+ * Nur der Meldeweg kennt die Freigabe fuer manuelle Produkte. Keine Identitaet mit
  * `Product` (dem Katalogeintrag in der Datenbank), siehe CONTEXT.md.
  */
 export type CatalogProduct = {
   /** Lokale Produktidentitaet, sofern der Treffer aus dem eigenen Katalog/Verlauf stammt. */
   productId?: string;
+  /** Nur manuell angelegte, global sichtbare Namen oder Marken können gemeldet werden. */
+  reportableManualProduct?: boolean;
   barcode: string;
   name: string;
   brand?: string;

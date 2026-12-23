@@ -6,8 +6,11 @@ import type { Database } from '@/lib/database.types';
 // Generierte Row-Typen kennen `type`/`status` nur als `string` — Postgres-Check-
 // Constraints werden nicht als TS-Union exportiert. Deshalb hier eigene Literal-
 // Unions, passend zu den `check`-Constraints in supabase/schemas/24_feedback.sql.
-export type FeedbackType = 'bug' | 'suggestion' | 'other';
+export type FeedbackType = 'bug' | 'suggestion' | 'other' | 'report';
+export type FeedbackFormType = Exclude<FeedbackType, 'report'>;
 export type FeedbackStatus = 'open' | 'in_progress' | 'answered' | 'closed';
+export type ReportKind = 'chat_message' | 'recipe' | 'recipe_image' | 'product' | 'household';
+export type ReportReason = 'harassment' | 'hate' | 'sexual' | 'violence' | 'privacy' | 'other';
 
 export type FeedbackTicket = Omit<
   Database['public']['Tables']['feedback_tickets']['Row'],
@@ -80,6 +83,50 @@ export function useCreateTicketMutation() {
 
   return useMutation({
     mutationFn: createTicket,
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: myTicketsQueryKey(variables.userId) });
+    },
+  });
+}
+
+const createReportInputSchema = z.object({
+  userId: z.string().min(1),
+  kind: z.enum(['chat_message', 'recipe', 'recipe_image', 'product', 'household']),
+  targetId: z.string().min(1).max(200),
+  householdId: z.string().uuid().nullable(),
+  subtargetId: z.string().min(1).max(500).nullable(),
+  reason: z.enum(['harassment', 'hate', 'sexual', 'violence', 'privacy', 'other']),
+});
+
+export type CreateReportInput = z.input<typeof createReportInputSchema>;
+
+/** Der RPC prueft die Sichtbarkeit des Ziels und erzeugt Ticket samt Meldegrund atomar. */
+export async function createReport(input: CreateReportInput): Promise<FeedbackTicket> {
+  const validated = createReportInputSchema.parse(input);
+  const supabase = getSupabase();
+  const { data: ticketId, error: reportError } = await supabase.rpc('report_shared_content', {
+    p_kind: validated.kind,
+    p_target_id: validated.targetId,
+    // Supabase generiert fuer RPC-Argumente keine Nullable-Typen.
+    p_household_id: validated.householdId as string,
+    p_subtarget_id: validated.subtargetId as string,
+    p_reason: validated.reason,
+  });
+  if (reportError) throw new Error(reportError.message);
+
+  const { data: ticket, error: ticketError } = await supabase
+    .from('feedback_tickets')
+    .select('*')
+    .eq('id', ticketId)
+    .single();
+  if (ticketError) throw new Error(ticketError.message);
+  return ticket as FeedbackTicket;
+}
+
+export function useCreateReportMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createReport,
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: myTicketsQueryKey(variables.userId) });
     },

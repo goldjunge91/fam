@@ -15,6 +15,7 @@ import {
   type PressableProps,
   type TextInputProps,
 } from 'react-native';
+import type { ReportTarget } from '@/features/feedback/report-content-sheet';
 import type { LocalInventoryItem } from '@/features/inventory/use-inventory-items';
 import { AI_ASSISTANT_RECIPE_INTENT_CASES } from '../../../../test/contracts/ai-assistant-recipe-intent';
 import { useAssistantAccess } from '../hooks/use-assistant-access';
@@ -60,6 +61,14 @@ let mockHasAI = true;
 let mockThreads: AssistantThread[] = [];
 let mockInventoryItems: LocalInventoryItem[] = [];
 let mockRouteParams: Record<string, string | string[]> = {};
+let mockReportTarget: ReportTarget | null = null;
+
+jest.mock('@/features/feedback/report-content-sheet', () => ({
+  ReportContentSheet: ({ target }: { target: ReportTarget | null }) => {
+    mockReportTarget = target;
+    return null;
+  },
+}));
 
 type MockTheme = {
   space: { xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
@@ -134,9 +143,13 @@ jest.mock('react-i18next', () => {
         ? language === 'de'
           ? require('@/i18n/features/common.de.json')
           : require('@/i18n/features/common.en.json')
-        : language === 'de'
-          ? require('@/i18n/features/ai-assistant.de.json')
-          : require('@/i18n/features/ai-assistant.en.json');
+        : namespace === 'feedback'
+          ? language === 'de'
+            ? require('@/i18n/features/feedback.de.json')
+            : require('@/i18n/features/feedback.en.json')
+          : language === 'de'
+            ? require('@/i18n/features/ai-assistant.de.json')
+            : require('@/i18n/features/ai-assistant.en.json');
     const mockCatalog = loadedCatalog.default ?? loadedCatalog;
     const resolveValue = (path: string[]) =>
       path.reduce<unknown>((current, segment) => {
@@ -546,6 +559,7 @@ describe('AssistantScreen', () => {
     mockThreads = [];
     mockInventoryItems = [];
     mockRouteParams = {};
+    mockReportTarget = null;
     mockLoadThreads.mockImplementation(async () => mockThreads);
     mockSaveThreads.mockResolvedValue(undefined);
     mockDeleteAssistantThread.mockResolvedValue(undefined);
@@ -2346,6 +2360,38 @@ describe('AssistantScreen', () => {
 
     expect(screen.getByText('Begonnen am 08.11.2026')).toBeOnTheScreen();
     expect(screen.getAllByText('Begonnen am 08.11.2026')).toHaveLength(1);
+  });
+
+  it('meldet eine konkrete Nachricht im aktiven Haushalt', async () => {
+    mockThreads = [
+      assistantThread([
+        { id: 'message-1', role: 'user', text: 'Beispiel', createdAt: '2026-11-08T00:00:00Z' },
+      ]),
+    ];
+    await renderAssistant();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Nachricht melden: Beispiel' }));
+    expect(mockReportTarget).toEqual({
+      kind: 'chat_message',
+      targetId: 'thread-1',
+      householdId: 'household-1',
+      subtargetId: 'message-1',
+      preview: 'Beispiel',
+    });
+  });
+
+  it('kennzeichnet eine Nachricht ohne Text in der Meldevorschau', async () => {
+    mockThreads = [
+      assistantThread([
+        { id: 'attachment-1', role: 'user', text: '', createdAt: '2026-11-08T00:00:00Z' },
+      ]),
+    ];
+    await renderAssistant();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Nachricht melden: Nachricht mit Anhang' }));
+    expect(mockReportTarget?.preview).toBe('Nachricht mit Anhang');
   });
 
   it('keeps a delayed follow-up reachable after reopening a long thread', async () => {
