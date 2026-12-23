@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> Stand 21. Dezember 2026. Diese Erklärung beschreibt die Datenverarbeitung der App.
+> Stand 22. Dezember 2026. Diese Erklärung beschreibt die Datenverarbeitung der App.
 > Sie ist die Quelle für die
 > App-Store-Privacy-Labels ([#99](https://github.com/goldjunge91/fam/issues/99))
 > und ersetzt die frühere, technisch nicht haltbare Zusage einer
@@ -64,7 +64,9 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
   eine RevenueCat-PostHog-Integration darf dieses Attribut nicht weitergeben.
 - **Sentry** (sentry.io): Empfängt Fehler-, Absturz- und technische
   Diagnosedaten zur Stabilitätsanalyse mit deaktivierter Standard-PII-Erfassung
-  (`sendDefaultPii: false`).
+  (`sendDefaultPii: false`). Das iOS-SDK kann Suchparameter aus HTTP-URLs in
+  Diagnose-Breadcrumbs aufnehmen. Die App setzt keinen Filter für diese Werte.
+  Eine aktive User-ID kann zusammen mit solchen Breadcrumbs an Sentry gehen.
 - **PostHog** (posthog.com): Wird erst nach einer ausdrücklichen
   Nutzerentscheidung aktiviert. Die App sendet eine technische Konto-ID,
   kuratierte Nutzungsereignisse und bereinigte Diagnoseereignisse. Zusätzlich
@@ -77,7 +79,7 @@ zu verteilen — das ist mit echter E2EE nicht vereinbar. Stattdessen:
   Zugriffseinstellungen müssen im PostHog-Projekt bestätigt werden.
 - **Aptabase** (aptabase.com): Ist im aktuellen Build standardmäßig deaktiviert
   und bleibt technisch getrennt von der PostHog-Einwilligung.
-- **OpenRouter und Groq** verarbeiten KI-Anfragen nur mit deiner Einwilligung.
+- **Groq** verarbeitet KI-Anfragen nur mit deiner Einwilligung.
   Du kannst beim Einrichten der App oder vor der ersten KI-Nutzung zustimmen.
   Unser Server übermittelt Nachrichten, relevante Gesprächsteile und Anhänge an den jeweiligen Anbieter.
   Je nach Anfrage kommen Haushaltsrezepte, Vorräte und Lebensmittelregeln wie Allergien hinzu.

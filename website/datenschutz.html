@@ -170,7 +170,7 @@
         <h3 id="ki">KI-Assistent und Rezeptimport</h3>
         <p>
           Du entscheidest beim Einrichten der App oder vor der ersten KI-Nutzung, ob du der Verarbeitung zustimmst.
-          Nach deiner Zustimmung sendet unser Server deine Anfrage an OpenRouter oder Groq.
+          Nach deiner Zustimmung sendet unser Server deine Anfrage an Groq.
           Der Assistent nutzt dafür deine Nachricht, relevante Gesprächsteile und ausgewählte Anhänge.
           Je nach Anfrage kommen Vorräte, Rezepte und Lebensmittelregeln wie Allergien hinzu.
           Beim Rezeptimport können die Anbieter Texte, Bilder, PDFs und Videoquellen verarbeiten.
@@ -212,6 +212,10 @@
         <p>
           Für Absturz- und Stabilitätsdiagnosen nutzen wir Sentry (Functional Software Inc.) mit
           deaktivierter Standard-Übermittlung personenbezogener Daten (<code>sendDefaultPii: false</code>).
+          Sentry kann bei einem Diagnoseereignis auch technische HTTP-Breadcrumbs erhalten.
+          Diese können die URL-Abfrage der Produktsuche enthalten. Wir übermitteln dabei die
+          angemeldete User-ID im Diagnosekontext. Die Suchangaben dienen der Fehlerdiagnose und
+          werden nicht für Werbung oder Tracking verwendet.
           PostHog wird erst nach deiner ausdrücklichen Zustimmung unter
           <em>Einstellungen ➔ Datenschutz</em> aktiviert und erhält dann eine technische Konto-ID,
           kuratierte Nutzungsereignisse sowie die E-Mail-Adresse ausschließlich für nutzerbezogene

@@ -5,7 +5,7 @@
 
 ## 1. URLs für App Store Connect & Google Play Console
 
-| Formularfeld | Aktueller Wert (vorläufige URL) | Hinweis |
+| Formularfeld | Aktueller Wert | Hinweis |
 | --- | --- | --- |
 | Datenschutzerklärung (Privacy Policy URL) | `https://scrappy.tozzi-test.de/datenschutz` | Öffentlich ohne Login aufrufbar |
 | Support-URL / Kontaktseite | `https://scrappy.tozzi-test.de/support` | Enthält auch Hinweise zur Kontolöschung |
@@ -13,7 +13,7 @@
 | Nutzungsbedingungen / AGB | `https://scrappy.tozzi-test.de/agb` | Apple Standard-EULA oder Link auf eigene AGB |
 | Kontolöschungs-URL (Google Play) | `https://scrappy.tozzi-test.de/support#konto` | Erklärt `Einstellungen -> Konto löschen` in der App |
 
-Cloudflare liefert die Betreiberangaben aus. Die Testmail steht im Versandordner. Der Empfang bleibt offen.
+Cloudflare liefert die Betreiberangaben aus. Der Betreiber bestätigt den Eingang der Support-Testmail „Scrappy Supporttest EQT5“.
 
 ---
 
@@ -21,10 +21,10 @@ Cloudflare liefert die Betreiberangaben aus. Die Testmail steht im Versandordner
 
 Antwort auf Startfrage **"Do you or your third-party partners collect data from this app?"**: **Yes**.
 
-### Gespeicherter Entwurf für die werbefreie Store-Version
+### Veröffentlichte Angaben für die werbefreie Store-Version
 
-Apple zeigt 16 ausgefüllte Datentypen. Die Veröffentlichung steht aus.
-Der Entwurf enthält keine Werbedaten, Werbezwecke oder Tracking-Angaben.
+Apple bestätigt 17 veröffentlichte Datentypen.
+Die Angaben enthalten keine Werbedaten, Werbezwecke oder Tracking-Angaben.
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
@@ -35,22 +35,34 @@ Der Entwurf enthält keine Werbedaten, Werbezwecke oder Tracking-Angaben.
 | **Location -> Coarse Location** | Ja | Ja | Nein | App Functionality, Analytics | Postleitzahl für Prospekte. Optionale IP-Ortung durch PostHog. |
 | **Purchases -> Purchase History** | Ja | Ja | Nein | App Functionality, Analytics | [RevenueCat](https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy) |
 | **Identifiers -> User ID** | Ja | Ja | Nein | App Functionality, Analytics (PostHog nur nach Opt-in) | Supabase Auth, RevenueCat, PostHog |
-| **Identifiers -> Device ID** | Ja | Ja | Nein | App Functionality, Analytics | Gerätekennung im aktuellen Manifest. Store-Prüfung offen. |
+| **Identifiers -> Device ID** | Ja | Ja | Nein | App Functionality, Analytics | Gerätekennung und Kontozuordnung in App-/SDK-Diagnose. ASC-Entwurf geprüft. |
 | **Usage Data -> Advertising Data** | Nein | Nein | Nein | Keine | Werbefunktionen im Store deaktiviert |
 | **Usage Data -> Product Interaction** | Ja | Ja | Nein | App Functionality, Analytics | PostHog nach Zustimmung |
 | **Usage Data -> Other Usage Data** | Ja | Ja | Nein | Analytics | PostHog nach Zustimmung |
-| **Diagnostics -> Crash Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry |
+| **Search History -> Search History** | Ja | Ja | Nein | App Functionality | iOS-Sentry-HTTP-Breadcrumbs können den URL-Parameter `q` der Produktsuche mit der aktiven User-ID an Diagnoseereignisse anhängen. |
+| **Diagnostics -> Crash Data** | Ja | Ja | Nein | App Functionality, Analytics | Sentry-Fehler enthalten angemeldete User-ID. ASC-Veröffentlichung geprüft. |
 | **Diagnostics -> Performance Data** | Ja | Ja | Nein | App Functionality, Analytics | Sentry |
-| **Diagnostics -> Other Diagnostic Data** | Ja | Nein | Nein | App Functionality, Analytics | Sentry |
+| **Diagnostics -> Other Diagnostic Data** | Ja | Ja | Nein | App Functionality, Analytics | Sentry-Warnungen und Diagnose-Breadcrumbs enthalten angemeldete User-ID. ASC-Veröffentlichung geprüft. |
 | **User Content -> Customer Support** | Ja | Ja | Nein | App Functionality | [Feedback-Tickets](../../supabase/schemas/24_feedback.sql) |
 | **User Content -> Photos or Videos** | Ja (optional) | Ja | Nein | App Functionality (Rezeptbilder, Kassenbon-OCR) | Supabase Storage, KI-Rezeptimport |
 | **User Content -> Other User Content** | Ja | Ja | Nein | App Functionality (Vorräte, Einkaufslisten, Rezepte, Assistant-Eingaben und KI-Einwilligungsstatus) | `households`, `fridge_items`, `recipes`, `ai-gateway`, `ai_consents` |
 
 **Datenverkauf:** Nein.
 
-Die Tabelle beschreibt den Entwurf. Sie ersetzt keine Messung der produktiven Datenflüsse.
+Die Tabelle beschreibt die veröffentlichten Apple-Angaben. Sie ersetzt keine Messung der produktiven Datenflüsse.
 Vergleiche vor der Veröffentlichung das kombinierte Manifest mit dem tatsächlichen Netzwerkverkehr.
 Das [Google-SDK](https://developers.google.com/admob/ios/privacy/data-disclosure) bleibt eingebunden. Die App startet es im Store nicht.
+
+Apple zeigt Crash Data, Performance Data, Other Diagnostic Data und Device ID als mit der
+Nutzeridentität verknüpft. Der App-Code fügt angemeldete User-IDs in Sentry-Fehler, Warnungen
+und Diagnose-Breadcrumbs ein. Sentry übernimmt Breadcrumbs in Events. Die App sendet
+Produkt-Suchbegriffe direkt an Open Food Facts. Supabase und die eigentlichen PostHog-Suchereignisse
+erhalten den Suchtext nicht. Das iOS-Sentry-SDK führt jedoch automatisch HTTP-Breadcrumbs. Seine
+lokale Implementierung schreibt die rohe URL-Abfrage in `http.query`. Die App konfiguriert keinen
+Filter dafür. Ein späteres Fehlerereignis kann den Suchbegriff zusammen mit der aktiven User-ID an
+Sentry übertragen. Apple definiert Search History als Suchvorgänge in der App. Apple zeigt den
+Datentyp als App Functionality, verknüpft, ohne Tracking. OFF-Aufbewahrungsfristen
+für Suchanfragen sind öffentlich nicht belastbar belegt.
 
 ---
 
@@ -58,7 +70,7 @@ Das [Google-SDK](https://developers.google.com/admob/ios/privacy/data-disclosure
 
 - Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
 - `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
-- Gateway 141 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
+- Gateway 143 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
 - Das App-Manifest enthält keine Tracking-Domains. Die Produktionskonfiguration enthält keinen Text für eine Tracking-Abfrage.
 - Prüfe auf dem Gerät, ob Übertragungen an Anzeigenserver ausbleiben.
 - Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
@@ -126,7 +138,7 @@ Open the shopping list to check off an item. Open the inventory to view quantiti
 You can enter items manually without camera or location access.
 
 In Settings > Privacy, AI features are off for this account initially.
-Enable them to allow the assistant and AI recipe imports to use OpenRouter or Groq.
+Enable them to allow the assistant and AI recipe imports to use Groq.
 You can withdraw consent on the same screen. The privacy link opens the AI section directly.
 Consent does not purchase a subscription.
 
