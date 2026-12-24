@@ -376,6 +376,9 @@ verify_jwt = true
 [functions.revenuecat-entitlement-sync]
 verify_jwt = true
 
+[functions.revenuecat-prices]
+verify_jwt = true
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

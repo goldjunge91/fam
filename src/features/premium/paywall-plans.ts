@@ -71,8 +71,9 @@ function pricedPackage(packages: PurchasesPackage[], period: PlanPeriod) {
           packageType === (annual ? 'ANNUAL' : 'MONTHLY')) &&
         Number.isFinite(product?.price) &&
         product.price > 0 &&
-        product.priceString?.trim() &&
-        product.currencyCode?.trim(),
+        product.currencyCode === 'EUR' &&
+        /€|EUR/.test(product.priceString) &&
+        !/\$|USD/i.test(product.priceString),
     ) ?? null
   );
 }

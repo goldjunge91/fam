@@ -12,7 +12,7 @@ Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 60 Akten
+## 2026-12 · 63 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
@@ -64,6 +64,9 @@ Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Scrappy 1.0, sechs Prüfbereiche auf c43482ad | [fam-ouhz](2026-12/fam-ouhz.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Scrappy 1.0, Update mit Altbestand und Remote-Datenbank, zwei erfolgreiche Starts mit GitHub-Build `ab69e1e0` | [fam-nh70](2026-12/fam-nh70.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | Bestanden, Blockiert |
+| Preise vor dem Apple-Kauf | [fam-wgb9](2026-12/fam-wgb9.md) | 24.12. iPhone 11 Pro Max, Build 155, zweite OTA. Europreise, Kaufbuttons und Rückkehr bestanden. Apple bestätigte vier Eurobilder. |
+| Europreise ohne Wochenfrist | [fam-rimn](2026-12/fam-rimn.md) | 24.12. iPhone 11 Pro Max, Build 155. Vier Europreise bestätigt. Zeitablauf und Preiswechsel im Test geprüft. |
+| Apple-Preise aus RevenueCat | [fam-7o32](2026-12/fam-7o32.md) | 24.12. iPhone 11 Pro Max, Build 155. Nach OTA alle vier Europreise auf Karten und Kaufbuttons bestätigt. Zwei Videoausgaben. |
 | Scrollbereich unter der Kopfzeile | [fam-7dwu](2026-12/fam-7dwu.md) | Bestanden |
 | Sichtbare Beschriftung für KI-Einwilligung | [fam-h4vw](2026-12/fam-h4vw.md) | Bestanden |
 | Sprachwechsel und Wiederöffnung im Kochablauf | [fam-x9wy](2026-12/fam-x9wy.md) | Bestanden, Fehlgeschlagen, Blockiert |

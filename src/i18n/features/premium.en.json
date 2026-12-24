@@ -88,6 +88,7 @@
     "purchaseFailed": "Purchase failed",
     "reloadPrices": "Reload prices",
     "loadingPrices": "Loading prices",
+    "priceChanged": "Please review the current prices before purchasing.",
     "unavailableTitle": "Unavailable",
     "unavailableMessage": "Purchases are not available in this environment or are not set up in the store yet.",
     "restoreFailed": "Restore failed",
