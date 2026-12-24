@@ -197,7 +197,7 @@
     "packageContentLabel": "Content per package",
     "packageContentPlaceholder": "e.g. 500",
     "priceLabel": "Estimated price (optional)",
-    "pricePlaceholder": "e.g. $2.49",
+    "pricePlaceholder": "e.g. €2.49",
     "ean": "EAN {{barcode}}",
     "packageContentSummary": "Package content",
     "quantitySummary": "Quantity",

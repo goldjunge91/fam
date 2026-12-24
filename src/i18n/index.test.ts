@@ -56,6 +56,7 @@ describe('app language', () => {
 
     await i18n.changeLanguage('en');
     expect(i18n.t('shoppingList.addItem')).toBe('Add item');
+    expect(i18n.t('shoppingList.itemForm.pricePlaceholder')).toBe('e.g. €2.49');
     expect(i18n.t('settings.groups.data.privacy.label')).toBe('Privacy');
     expect(i18n.t('shoppingList.screen.completeActionGeneric')).toBe('Complete shopping list');
     expect(i18n.t('ocr.review.title')).toBe('Review receipt');
