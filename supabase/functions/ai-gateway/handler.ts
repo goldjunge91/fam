@@ -2977,6 +2977,7 @@ function toAssistantRecipeReference(
       })),
       inventory.lots,
       inventory,
+      inventory.fetchedAt.slice(0, 10),
     )
     : undefined;
   return {
@@ -2995,24 +2996,11 @@ function toAssistantRecipeReference(
       ? {
         inventory: savedIngredients.map((ingredient, ingredientIndex) => {
           const check = inventoryChecks[ingredientIndex]!;
-          const today = inventory?.fetchedAt.slice(0, 10) ?? '';
-          const matchingPastBestBeforeDate = inventory?.lots.flatMap((lot) => {
-            const matches = ingredient.productId
-              ? lot.productId === ingredient.productId
-              : normalizedRecipeTitle(lot.normalizedName) ===
-                normalizedRecipeTitle(ingredient.normalizedName);
-            return matches && lot.bestBefore !== null && lot.bestBefore < today
-              ? [lot.bestBefore]
-              : [];
-          }).sort()[0];
           const item = {
             id: `${recipe.recipeId}-${ingredientIndex}`,
             name: ingredient.normalizedName,
             recipeQuantity: ingredient.quantity,
             recipeUnit: ingredient.unit,
-            ...(matchingPastBestBeforeDate
-              ? { pastBestBeforeDate: matchingPastBestBeforeDate }
-              : {}),
           };
           if (check.status === 'unlinked') {
             return {
@@ -3457,16 +3445,36 @@ const RECIPE_BASICS = {
   oil: /(?<!\p{L})(?:oliven|raps|sonnenblumen|pflanzen|sesam|kokos)?öl\b|\boil\b/iu,
   butter: /\bbutter\b/iu,
   milk: /\b(?:voll)?milch\b|\bmilk\b/iu,
+  oatMilk: /\bhafermilch\b/iu,
+  coconutMilk: /\bkokosmilch\b/iu,
+  soyMilk: /\bsojamilch\b/iu,
+  almondMilk: /\bmandelmilch\b/iu,
 };
 
+// Compare the wording only. The original pantry names remain intact for stock matching.
+function normalizeMilkNames(text: string): string {
+  return text.replace(/\b(?:oat[ -]milk|hafer[ -]milch)\b/giu, 'Hafermilch')
+    .replace(/\b(?:coconut[ -]milk|kokos[ -]milch)\b/giu, 'Kokosmilch')
+    .replace(/\b(?:soya?[ -]milk|soja[ -]milch)\b/giu, 'Sojamilch')
+    .replace(/\b(?:almond[ -]milk|mandel[ -]milch)\b/giu, 'Mandelmilch');
+}
+
+const modifier = /(?:zusätzlich\p{L}*|extra|added|adding|additional|any)/u;
+const excludedIngredient = `(?:${modifier.source}\\s+)?[\\p{L}-]+`;
+const listSeparator = /(?:,\s*(?:(?:and|or)\s+)?|\s+(?:und|oder|and|or)\s+)/u;
+const excludedList = new RegExp(
+  `\\b(?:ohne|without|kein(?:e|en)?|no)\\s+${excludedIngredient}(?:${listSeparator.source}${excludedIngredient})*`,
+  'giu',
+);
+
 function recipeTextConflicts(title: string, steps: string[], ingredients: string[]): string[] {
-  const clean = (text: string) =>
-    text.replace(/\b(?:ohne|without|kein(?:e|en)?|no)\s+\p{L}+/giu, '');
-  const method = clean(steps.join('\n'));
+  const clean = (text: string) => normalizeMilkNames(text).replace(excludedList, '');
+  const method = steps.map(clean).join('\n');
   const dish = clean(title);
   const text = dish + '\n' + method;
+  const names = ingredients.map(normalizeMilkNames);
   const conflicts = Object.entries(RECIPE_BASICS).flatMap(([name, term]) =>
-    term.test(text) && !ingredients.some((ingredient) => term.test(ingredient)) ? [name] : []
+    term.test(text) && !names.some((ingredient) => term.test(ingredient)) ? [name] : []
   );
   if (
     /\b(?:back)?ofen|\boven\b/iu.test(dish) &&

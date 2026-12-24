@@ -6890,6 +6890,73 @@ Deno.test('recipe consistency rejects missing ingredients and cooking methods be
   }
 });
 
+Deno.test('recipe consistency respects negated lists without hiding later additions', async () => {
+  for (
+    const [step, expected] of [
+      ['Tomaten ohne Salz und Öl im eigenen Saft schmoren.', 200],
+      ['Tomaten ohne zusätzliches Öl schmoren.', 200],
+      ['Simmer tomatoes without adding oil.', 200],
+      ['Simmer tomatoes without salt, butter or oil.', 200],
+      ['Simmer tomatoes without salt, butter, or oil.', 200],
+      ['Tomaten ohne Salz und mit Öl schmoren.', 502],
+      ['Tomaten ohne Öl, aber mit Salz schmoren.', 502],
+      ['Simmer tomatoes without oil and add butter.', 502],
+      ['Simmer tomatoes without oil. Add oil before serving.', 502],
+    ] as const
+  ) {
+    const german = step.startsWith('Tomaten');
+    const configured = setup({
+      defaultProvider: 'groq',
+      providerContent: JSON.stringify({
+        title: german ? 'Geschmorte Tomaten' : 'Tomatoes',
+        servings: 1,
+        ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+        steps: [step],
+      }),
+    });
+    const response = await configured.handler(
+      german
+        ? request({
+          ...ASSISTANT_RECIPE_REQUEST,
+          language: 'de',
+          message: 'Erstelle ein neues Rezept.',
+        })
+        : groqRecipeRequest('shopping_allowed'),
+    );
+    assertEquals(response.status, expected, step);
+    assertEquals(configured.calls.length, expected === 200 ? 1 : 2);
+  }
+});
+
+Deno.test('recipe consistency maps plant milks across languages without mixing varieties', async () => {
+  for (
+    const [name, wording, expected] of [
+      ['Hafermilch', 'oat milk', 200],
+      ['Kokosmilch', 'coconut milk', 200],
+      ['Sojamilch', 'soy milk', 200],
+      ['Mandelmilch', 'almond milk', 200],
+      ['Kokosmilch', 'oat milk', 502],
+      ['Vollmilch', 'coconut milk', 502],
+    ] as const
+  ) {
+    const configured = setup({
+      defaultProvider: 'groq',
+      providerContent: JSON.stringify({
+        title: 'Warm drink',
+        servings: 1,
+        ingredients: [{ name, quantity: 100, unit: 'ml', confidence: 'high' }],
+        steps: ['Warm the ' + wording + ' over low heat.'],
+      }),
+    });
+    const response = await configured.handler(groqRecipeRequest('shopping_allowed'));
+    assertEquals(response.status, expected, name + ' / ' + wording);
+    assertEquals(configured.calls.length, expected === 200 ? 1 : 2);
+    if (expected === 200) {
+      assertEquals((await response.json()).result.proposals[0].ingredients[0].name, name);
+    }
+  }
+});
+
 Deno.test('recipe consistency refunds repeated mismatches and accepts a matching oven recipe', async () => {
   const draft = {
     title: 'Oven tomatoes with cream',
@@ -10049,6 +10116,39 @@ Deno.test('checks the named saved recipe instead of a different open recipe', as
   );
   assertEquals(body.result.recipeReferences[0].inventory[0].status, 'sufficient');
   assertEquals(configured.refunds, []);
+});
+
+Deno.test('saved recipe dates follow matching unlinked lots and exclude conflicting products', async () => {
+  const recipe = { ...CONTEXT.recipes[0]!, source: 'household' as const };
+  const lot = { ...CONTEXT.inventory.lots[0]!, productId: null, bestBefore: '2026-09-04' };
+  for (const conflict of [false, true]) {
+    const configured = setup({
+      context: {
+        ...CONTEXT,
+        recipes: [],
+        householdRecipes: [recipe],
+        inventory: {
+          ...CONTEXT.inventory,
+          fetchedAt: '2026-09-10T10:00:00.000Z',
+          lots: [lot, {
+            ...lot,
+            lotId: 'other',
+            productId: conflict ? 'other-product' : null,
+            bestBefore: '2026-09-01',
+          }],
+        },
+      },
+    });
+    const response = await configured.handler(request({
+      ...ASSISTANT_RECIPE_REQUEST,
+      message: 'Habe ich alles für dieses Rezept im Vorrat?',
+      pageContext: { kind: 'recipe', recipeId: recipe.recipeId },
+    }));
+    assertEquals(response.status, 200);
+    const item = (await response.json()).result.recipeReferences[0].inventory[0];
+    assertEquals(item.status, conflict ? 'unknown' : 'sufficient');
+    assertEquals(item.pastBestBeforeDate, conflict ? undefined : '2026-09-01');
+  }
 });
 
 Deno.test('keeps past-date stock visible when checking a saved recipe', async () => {

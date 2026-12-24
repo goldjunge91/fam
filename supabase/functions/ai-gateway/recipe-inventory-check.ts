@@ -55,6 +55,7 @@ export function comparableMeasurement(
 
 export type RecipeInventoryLot = {
   lotId: string;
+  bestBefore?: string | null;
   productId?: string | null;
   normalizedName: string;
   quantity: number | null;
@@ -219,7 +220,8 @@ export function checkSavedRecipeInventory(
   ingredients: readonly Omit<RecipeInventoryIngredient, 'inventoryLotId'>[],
   lots: readonly RecipeInventoryLot[],
   coverage: RecipeInventoryCoverage = {},
-): RecipeInventoryCheck[] {
+  today?: string,
+): (RecipeInventoryCheck & { pastBestBeforeDate?: string })[] {
   const coverageComplete = hasCompleteRecipeInventoryCoverage(coverage);
   const lotsByName = new Map<string, RecipeInventoryLot[]>();
   const lotsByProductId = new Map<string, RecipeInventoryLot[]>();
@@ -800,7 +802,15 @@ export function checkSavedRecipeInventory(
       ...(!complete || inventoryUnknown ? { isLowerBound: true as const } : {}),
     };
   }
-  return checks;
+  if (!today) return checks;
+  // Use the same candidate lots for the date warning and the quantity check.
+  return checks.map((check, index) => {
+    const matching = lotsByIdentity.get(identityFor(ingredients[index]!)) ?? [];
+    const pastBestBeforeDate = matching.flatMap(({ bestBefore }) =>
+      bestBefore && bestBefore < today ? [bestBefore] : []
+    ).sort()[0];
+    return pastBestBeforeDate ? { ...check, pastBestBeforeDate } : check;
+  });
 }
 
 function unavailableCheck(
