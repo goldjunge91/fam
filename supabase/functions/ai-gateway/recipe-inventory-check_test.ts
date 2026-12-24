@@ -506,6 +506,61 @@ Deno.test('uses visible amounts as lower bounds when inventory coverage is parti
   );
 });
 
+Deno.test('saved products use unambiguous exact names on unlinked stock only once', () => {
+  const rice = { productId: 'rice', name: 'Reis', quantity: 80, unit: 'g' };
+  const lot = { lotId: 'loose', normalizedName: ' REIS ', quantity: 500, unit: 'g' };
+  assertEquals(
+    checkSavedRecipeInventory([{ ...rice, quantity: 600 }], [
+      lot,
+      { ...lot, lotId: 'linked', productId: 'rice', quantity: 150 },
+    ])[0]?.availableQuantity,
+    650,
+  );
+  const checks = checkSavedRecipeInventory([
+    rice,
+    { ...rice, productId: null, quantity: 450 },
+  ], [lot]);
+  assertEquals(checks.map((c) => [c.status, c.availableQuantity, c.missingQuantity]), [
+    ['sufficient', 500, 0],
+    ['insufficient', 420, 30],
+  ]);
+  const [spinach] = checkSavedRecipeInventory(
+    [{ ...rice, productId: 'greens', name: 'Spinat', quantity: 120 }],
+    [{ ...lot, normalizedName: 'Spinat', quantity: 0.35, unit: 'kg' }],
+  );
+  assertEquals(spinach?.availableQuantity, 350);
+  const [mismatch] = checkSavedRecipeInventory([rice], [{ ...lot, unit: 'piece' }]);
+  assertEquals(mismatch?.status === 'unknown' && mismatch.incompatibleUnits, ['piece']);
+  assertEquals(mismatch?.missingQuantity, null);
+  const [partial] = checkSavedRecipeInventory([rice], [{ ...lot, quantity: 50 }], {
+    truncated: true,
+  });
+  assertEquals([partial?.availableQuantity, partial?.missingQuantity], [50, null]);
+});
+
+Deno.test('saved products use remaining loose stock across mixed references', () => {
+  const rice = { productId: 'rice', name: 'Reis', quantity: 80, unit: 'g' };
+  const lot = { lotId: 'loose', normalizedName: 'Reis', quantity: 100, unit: 'g' };
+  const checks = checkSavedRecipeInventory([rice, { ...rice, productId: null }], [
+    lot,
+    { ...lot, lotId: 'linked', productId: 'rice', quantity: 60 },
+  ]);
+  assertEquals(checks.map((check) => check.status), ['sufficient', 'sufficient']);
+});
+
+Deno.test('ambiguous unlinked stock cannot prove a shortage or replace a different product', () => {
+  const rice = { productId: 'rice', name: 'Reis', quantity: 80, unit: 'g' };
+  const lot = { lotId: 'loose', normalizedName: 'Reis', quantity: 500, unit: 'g' };
+  const other = { ...lot, lotId: 'other', productId: 'other-rice' };
+  assertEquals(checkSavedRecipeInventory([rice], [other])[0]?.availableQuantity, 0);
+  assertEquals(checkSavedRecipeInventory([rice], [other, lot])[0]?.status, 'unknown');
+  const both = checkSavedRecipeInventory([rice, { ...rice, productId: 'other-rice' }], [lot]);
+  assertEquals(both.map((c) => [c.status, c.missingQuantity]), [
+    ['unknown', null],
+    ['unknown', null],
+  ]);
+});
+
 Deno.test('reserves one product lot across product and imported name references', () => {
   assertEquals(
     checkSavedRecipeInventory([

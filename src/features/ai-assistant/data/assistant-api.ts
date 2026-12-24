@@ -23,6 +23,7 @@ import {
   isVerifiedAssistantRecipeAlternative,
 } from './assistant-recipe-contract';
 import { getDevAiModelSelection } from './dev-ai-model-selection';
+import { ingredientLines } from './recipe-ingredient-lines';
 
 type SendAssistantMessageInput = {
   householdId: string;
@@ -191,7 +192,7 @@ function formatAssistantRecipeDraft(
 ): string {
   const t = i18n.getFixedT(language);
   const amount = (quantity: number, unit: string) => formatAmount(quantity, unit, t, language);
-  const ingredientLines = draft.ingredients.map(({ name, quantity, unit, inventoryCheck }) => {
+  const ingredients = draft.ingredients.map(({ name, quantity, unit, inventoryCheck }) => {
     const availableLowerBound =
       inventoryCheck?.status === 'unknown'
         ? (inventoryCheck.availableLowerBound ??
@@ -202,6 +203,14 @@ function formatAssistantRecipeDraft(
     const label = [quantity === null ? '' : amount(quantity, unit ?? ''), name.trim()]
       .filter(Boolean)
       .join(' ');
+    if (
+      inventoryCheck?.status === 'unknown' &&
+      availableLowerBound?.quantity === 0 &&
+      !inventoryCheck.incompatibleUnits?.length &&
+      quantity !== null
+    ) {
+      return { text: `• ${label}`, unchecked: true };
+    }
     const stock =
       inventoryCheck?.status === 'sufficient'
         ? t(
@@ -222,7 +231,7 @@ function formatAssistantRecipeDraft(
               quantity !== null &&
               unit
             ? t('aiAssistant.recipeDraft.purchaseNeeded', { amount: amount(quantity, unit) })
-            : inventoryCheck?.status === 'unknown' && availableLowerBound !== undefined
+            : availableLowerBound && availableLowerBound.quantity > 0
               ? t('aiAssistant.recipeDraft.stockPartial', {
                   available: amount(availableLowerBound.quantity, availableLowerBound.unit),
                 })
@@ -239,7 +248,7 @@ function formatAssistantRecipeDraft(
     const details = [quantity === null ? t('aiAssistant.recipeDraft.quantityUnknown') : null, stock]
       .filter(Boolean)
       .join('; ');
-    return `• ${label} (${details})`;
+    return { text: `• ${label} (${details})`, unchecked: false };
   });
   const sections = [
     draft.alternative ? t('aiAssistant.recipeInventory.alternative') : null,
@@ -249,7 +258,7 @@ function formatAssistantRecipeDraft(
       ? null
       : t('aiAssistant.recipeDraft.servings', { count: draft.servings }),
     t('aiAssistant.recipeDraft.ingredients'),
-    ...ingredientLines,
+    ...ingredientLines(ingredients, t),
     '',
     t('aiAssistant.recipeDraft.steps'),
     ...draft.steps.map((step, index) => `${index + 1}. ${step}`),

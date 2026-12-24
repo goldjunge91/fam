@@ -731,6 +731,29 @@ describe('AssistantScreen', () => {
     expect(screen.getByText('Searched recipes')).toBeOnTheScreen();
   });
 
+  it('groups zero lower bounds only in saved assistant drafts, without rewriting the chat', async () => {
+    const text = [
+      'Rezeptentwurf: Salat',
+      'Noch nicht gespeichert',
+      'Zutaten',
+      '• 100 g Salat (Mindestens 0 g vorhanden; Fehlmenge unklar)',
+      '• 10 ml Öl (Mindestens 0 ml vorhanden; Fehlmenge unklar)',
+      '',
+      'Zubereitung',
+      '1. Mischen.',
+    ].join('\n');
+    mockThreads = [
+      assistantThread([
+        { id: 'question', role: 'user', text, createdAt: 'now' },
+        { id: 'answer', role: 'assistant', text, createdAt: 'now', replyLanguage: 'de' },
+      ]),
+    ];
+    await renderAssistant();
+    expect(screen.getByText(/Salat • 10 ml Öl Bitte prüfe deinen Vorrat\./)).toBeOnTheScreen();
+    expect(screen.getAllByText(/Mindestens 0 g/)).toHaveLength(1);
+    expect(mockThreads[0]?.messages[1]?.text).toBe(text);
+  });
+
   it('keeps the selected conversation when the language changes', async () => {
     mockThreads = [
       {
@@ -1338,10 +1361,11 @@ describe('AssistantScreen', () => {
     expect(mockSendMessage.mock.calls.at(-1)?.[0]).toEqual(
       expect.objectContaining({
         message: 'Was kann ich heute kochen?',
-        inventoryFocus: 'soon_to_use',
         recipeShoppingMode: mode,
       }),
     );
+    expect(mockSendMessage.mock.calls.at(-1)?.[0]).not.toHaveProperty('inventoryFocus');
+    expect(mockSendMessage.mock.calls.at(-1)?.[0]).not.toHaveProperty('focusedInventoryLotIds');
   });
 
   it.each([
@@ -1566,10 +1590,10 @@ describe('AssistantScreen', () => {
     expect(mockSendMessage.mock.calls.at(-1)?.[0]).toEqual(
       expect.objectContaining({
         message: 'Was kann ich heute kochen?',
-        inventoryFocus: 'soon_to_use',
         attachments: [expect.objectContaining({ filename: 'Rezept.pdf' })],
       }),
     );
+    expect(mockSendMessage.mock.calls.at(-1)?.[0]).not.toHaveProperty('inventoryFocus');
   });
 
   it('sends messages without another prompt when consent is active', async () => {
@@ -1666,14 +1690,25 @@ describe('AssistantScreen', () => {
                 unit: 'g',
               },
               {
+                id: 'catalog-1-oil',
+                name: 'Öl',
+                recipeQuantity: 10,
+                recipeUnit: 'ml',
+                status: 'unknown',
+                availableQuantity: 0,
+                missingQuantity: null,
+                unit: 'ml',
+                isLowerBound: true,
+              },
+              {
                 id: 'catalog-1-4',
                 name: 'Zucchini',
                 recipeQuantity: 1,
                 recipeUnit: 'kg',
                 status: 'unknown',
-                availableQuantity: null,
+                availableQuantity: 0,
                 missingQuantity: null,
-                unit: null,
+                unit: 'kg',
                 incompatibleUnits: ['piece'],
               },
               {
@@ -1711,6 +1746,7 @@ describe('AssistantScreen', () => {
     expect(await screen.findByText('Alternative')).toBeOnTheScreen();
     expect(await screen.findByText('Kartoffelpfanne')).toBeOnTheScreen();
     expect(await screen.findByText('Einkauf: 250 g Kichererbsen')).toBeOnTheScreen();
+    expect(screen.getByText('10 ml Öl · Bestand prüfen')).toBeOnTheScreen();
     expect(
       await screen.findByText('300 g Paprika · Vorrat: mindestens 125 g · Fehlmenge unklar'),
     ).toBeOnTheScreen();

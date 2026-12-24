@@ -55,6 +55,7 @@ export function comparableMeasurement(
 
 export type RecipeInventoryLot = {
   lotId: string;
+  bestBefore?: string | null;
   productId?: string | null;
   normalizedName: string;
   quantity: number | null;
@@ -219,7 +220,8 @@ export function checkSavedRecipeInventory(
   ingredients: readonly Omit<RecipeInventoryIngredient, 'inventoryLotId'>[],
   lots: readonly RecipeInventoryLot[],
   coverage: RecipeInventoryCoverage = {},
-): RecipeInventoryCheck[] {
+  today?: string,
+): (RecipeInventoryCheck & { pastBestBeforeDate?: string })[] {
   const coverageComplete = hasCompleteRecipeInventoryCoverage(coverage);
   const lotsByName = new Map<string, RecipeInventoryLot[]>();
   const lotsByProductId = new Map<string, RecipeInventoryLot[]>();
@@ -241,14 +243,26 @@ export function checkSavedRecipeInventory(
   };
   const uncertainIdentities = new Set<string>();
   const lotsByIdentity = new Map<string, RecipeInventoryLot[]>();
+  const ambiguousStock = new Set<string>();
   for (const ingredient of ingredients) {
     const identity = identityFor(ingredient);
     if (!lotsByIdentity.has(identity)) {
-      const productId = identity.startsWith('product:') ? identity.slice('product:'.length) : null;
-      const matchingLots = productId
-        ? lotsByProductId.get(productId) ?? []
-        : lotsByName.get(normalizedName(ingredient.name)) ?? [];
-      lotsByIdentity.set(identity, matchingLots);
+      const { productId } = ingredient;
+      const name = normalizedName(ingredient.name);
+      const named = lotsByName.get(name) ?? [];
+      if (!productId) {
+        lotsByIdentity.set(identity, named);
+        continue;
+      }
+      // Prefer explicit links, including renamed products. Never borrow another product's lot.
+      const linked = lotsByProductId.get(productId) ?? [];
+      const loose = named.filter((lot) => !lot.productId);
+      const conflicting = named.some((lot) => lot.productId && lot.productId !== productId) ||
+        ingredients.some((other) =>
+          other.productId && other.productId !== productId && normalizedName(other.name) === name
+        );
+      if (loose.length && conflicting) ambiguousStock.add(identity);
+      lotsByIdentity.set(identity, conflicting ? linked : [...linked, ...loose]);
     }
   }
 
@@ -416,13 +430,14 @@ export function checkSavedRecipeInventory(
       }
     }
   };
+  // Keep the priority of directly linked lots even when loose stock can cover a shortfall.
+  const primaryLotCount = (ingredient: RecipeInventoryIngredient) => {
+    const linked = ingredient.productId && lotsByProductId.get(ingredient.productId);
+    return linked ? linked.length : lotsByIdentity.get(identityFor(ingredient))?.length ?? 0;
+  };
   const evaluationOrder = ingredients.map((ingredient, index) => ({ ingredient, index }))
     .sort((left, right) => {
-      const leftIdentity = identityFor(left.ingredient);
-      const rightIdentity = identityFor(right.ingredient);
-      const leftLotCount = lotsByIdentity.get(leftIdentity)?.length ?? 0;
-      const rightLotCount = lotsByIdentity.get(rightIdentity)?.length ?? 0;
-      return leftLotCount - rightLotCount ||
+      return primaryLotCount(left.ingredient) - primaryLotCount(right.ingredient) ||
         Number(Boolean(right.ingredient.productId)) -
           Number(Boolean(left.ingredient.productId)) ||
         left.index - right.index;
@@ -432,6 +447,7 @@ export function checkSavedRecipeInventory(
   for (const { ingredient, index } of evaluationOrder) {
     processedIndices.add(index);
     const identity = identityFor(ingredient);
+    const complete = coverageComplete && !ambiguousStock.has(identity);
     const matchingLots = lotsByIdentity.get(identity) ?? [];
     const requirementForCurrent = requirementsByIndex.get(index);
     const protectedByLot = new Map<string, number>();
@@ -651,11 +667,11 @@ export function checkSavedRecipeInventory(
     if (matchingLots.length === 0) {
       const hasKnownRequirement = ingredient.unit?.trim() && ingredient.quantity !== null &&
         Number.isFinite(ingredient.quantity) && ingredient.quantity > 0;
-      if (!coverageComplete && hasKnownRequirement && ingredient.unit) {
+      if (!complete && hasKnownRequirement && ingredient.unit) {
         checks[index] = unknownCheck(0, ingredient.unit, true);
         continue;
       }
-      if (coverageComplete && hasKnownRequirement && ingredient.unit) {
+      if (complete && hasKnownRequirement && ingredient.unit) {
         checks[index] = {
           status: 'insufficient',
           availableQuantity: 0,
@@ -759,7 +775,7 @@ export function checkSavedRecipeInventory(
       continue;
     }
 
-    if (missing > tolerance && !coverageComplete) {
+    if (missing > tolerance && !complete) {
       reserve(
         lotsForAllocation,
         BASE_UNIT_BY_DIMENSION[allocationDimension],
@@ -783,10 +799,18 @@ export function checkSavedRecipeInventory(
       availableQuantity: available / ingredientUnitAmount!,
       missingQuantity: satisfied ? 0 : missing / ingredientUnitAmount!,
       unit: ingredient.unit!,
-      ...(!coverageComplete || inventoryUnknown ? { isLowerBound: true as const } : {}),
+      ...(!complete || inventoryUnknown ? { isLowerBound: true as const } : {}),
     };
   }
-  return checks;
+  if (!today) return checks;
+  // Use the same candidate lots for the date warning and the quantity check.
+  return checks.map((check, index) => {
+    const matching = lotsByIdentity.get(identityFor(ingredients[index]!)) ?? [];
+    const pastBestBeforeDate = matching.flatMap(({ bestBefore }) =>
+      bestBefore && bestBefore < today ? [bestBefore] : []
+    ).sort()[0];
+    return pastBestBeforeDate ? { ...check, pastBestBeforeDate } : check;
+  });
 }
 
 function unavailableCheck(

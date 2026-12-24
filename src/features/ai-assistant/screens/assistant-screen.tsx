@@ -28,6 +28,7 @@ import { formatIsoDate } from '@/lib/format/format-date';
 import { formatAmount } from '@/lib/format/package-size';
 import { getUnitLabel } from '@/lib/units';
 import { AssistantProposalCard } from '../components/assistant-proposal-card';
+import { displayRecipeDraft } from '../data/recipe-ingredient-lines';
 import { useAssistantAccess } from '../hooks/use-assistant-access';
 import { useAssistantConversation } from '../hooks/use-assistant-conversation';
 import { useAssistantProposalActions } from '../hooks/use-assistant-proposal-actions';
@@ -377,6 +378,7 @@ function recipeInventoryLine(
     item.status === 'unknown' &&
     item.incompatibleUnits?.length &&
     item.availableQuantity !== null &&
+    item.availableQuantity > 0 &&
     item.unit
   ) {
     const stock = t('aiAssistant.recipeInventory.partial', {
@@ -421,7 +423,7 @@ function recipeInventoryLine(
         missing: amount(item.missingQuantity, item.unit),
       });
     }
-    if (item.status === 'unknown') {
+    if (item.status === 'unknown' && item.availableQuantity > 0) {
       return t('aiAssistant.recipeInventory.partial', { ...ingredient, available });
     }
   }
@@ -717,13 +719,11 @@ export function AssistantScreen() {
     ]);
   }
 
-  /** Sends the cooking prompt with a small focus on food nearing its use date. */
+  /** Use the same pantry scope as the typed cooking question. */
   function handleStarterPrompt(prompt: StarterPrompt) {
     const promptText = getStarterPromptLabel(t, prompt);
     if (prompt === 'cook') {
-      void sendMessage(promptText, {
-        inventoryFocus: 'soon_to_use',
-      });
+      void sendMessage(promptText);
       return;
     }
     setMessage(promptText);
@@ -929,7 +929,12 @@ export function AssistantScreen() {
                           item.role === 'user' ? styles.userMessageBubble : undefined,
                         ]}>
                         <Txt variant="body" tone="primary">
-                          {item.text}
+                          {item.role === 'assistant'
+                            ? displayRecipeDraft(
+                                item.text,
+                                i18n.getFixedT(item.replyLanguage ?? i18n.language),
+                              )
+                            : item.text}
                         </Txt>
                       </View>
                       {activeThreadId && activeHouseholdId ? (

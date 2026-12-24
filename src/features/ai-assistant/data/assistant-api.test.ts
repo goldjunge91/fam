@@ -906,6 +906,49 @@ describe('assistant API', () => {
   });
 
   it.each([
+    ['de', 'Bitte prüfe deinen Vorrat.'],
+    ['en', 'Please check your stock.'],
+  ])(
+    'summarizes zero lower bounds once in %s without claiming anything is missing',
+    async (language, note) => {
+      await i18n.changeLanguage(language);
+      const ingredients = ['A', 'B'].map((name, index) => ({
+        name,
+        quantity: 125,
+        unit: 'g',
+        confidence: 'high',
+        inventoryCheck: {
+          status: 'unknown',
+          missingQuantity: null,
+          isLowerBound: true,
+          ...(index === 0
+            ? {
+                availableQuantity: null,
+                unit: null,
+                availableLowerBound: { quantity: 0, unit: 'g' },
+              }
+            : { availableQuantity: 0, unit: 'g' }),
+        },
+      }));
+      mockInvoke.mockResolvedValue({
+        data: reply({
+          result: { ...reply().result, proposals: [{ ...recipeDraftProposal, ingredients }] },
+        }),
+        error: null,
+      });
+      const { result } = await sendAssistantMessage({
+        householdId: 'household-1',
+        message: 'Was kann ich kochen?',
+        history: [],
+        includeHouseholdContext: true,
+        recipeShoppingMode: 'shopping_allowed',
+      });
+      expect(result.text).toContain(`• 125 g A\n• 125 g B\n${note}`);
+      expect(result.text).not.toMatch(/0 g|Einkauf nötig|Shopping needed/);
+    },
+  );
+
+  it.each([
     ['de', 'Spinat', 'Mindestens 125 g vorhanden; Fehlmenge unklar'],
     ['en', 'Spinach', 'At least 125 g available; shortage unclear'],
   ])(
@@ -964,6 +1007,20 @@ describe('assistant API', () => {
             {
               ...recipeDraftProposal,
               ingredients: [
+                {
+                  name: 'Salz',
+                  quantity: 3,
+                  unit: 'g',
+                  confidence: 'high',
+                  inventoryCheck: {
+                    status: 'unknown',
+                    availableQuantity: null,
+                    missingQuantity: null,
+                    unit: null,
+                    availableLowerBound: { quantity: 0, unit: 'g' },
+                    isLowerBound: true,
+                  },
+                },
                 {
                   name: 'Passierte Tomaten',
                   quantity: 750,
@@ -1029,6 +1086,8 @@ describe('assistant API', () => {
       '• 750 g Passierte Tomaten (Einkauf nötig: 250 g; im Vorrat: 500 g)',
     );
     expect(result.result.text).toContain('• 1 Stück Zwiebel (Vorrat reicht: 2 Stück)');
+    expect(result.result.text).toContain('• 3 g Salz (Bestand prüfen)');
+    expect(result.result.text).not.toContain('Bitte prüfe deinen Vorrat.');
     expect(result.result.text).toContain(
       '• 2 Packungen Reis (Vorrat prüfen: Menge oder Einheit unklar)',
     );

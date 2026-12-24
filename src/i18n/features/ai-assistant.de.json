@@ -28,6 +28,8 @@
     "notes": "Hinweis",
     "warnings": "Bitte beachten",
     "quantityUnknown": "Menge prüfen",
+    "checkStock": "Bestand prüfen",
+    "checkPantry": "Bitte prüfe deinen Vorrat.",
     "stockSufficient": "Vorrat reicht: {{amount}}",
     "stockSufficientAtLeast": "Mindestens {{amount}} vorhanden; Vorrat reicht.",
     "stockInsufficient": "Einkauf nötig: {{missing}}; im Vorrat: {{available}}",
