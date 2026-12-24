@@ -87,6 +87,7 @@
     "purchaseFailed": "Kauf fehlgeschlagen",
     "reloadPrices": "Preise erneut laden",
     "loadingPrices": "Preise werden geladen",
+    "priceChanged": "Bitte prüfe die aktuellen Preise vor dem Kauf.",
     "unavailableTitle": "Nicht verfügbar",
     "unavailableMessage": "Käufe sind in dieser Umgebung nicht verfügbar oder noch nicht im Store eingerichtet.",
     "restoreFailed": "Wiederherstellen fehlgeschlagen",

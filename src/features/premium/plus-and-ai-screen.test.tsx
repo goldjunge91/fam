@@ -471,6 +471,28 @@ describe('PlusAndAiScreen', () => {
     expect(screen.getByRole('radio', { name: /Monatsabo/ })).toBeDisabled();
   });
 
+  it('lädt nach einem Preiswechsel beide Preisanzeigen neu und wartet auf eine neue Auswahl', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    (packagesForEntitlement as jest.Mock).mockResolvedValueOnce([
+      {
+        identifier: '$rc_annual',
+        product: { price: 39.99, priceString: '39,99 €', currencyCode: 'EUR' },
+      },
+    ]);
+    jest.mocked(buyPackage).mockResolvedValueOnce({ kind: 'priceChanged' });
+    const user = userEvent.setup();
+    await renderScreen('plus');
+    await user.press(await screen.findByRole('button', { name: 'Jahresabo für 39,99 € starten' }));
+    expect(
+      await screen.findByRole('button', { name: 'Jahresabo für 44,99 € starten' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('radio', { name: /Jahresabo, 44,99 €/ })).toBeEnabled();
+    expect(screen.queryByText('39,99 €')).toBeNull();
+    expect(alertSpy).toHaveBeenCalledWith('Bitte prüfe die aktuellen Preise vor dem Kauf.');
+    expect(buyPackage).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
   it('zeigt einen Kauf-Fehler als Alert an', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert');
     const mockPkg = {

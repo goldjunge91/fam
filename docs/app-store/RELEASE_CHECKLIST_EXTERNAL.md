@@ -10,6 +10,9 @@ Apple führt 1.0 (154) und (153) um 13:40 UTC als gültig. Der frühere Abruf be
 
 ## Aktuelle Release-Gates
 
+Die [Preisprüfung vor dem Kauf](../testing/geraetepruefungen/2026-12/fam-wgb9.md) bestand auch [ohne Wochenfrist](../testing/geraetepruefungen/2026-12/fam-rimn.md) auf Build 155.
+Seit dem [RevenueCat-Update](../testing/geraetepruefungen/2026-12/fam-7o32.md) bestätigt Build 155 alle vier Europreise ohne manuelle Beträge.
+
 | Gate | Stand am 23.12.2026 | Folge |
 | --- | --- | --- |
 | App Store Connect | [TestFlight-Lauf 51335812232](https://github.com/goldjunge91/fam/actions/runs/51335812232) übertrug 1.0 (154). Apple meldet `VALID`. | Die Prüfung von Build 154 auf einem Gerät und die Zuordnung zur Store-Version bleiben offen. |
@@ -117,6 +120,15 @@ Alle 139 erfassten Dateien blieben bei der Installation bytegleich.
 | Abschluss und Upload prüfen | Erfolgreicher Upload | EAS erhöhte von 153 auf 154 und bestätigte die Übermittlung um 13:35:38 UTC. | BESTANDEN | [GitHub-Protokoll](https://github.com/goldjunge91/fam/actions/runs/51335812232/job/158594304189). |
 | Xcode-Warnung zu abweichender Buildnummer prüfen | Einheitliche Versionen im exportierten Paket | Xcode warnte vor 1 statt 154. Haupt-App, Watch-App und Widget tragen in der IPA jeweils 1.0 (154). | BESTANDEN | SHA-256 des GitHub-Archivs `17666463906` geprüft. Versionsfelder der drei Info.plist-Dateien verglichen. |
 | Apple-Verarbeitung prüfen | Build 154 gültig | Um 13:36 UTC war erst 153 sichtbar. Apple nennt 13:37:04 UTC als Uploadzeit. Um 13:40:22 UTC war 154 gültig und nicht abgelaufen. | BESTANDEN | App Store Connect meldet `VALID`. Keine Änderung an der Store-Zuordnung. |
+
+### Abo-Prüfbilder vom 24.12.2026
+
+Codex ersetzte mit Marcos Freigabe die vier Abo-Prüfbilder durch [Euro-Aufnahmen von Build 155](SUBSCRIPTIONS.md).
+Am 24.12. um 03:42 UTC bestätigte Apple alle vier Prüfsummen und den Status `COMPLETE`.
+
+- Apple sperrte die direkte Änderung im Entwurf. Codex löste jeweils nur eine Abo-Version und fügte sie danach wieder hinzu.
+- Alle sieben ursprünglichen Versionen stehen auf `READY_FOR_REVIEW`. `submittedDate` bleibt leer.
+- Der Wechsel betraf ausschließlich die internen Abo-Prüfbilder. Keine App-Einreichung und keine Änderung der Kaufpreise.
 
 ## Gerätequellen
 
@@ -325,6 +337,7 @@ Apple verlangt eine Händlererklärung für EU-Vertrieb und kann den Händlersta
 - [x] Lies den DSA-Händlerstatus in App Store Connect. Er steht auf „Aktiv“ für 27 EU-Länder/Regionen; zuletzt aktualisiert am 19. Aug. 2026. Vor dem Einreichen erneut kontrollieren.
 - [ ] Halte Nachweise zu den bestätigten Rechten bereit. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
+- [ ] Prüfe den [automatischen Preisabruf](SUBSCRIPTIONS.md) mit allen vier Apple-Produkten. Beachte den [Verteilungsstand](../testing/geraetepruefungen/2026-12/fam-7o32.md).
 - [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
 - [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
 - [ ] Teste das Prüfkonto erneut vor der Einreichung.

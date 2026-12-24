@@ -91,6 +91,9 @@ describe('paywall-plans', () => {
           i18n.getFixedT('de'),
         );
       expect(plans(4.99, 'USD').yearly.savingsBadge).toBeNull();
+      expect(plans(4.99, 'USD', '$4.99').monthly.package).toBeNull();
+      expect(plans(4.99, 'EUR', 'US$4.99').monthly.package).toBeNull();
+      expect(plans(4.99, 'CHF', '4.99 CHF').monthly.package).toBeNull();
       expect(plans(1, 'EUR').yearly.savingsBadge).toBeNull();
       expect(plans(Number.NaN, 'EUR').monthly.package).toBeNull();
       expect(plans(4.99, 'EUR', ' ').monthly.package).toBeNull();

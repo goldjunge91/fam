@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 
 import { buyPackage, packagesForEntitlement, restorePurchases } from '@/lib/backend/revenuecat';
@@ -46,6 +47,34 @@ const mockPollHousehold = jest.mocked(pollHouseholdUntilEntitlementActive);
 const mockSyncAiEntitlement = jest.mocked(syncRevenueCatAiEntitlement);
 
 describe('usePaywall', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('reloads prices when returning from settings and keeps the chosen period', async () => {
+    let change: ((state: AppStateStatus) => void) | undefined;
+    const remove = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+      change = listener as (state: AppStateStatus) => void;
+      return { remove } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const offer = (price: number, currencyCode: string, priceString: string) =>
+      ({
+        identifier: '$rc_monthly',
+        product: { price, currencyCode, priceString },
+      }) as PurchasesPackage;
+    mockPackagesForEntitlement
+      .mockResolvedValueOnce([offer(7.99, 'USD', '$7.99')])
+      .mockResolvedValueOnce([offer(8.99, 'EUR', '8,99 €')]);
+    const { result, unmount } = await renderHook(() => usePaywall('ai'));
+    expect(result.current.selectedPackage).toBeNull();
+    await act(async () => change?.('background'));
+    await act(async () => change?.('active'));
+    expect(result.current.selectedPackage?.product.priceString).toBe('8,99 €');
+    await unmount();
+    expect(remove).toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockPackagesForEntitlement.mockResolvedValue([]);

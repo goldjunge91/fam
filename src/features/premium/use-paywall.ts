@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppState } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
 import { useSession } from '@/features/auth/session-provider';
@@ -81,6 +82,13 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
   const [isRestoring, setIsRestoring] = useState(false);
 
   const entitlementId = tier === 'plus' ? ENTITLEMENT_IDS.PLUS : ENTITLEMENT_IDS.AI;
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setAttempt((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -171,6 +179,8 @@ export function usePaywall(tier: PaywallTier): UsePaywallResult {
         await refresh();
         const activation = await synchronizeActivation(outcome.customerInfo);
         return { ...outcome, activation };
+      } else if (outcome.kind === 'priceChanged') {
+        setAttempt((value) => value + 1);
       } else if (outcome.kind === 'cancelled') {
         trackAnalyticsEvent('purchase.checkout.cancelled', {
           package_id: targetPkg.identifier,

@@ -10,7 +10,9 @@ import Purchases, {
   type PurchasesOffering,
   type PurchasesPackage,
 } from 'react-native-purchases';
+import { z } from 'zod';
 
+import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { env } from '@/lib/config/env';
 import { debugInfo, debugWarn } from '../observability/debug-log';
 
@@ -79,6 +81,7 @@ export function selectRevenueCatApiKey({
 }
 
 let configured = false;
+let usesAppStore = false;
 let initializationAttempted = false;
 
 export function initPurchases(): void {
@@ -117,6 +120,7 @@ export function initPurchases(): void {
     apiKey,
     entitlementVerificationMode: ENTITLEMENT_VERIFICATION_MODE.INFORMATIONAL,
   });
+  usesAppStore = Platform.OS === 'ios' && apiKey.startsWith(PRODUCTION_KEY_PREFIX.ios);
   configured = true;
 }
 
@@ -173,16 +177,105 @@ export async function offeringForEntitlement(
 export async function packagesForEntitlement(
   entitlementId: EntitlementId,
 ): Promise<PurchasesPackage[]> {
-  return (await offeringForEntitlement(entitlementId))?.availablePackages ?? [];
+  const offering = await offeringForEntitlement(entitlementId);
+  if (!offering) return [];
+  return currentStorePackages(offering);
+}
+
+const priceResponse = z.object({
+  prices: z
+    .array(
+      z.object({
+        identifier: z.string(),
+        currency: z.literal('EUR'),
+        cents: z.int().positive(),
+      }),
+    )
+    .max(2),
+});
+
+// TestFlight can return US product data for a German storefront (Apple FB24723329).
+// Read the Apple products through RevenueCat, never the Test Store or offering metadata.
+async function germanAppStorePrices(products: string[], checkout: boolean) {
+  const amounts = new Map<string, number>();
+  if (products.length === 0) return amounts;
+  try {
+    const { data, error } = await getSupabase().functions.invoke<unknown>('revenuecat-prices', {
+      body: { products, checkout },
+    });
+    const result = priceResponse.safeParse(data);
+    if (error || !result.success) return amounts;
+    for (const item of result.data.prices) {
+      if (!products.includes(item.identifier) || amounts.has(item.identifier)) {
+        amounts.clear();
+        break;
+      }
+      amounts.set(item.identifier, item.cents / 100);
+    }
+  } catch {
+    // An unavailable price must never enable checkout.
+    amounts.clear();
+  }
+  return amounts;
+}
+
+async function currentStorePackages(
+  offering: PurchasesOffering,
+  selected?: PurchasesPackage,
+): Promise<PurchasesPackage[]> {
+  const packages = selected
+    ? offering.availablePackages.filter(
+        (pkg) =>
+          pkg.identifier === selected.identifier &&
+          pkg.product.identifier === selected.product.identifier,
+      )
+    : offering.availablePackages;
+  if (!usesAppStore || packages.length === 0) return packages;
+  const ids = packages.map((pkg) => pkg.product.identifier);
+  const products = await Purchases.getProducts(ids);
+  const storefront = await Purchases.getStorefront();
+  if (storefront?.countryCode !== 'DEU' && storefront?.countryCode !== 'DE') return [];
+  const mismatches = products.filter((p) => p.currencyCode === 'USD' && ids.includes(p.identifier));
+  const prices = await germanAppStorePrices(
+    mismatches.map((p) => p.identifier),
+    !!selected,
+  );
+  if (prices.size && (await Purchases.getStorefront())?.countryCode !== storefront.countryCode)
+    return [];
+  return packages.flatMap((pkg) => {
+    const product = products.find((item) => item.identifier === pkg.product.identifier);
+    if (!product) return [];
+    if (product.currencyCode === 'EUR') return [{ ...pkg, product }];
+    const price = prices.get(product.identifier);
+    if (product.currencyCode !== 'USD' || price === undefined) return [];
+    const priceString = new Intl.NumberFormat('de-DE', {
+      style: 'currency',
+      currency: 'EUR',
+    }).format(price);
+    return [{ ...pkg, product: { ...product, price, priceString, currencyCode: 'EUR' } }];
+  });
 }
 
 export type PurchaseOutcome =
   | { kind: 'purchased'; customerInfo: CustomerInfo }
+  | { kind: 'priceChanged' }
   | { kind: 'cancelled' }
   | { kind: 'failed'; error: PurchasesError };
 
 export async function buyPackage(pkg: PurchasesPackage): Promise<PurchaseOutcome> {
   try {
+    if (usesAppStore) {
+      const { offeringIdentifier } = pkg.presentedOfferingContext;
+      const offering = (await Purchases.getOfferings()).all[offeringIdentifier];
+      const current = offering && (await currentStorePackages(offering, pkg))[0];
+      if (
+        !current ||
+        current.product.price !== pkg.product.price ||
+        current.product.currencyCode !== pkg.product.currencyCode
+      ) {
+        return { kind: 'priceChanged' };
+      }
+    }
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     return { kind: 'purchased', customerInfo };
   } catch (error) {

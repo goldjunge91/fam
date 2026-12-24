@@ -131,6 +131,8 @@ export function PlusAndAiScreen({ tier, onTierChange }: PlusAndAiScreenProps) {
       } else {
         showPendingActivation(t, tier, () => void handleRestore());
       }
+    } else if (outcome.kind === 'priceChanged') {
+      Alert.alert(t('premium.screen.priceChanged'));
     } else if (outcome.kind === 'failed') {
       Alert.alert(t('premium.screen.purchaseFailed'), outcome.error.message);
     } else if (outcome.kind === 'unavailable') {
