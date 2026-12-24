@@ -76,7 +76,8 @@ Groq liefert das Rezept direkt als JSON. Der Server prüft jede Antwort vor der 
 ## Textqualität
 
 Das Modell soll das gewünschte Gericht mit konkreten Schritten erklären und ausschließlich gelistete Zutaten verwenden.
-Eine gewöhnliche Zutat kann trotzdem im Titel oder Schritt stehen und in der Liste fehlen.
+Das Gateway prüft eindeutige Hinweise auf Ofengaren, Sahne, Wasser, Salz, Öl, Butter und Milch auf Deutsch und Englisch.
+Ein Widerspruch nutzt den gemeinsamen Korrekturversuch. Andere Zutaten und mehrdeutige Formulierungen können unentdeckt bleiben.
 
 - Fordere für die Portionen übliche Mengen an, besonders bei Öl und Gewürzen.
 - Nenne Zutatenmengen und Einheiten nur in der Zutatenliste. Für Teilmengen genügen im Kochtext „die Hälfte“ oder „der Rest“.

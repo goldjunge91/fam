@@ -2,7 +2,7 @@
 
 Die Akten verbinden vorhandene Prüfberichte, Notizen und lokale Belege. Ein Vorgang kann in mehreren Quellen vorkommen.
 
-Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
+Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 
 - Die Monate beziehen sich auf den Lauf oder den letzten belegten Stand der Quelle.
 - „Aktenstand“ bezeichnet ausdrücklich das Datum der Quelle. Das tatsächliche Prüfdatum kann früher liegen.
@@ -12,7 +12,7 @@ Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 63 Akten
+## 2026-12 · 64 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
@@ -43,6 +43,7 @@ Stand 23.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | KI-Kurztext und Datenschutzhinweis | [fam-87kd](2026-12/fam-87kd.md) | Bestanden |
 | Kochablauf und Sprachwechsel | [fam-usfv.18](2026-12/fam-usfv.18.md) | Bestanden, Fehlgeschlagen |
 | Kochfrage nach Erreichbarkeitsfehler | [fam-4tmm](2026-12/fam-4tmm.md) | Blockiert |
+| Kochfrage mit und ohne Einkauf | [fam-czja, fam-om09, fam-3p3e](2026-12/fam-czja.md) | 24.12. Beide Varianten im Simulator bestanden. 500 g Reis und 350 g Spinat erkannt. Alle sieben Versuche mit Video. |
 | Kochschritte und Zutatenmengen | [fam-0zac](2026-12/fam-0zac.md) | Bestanden |
 | Lange Gruppennamen in der Kopfzeile | [fam-i9qg](2026-12/fam-i9qg.md) | Blockiert |
 | Literangabe bei sehr großer Schrift | [fam-twiq](2026-12/fam-twiq.md) | Bestanden |

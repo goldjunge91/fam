@@ -1679,6 +1679,25 @@ function requestedInventoryQuantity(
     : false;
 }
 
+function matchesCookingRequest(
+  recipe: AssistantRecipeReference,
+  message: string,
+  inventory: GatewayInventoryContext,
+  requireStock: boolean,
+): boolean {
+  if (!recipe.inventoryComplete || !recipe.inventory?.length) return false;
+  if (requireStock && recipe.inventory.some((item) => item.status !== 'sufficient')) return false;
+  return requestedInventoryIngredientsMatchProposal(
+    message,
+    recipe.inventory.map((item) => ({
+      name: item.name,
+      quantity: item.recipeQuantity,
+      unit: item.recipeUnit,
+    })),
+    inventory.lots,
+  );
+}
+
 function requestedInventoryIngredientsMatchProposal(
   message: string,
   ingredients: readonly { name: string; quantity: number | null; unit: string | null }[],
@@ -1775,6 +1794,7 @@ const RECIPE_REJECTION_CODES = [
   'recipe_servings_invalid',
   'recipe_ingredients_invalid',
   'recipe_steps_invalid',
+  'recipe_text_inconsistent',
   'recipe_ingredient_invalid',
   'recipe_ingredient_name_invalid',
   'recipe_quantity_required',
@@ -2317,9 +2337,10 @@ function buildSystemPrompt(
       },
     };
     const language = requestLanguage(request);
-    const recipeAmounts = language === 'de'
+    const amounts = language === 'de'
       ? 'Wähle für die Portionen übliche Mengen, besonders bei Öl und Gewürzen. Nenne Zutatenmengen und Einheiten nur in der Zutatenliste. Verwende in den Schritten die Namen der Zutaten und bei Bedarf „die Hälfte“ oder „den Rest“.'
       : 'Use realistic amounts for the servings, especially for oil and spices. Give ingredient amounts and units only in the ingredient list. In the steps use ingredient names and, if needed, “half” or “the rest”.';
+    const recipeAmounts = amounts + ' ' + recipeConsistencyInstructions(language);
     const recipeInstructions = [
       ...(request.inventoryFocus === 'soon_to_use'
         ? [
@@ -3421,6 +3442,40 @@ function recipeInventoryCheckForProposal(check: RecipeInventoryCheck) {
   };
 }
 
+function recipeConsistencyInstructions(language: GatewayLanguage): string {
+  return language === 'de'
+    ? 'Titel, Zutaten und Garmethode müssen übereinstimmen. Fehlt im reinen Vorrat Wasser, vermeide Reis und Nudeln zum Kochen. Wähle zum Beispiel einen Salat mit vorhandenen Zutaten oder gare Gemüse im eigenen Saft.'
+    : 'Match title, ingredients and cooking method. For stock only without water, avoid boiling rice or pasta. Consider a salad with available ingredients or vegetables cooked in their own juices.';
+}
+
+// Only check explicit cues. Do not infer ingredients from texture or cooking methods.
+const RECIPE_BASICS = {
+  cream:
+    /(?<!\p{L})(?:koch|schlag|sauer|hafer|soja)?sahne(?:soße|sauce|suppe)?\b|(?<!ice )\bcream\b(?! cheese)/iu,
+  water: /\b(?:salz|koch|leitungs)?wasser\b|\bwater\b/iu,
+  salt: /\b(?:meer)?salz(?:wasser)?\b|\bsalt(?:ed water)?\b/iu,
+  oil: /(?<!\p{L})(?:oliven|raps|sonnenblumen|pflanzen|sesam|kokos)?öl\b|\boil\b/iu,
+  butter: /\bbutter\b/iu,
+  milk: /\b(?:voll)?milch\b|\bmilk\b/iu,
+};
+
+function recipeTextConflicts(title: string, steps: string[], ingredients: string[]): string[] {
+  const clean = (text: string) =>
+    text.replace(/\b(?:ohne|without|kein(?:e|en)?|no)\s+\p{L}+/giu, '');
+  const method = clean(steps.join('\n'));
+  const dish = clean(title);
+  const text = dish + '\n' + method;
+  const conflicts = Object.entries(RECIPE_BASICS).flatMap(([name, term]) =>
+    term.test(text) && !ingredients.some((ingredient) => term.test(ingredient)) ? [name] : []
+  );
+  if (
+    /\b(?:back)?ofen|\boven\b/iu.test(dish) &&
+    !/\b(?:back)?ofen|\b(?:über)?backen\b|\b(?:oven|bake|baking)\b/iu.test(method)
+  ) conflicts.push('oven');
+  if (/(?:wasser|sahne|milch|öl)ähnlich/iu.test(text)) conflicts.push('unnatural wording');
+  return conflicts;
+}
+
 function validateRecipeDraft(
   args: JsonRecord | null,
   context: GatewayCookingContext,
@@ -3490,6 +3545,10 @@ function validateRecipeDraft(
   const rules = context.foodRules;
   const names = rules && draftIngredientNames(ingredients.map(({ name }) => name), rules);
   if (!rules || !names) return { result: { error: 'recipe_food_rules_unavailable' } };
+  const conflicts = recipeTextConflicts(args.title, args.steps, names);
+  if (conflicts.length) {
+    return { result: { error: 'recipe_text_inconsistent', conflicts } };
+  }
   const selected = ingredients.map((item, index) =>
     names[index] === item.name ? item : { ...item, name: names[index]!, inventoryLotId: null }
   );
@@ -5218,7 +5277,14 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
       : assistantShoppingMode === 'inventory_only'
       ? preparedContext.inventory
       : undefined;
-    if (canUseTools && canRequestDraft) allowedTools.push(recipeTool(assistantLanguage, stock));
+    const draftTool = canUseTools && canRequestDraft ? recipeTool(assistantLanguage, stock) : null;
+    if (draftTool) allowedTools.push(draftTool);
+    const cookingRecommendation = activeProvider === 'groq' &&
+        parsedRequest.skill === 'fam-assistant' && assistantRecipeIntent === 'recommendation' &&
+        !parsedRequest.pageContext && assistantShoppingMode && canUseTools
+      ? parsedRequest
+      : null;
+    let draftOnly = false;
     // https://console.groq.com/docs/structured-outputs
     const recipeFormat = strictRecipe
       ? {
@@ -5237,8 +5303,8 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           messages: providerMessages,
           ...(canUseTools && round < 6
             ? {
-              tools: allowedTools,
-              ...(isNewRecipeRequest || canGenerateStockAlternative
+              tools: draftOnly && draftTool ? [draftTool] : allowedTools,
+              ...(isNewRecipeRequest || canGenerateStockAlternative || draftOnly
                 ? { parallelToolCalls: false as const }
                 : {}),
             }
@@ -5463,6 +5529,9 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         return await refundAndRespond({ error: 'invalid_assistant_reply' }, 502);
       }
       const toolCalls = strictRecipe ? [] : provider.toolCalls ?? [];
+      if (draftOnly && (toolCalls.length !== 1 || toolCalls[0]?.name !== 'propose_recipe')) {
+        return await refundAndRespond({ error: 'invalid_assistant_tool_calls' }, 502);
+      }
       if (
         isNewRecipeRequest && !strictRecipe &&
         (!toolCalls.length || toolCalls.some((call) => call.name !== 'propose_recipe'))
@@ -5643,7 +5712,36 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
           });
         }
       }
-      if (!draft) continue;
+      if (!draft) {
+        // A verified search result needs no further model-generated JSON envelope.
+        if (
+          cookingRecommendation && proposals.length === 0 &&
+          (round >= 1 || (toolTrace.has('get_inventory') && toolTrace.has('search_recipes')))
+        ) {
+          if (
+            [...searchedRecipeReferences.values()].some((recipe) =>
+              matchesCookingRequest(
+                recipe,
+                cookingRecommendation.message,
+                preparedContext.inventory,
+                assistantShoppingMode === 'inventory_only',
+              )
+            )
+          ) {
+            provider = {
+              ...provider,
+              content: savedRecipeAssistantReply(assistantLanguage),
+              toolCalls: [],
+            };
+            break;
+          }
+          if (!draftTool) {
+            return await refundAndRespond({ error: 'inventory_recipe_unavailable' }, 422);
+          }
+          draftOnly = true;
+        }
+        continue;
+      }
       recipeProposalRejected = !draft.proposal;
       if (requestedStockRecipe) {
         provider = {
@@ -5692,6 +5790,22 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         }
         if (decision.action === 'retry') {
           recipeCorrectionAttempts += 1;
+          if (reason === 'recipe_text_inconsistent' && isRecord(result)) {
+            const conflicts = JSON.stringify(result.conflicts);
+            const action = assistantShoppingMode === 'inventory_only'
+              ? (assistantLanguage === 'en'
+                ? 'Choose a different dish without these additions. Use only ingredients from stock, even in the steps.'
+                : 'Wähle ein anderes Gericht ohne diese Zusätze. Nutze auch in den Schritten nur Zutaten aus dem Vorrat.')
+              : recipeConsistencyInstructions(assistantLanguage);
+            providerMessages.push({
+              role: 'user',
+              content: (assistantLanguage === 'en'
+                ? 'Conflicts between title, steps and ingredient list: '
+                : 'Widersprüche zwischen Titel, Schritten und Zutatenliste: ') +
+                conflicts + '. ' + action,
+            });
+          }
+          if (cookingRecommendation && draftTool) draftOnly = true;
           console.warn(JSON.stringify({
             event: 'recipe_result_retry',
             requestId: currentRequestId,
@@ -5914,28 +6028,18 @@ export function createAiGatewayHandler(dependencies: Dependencies) {
         )
       ) return false;
       if (pageRecipe && !isSelectedRecipe && !pageRecipeNeedsAlternative) return false;
-      if (recipeShoppingMode && recipe.inventoryComplete !== true) return false;
-      if (recipeShoppingMode && recipe.inventory?.length === 0) return false;
       if (
         pageRecipe && !isSelectedRecipe &&
         recipe.inventory?.some((ingredient) => ingredient.status !== 'sufficient')
       ) return false;
-      if (
-        !pageRecipe && recipeShoppingMode === 'inventory_only' &&
-        (recipe.inventory?.length === 0 ||
-          recipe.inventory?.some((ingredient) => ingredient.status !== 'sufficient'))
-      ) return false;
       if (!recipeShoppingMode || parsedRequest.skill !== 'fam-assistant') return true;
-      return requestedInventoryIngredientsMatchProposal(
+      return matchesCookingRequest(
+        recipe,
         isSelectedRecipe && requestedStockRecipe
           ? parsedRequest.message.split(/[.?!](?=[^.!?]*\balternative\b)/iu, 1)[0]!
           : parsedRequest.message,
-        (recipe.inventory ?? []).map((ingredient) => ({
-          name: ingredient.name,
-          quantity: ingredient.recipeQuantity,
-          unit: ingredient.recipeUnit,
-        })),
-        preparedContext.inventory.lots,
+        preparedContext.inventory,
+        !pageRecipe && recipeShoppingMode === 'inventory_only',
       );
     });
     const selectedRecipeMatched = pageRecipeKey === null ||

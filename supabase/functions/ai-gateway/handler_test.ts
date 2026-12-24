@@ -6797,6 +6797,127 @@ Deno.test('Groq preserves media support and explicit local recipe models', async
   assertEquals(local.calls[0].model, 'openai/gpt-oss-20b');
 });
 
+Deno.test('Groq cooking recommendations finish verified searches before the final JSON round', async () => {
+  const reads = [
+    { id: 'stock', name: 'get_inventory', arguments: '{}' },
+    { id: 'search', name: 'search_recipes', arguments: '{"query":"Tomate"}' },
+  ];
+  const configured = setup({
+    defaultProvider: 'groq',
+    context: {
+      ...CONTEXT,
+      recipes: [{ ...CONTEXT.recipes[0]!, source: 'catalog', slug: 'tomatenpfanne' }],
+    },
+    providerToolRounds: Array.from({ length: 6 }, () => reads),
+    providerContent: 'invalid JSON',
+  });
+  const response = await configured.handler(request(ASSISTANT_RECIPE_REQUEST));
+  assertEquals(response.status, 200);
+  const { result } = await response.json();
+  assertEquals(result.recipeReferences[0].title, 'Tomatenpfanne');
+  assertEquals(result.recipeReferences[0].inventory[0].availableQuantity, 2);
+  assertEquals(configured.calls.length, 1);
+  assertEquals(configured.bookings.length, 1);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('Groq cooking recommendations without a match request a draft instead of more reads', async () => {
+  const configured = setup({
+    defaultProvider: 'groq',
+    context: { ...CONTEXT, recipes: [] },
+    providerToolRounds: [
+      [
+        { id: 'stock', name: 'get_inventory', arguments: '{}' },
+        { id: 'search', name: 'search_recipes', arguments: '{"query":"Tomate"}' },
+      ],
+      [{
+        id: 'draft',
+        name: 'propose_recipe',
+        arguments: JSON.stringify({
+          title: 'Tomatenpfanne',
+          ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+          servings: 1,
+          steps: ['Die Tomate schneiden und in der Pfanne rösten.'],
+        }),
+      }],
+    ],
+  });
+  const response = await configured.handler(request({
+    ...ASSISTANT_RECIPE_REQUEST,
+    recipeShoppingMode: 'inventory_only',
+  }));
+  assertEquals(response.status, 200);
+  assertEquals(configured.calls[1]?.tools.map((t) => t.function.name), ['propose_recipe']);
+  assertEquals(configured.calls[1]?.parallelToolCalls, false);
+  assertEquals(configured.refunds, []);
+});
+
+Deno.test('recipe consistency rejects missing ingredients and cooking methods before one correction', async () => {
+  const base = {
+    title: 'Tomatenpfanne',
+    servings: 1,
+    ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+    steps: ['Tomate in der Pfanne rösten.'],
+  };
+  for (
+    const change of [
+      { title: 'Ofen-Gemüse' },
+      { title: 'Tomaten-Sahne-Pfanne' },
+      { steps: ['Tomate mit Wasser kochen.'] },
+      { steps: ['Tomate salzwasserähnlich kochen.'] },
+      { steps: ['Tomate mit Sahne pürieren.'] },
+      { steps: ['Tomaten in etwas Öl schmoren.'] },
+      { steps: ['Tomate mit Butter anbraten.'] },
+      { steps: ['Add milk and salt.'] },
+      { title: 'Oven-roasted tomatoes', steps: ['Fry the tomatoes in a pan.'] },
+      { title: 'Tomatoes with cream' },
+      { steps: ['Boil the tomatoes in water.'] },
+    ]
+  ) {
+    const configured = setup({
+      providerToolRounds: [{ ...base, ...change }, base].map((draft, index) => [{
+        id: String(index),
+        name: 'propose_recipe',
+        arguments: JSON.stringify(draft),
+      }]),
+    });
+    const response = await configured.handler(request(ASSISTANT_RECIPE_REQUEST));
+    assertEquals(response.status, 200);
+    assertEquals(configured.calls.length, 2, JSON.stringify(change));
+    assertStringIncludes(configured.calls[1]!.transcript, '"conflicts"');
+    assertEquals((await response.json()).result.proposals[0].title, base.title);
+    assertEquals(configured.refunds, []);
+  }
+});
+
+Deno.test('recipe consistency refunds repeated mismatches and accepts a matching oven recipe', async () => {
+  const draft = {
+    title: 'Oven tomatoes with cream',
+    servings: 1,
+    ingredients: [{ name: 'Tomate', quantity: 1, unit: 'piece', confidence: 'high' }],
+    steps: ['Bake the tomatoes with cream in the oven for 15 minutes.'],
+  };
+  const bad = setup({ defaultProvider: 'groq', providerContent: JSON.stringify(draft) });
+  const failed = await bad.handler(groqRecipeRequest('shopping_allowed'));
+  assertEquals(failed.status, 502);
+  assertEquals(bad.refunds.length, 1);
+  assertEquals(bad.calls.length, 2);
+  const good = setup({
+    defaultProvider: 'groq',
+    providerContent: JSON.stringify({
+      ...draft,
+      ingredients: [...draft.ingredients, {
+        name: 'Kochsahne',
+        quantity: 20,
+        unit: 'ml',
+        confidence: 'high',
+      }],
+    }),
+  });
+  assertEquals((await good.handler(groqRecipeRequest('shopping_allowed'))).status, 200);
+  assertEquals(good.calls.length, 1);
+});
+
 Deno.test('Groq corrects one strict recipe without tools or additional charges', async () => {
   const recipe = (quantity: number) =>
     JSON.stringify({
@@ -7188,6 +7309,20 @@ Deno.test('allergies and other strict rules block unchecked drafts in either mod
 });
 Deno.test('withholds the free draft when a food rule appears during generation', async () => {
   const configured = setup({
+    context: {
+      ...CONTEXT,
+      inventory: {
+        ...CONTEXT.inventory,
+        lots: [...CONTEXT.inventory.lots, {
+          ...CONTEXT.inventory.lots[0]!,
+          lotId: 'lot-cream',
+          productId: 'cream',
+          normalizedName: 'Sahne',
+          quantity: 100,
+          unit: 'ml',
+        }],
+      },
+    },
     updatedFoodRules: {
       allergies: [],
       intolerances: ['Laktose'],
@@ -7206,7 +7341,7 @@ Deno.test('withholds the free draft when a food rule appears during generation',
           unit: 'piece',
           confidence: 'high',
           inventoryLotId: 'lot-tomato',
-        }],
+        }, { name: 'Sahne', quantity: 50, unit: 'ml', confidence: 'high' }],
         steps: ['Die Tomate mit Sahne pürieren.'],
       }),
     }],
@@ -9151,7 +9286,7 @@ Deno.test('free recipe text cannot create a stock claim or shopping position', a
         confidence: 'high',
         inventoryLotId: 'lot-tomato',
       }],
-      steps: ['Tomaten in etwas Öl schmoren.'],
+      steps: ['Tomaten ohne Öl im eigenen Saft schmoren.'],
     };
     const valid = setup({
       providerToolCalls: [{
