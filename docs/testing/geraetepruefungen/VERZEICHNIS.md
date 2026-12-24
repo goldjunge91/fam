@@ -12,7 +12,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 64 Akten
+## 2026-12 · 65 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
@@ -22,6 +22,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Alte Einkäufe gegen den Server prüfen | [fam-qkol](2026-12/fam-qkol.md) | Fehlgeschlagen |
 | Alten Import nach Neuinstallation erkennen | [fam-f5o3](2026-12/fam-f5o3.md) | Bestanden |
 | Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | Querverweis |
+| App-Store-Galerie C, Vorratsprüfung für Motiv 02 | [fam-j3ha](2026-12/fam-j3ha.md) | 24.12. Gespeicherter KI-Entwurf mit einem Vorratshinweis für sieben Zutaten. Bestanden im Simulator. |
 | appweite Überschriften | [fam-an1b](2026-12/fam-an1b.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Chef-Koch über den Assistenten | [fam-4teh](2026-12/fam-4teh.md) | Bestanden, Fehlgeschlagen |
 | Darstellung nach Unistyles 3.9.1 | [fam-sk2e](2026-12/fam-sk2e.md) | Bestanden |

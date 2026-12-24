@@ -28,6 +28,8 @@
     "notes": "Note",
     "warnings": "Please note",
     "quantityUnknown": "Check quantity",
+    "checkStock": "Check stock",
+    "checkPantry": "Please check your stock.",
     "stockSufficient": "Enough in stock: {{amount}}",
     "stockSufficientAtLeast": "At least {{amount}} available; enough for this recipe.",
     "stockInsufficient": "Shopping needed: {{missing}}; in stock: {{available}}",
