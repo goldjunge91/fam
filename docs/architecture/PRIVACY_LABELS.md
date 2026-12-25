@@ -137,12 +137,27 @@ The sample household “Scrappy Demo” contains three shopping items and two pa
 Open the shopping list to check off an item. Open the inventory to view quantities and expiration dates.
 You can enter items manually without camera or location access.
 
-In Settings > Privacy, AI features are off for this account initially.
-Enable them to allow the assistant and AI recipe imports to use Groq.
-You can withdraw consent on the same screen. The privacy link opens the AI section directly.
+Testing Scrappy Plus and Scrappy AI
+
+Both subscriptions are available exclusively on the German App Store storefront. Please use the German storefront for sandbox purchases.
+The demo account initially has no active subscriptions. Plus and AI are independent subscriptions.
+
+Scrappy Plus
+1. Open Settings > Plus & AI.
+2. Select Plus and purchase a monthly or annual subscription in the sandbox.
+3. Open a recipe and select Start cooking mode.
+
+Scrappy AI
+1. Open Settings > Plus & AI.
+2. Select AI and purchase a monthly or annual subscription in the sandbox.
+3. Open Settings > Privacy and enable AI processing.
+4. Open Assistant and ask for a recipe suggestion.
+
+AI processing is off initially. Enabling it allows the assistant and AI recipe imports to use Groq.
+You can withdraw consent in Settings > Privacy. The privacy link opens the AI section directly.
 Consent does not purchase a subscription.
 
-Open Plus & AI to review subscription options, restore purchases or manage a subscription.
+Open Settings > Plus & AI to restore purchases or manage a subscription.
 Settings > Export creates a JSON file. Settings > Delete account starts permanent account deletion.
 ```
 

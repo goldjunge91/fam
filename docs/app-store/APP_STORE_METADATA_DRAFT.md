@@ -1,6 +1,6 @@
 # Scrappy für den App Store
 
-Die Texte beschreiben die geplante iPhone-Version 1.0 auf Deutsch und Englisch. Die Veröffentlichung in App Store Connect steht aus.
+Die Texte beschreiben Scrappy 1.0 für iPhone und Apple Watch auf Deutsch und Englisch. Die Veröffentlichung steht aus.
 Der englische Text ist eine Store-Lokalisierung. Der geplante Vertriebsmarkt bleibt Deutschland.
 
 | Feld | Wert |
@@ -37,6 +37,9 @@ Wer bringt Milch mit? Was muss bald weg? Scrappy verbindet eure Einkaufsliste mi
 
 Gemeinsam einkaufen
 Tragt ein, was fehlt, und hakt unterwegs ab, was schon im Wagen liegt. Sortiert eure Einkäufe nach Geschäften oder scannt den Barcode eines Produkts.
+
+Einkaufen mit der Apple Watch
+Lasst das iPhone in der Tasche. Wählt auf der Uhr euren Markt und seht, wie viele Artikel noch fehlen. Die Liste zeigt euch die Mengen und gruppiert die Artikel nach Kategorien. Tippt einen Artikel an, um ihn abzuhaken. Ein zweiter Tipp entfernt das Häkchen.
 
 Den Vorrat nutzen
 Seht nach, was im Kühlschrank, im Gefrierfach oder in der Speisekammer liegt. Mit dem Ablaufdatum erkennt ihr, was ihr zuerst verbrauchen solltet.
@@ -78,6 +81,9 @@ Who's picking up milk? What needs to be used first? Scrappy brings your shopping
 
 Shop together
 Add what you need and check off items as you shop. Organize groceries by store or scan a product barcode.
+
+Shop with Apple Watch
+Keep your iPhone in your pocket. Choose a store on your watch to see how many items you still need. Your list shows quantities and groups items by category. Tap an item to check it off. Tap again to undo. The watch controls are currently in German.
 
 Use what you have
 See what's in the fridge, freezer or pantry. Check expiration dates to decide what to use first.
@@ -129,14 +135,30 @@ Die [Medienverwaltung](https://appstoreconnect.apple.com/apps/6803078545/distrib
 Apple übernimmt sie für das mittlere Display. Vergleiche die Motive vor der Einreichung mit der endgültigen App.
 Prüfe das Symbol im Archiv. Das vorhandene native iOS-Symbol misst 1024 × 1024 Pixel und enthält keinen Alphakanal.
 
+### Apple Watch Series 11 (46 mm)
+
+Die lokalen Galerien für Deutsch und Englisch zeigen dieselben drei Funktionen.
+Die Bilder liegen unter `screenshots/app-store/raw/de/apple-watch-series-11-46mm/` und `screenshots/app-store/raw/en/apple-watch-series-11-46mm/`.
+Alle PNG-Dateien messen 416 × 496 Pixel. Die Watch-Bedienelemente bleiben auch bei englischen Beispieldaten deutsch.
+
+| Reihenfolge | Deutsch | Englisch |
+| --- | --- | --- |
+| 01 | Liste mit Mengen und Häkchen (`01-list.png`) | List with quantities and checkmark (`01-list.png`) |
+| 02 | Fortschritt im Markt (`02-progress.png`) | Shopping progress (`02-progress.png`) |
+| 03 | Marktauswahl (`03-stores.png`) | Store selection (`03-stores.png`) |
+
+Das [Geräteprotokoll](../testing/geraetepruefungen/2026-12/fam-rvzb.2.2.md) beschreibt den Simulator und die Startpositionen der Liste.
+
 ## Abgleich mit App Store Connect
 
-- [x] Name, Untertitel, Beschreibung, Werbetext und Keywords gespeichert
+- [x] Name, Untertitel, bisherige iPhone-Beschreibung, Werbetext und Keywords gespeichert
+- [x] Watch-Texte und je drei Aufnahmen lokal vorbereitet
+- [x] Beide erweiterten Beschreibungen und die Watch-Aufnahmen in App Store Connect gespeichert und geprüft. [Nachweis vom 23.12.2026](RELEASE_CHECKLIST_EXTERNAL.md#watch-upload-und-freigabestand)
 - [x] Deutsche und englische Fassung geprüft
 - [x] Datenschutz- und Support-URL am 22. Dezember 2026 in beiden Sprachen geprüft
 - [x] `bun run check:ios-release:store` prüft Pflichtfelder beider Sprachen. Der Werbetext bleibt optional.
 - [x] Altersfreigabe laut Fragebogen 13+, gemäß Abschnitt 3 der [AGB](https://scrappy.tozzi-test.de/agb) auf 16+ angehoben
 - [ ] Screenshots aus dem finalen Build erstellt
-- [ ] Screenshots für die tatsächlich unterstützten Geräte hochgeladen
+- [x] Apple bestätigt je Sprache sechs iPhone- und drei Watch-Bilder als vollständig verarbeitet.
 - [ ] Plus, KI und private Gesundheitsfunktionen mit der finalen Version abgleichen
 - [ ] Keine Aussagen zu nicht ausgelieferten KI- oder Zukunftsfunktionen

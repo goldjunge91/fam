@@ -12,7 +12,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 65 Akten
+## 2026-12 · 71 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
@@ -22,7 +22,11 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Alte Einkäufe gegen den Server prüfen | [fam-qkol](2026-12/fam-qkol.md) | Fehlgeschlagen |
 | Alten Import nach Neuinstallation erkennen | [fam-f5o3](2026-12/fam-f5o3.md) | Bestanden |
 | Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | Querverweis |
+| Apple Watch für Scrappy 1.0, Store-Aufnahmen DE und EN | [fam-rvzb.2.2](2026-12/fam-rvzb.2.2.md) | Simulator, lokale Beispieldaten |
+| App-Store-Galerie C | [fam-j1i8](2026-12/fam-j1i8.md) | 24.12. Startprobleme, danach acht neue Simulatoraufnahmen. Zwei Archivmotive. |
+| App-Store-Galerie C, zweite Fassung | [fam-bqgi](2026-12/fam-bqgi.md) | 24.12. Nach lokaler Datenvorbereitung drei neue Aufnahmen. KI-Dialog, Plus-Timer und Prospekt sichtbar. |
 | App-Store-Galerie C, Vorratsprüfung für Motiv 02 | [fam-j3ha](2026-12/fam-j3ha.md) | 24.12. Gespeicherter KI-Entwurf mit einem Vorratshinweis für sieben Zutaten. Bestanden im Simulator. |
+| App-Store-Galerie C2, Deutsch und Englisch | [fam-66ev](2026-12/fam-66ev.md) | 24.12. Aufnahmen bestanden nach Startproblemen. Englische Einkaufsliste enthält noch deutsche Begriffe. |
 | appweite Überschriften | [fam-an1b](2026-12/fam-an1b.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Chef-Koch über den Assistenten | [fam-4teh](2026-12/fam-4teh.md) | Bestanden, Fehlgeschlagen |
 | Darstellung nach Unistyles 3.9.1 | [fam-sk2e](2026-12/fam-sk2e.md) | Bestanden |
@@ -39,11 +43,13 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Hochauflösende Store-Aufnahmen | [fam-ix4t](2026-12/fam-ix4t.md) | Bestanden |
 | Integration und CI zu vier iOS- und Sync-Korrekturen | [fam-r00t](2026-12/fam-r00t.md) | Querverweis |
 | iOS-KI-Einwilligung | [fam-z6xs](2026-12/fam-z6xs.md) | Bestanden, Fehlgeschlagen |
+| KI-Einwilligung und Abo-Sperre | [fam-ruy5.9](2026-12/fam-ruy5.9.md) | 24.12. Build 155. Vier Antworten, 96 Credits übrig. Widerruf in der App und aus zweiter Sitzung, Ablehnung, erneute Freigabe und Neustart bestanden. |
 | Kategorieüberschriften in Prospekten | [fam-lxx4](2026-12/fam-lxx4.md) | Bestanden |
 | KI-Kochablauf | [fam-usfv.8](2026-12/fam-usfv.8.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | KI-Kurztext und Datenschutzhinweis | [fam-87kd](2026-12/fam-87kd.md) | Bestanden |
 | Kochablauf und Sprachwechsel | [fam-usfv.18](2026-12/fam-usfv.18.md) | Bestanden, Fehlgeschlagen |
 | Kochfrage nach Erreichbarkeitsfehler | [fam-4tmm](2026-12/fam-4tmm.md) | Blockiert |
+| Kochfrage nach Korrektur der Nullmengen | [fam-hhv4](2026-12/fam-hhv4.md) | 24.12. Wechsel zum Simulator. Sieben Vorratsmengen korrekt. Modellfehler, unstimmiger Rezepttitel und falscher Einkaufsbedarf bei gespeicherten Rezepten. |
 | Kochfrage mit und ohne Einkauf | [fam-czja, fam-om09, fam-3p3e](2026-12/fam-czja.md) | 24.12. Beide Varianten im Simulator bestanden. 500 g Reis und 350 g Spinat erkannt. Alle sieben Versuche mit Video. |
 | Kochschritte und Zutatenmengen | [fam-0zac](2026-12/fam-0zac.md) | Bestanden |
 | Lange Gruppennamen in der Kopfzeile | [fam-i9qg](2026-12/fam-i9qg.md) | Blockiert |
@@ -65,7 +71,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Rezepttitel und Kochschritte | [fam-ylrr](2026-12/fam-ylrr.md) | Bestanden |
 | Scrappy 1.0, sechs Prüfbereiche auf c43482ad | [fam-ouhz](2026-12/fam-ouhz.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Scrappy 1.0, Update mit Altbestand und Remote-Datenbank, zwei erfolgreiche Starts mit GitHub-Build `ab69e1e0` | [fam-nh70](2026-12/fam-nh70.md) | Bestanden, Fehlgeschlagen, Blockiert |
-| Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | Bestanden, Blockiert |
+| Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | 24.12. Build 155, deutsche Apple-Sandbox. Plus und KI gekauft und wiederhergestellt. Haushaltsrechte und Ablauf bestätigt. Der Folgelauf unter fam-wgb9 bestätigte die Europreise. |
 | Preise vor dem Apple-Kauf | [fam-wgb9](2026-12/fam-wgb9.md) | 24.12. iPhone 11 Pro Max, Build 155, zweite OTA. Europreise, Kaufbuttons und Rückkehr bestanden. Apple bestätigte vier Eurobilder. |
 | Europreise ohne Wochenfrist | [fam-rimn](2026-12/fam-rimn.md) | 24.12. iPhone 11 Pro Max, Build 155. Vier Europreise bestätigt. Zeitablauf und Preiswechsel im Test geprüft. |
 | Apple-Preise aus RevenueCat | [fam-7o32](2026-12/fam-7o32.md) | 24.12. iPhone 11 Pro Max, Build 155. Nach OTA alle vier Europreise auf Karten und Kaufbuttons bestätigt. Zwei Videoausgaben. |
