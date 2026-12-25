@@ -1,27 +1,39 @@
 # Scrappy für iOS veröffentlichen
 
-Scrappy 1.0 ist für den deutschen App Store noch nicht einreichungsbereit. Beide GitHub-Builds und die Projektprüfungen für `ab69e1e0` sind erfolgreich.
+Apple hat Scrappy 1.0 mit Produktionsbuild 155 zur Prüfung angenommen.
+Die Veröffentlichung bleibt manuell.
 
-Buildstand 23. Dezember 2026, 13:40 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+Stand 24. Dezember 2026, 14:55 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
 
-Der Abruf um 11:27 UTC zeigte [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight) „In Vorbereitung zur Übermittlung“.
-Die Veröffentlichung erfolgt manuell. Um 11:27 UTC war kein Build zugeordnet.
-Apple führt 1.0 (154) und (153) um 13:40 UTC als gültig. Der frühere Abruf bestätigte auch (152). Die Builds 1, 2 und 4 sind abgelaufen.
+[Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight), beide Abo-Gruppen und alle vier Abos stehen auf `WAITING_FOR_REVIEW`.
+Apple hat die Version noch nicht genehmigt.
+
+### Einreichung am 24.12.2026
+
+- 14:54:55 UTC · Codex · `fam-mp88`. [PR 391](https://github.com/goldjunge91/fam/pull/391) erreichte `main` mit Commit `8d252de4`.
+- Die [CI](https://github.com/goldjunge91/fam/actions/runs/51601995501) und der [TestFlight-Lauf](https://github.com/goldjunge91/fam/actions/runs/51601995670) bestanden. Der Preview-Build blieb getrennt von Build 155.
+- Die Projektprüfung für die Produktionsumgebung bestand. Der EAS-Abruf lieferte keinen verwendbaren Metadatenblock.
+- Die direkte Prüfung mit Apples Daten bestätigte beide Sprachfassungen, die Anmeldefelder und alle vier Prüfbilder. Die Demoanmeldung gelang.
+- 14:55:18 UTC · Apple bestätigte den Versand des [gemeinsamen Entwurfs](#gemeinsamer-prüfentwurf) nach ausdrücklicher Freigabe.
+- Die Nachkontrolle bestätigte alle sieben Versionen in der Warteschlange. Die Zuordnungseinträge selbst zeigten weiterhin `READY_FOR_REVIEW`.
+- Quellen vom 24.12.2026 sind [Apples Einreichungsablauf](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/) und [die gemeinsame Abo-Einreichung](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/).
 
 ## Aktuelle Release-Gates
 
+Am 24.12. bestand Build 155 die deutschen Apple-Testkäufe und die [KI-Prüfung](#ki-prüfung-mit-einem-getrennten-qa-konto).
 Die [Preisprüfung vor dem Kauf](../testing/geraetepruefungen/2026-12/fam-wgb9.md) bestand auch [ohne Wochenfrist](../testing/geraetepruefungen/2026-12/fam-rimn.md) auf Build 155.
 Seit dem [RevenueCat-Update](../testing/geraetepruefungen/2026-12/fam-7o32.md) bestätigt Build 155 alle vier Europreise ohne manuelle Beträge.
 
 | Gate | Stand am 23.12.2026 | Folge |
 | --- | --- | --- |
-| App Store Connect | [TestFlight-Lauf 51335812232](https://github.com/goldjunge91/fam/actions/runs/51335812232) übertrug 1.0 (154). Apple meldet `VALID`. | Die Prüfung von Build 154 auf einem Gerät und die Zuordnung zur Store-Version bleiben offen. |
-| GitHub CI | [Lauf 51333649551](https://github.com/goldjunge91/fam/actions/runs/51333649551) für `ab69e1e0` bestand einschließlich Integration und `Unit-Coverage`. | Zwei ergänzte Tests beheben die Abdeckungslücke aus [Lauf 51330863211](https://github.com/goldjunge91/fam/actions/runs/51330863211). |
+| App Store Connect | [Release Please](https://github.com/goldjunge91/fam/actions/runs/51392508585) übertrug 1.0 (155). Apple meldet `VALID` und `APP_STORE_ELIGIBLE`. | Zuordnung zu 1.0 bestätigt. Keine Geräteprüfung mit 155 in diesem Lauf. |
+| Apple Watch | Apple bestätigt die [Texte und je drei Aufnahmen für DE und EN](APP_STORE_METADATA_DRAFT.md#apple-watch-series-11-46-mm). | [Upload geprüft](#watch-upload-und-freigabestand). [Geräteprotokoll](../testing/geraetepruefungen/2026-12/fam-rvzb.2.2.md). |
+| GitHub CI | [Lauf 51388557205](https://github.com/goldjunge91/fam/actions/runs/51388557205) für `4eec5144` bestand einschließlich `Unit-Coverage`. | Beim ersten Versuch fehlte das erste Vorratsereignis nach fünf Sekunden. Beim zweiten Versuch bestanden alle 336 Integrationstests ohne Codeänderung. |
 | Simulator | [Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320) lieferte `development-local` 1.0 (1). Nach dem Update gelangen beide Starts bis zur Anmeldung. | [Start mit Altbestand](../testing/geraetepruefungen/2026-12/fam-nh70.md). Die [sechs Fachprüfungen](../testing/geraetepruefungen/2026-12/fam-ouhz.md) betreffen `c43482ad`. |
 | Supabase und Gateway | Produktion und `c43482ad` enthalten die Freigabe der Rezeptbilder mit Migration `20261223090042`. | Die Abnahme der Store-Version bleibt offen. |
 | Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Die praktische Betreiberprobe und iOS-Abnahme bleiben offen. |
 
-Codex prüfte die externen Systeme am 23.12.2026 mit Lesezugriff.
+Codex prüfte die externen Systeme am 23.12.2026. Die Zuordnung von Build 155 erfolgte um 18:22 UTC.
 
 - 07:52 UTC · Erste Prüfung von Apple, EAS, Supabase und GitHub.
 - 08:18 UTC · RevenueCat bestätigte vier passende iOS-Produkte. Die Angebote `plus` und `ai` enthalten jeweils zwei Pakete.
@@ -58,25 +70,28 @@ Die folgenden Änderungen haben automatische Tests, bisher keine erneute Geräte
 - `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar.
 - `fam-gfic` beschreibt auf Deutsch und Englisch die verschlüsselte Sitzung und den getrennt geschützten Schlüssel.
 
-## Was die Freigabe noch verhindert
+## Vor der manuellen Veröffentlichung
 
-1. Prüfe den Start mit Altbestand auf einem iPhone nach dem Update auf TestFlight 154. Der Simulatorlauf zu `fam-nh70` bestand.
-2. Gleiche die Datenschutzangaben mit den tatsächlichen Datenflüssen ab.
-3. Ordne der Version 1.0 einen aktuellen **Store-Build** zu. Vergleiche ihn mit Bildern und Rechtstexten.
-4. Prüfe **Meldung, Betreiberantwort und Sperre** auf iOS. Prüfe auch bestehende Sitzungen und gespeicherte Inhalte nach Rechteverlust.
-5. Prüfe **Erstkauf in Deutschland, Wiederherstellung und Freigabe im Haushalt**. Teste eine KI-Antwort nach Zustimmung und die Sperre nach Widerruf.
-6. Verifiziere den **Zugang für das Prüfteam**. Reiche die vier neuen Abos mit Version 1.0 ein. Gib die Version nach Genehmigung manuell frei.
+1. Prüfe den Zugang zu Plus und KI über Apples Testkauf. Die Anmeldung funktioniert, beide Abos sind im Demohaushalt inaktiv.
+2. Prüfe Apples Rückmeldung. Veröffentliche nach Genehmigung erst mit gesonderter Freigabe.
 
-Die Schritte beschreiben den Projektablauf. Die internen Qualitätsprüfungen sind keine eigenständigen Apple-Vorgaben.
+### Interne Abnahme
+
+- Prüfe den Start mit Altbestand auf einem iPhone. Der Simulatorlauf zu `fam-nh70` bestand.
+- Prüfe die vier Korrekturen und gleiche die Datenschutzangaben mit den tatsächlich aktiven Diensten ab.
+- Prüfe den [automatischen Preisabruf](SUBSCRIPTIONS.md) mit allen vier Apple-Produkten. Beachte den [Verteilungsstand](../testing/geraetepruefungen/2026-12/fam-7o32.md).
+
+Diese Nachweise dienen der Qualitätssicherung. Apple fordert dafür keine eigenen Geräteprotokolle als Store-Felder.
 
 ```mermaid
 flowchart LR
     A[Projektprüfungen] --> B[Store-Build 1.0]
-    B --> C[Inhalte und Datenschutz]
+    B --> C[Watch-Bilder und Beschreibung bestätigt]
     B --> D[Abos und KI]
-    C --> E[Einreichung mit Prüfkonto]
+    C --> E[Gemeinsamer Prüfentwurf vollständig]
     D --> E
-    E --> F[Apple-Prüfung]
+    E --> H[Zur Prüfung eingereicht]
+    H --> F[Apple-Prüfung]
     F --> G[Manuelle Freigabe]
 ```
 
@@ -121,6 +136,89 @@ Alle 139 erfassten Dateien blieben bei der Installation bytegleich.
 | Xcode-Warnung zu abweichender Buildnummer prüfen | Einheitliche Versionen im exportierten Paket | Xcode warnte vor 1 statt 154. Haupt-App, Watch-App und Widget tragen in der IPA jeweils 1.0 (154). | BESTANDEN | SHA-256 des GitHub-Archivs `17666463906` geprüft. Versionsfelder der drei Info.plist-Dateien verglichen. |
 | Apple-Verarbeitung prüfen | Build 154 gültig | Um 13:36 UTC war erst 153 sichtbar. Apple nennt 13:37:04 UTC als Uploadzeit. Um 13:40:22 UTC war 154 gültig und nicht abgelaufen. | BESTANDEN | App Store Connect meldet `VALID`. Keine Änderung an der Store-Zuordnung. |
 
+### 23. Dezember 2026, 18:02:35 UTC · Codex · fam-fxak und fam-rvzb.2 · Produktion 155
+
+- Methode und Stand. GitHub Actions, Prüfung des exportierten iOS-Pakets und Lesezugriff auf App Store Connect. Keine Geräteprüfung.
+- Profil `production`, Commit `4eec514438280158c92c074434158d02d77de2f1`, Version 1.0 (155), iOS ab 17.0, SDK 27.1.
+- [GitHub-Protokoll](https://github.com/goldjunge91/fam/actions/runs/51392508585/job/158790687467) und [EAS-Upload](https://expo.dev/accounts/goldjunge91/projects/fam/submissions/46852b7c-015f-4c50-b755-1a3d2d64aada).
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| CI und Plattformauswahl prüfen | Erfolgreiche CI, nur iOS | Der Workflow prüfte den Commit und übersprang Android. | BESTANDEN | Direkter Build von `main` ohne neuen GitHub-Release. |
+| Paket und Versionsfelder prüfen | Einheitliche Versionen | Xcode warnte vor 1 statt 155. Die exportierte Haupt-App, Watch-App und das Widget tragen jeweils 1.0 (155). | BESTANDEN | SHA-256 des GitHub-Archivs `17689938553` geprüft. |
+| Konfiguration abgleichen | Produktionsdienste | Update-Kanal und Push-Profil nutzen `production`. Supabase-Projekt und RevenueCat-Schlüssel stimmen mit der iOS-Produktion überein. | BESTANDEN | Statischer Abgleich. Keine Kauftransaktion. |
+| Übertragung prüfen | Apple bestätigt Eingang | Apple nennt 17:57:36 UTC als Uploadzeit. EAS bestätigte den Upload um 17:57:41 UTC. | BESTANDEN | Um 18:02:35 UTC meldete Apple `PROCESSING` ohne Fehler oder Warnungen. Die Bestätigung `VALID` stand noch aus. |
+
+### 23. Dezember 2026, 18:22 bis 18:27 UTC · Codex · fam-rvzb.2 · Store-Zuordnung und Prüfung
+
+- Marco beauftragte die Zuordnung von Build 155 zur iOS-Version 1.0. Keine Einreichung, Preisänderung oder Veröffentlichung.
+- App Store Connect API, EAS-Konfiguration und Demoanmeldung am gehosteten Supabase-Projekt. Keine Geräteprüfung.
+- Produktionsprofil, Commit `4eec5144`, gleiche Paketprüfung wie im vorherigen Abschnitt.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Verarbeitung um 18:21:32 UTC lesen | Gültiger Store-Build | Apple meldet `COMPLETE` ohne Warnung und `VALID`. | BESTANDEN | `APP_STORE_ELIGIBLE`, interne TestFlight-Tests verfügbar. |
+| Build zuordnen und zurücklesen | Version 1.0 enthält 155 | Vorher leer. Apple bestätigte die Änderung mit HTTP 204. Beide Lesewege zeigten um 18:22:25 UTC Build 155. | BESTANDEN | `PREPARE_FOR_SUBMISSION`, `MANUAL`. Keine Prüfentwürfe. |
+| Produktionskonfiguration und Store-Texte prüfen | Beide Sprachen und Links vorhanden | Beide Projektprüfungen bestanden. Jede Sprache enthält sechs verarbeitete iPhone-Bilder. | BESTANDEN | Beide Beschreibungen enthalten AGB und Datenschutz. Nur Deutschland ist freigeschaltet, Grundpreis 0,00 EUR. |
+| Watch-Informationen prüfen | Beschreibung und Bilder vorhanden | Um 18:25:40 UTC enthielten beide Fassungen nur `APP_IPHONE_67`. Keine Beschreibung erwähnt die Watch. | FEHLGESCHLAGEN | Apple meldet für App und Watch jeweils Icons mit 1024 × 1024 Pixeln. |
+| Abos, deutsche Preise und Prüfaufnahmen lesen | Vier vorbereitete Produkte | Plus 4,99 / 44,99 EUR. AI 8,99 / 74,99 EUR. Jeweils Monat / Jahr. | BESTANDEN | Alle vier `READY_TO_SUBMIT`, jeweils zwei Sprachen und Prüfbild, Deutschland verfügbar. Kein Kauf. |
+| Hinterlegte Anmeldedaten abgleichen und Demoanmeldung prüfen | Anmelden und Beispielhaushalt öffnen | Zugang stimmt überein. Anmeldung, drei Einkaufspositionen und zwei Vorratspositionen bestätigt. | BESTANDEN | Kein aktives Plus- oder KI-Abo. Keine aktive KI-Zustimmung. Sitzung anschließend lokal abgemeldet. |
+
+Um 18:27:11 UTC lieferte Apple für Build 155 keine eingereichten TestFlight-Absturzberichte. Das belegt keine Absturzfreiheit.
+
+Die [Watch-App](../../targets/watch/content.swift) unterstützt die Marktauswahl und das Abhaken der Einkaufsliste.
+[Apple verlangt Watch-Aufnahmen und Funktionsangaben](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-watchos-app-information).
+
+### 23. Dezember 2026, 18:29 bis 18:39 UTC · Codex · fam-rvzb.2.2 · Watch-Medien
+
+- Die EAS-Abfrage bestätigte die Zuordnung von Build 155 zu Version 1.0 erneut.
+- Beide lokalen Beschreibungen entsprechen den Apple-Texten mit je einem zusätzlichen Watch-Abschnitt.
+- Die deutsche Fassung umfasst 1.481 Zeichen. Die englische Fassung umfasst 1.293 Zeichen und nennt die deutsche Bedienung.
+- Der [Simulatorlauf](../testing/geraetepruefungen/2026-12/fam-rvzb.2.2.md) lieferte sechs PNG-Dateien mit 416 × 496 Pixeln ohne Alphakanal.
+- Die Marktauswahl stammt aus dem GitHub-Simulatorbuild. Für Liste und Fortschritt setzte eine lokale Testkopie den Startzustand.
+- Codex änderte keine Apple-Daten und startete keine Einreichung.
+[Die Bildgröße muss über die Sprachfassungen hinweg gleich bleiben](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
+[Erste Abos und Gruppen gehören in den gemeinsamen Entwurf](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/).
+[Apple verlangt vollständigen Prüfzugang](https://developer.apple.com/app-store/review/guidelines/).
+Abruf aller vier Quellen am 23.12.2026.
+
+### Watch-Upload und Freigabestand
+
+23.12.2026, 20:06 bis 20:08 UTC · Codex · `fam-rvzb.2.2` und `fam-rvzb.2`.
+Codex nutzte die EAS-Anmeldung und die App Store Connect API für Scrappy 1.0 (155), Profil `production`, Commit `4eec5144`.
+Dieser Lauf prüfte Serverdaten. Es gab keinen Gerätetest, Kauf oder Versand an App Review.
+
+| Prüfung | Ergebnis | Beleg und Grenzen |
+|---|---|---|
+| Beschreibung und Watch-Galerie für de-DE | BESTANDEN | 1.481 Zeichen. Liste, Fortschritt und Marktauswahl vollständig verarbeitet. |
+| Beschreibung und Watch-Galerie für en-US | BESTANDEN | 1.293 Zeichen. Gleiche Motive und Reihenfolge. Die Bedienelemente bleiben deutsch. |
+| Abgleich ab 20:06:59 UTC | BESTANDEN | Beide Texte stimmen exakt. Apple bestätigt sechs Prüfsummen, 416 × 496 Pixel und jeweils `COMPLETE` ohne Fehler. |
+| iPhone-Galerien schützen | BESTANDEN | Reihenfolge, Kennungen und Prüfsummen der sechs Bilder je Sprache blieben gleich. |
+| Metadaten und Links | BESTANDEN | `bun run check:ios-release:store` bestand. Startseite, Support, Datenschutz und AGB antworteten mit HTTP 200. |
+| Store-Zuordnung | BESTANDEN | 155 ist gültig und zugeordnet. Apple meldet App- und Watch-Icons mit 1024 × 1024 Pixeln. Nur Deutschland, Grundpreis 0 €. |
+| Prüfanmeldung | BESTANDEN | Die Zugangsdaten bei Apple stimmen mit dem Anmeldungstest überein. Der Demohaushalt enthält drei Einkaufsartikel und zwei Vorräte. |
+| Kostenpflichtiger Zugang | Offen | Plus und KI sind inaktiv. Die Prüfhinweise erklären den Kauf. Ein erfolgreicher Testkauf mit 155 ist nicht belegt. |
+| Erste Abos | Vorbereitet | Vier Produkte mit Prüfabbildungen und je zwei Sprachen stehen auf `READY_TO_SUBMIT`. Beide Gruppen stehen zur Einreichung bereit. |
+| Einreichung | Offen | Keine Entwürfe. Apple meldet `PREPARE_FOR_SUBMISSION` und manuelle Veröffentlichung. Die abschließende Apple-Prüfung steht aus. |
+
+Apple lehnte einzelne Abfrageparameter für Icons und Abo-Länder mit HTTP 400 ab.
+Getrennte Abrufe bestätigten beide Icons und ausschließlich Deutschland für alle vier Abos.
+Die Altersvorgabe steht in beiden Feldern auf 16+. Das Feld `appStoreAgeRating` liefert separat `SEVENTEEN_PLUS`.
+Codex änderte keine Altersangaben.
+
+### Gemeinsamer Prüfentwurf
+
+23.12.2026, 20:12:42 bis 20:13:47 UTC · Codex · `fam-rvzb.2` · EAS-Anmeldung und App Store Connect API.
+Marco beauftragte die Vorbereitung und schloss die Einreichung ausdrücklich aus.
+
+- Vorher gab es keinen Entwurf. Codex erstellte genau einen iOS-Entwurf mit der Kennung `a471ac96-1353-4133-a540-ca7b46b2622c`.
+- App Store Connect akzeptierte Scrappy 1.0 mit Build 155, Profil `production`, Commit `4eec5144`.
+- Die Gruppen `ai` und `plus` enthalten jeweils das Monatsabo und das Jahresabo.
+- Die vier Produkte heißen `fam_ai_monthly`, `fam_ai_yearly`, `fam_plus_monthly` und `fam_plus_yearly`.
+- Ein zweiter Abruf bestätigte sieben Einträge mit `READY_FOR_REVIEW`. Apple meldete beim Hinzufügen keine Fehler.
+- Der Entwurf meldet `submittedDate: null`. Die Veröffentlichung bleibt manuell. Keine Geräteprüfung oder Einreichung in diesem Lauf.
+- [Apple trennt Vorbereitung und Versand](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/). Prüfungen beim Versand und die fachliche Prüfung stehen aus.
+
 ### Abo-Prüfbilder vom 24.12.2026
 
 Codex ersetzte mit Marcos Freigabe die vier Abo-Prüfbilder durch [Euro-Aufnahmen von Build 155](SUBSCRIPTIONS.md).
@@ -129,6 +227,57 @@ Am 24.12. um 03:42 UTC bestätigte Apple alle vier Prüfsummen und den Status `C
 - Apple sperrte die direkte Änderung im Entwurf. Codex löste jeweils nur eine Abo-Version und fügte sie danach wieder hinzu.
 - Alle sieben ursprünglichen Versionen stehen auf `READY_FOR_REVIEW`. `submittedDate` bleibt leer.
 - Der Wechsel betraf ausschließlich die internen Abo-Prüfbilder. Keine App-Einreichung und keine Änderung der Kaufpreise.
+
+### Prüfzugang für Apple
+
+23.12.2026, 21:05 bis 21:07 UTC · Codex · `fam-rvzb.2` · Scrappy 1.0 (155), `production`, `4eec5144`.
+Codex prüfte die Serverdaten und die Projekteinstellungen. Dieser Lauf umfasste keinen Gerätetest und keinen Kauf.
+
+- Die Anmeldung am gehosteten Dienst gelang. Der Demohaushalt enthält drei Einkaufsartikel und zwei Vorräte.
+- Plus und KI sind inaktiv. Das Konto hat keine aktive KI-Einwilligung.
+- Die Kundensuche bei RevenueCat lieferte keinen Treffer zur Benutzer-ID. Die Projekteinstellung entscheidet über den Testzugang.
+- Das [RevenueCat-Dashboard](https://app.revenuecat.com/projects/ca17095c/settings) zeigte unter „Sandbox testing access“ den Wert `Anybody`.
+- Damit umfasst die bestehende Freigabe das Prüfkonto. Codex änderte keine RevenueCat-Einstellung und gewährte keine Abos.
+- Das Projekt sieht vor der Veröffentlichung eine [Beschränkung auf bekannte Tester](../revenuecat/revenuecat-webhook.md) vor. Der aktuelle Modus erlaubt alle Testkonten.
+- Bei einem Wechsel müssen die Freigaben das Apple-Prüfkonto und alle weiterhin benötigten Testkonten einschließen.
+- Apple speicherte um 21:06:39 UTC die [englischen Prüfhinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) zum deutschen Store, beiden Testkäufen und der KI-Einwilligung.
+- Der Vergleich bestätigte den vollständigen Text und unveränderte Kontakt- und Anmeldefelder. Alle sieben Einträge blieben auf `READY_FOR_REVIEW`.
+- Kein Versand an App Review. Der praktische Nachweis für beide Käufe mit Build 155 steht weiterhin aus.
+
+### 23. Dezember 2026 · Build 155 auf dem iPhone
+
+Scrappy 1.0 (155) startete auf dem iPhone 11 Pro Max mit iOS 27.0.1.
+Das persönliche Konto zeigte bereits Plus und KI als aktiv.
+
+- App Store Connect bestätigte einen deutschen Sandbox-Tester. Das Scrappy-Prüfkonto nutzt eine andere Adresse.
+- Um 21:50 UTC verhinderte die Gerätesperre den Abgleich mit dem aktiven Apple-Konto.
+- Gegen 21:54 UTC gelang die separate Anmeldung am gehosteten Dienst. Im Demohaushalt waren beide Abos inaktiv.
+- RevenueCat fand weiterhin keinen Kunden zur Benutzer-ID des Prüfkontos. Diese Serverabfragen belegen keine Anmeldung am iPhone.
+- Nach dem Entsperren erreichte Luna die Entwickleransicht. Die Aufnahme bestätigte das angemeldete Apple-Konto nicht.
+- Um 21:56 UTC endete die Prüfung am echten iPhone vor dem Kauf. Der Auftrag wechselte zum Simulator.
+- Beide Erstkäufe blieben offen. Das [Geräteprotokoll](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) enthält die einzelnen Versuche.
+
+### 24. Dezember 2026 · Apple-Sandbox im Simulator
+
+Die Anmeldung bei Scrappy gelang. Apple schloss weder den Plus-Kauf noch den KI-Kauf ab.
+
+- Der iPhone-12-mini-Simulator nutzte iOS 26.2 und Scrappy 1.0 (1) mit Metro auf `4eec5144`.
+- Beide Monatsangebote zeigten US-Dollar. Die [Apple-Anmeldung](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) scheiterte mit `AMSErrorDomain 100`.
+- RevenueCat zeigte keine Sandbox-Abos. Dem Testhaushalt fehlten beide Freigaben. Der Wiederherstellungsversuch endete am Apple-Dialog.
+- [Widerruf und erneute Zustimmung](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) gelangen mit gehosteter Supabase. Der Assistent zeigte die Abo-Sperre.
+- Diese Simulatorprüfung lieferte keinen Kaufbeleg. Der folgende iPhone-Lauf ergänzt die fehlenden Nachweise.
+
+### 24. Dezember 2026 · Build 155 auf dem iPhone mit deutschem Tester
+
+Beide gebührenfreien Monatskäufe und beide Wiederherstellungen gelangen am iPhone 11 Pro Max mit iOS 27.0.1.
+Der Assistent prüfte die Einwilligung auch nach einem Widerruf aus einer zweiten Sitzung.
+
+- [Kaufprotokoll](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) vom 24.12., 02:03 bis 02:29 UTC. RevenueCat bestätigte zweimal die deutsche Apple-Sandbox.
+- Der Haushalt erhielt zuerst Plus und danach auch KI. Die App bestätigte beide Wiederherstellungen einzeln.
+- Beim Erstkauf zeigte Scrappy monatlich 3,99 und 7,99 US-Dollar. Apple zeigte 4,99 und 8,99 Euro.
+- Um 03:33 UTC stimmten die Monatsbeträge nach der OTA-Korrektur überein. Beide Jahrespreise entsprachen dem deutschen Apple-Katalog.
+- [KI-Protokoll](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) mit Gateway v143. Vier Anfragen an Groq verbrauchten vier Credits. Die Ablehnung verbrauchte keinen Credit.
+- Das getrennte Testkonto belegt den Ablauf auf Build 155. Der Demohaushalt für App Review bleibt separat zu prüfen.
 
 ## Gerätequellen
 
@@ -170,16 +319,16 @@ Prüfe dort gezielt Rechteverlust, Offline-Zugriff und erneute Verbindung. Wiede
 | Prüfkontakt | Vollständig | Name, E-Mail und Telefonnummer in den internen Apple-Feldern geprüft. |
 | Icon | Geprüft | Die PNG-Quelle enthält Transparenz. Das bereits erzeugte iOS-Icon hat 1024 × 1024 Pixel ohne Alphakanal. |
 | Datenschutz | Veröffentlicht | Apple bestätigt die Veröffentlichung mit 17 Datentypen. „Advertising Data“ bleibt nicht erhoben; Tracking ist aus. Crash Data, Performance Data, Other Diagnostic Data, Device ID und Search History sind als verknüpft markiert. Search History ist für Diagnose der App-Funktionalität verknüpft und wird nicht für Tracking verwendet. Produktsuche sendet `q` an Open Food Facts; das Sentry-iOS-SDK kann `q` unredigiert in HTTP-Breadcrumbs übernehmen. Die Datenschutzerklärung wurde isoliert aktualisiert und per GET geprüft. |
-| Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern. Support-URL, Suchbegriffe und Werbetext erneut gespeichert und bei Apple geprüft. |
-| Prüfkonto | Remote geprüft | Anmeldung bei Supabase Produktion war historisch erfolgreich. Das Konto hat kein KI-Abo und keine aktive KI-Einwilligung. Es gab keinen erneuten Login und keine Kontosuche. Für einen Groq-Erfolg fehlt ein separates, autorisiertes QA-Konto mit aktivem KI-Abo und echter Zustimmung. |
-| Prüfhinweise | Gespeichert | Englische Anleitung zu Anmeldung, Abos, KI-Einwilligung und Kontolöschung. Review Notes wurden per API gezielt auf Groq korrigiert; Loginfelder blieben unverändert. |
-| App-Version | Aktueller Upload | Apple führt 1.0 (154) als gültig. [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) belegt nur den früheren Stand 0.0.6. |
+| Store-Texte | Gespeichert | [Deutsch und Englisch](APP_STORE_METADATA_DRAFT.md) mit je sechs iPhone-Bildern und drei Watch-Bildern. Beide Beschreibungen enthalten die Watch-Funktionen. |
+| Prüfkonto | Anmeldung bestätigt | Der Demohaushalt ist erreichbar. Der Zugriff auf Plus und KI über Apples Kaufablauf bleibt ungeprüft. |
+| Prüfhinweise | Gespeichert | [Anmeldung, deutscher Store, Plus, KI, Widerruf, Wiederherstellung und Kontolöschung](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple). |
+| App-Version | Aktueller Upload | Apple führt 1.0 (155) als gültig und zugeordnet. [Build 151](https://github.com/goldjunge91/fam/actions/runs/50687039954) belegt nur den früheren Stand 0.0.6. |
 | Verträge und Händlerstatus | Live geprüft | Die ASC-Geschäftsansicht zeigt kostenlose und kostenpflichtige Verträge sowie Bank- und Steuerstatus als aktiv. Die DSA-Zeile zeigt „Aktiv“ für 27 EU-Länder/Regionen, zuletzt aktualisiert am 19. Aug. 2026. Keine Erklärungsdaten wurden geöffnet oder geändert. |
 | Apple Sandbox | DEU | Ein vorhandener Sandbox-Testender ist Deutschland zugeordnet. Das belegt keine tatsächliche Storefront in der App. Es gab keinen neuen Kauf. |
 
 ### KI-Prüfung mit einem getrennten QA-Konto
 
-Das aktuelle Prüfkonto reicht für einen KI-Erfolg nicht aus. Ein Apple-Sandbox-Tester ersetzt keinen Supabase-App-Login und keine KI-Einwilligung.
+Dem Prüfkonto fehlen aktuell das KI-Abo und die Zustimmung. Ein Apple-Sandbox-Tester ersetzt keinen Supabase-App-Login und keine KI-Einwilligung.
 
 1. Melde dich mit einem getrennten, autorisierten QA-App-Konto an.
 2. Nutze eine App-Version mit dem aktuellen Einwilligungsbildschirm.
@@ -189,7 +338,8 @@ Das aktuelle Prüfkonto reicht für einen KI-Erfolg nicht aus. Ein Apple-Sandbox
 6. Widerrufe danach die Zustimmung. Prüfe, dass eine weitere KI-Anfrage vor dem Anbieteraufruf abgelehnt wird.
 7. Stelle den Kauf wieder her. Prüfe `AI` und `Plus` getrennt und prüfe keinen Ablauf durch künstliche Freischaltung.
 
-Für den vollständigen Ablauf auf Version 1.0 fehlt ein Nachweis mit einem geeigneten Testkonto. Apple-Sandbox-Konto und Supabase-App-Konto bleiben getrennte Identitäten.
+Am 24.12. bestand das getrennte Testkonto den [Ablauf auf Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md).
+Apple und Supabase verwalten ihre Anmeldungen getrennt.
 
 ### Store-Felder erneut prüfen
 
@@ -218,7 +368,9 @@ Zwei getrennte lokale Sitzungen bestätigten Ablehnung, Zustimmung, Widerruf und
 Nach dem Löschen des lokalen Testkontos blieb kein Einwilligungsdatensatz zurück.
 Die Tests für Anmeldung, Offline-Einkauf und erneute Synchronisierung bestanden gegen die lokale Datenbank.
 
-## Gezielte Remote-Prüfung
+## Gezielte Remote-Prüfung vom 23. Dezember 2026
+
+Die folgende Tabelle beschreibt den früheren Stand. Der [iPhone-Lauf vom 24.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) ergänzt die Punkte 11, 12 und 16.
 
 Am 23. Dezember 2026 um 07:52 UTC bestätigte ein Metadaten-Read das aktive Projekt. Produktion und `main` enthielten damals dieselben 218 Migrations-IDs bis `20261223054124`. Die Freigabe der Rezeptbilder folgte um 09:04 UTC. Ein Geräte-Build oder die Wirksamkeit jeder Richtlinie folgt daraus nicht.
 
@@ -240,13 +392,11 @@ Gezielte, datenbankfreie Tests für Anmeldung, Registrierung und Kontolöschober
 
 Folgende Prüfungen stehen für die Store-Version aus.
 
-1. Teste eine erfolgreiche KI-Antwort mit gültigem Abo und Einwilligung.
-2. Prüfe das Speichern und den Widerruf in der produktiven Datenbank mit einem separaten Testkonto.
-3. Ältere App-Versionen können keine Einwilligung speichern. Informiere die Testgruppe vor weiteren KI-Tests.
-4. Prüfe ein Konto auf zwei Geräten. Widerrufe auf Gerät A und starte eine Anfrage auf Gerät B.
-5. Prüfe die Ablehnung ohne Datenweitergabe und die Erstattung bereits gebuchter Guthaben.
-6. Prüfe, dass strukturierte Webseitenrezepte ohne externe KI funktionieren. Teste danach die erneute Zustimmung.
-7. Prüfe den Export nach Zustimmung und Widerruf sowie die Kontolöschung mit einem separaten Testkonto.
+1. Ältere App-Versionen können keine Einwilligung speichern. Informiere die Testgruppe vor weiteren KI-Tests.
+2. Wiederhole die Prüfung auf zwei Geräten. Der Lauf vom 24.12. nutzte zwei Sitzungen und ein iPhone.
+3. Prüfe die Erstattung bereits gebuchter Guthaben. Die Ablehnung am 24.12. erfolgte vor der Buchung.
+4. Prüfe, dass strukturierte Webseitenrezepte ohne externe KI funktionieren. Teste danach die erneute Zustimmung.
+5. Prüfe den Export nach Zustimmung und Widerruf sowie die Kontolöschung mit einem separaten Testkonto.
 
 ## Vor der Einreichung prüfen
 
@@ -337,13 +487,14 @@ Apple verlangt eine Händlererklärung für EU-Vertrieb und kann den Händlersta
 - [x] Lies den DSA-Händlerstatus in App Store Connect. Er steht auf „Aktiv“ für 27 EU-Länder/Regionen; zuletzt aktualisiert am 19. Aug. 2026. Vor dem Einreichen erneut kontrollieren.
 - [ ] Halte Nachweise zu den bestätigten Rechten bereit. Die Altersfreigabe beträgt 16+.
 - [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
-- [ ] Prüfe den [automatischen Preisabruf](SUBSCRIPTIONS.md) mit allen vier Apple-Produkten. Beachte den [Verteilungsstand](../testing/geraetepruefungen/2026-12/fam-7o32.md).
-- [ ] Vergleiche die Prüfbilder mit der Store-Version. Ordne erstmalig einzureichende Produkttypen der App-Version zu.
-- [ ] Prüfe das Icon mit 1024 × 1024 Pixeln im Archiv. Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
-- [ ] Teste das Prüfkonto erneut vor der Einreichung.
+- [ ] Vergleiche die Prüfbilder mit der Store-Version.
+- [x] App-Version, beide Abogruppen und vier Produkte im selben Entwurf geprüft.
+- [x] Prüfe die Icons für App und Watch. Apple meldet je 1024 × 1024 Pixel.
+- [ ] Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.
+- [x] Prüfe die hinterlegten Zugangsdaten und die Anmeldung beim gehosteten Dienst. Die kostenpflichtigen Funktionen bleiben separat zu prüfen.
 - [ ] Prüfe den freigegebenen Produktionsstand auf einem iPhone. Teste Anmeldung, Offline-Synchronisation, Berechtigungen und Pflichtlinks.
-- [ ] Prüfe Apples Verarbeitungsstatus, Absturzmeldungen und die Zuordnung des Builds. Bestimme den Veröffentlichungszeitpunkt.
-- [ ] Hole separate Freigaben für Build, Upload, Einreichung und Veröffentlichung ein.
+- [x] Prüfe Apples Verarbeitungsstatus, eingereichte TestFlight-Absturzmeldungen und die Zuordnung des Builds.
+- [ ] Bestimme den Veröffentlichungszeitpunkt. Hole getrennte Freigaben für Einreichung und Veröffentlichung ein.
 
 ## Apple-Quellen
 

@@ -67,7 +67,8 @@ Plus erklärt den Kochmodus und das Einkaufen. KI erklärt die Zustimmung, den W
 - Der RevenueCat-Teststore bestätigte den monatlichen KI-Testkauf. Die Wiederherstellung aktivierte das Abo im lokalen Haushalt.
 - Die lokale Synchronisierung benötigt die laufende Funktion `revenuecat-entitlement-sync`.
 - Apple verlangte im iPhone-12-mini-Simulator erneut die Anmeldung. Nach Abbruch ohne aktives Abo erschien „Keine aktiven Käufe gefunden.“
-- Scrappy prüft vor der Erfolgsmeldung die aktive Berechtigung der gewählten Gruppe. Die vollständige Apple-Sandbox-Prüfung bleibt offen.
+- Scrappy prüft vor der Erfolgsmeldung die aktive Berechtigung der gewählten Gruppe.
+- Am 24.12. gelangen beide [Monatskäufe und Wiederherstellungen](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) auf dem iPhone.
 
 ### Simulator 1.0 (1) vom 23. Dezember 2026
 
