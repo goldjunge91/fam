@@ -16,7 +16,11 @@ import { formatEuro } from '@/lib/format/format-currency';
 import { formatAmount } from '@/lib/format/package-size';
 import { categorySurfaceColors } from '../components/category-surface-colors';
 import { shoppingListStyles } from '../components/ui/shopping-list-styles';
-import { colorForCategory, parseCategoryOrder } from '../domain-logik/shopping-categories';
+import {
+  colorForCategory,
+  localizedCategoryLabel,
+  parseCategoryOrder,
+} from '../domain-logik/shopping-categories';
 import { groupByCategory, type LocalShoppingItem } from '../hooks/use-shopping-list';
 import type { Store } from '../hooks/use-stores';
 
@@ -78,6 +82,7 @@ export const ShoppingModeRow = memo(function ShoppingModeRow({
   onToggle,
 }: ShoppingModeRowProps) {
   const styles = shoppingListStyles;
+  const { t, i18n } = useTranslation();
   const isChecked = item.checked_at !== null;
   const handlePress = useCallback(() => {
     onToggle(item);
@@ -108,7 +113,7 @@ export const ShoppingModeRow = memo(function ShoppingModeRow({
       </Txt>
       <View style={styles.trailingMeta}>
         <Txt variant="body" tone="primary" weight="600" style={styles.quantity} numberOfLines={1}>
-          {formatAmount(item.quantity, item.unit)}
+          {formatAmount(item.quantity, item.unit, t, i18n.language)}
         </Txt>
         {item.price_estimate != null ? (
           <Txt variant="caption" tone="secondary" style={styles.price} numberOfLines={1}>
@@ -210,6 +215,7 @@ export function ShoppingModeScreen({
                 const catChecked = catItems.filter((i) => i.checked_at !== null).length;
                 const isComplete = catItems.length > 0 && catChecked === catItems.length;
                 const collapsed = collapsedOverrides[group.category] ?? isComplete;
+                const label = localizedCategoryLabel(group.category, t);
                 const color = colorForCategory(group.category) ?? colors.textSecondary;
                 const categoryColors = categorySurfaceColors(color, colors);
 
@@ -221,7 +227,7 @@ export function ShoppingModeScreen({
                       accessibilityRole="button"
                       accessibilityState={{ expanded: !collapsed }}
                       accessibilityLabel={t('shoppingList.shoppingMode.categoryAccessibility', {
-                        category: group.category,
+                        category: label,
                         checked: catChecked,
                         total: catItems.length,
                         state: collapsed
@@ -237,7 +243,7 @@ export function ShoppingModeScreen({
                         weight="700"
                         color={categoryColors.text}
                         style={styles.categoryName}>
-                        {group.category}
+                        {label}
                       </Txt>
                       <Txt variant="label" color={categoryColors.text} weight="600">
                         {catChecked}/{catItems.length}

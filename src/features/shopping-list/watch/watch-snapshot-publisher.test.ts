@@ -6,6 +6,7 @@ describe('non-watch snapshot publisher', () => {
       './watch-snapshot-publisher.ts',
     );
     const snapshot: WatchShoppingSnapshot = {
+      language: 'de',
       householdId: null,
       storeName: null,
       updatedAt: '2026-10-11T00:00:00.000Z',

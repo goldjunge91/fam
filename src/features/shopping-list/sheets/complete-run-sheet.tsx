@@ -221,8 +221,14 @@ function TransferRow({
   onUpdateExpiry,
   onUpdateQuantity,
 }: TransferRowProps) {
-  const { t } = useTranslation();
-  const packageHint = formatPackageHint(item.package_size, item.package_size_unit);
+  const { t, i18n } = useTranslation();
+  const amount = formatAmount(transfer.quantity, item.unit, t, i18n.language);
+  const packageHint = formatPackageHint(
+    item.package_size,
+    item.package_size_unit,
+    t,
+    i18n.language,
+  );
   const [isEditingQty, setIsEditingQty] = useState(false);
   const [qtyDraft, setQtyDraft] = useState(String(transfer.quantity));
 
@@ -271,11 +277,11 @@ function TransferRow({
             accessibilityRole="button"
             accessibilityLabel={t('shoppingList.completeRun.quantityEditAccessibility', {
               item: item.name,
-              amount: formatAmount(transfer.quantity, item.unit),
+              amount,
             })}
             style={styles.quantityInput}>
             <Txt variant="body" tone="onAccent" weight="600">
-              {formatAmount(transfer.quantity, item.unit)}
+              {amount}
             </Txt>
           </Press>
         )}

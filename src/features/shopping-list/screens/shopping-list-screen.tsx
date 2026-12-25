@@ -31,6 +31,7 @@ import { TotalEstimateCard } from '../components/ui/total-estimate-card';
 import {
   colorForCategory,
   distinctCategoryColors,
+  localizedCategoryLabel,
   parseCategoryOrder,
 } from '../domain-logik/shopping-categories';
 import { useCompleteShoppingRun } from '../hooks/use-complete-shopping-run';
@@ -116,7 +117,7 @@ const styles = StyleSheet.create((theme) => ({
 }));
 
 export function ShoppingListScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useLocalSearchParams<{ action?: string }>();
   const router = useRouter();
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -225,8 +226,14 @@ export function ShoppingListScreen() {
 
   const watchSnapshot = useMemo(
     () =>
-      createWatchShoppingSnapshot(allItems, activeStore?.name ?? null, stores, activeHouseholdId),
-    [activeHouseholdId, activeStore?.name, allItems, stores],
+      createWatchShoppingSnapshot(
+        allItems,
+        activeStore?.name ?? null,
+        stores,
+        activeHouseholdId,
+        i18n.language,
+      ),
+    [activeHouseholdId, activeStore?.name, allItems, stores, i18n.language],
   );
 
   useEffect(() => {
@@ -690,7 +697,7 @@ export function ShoppingListScreen() {
                   { backgroundColor: categoryColors.background },
                 ]}>
                 <Txt variant="label" color={categoryColors.text} weight="700">
-                  {section.title}
+                  {localizedCategoryLabel(section.title, t)}
                 </Txt>
               </View>
             );

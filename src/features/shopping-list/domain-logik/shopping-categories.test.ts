@@ -1,3 +1,5 @@
+import de from '@/i18n/features/shopping-list.de.json';
+import en from '@/i18n/features/shopping-list.en.json';
 import {
   categoryIdForLabel,
   categoryLabelForId,
@@ -6,6 +8,7 @@ import {
   effectiveSortOrder,
   normalizeCategoryId,
   parseCategoryOrder,
+  SHOPPING_CATEGORIES,
   serializeCategoryOrder,
   sortOrderForCategory,
   storageKindForCategory,
@@ -20,7 +23,7 @@ describe('distinctCategoryColors', () => {
 });
 
 describe('colorForCategory', () => {
-  it('bezieht die Markierungsfarbe aus der kanonischen Placement-Taxonomie', () => {
+  it('bezieht die Markierungsfarbe aus der Placement-Taxonomie', () => {
     expect(colorForCategory('Obst & Gemüse')).toBe('#748C5B');
     expect(colorForCategory('Unbekannte Kategorie')).toBeNull();
   });
@@ -43,6 +46,17 @@ describe('storageKindForCategory', () => {
 });
 
 describe('placement category adapters', () => {
+  it('gibt jedem Einkaufsbereich in beiden Sprachen einen eindeutigen Namen für die Watch-Gruppierung', () => {
+    const ids = SHOPPING_CATEGORIES.map(({ id }) => id).sort();
+    for (const labels of [de.categories, en.categories]) {
+      expect(Object.keys(labels).sort()).toEqual(ids);
+      expect(new Set(Object.values(labels)).size).toBe(ids.length);
+    }
+    for (const zone of SHOPPING_CATEGORIES) {
+      expect(de.categories[zone.id]).toBe(zone.label);
+    }
+  });
+
   it('maps labels and ids while returning null for unknown values', () => {
     expect(categoryIdForLabel('Obst & Gemüse')).toBe('fresh_produce');
     expect(categoryIdForLabel(null)).toBeNull();

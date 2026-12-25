@@ -31,5 +31,19 @@ let package = Package(
             dependencies: ["FamSiri"],
             path: "test/swift/siri-item-parser-tests",
         ),
+        .target(
+            name: "WatchShopping",
+            path: "targets/watch",
+            exclude: [
+                "Assets.xcassets", "Info.plist", "content.swift", "expo-target.config.js",
+                "index.swift", "preview",
+            ],
+            sources: ["shopping-language.swift", "shopping-model.swift"],
+        ),
+        .testTarget(
+            name: "WatchShoppingTests",
+            dependencies: ["WatchShopping"],
+            path: "test/swift/watch-shopping-tests",
+        ),
     ],
 )

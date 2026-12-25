@@ -28,6 +28,38 @@ function makeItem(overrides: Partial<LocalShoppingItem> = {}): LocalShoppingItem
 }
 
 describe('createWatchShoppingSnapshot', () => {
+  it('localizes sections and quantities in both watch lists without translating names', () => {
+    const item = makeItem({
+      name: 'Äpfel',
+      unit: 'Stück',
+      category_id: 'fresh_produce',
+      category: 'Obst & Gemüse',
+    });
+    const snapshot = createWatchShoppingSnapshot(
+      [
+        item,
+        makeItem({ id: 'other', store_id: null, category_id: null, category: null, quantity: 1.5 }),
+      ],
+      'Wochenmarkt',
+      [{ id: 'store-1', name: 'Wochenmarkt' }],
+      'household-1',
+      'en-US',
+    );
+    expect(snapshot.language).toBe('en');
+    expect(snapshot.items[0]).toMatchObject({
+      name: 'Äpfel',
+      quantityLabel: '2 Pieces',
+      category: 'Fruit & vegetables',
+      categoryColor: '#748C5B',
+    });
+    expect(snapshot.stores[0]).toMatchObject({ name: 'Wochenmarkt', items: [snapshot.items[0]] });
+    expect(snapshot.stores[1]).toMatchObject({
+      name: 'No store',
+      items: [{ category: 'Other', quantityLabel: '1.5 L' }],
+    });
+    expect(item.category).toBe('Obst & Gemüse');
+  });
+
   it('maps the local shopping list into the watch contract', () => {
     const snapshot = createWatchShoppingSnapshot(
       [
@@ -47,7 +79,7 @@ describe('createWatchShoppingSnapshot', () => {
       {
         id: 'milk',
         name: 'Milch',
-        quantityLabel: '2 l',
+        quantityLabel: '2 L',
         category: 'Getränke',
         categoryColor: null,
         isChecked: false,
@@ -55,7 +87,7 @@ describe('createWatchShoppingSnapshot', () => {
       {
         id: 'bread',
         name: 'Brot',
-        quantityLabel: '2 l',
+        quantityLabel: '2 L',
         category: 'Sonstiges',
         categoryColor: '#786F79',
         isChecked: true,

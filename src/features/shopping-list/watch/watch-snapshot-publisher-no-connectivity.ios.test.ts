@@ -13,6 +13,7 @@ jest.mock('../../../../modules/fam-watch-connectivity', () => ({
 }));
 
 const snapshot: WatchShoppingSnapshot = {
+  language: 'de',
   householdId: 'household-1',
   storeName: null,
   updatedAt: '2026-10-11T00:00:00.000Z',

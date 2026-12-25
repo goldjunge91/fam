@@ -54,6 +54,7 @@ describe('publishWatchShoppingSnapshot', () => {
 
   it('stores and sends the same snapshot to the paired Watch', () => {
     const snapshot: WatchShoppingSnapshot = {
+      language: 'de',
       householdId: 'household-1',
       storeName: 'REWE',
       updatedAt: '2026-09-29T08:00:00.000Z',
@@ -91,6 +92,7 @@ describe('publishWatchShoppingSnapshot', () => {
 
     expect(() =>
       publishWatchShoppingSnapshot({
+        language: 'de',
         householdId: 'household-1',
         storeName: null,
         updatedAt: '2026-09-29T08:00:00.000Z',
@@ -107,6 +109,7 @@ describe('publishWatchShoppingSnapshot', () => {
     if (storage === undefined) throw new Error('Watch app-group storage was not initialized.');
     const snapshotWithoutSerializedValue = Object.assign(
       {
+        language: 'de' as const,
         householdId: 'household-1',
         storeName: 'REWE',
         updatedAt: '2026-09-29T08:00:00.000Z',

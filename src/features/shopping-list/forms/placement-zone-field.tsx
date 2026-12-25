@@ -102,11 +102,11 @@ export function PlacementZoneField({
   const [isOpen, setIsOpen] = useState(false);
   const visibleZoneId = selection.mode === 'manual' ? selection.zoneId : effectiveZoneId;
   const zone = placementZoneForId(visibleZoneId);
-  const zoneLabel =
-    zone?.label ??
-    (selection.mode === 'automatic'
+  const zoneLabel = zone
+    ? t(`shoppingList.categories.${zone.id}`)
+    : selection.mode === 'automatic'
       ? t('shoppingList.placementZoneField.automatic')
-      : t('shoppingList.placementZoneField.other'));
+      : t('shoppingList.placementZoneField.other');
   const options = orderedZones(categoryOrder);
 
   function selectZone(zoneId: PlacementZoneId) {
@@ -160,7 +160,7 @@ export function PlacementZoneField({
               {options.map((option) => (
                 <PlacementZoneOption
                   key={option.id}
-                  label={option.label}
+                  label={t(`shoppingList.categories.${option.id}`)}
                   color={option.color}
                   checked={selection.mode === 'manual' && selection.zoneId === option.id}
                   onPress={() => selectZone(option.id)}

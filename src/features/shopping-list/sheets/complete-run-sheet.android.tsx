@@ -9,6 +9,7 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, CloseButton, Press, TextField, Txt } from '@/constants/ui';
 import { formatAmount, formatPackageHint } from '@/lib/format/package-size';
 import { debugLogEvent } from '@/lib/observability/debug-log';
+import { getShortUnitLabel } from '@/lib/units';
 import { type StorageKind, storageKindForCategory } from '../domain-logik/shopping-categories';
 import type { LocalShoppingItem } from '../hooks/use-shopping-list';
 
@@ -150,8 +151,14 @@ function TransferRow({
   onUpdateExpiry,
   onUpdateQuantity,
 }: TransferRowProps) {
-  const { t } = useTranslation();
-  const packageHint = formatPackageHint(item.package_size, item.package_size_unit);
+  const { t, i18n } = useTranslation();
+  const amount = formatAmount(transfer.quantity, item.unit, t, i18n.language);
+  const packageHint = formatPackageHint(
+    item.package_size,
+    item.package_size_unit,
+    t,
+    i18n.language,
+  );
   const [isEditingQty, setIsEditingQty] = useState(false);
   const [qtyDraft, setQtyDraft] = useState(String(transfer.quantity));
 
@@ -193,7 +200,7 @@ function TransferRow({
             success
             trailing={
               <Txt variant="body" tone="onAccent" weight="600">
-                {item.unit}
+                {getShortUnitLabel(item.unit, t)}
               </Txt>
             }
             style={styles.quantityInput}
@@ -205,11 +212,11 @@ function TransferRow({
             accessibilityRole="button"
             accessibilityLabel={t('shoppingList.completeRun.quantityEditAccessibility', {
               item: item.name,
-              amount: formatAmount(transfer.quantity, item.unit),
+              amount,
             })}
             style={styles.quantityInput}>
             <Txt variant="body" tone="onAccent" weight="600">
-              {formatAmount(transfer.quantity, item.unit)}
+              {amount}
             </Txt>
           </Press>
         )}

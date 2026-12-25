@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type React from 'react';
 import { colorsLight } from '@/components/theme';
 import type { LocalShoppingItem } from '@/features/shopping-list/hooks/use-shopping-list';
@@ -74,6 +74,23 @@ describe('CompleteRunSheet Android', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     await i18n.changeLanguage('de');
+  });
+
+  it('zeigt englische Mengen und Packungsgrößen beim Abschluss und Bearbeiten', async () => {
+    const user = userEvent.setup();
+    await i18n.changeLanguage('en');
+    await render(
+      <CompleteRunSheet
+        isOpen
+        checkedItems={[{ ...item, unit: 'piece', package_size: 1.5, package_size_unit: 'l' }]}
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />,
+    );
+    expect(screen.getByText('1.5 L per package')).toBeOnTheScreen();
+    expect(screen.getByText('2 Pieces')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /Quantity for Hafermilch, 2 Pieces/ }));
+    expect(screen.getByText('Piece')).toBeOnTheScreen();
   });
 
   it('renders checked items, manages the native sheet state, and closes on cancel', async () => {

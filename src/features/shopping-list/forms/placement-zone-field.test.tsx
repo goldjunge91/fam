@@ -8,7 +8,27 @@ describe('PlacementZoneField', () => {
     await i18n.changeLanguage('de');
   });
 
-  it('bietet Automatisch und alle kanonischen Zonen an', async () => {
+  it('übersetzt den aktuellen Bereich und die Auswahl, behält aber die ID', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = jest.fn();
+    await i18n.changeLanguage('en');
+    await render(
+      <PlacementZoneField
+        selection={{ mode: 'automatic' }}
+        effectiveZoneId="fresh_produce"
+        onSelectionChange={onSelectionChange}
+        onSelectAutomatic={jest.fn()}
+      />,
+    );
+
+    await user.press(
+      screen.getByRole('button', { name: 'Shopping area: Fruit & vegetables. Change' }),
+    );
+    await user.press(screen.getByRole('button', { name: 'Water, juice & soft drinks' }));
+    expect(onSelectionChange).toHaveBeenCalledWith({ mode: 'manual', zoneId: 'cold_drinks' });
+  });
+
+  it('bietet Automatisch und alle definierten Zonen an', async () => {
     const user = userEvent.setup();
     await render(
       <PlacementZoneField
