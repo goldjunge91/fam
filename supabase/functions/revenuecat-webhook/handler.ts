@@ -224,8 +224,8 @@ function transferSubscriberEventId(eventId: string, appUserId: string): string {
  * verwerfen kann. CANCELLATION aendert bewusst nichts. BILLING_ISSUE liest den
  * serverseitig bestaetigten Status erneut, damit die offizielle Grace Period
  * in der Projektion beruecksichtigt wird.
- * RevenueCat sendet EXPIRATION, sobald bezahlter Zugriff beziehungsweise die
- * Grace Period endet.
+ * Bei EXPIRATION kann ein zweiter Vertrag dasselbe Recht weiter gewähren.
+ * Der aktuelle RevenueCat-Status entscheidet über den verbleibenden Zugriff.
  */
 export function createRevenueCatWebhookHandler({
   expectedSecret,
@@ -389,7 +389,7 @@ export function createRevenueCatWebhookHandler({
       return json({ ignored: 'unrelated_entitlement' });
     }
 
-    if (event.type === 'BILLING_ISSUE') {
+    if (event.type === 'BILLING_ISSUE' || event.type === 'EXPIRATION') {
       if (!readSubscriberStatus) {
         return json({ error: 'status_refresh_unavailable' }, 503);
       }

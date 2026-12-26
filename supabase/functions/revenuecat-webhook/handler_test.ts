@@ -167,7 +167,7 @@ for (
 
 for (const type of ['INITIAL_PURCHASE', 'EXPIRATION']) {
   Deno.test(`processes ${type} with SANDBOX environment like PRODUCTION (parity)`, async () => {
-    const { handler, updates } = setup();
+    const { handler, updates } = setup(1, inactiveSubscriberStatus());
     const response = await handler(
       await request(event(type, ['Plus'], null, 'SANDBOX')),
     );
@@ -225,7 +225,7 @@ for (const entitlementId of ['Plus', 'AI'] as const) {
 
 for (const entitlementId of ['Plus', 'AI'] as const) {
   Deno.test(`EXPIRATION revokes only household ${entitlementId}`, async () => {
-    const { handler, updates } = setup();
+    const { handler, updates } = setup(1, inactiveSubscriberStatus());
 
     const response = await handler(
       await request(event('EXPIRATION', [entitlementId])),
@@ -234,8 +234,53 @@ for (const entitlementId of ['Plus', 'AI'] as const) {
     assertEquals(response.status, 200);
     assertEquals(updates[0]?.change.entitlementId, entitlementId);
     assertEquals(updates[0]?.change.active, false);
+    assertEquals(updates.length, 1);
+  });
+
+  Deno.test(`EXPIRATION preserves overlapping ${entitlementId} access`, async () => {
+    const expiresAt = '2026-08-17T08:00:00.000Z';
+    const { handler, updates } = setup(1, {
+      requestDateMs: NOW.getTime(),
+      entitlements: { [entitlementId]: { active: true, expiresAt } },
+    });
+    const response = await handler(
+      await request(event('EXPIRATION', [entitlementId], null, 'SANDBOX')),
+    );
+
+    assertEquals(response.status, 200);
+    assertEquals(updates.length, 1);
+    assertEquals(updates[0]?.change, {
+      entitlementId,
+      active: true,
+      expiresAt,
+      eventId: 'event-EXPIRATION',
+      eventTimestampMs: NOW.getTime(),
+      processedAt: NOW.toISOString(),
+    });
   });
 }
+
+Deno.test('EXPIRATION keeps only the entitlement still held by the buyer', async () => {
+  const { handler, updates } = setup(1, {
+    entitlements: { AI: { active: true, expiresAt: null } },
+  });
+  const response = await handler(await request(event('EXPIRATION', ['Plus', 'AI'])));
+
+  assertEquals(response.status, 200);
+  assertEquals(updates.map(({ change }) => [change.entitlementId, change.active]), [
+    ['Plus', false],
+    ['AI', true],
+  ]);
+});
+
+Deno.test('EXPIRATION requests a retry without revoking access on lookup failure', async () => {
+  for (const status of [undefined, new Error('RevenueCat unavailable')]) {
+    const { handler, updates } = setup(1, status);
+    const response = await handler(await request(event('EXPIRATION', ['Plus', 'AI'])));
+    assertEquals(response.status, 503);
+    assertEquals(updates, []);
+  }
+});
 
 Deno.test('applies Plus and AI independently when both are present', async () => {
   const { handler, updates } = setup();
