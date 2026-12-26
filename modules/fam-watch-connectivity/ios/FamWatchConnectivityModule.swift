@@ -80,6 +80,7 @@ private final class WatchSnapshotTransfer: NSObject, WCSessionDelegate {
   private func transferLatestSnapshotIfReady() {
     guard let session,
           session.activationState == .activated,
+          session.isPaired, session.isWatchAppInstalled,
           let latestSnapshotJSON
     else {
       return
@@ -103,6 +104,13 @@ private final class WatchSnapshotTransfer: NSObject, WCSessionDelegate {
       }
 
       guard activationState == .activated else { return }
+      self.transferLatestSnapshotIfReady()
+    }
+  }
+
+  func sessionWatchStateDidChange(_ session: WCSession) {
+    queue.async {
+      guard self.session === session else { return }
       self.transferLatestSnapshotIfReady()
     }
   }

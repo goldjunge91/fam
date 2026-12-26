@@ -13,7 +13,7 @@ export type InlineSelectOption = {
   testID?: string;
   /** Zeigt die Option an, aber deaktiviert sie (z. B. noch nicht gebaute Filter). */
   disabled?: boolean;
-  /** Kurzer Hinweistext neben einer deaktivierten Option, z. B. "bald". */
+  /** Kurzer Hinweis unter einer deaktivierten Option, z. B. "bald". */
   disabledHint?: string;
 };
 
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.sm,
   },
   buttonLabel: {
     flex: 1,
@@ -63,13 +63,8 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     paddingHorizontal: space.sm,
     paddingVertical: space.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-  },
-  optionLabel: {
-    flex: 1,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
 });
 
@@ -149,8 +144,7 @@ export function InlineSelect({
                   variant="body"
                   weight="600"
                   tone={active ? 'onAccent' : 'primary'}
-                  numberOfLines={1}
-                  style={styles.optionLabel}>
+                  numberOfLines={2}>
                   {option.icon ? `${option.icon} ` : ''}
                   {option.label}
                 </Txt>

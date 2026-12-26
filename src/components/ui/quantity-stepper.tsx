@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TextInput, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { radius, space } from '@/components/theme/index';
@@ -42,10 +43,12 @@ export function QuantityStepper({
   onChange,
   min = 1,
   max = 9999,
-  label = 'Menge',
+  label: customLabel,
   size = 'default',
   fullWidth = false,
 }: QuantityStepperProps) {
+  const { t } = useTranslation();
+  const label = customLabel ?? t('common.quantityStepper.label');
   const { colors } = useTheme();
   const [isEditing, setIsEditing] = useState(false);
   const [draftValue, setDraftValue] = useState(String(value));
@@ -79,7 +82,7 @@ export function QuantityStepper({
         onPress={() => update(-1)}
         disabled={decrementDisabled}
         accessibilityRole="button"
-        accessibilityLabel={`${label} verringern`}
+        accessibilityLabel={t('common.quantityStepper.decrease', { label })}
         containerStyle={fullWidth ? staticStyles.fullWidthSegment : undefined}
         style={[
           styles.btn,
@@ -99,7 +102,7 @@ export function QuantityStepper({
           selectTextOnFocus
           keyboardType="number-pad"
           returnKeyType="done"
-          accessibilityLabel={`${label} eingeben`}
+          accessibilityLabel={t('common.quantityStepper.enter', { label })}
           style={[
             fullWidth ? staticStyles.fullWidthSegment : staticStyles.fixedWidth,
             inputTextStyles.quantity[size === 'large' ? 'large' : 'standard'],
@@ -116,7 +119,7 @@ export function QuantityStepper({
         <Press
           onPress={startEditing}
           accessibilityRole="button"
-          accessibilityLabel={`${label} direkt eingeben`}
+          accessibilityLabel={t('common.quantityStepper.enterDirectly', { label })}
           containerStyle={fullWidth ? staticStyles.fullWidthSegment : undefined}
           style={[
             fullWidth ? staticStyles.fullWidthSegment : staticStyles.fixedWidth,
@@ -136,7 +139,7 @@ export function QuantityStepper({
         onPress={() => update(1)}
         disabled={incrementDisabled}
         accessibilityRole="button"
-        accessibilityLabel={`${label} erhöhen`}
+        accessibilityLabel={t('common.quantityStepper.increase', { label })}
         containerStyle={fullWidth ? staticStyles.fullWidthSegment : undefined}
         style={[
           styles.btn,

@@ -187,6 +187,7 @@ describe('initPostHog / isPostHogConfigured', () => {
       isPostHogConfigured,
     } = require('@/lib/observability/providers/posthog');
 
+    grantPostHogConsent();
     expect(() => initPostHog()).not.toThrow();
     expect(isPostHogConfigured()).toBe(false);
     expect(getPostHogInitializationError()).toBe('natives Storage-Modul fehlt');
@@ -314,7 +315,7 @@ describe('PostHogAppProvider', () => {
     expect(mockOptIn).toHaveBeenCalledTimes(1);
   });
 
-  it('mountet den Provider ohne Einwilligung nicht und optet den Client aus', async () => {
+  it('startet ohne Einwilligung weder Client noch Provider', async () => {
     process.env.EXPO_PUBLIC_POSTHOG_API_KEY = 'phc_testkey';
     const { useAnalyticsSettingsStore } = require('@/constants/analytics');
     useAnalyticsSettingsStore.getState().setPostHogConsent('pending');
@@ -329,7 +330,8 @@ describe('PostHogAppProvider', () => {
 
     expect(screen.getByText('Inhalt')).toBeOnTheScreen();
     expect(mockPostHogProvider).not.toHaveBeenCalled();
-    expect(mockOptOut).toHaveBeenCalledTimes(1);
+    expect(mockPostHogConstructor).not.toHaveBeenCalled();
+    expect(mockOptOut).not.toHaveBeenCalled();
   });
 });
 

@@ -40,6 +40,21 @@
     "start": "Jetzt starten",
     "undo": "Rückgängig"
   },
+  "itemSource": {
+    "groceries": "Lebensmittel",
+    "dishes": "Gerichte",
+    "frequent": "Häufig",
+    "recent": "Zuletzt",
+    "favorites": "Favoriten",
+    "soon": "bald"
+  },
+  "quantityStepper": {
+    "label": "Menge",
+    "decrease": "{{label}} verringern",
+    "increase": "{{label}} erhöhen",
+    "enter": "{{label}} eingeben",
+    "enterDirectly": "{{label}} direkt eingeben"
+  },
   "datePicker": {
     "birthDate": "Geburtsdatum",
     "defaultLabel": "Datum",

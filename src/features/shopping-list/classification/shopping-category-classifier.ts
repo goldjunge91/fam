@@ -35,15 +35,18 @@ function matchOffTagCandidates(categoryTags: readonly string[]): CategoryCandida
 
 function matchNameCandidates(tokens: readonly string[]): CategoryCandidate[] {
   const candidates: CategoryCandidate[] = [];
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
+    const pair = index > 0 ? `${tokens[index - 1]} ${token}` : null;
     for (const rule of NAME_CATEGORY_RULES) {
       const isLonger = token.length > rule.value.length;
       const matches =
         rule.match === 'word'
           ? token === rule.value
-          : rule.match === 'word-start'
-            ? isLonger && token.startsWith(rule.value)
-            : isLonger && token.endsWith(rule.value);
+          : rule.match === 'word-pair'
+            ? pair === rule.value
+            : rule.match === 'word-start'
+              ? isLonger && token.startsWith(rule.value)
+              : isLonger && token.endsWith(rule.value);
       if (matches) {
         const categoryId = normalizePlacementZoneId(rule.categoryId);
         if (categoryId) {

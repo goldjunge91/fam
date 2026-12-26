@@ -10,13 +10,41 @@ import {
 } from './placement-taxonomy';
 
 describe('placement-taxonomy-v2', () => {
-  it('enthält exakt die 27 kanonischen Zonen in Rangfolge', () => {
+  it('enthält exakt die 27 verbindlichen Zonen in Rangfolge', () => {
     expect(PLACEMENT_TAXONOMY_VERSION).toBe('placement-taxonomy-v2');
     expect(PLACEMENT_ZONE_DEFINITIONS).toHaveLength(27);
     expect(PLACEMENT_ZONE_DEFINITIONS.map((zone) => zone.rank)).toEqual(
       Array.from({ length: 27 }, (_, index) => (index + 1) * 10),
     );
     expect(PLACEMENT_ZONE_DEFINITIONS.at(-1)?.id).toBe('other');
+  });
+
+  it.each([
+    ['Apples', 'fresh_produce'],
+    ['1 kg Red Apple', 'fresh_produce'],
+    ['Organic apples', 'fresh_produce'],
+    ['Bread', 'bakery'],
+    ['Whole-wheat bread', 'bakery'],
+    ['Milk', 'chilled_dairy_eggs'],
+    ['Fresh milk 1 L', 'chilled_dairy_eggs'],
+    ['Oat milk', 'ambient_milk_drinks'],
+    ['Apple juice', 'cold_drinks'],
+    ['Milk chocolate', 'sweets'],
+  ])('classifies the English product name %s', (name, zone) => {
+    const result = classifyPlacement({ name });
+    expect(result.placementZoneId).toBe(zone);
+    expect(result.trace.resolutionSource).toBe('name_fallback');
+    expect(result.trace.categoryTrace.winner.categoryId).toBe(zone);
+  });
+
+  it('respects product tags and avoids English substring matches', () => {
+    expect(classifyPlacement({ name: 'Organic oat milk' }).productFamilyId).toBe('plant_drink');
+    expect(classifyPlacement({ name: 'UHT milk' }).productFormId).toBe('ambient');
+    expect(classifyPlacement({ name: 'Juicer' }).placementZoneId).toBe('other');
+    expect(
+      classifyPlacement({ name: 'Milk', categoryTags: ['en:oat-milks'] }).placementZoneId,
+    ).toBe('ambient_milk_drinks');
+    expect(classifyPlacement({ name: 'Breadboard' }).placementZoneId).toBe('other');
   });
 
   it.each([

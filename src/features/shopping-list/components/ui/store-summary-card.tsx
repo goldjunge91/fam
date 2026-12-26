@@ -119,7 +119,7 @@ export function StoreSummaryCard({
       accessibilityLabel={t('shoppingList.storeSummaryCard.accessibility', {
         name,
         checked: checkedCount,
-        total: totalCount,
+        count: totalCount,
         estimate: formatEuro(totalEstimate),
       })}
       style={[

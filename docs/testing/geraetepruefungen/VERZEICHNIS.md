@@ -2,7 +2,7 @@
 
 Die Akten verbinden vorhandene Prüfberichte, Notizen und lokale Belege. Ein Vorgang kann in mehreren Quellen vorkommen.
 
-Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
+Stand 26.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 
 - Die Monate beziehen sich auf den Lauf oder den letzten belegten Stand der Quelle.
 - „Aktenstand“ bezeichnet ausdrücklich das Datum der Quelle. Das tatsächliche Prüfdatum kann früher liegen.
@@ -12,17 +12,26 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 71 Akten
+## 2026-12 · 80 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
 | Abgleich als normales Mitglied | [fam-vjgz](2026-12/fam-vjgz.md) | Bestanden, Fehlgeschlagen |
+| Abo-Anzeige nach Kauf und Wiederherstellung | [fam-x6w7o](2026-12/fam-x6w7o.md) | 26.12. Käufe auf 155 bestätigt. Mitglied sieht beide Tarife nach Wiederaufnahme. Korrigierter Käuferdialog am Gerät offen. |
+| Watch nach Installationswechsel | [fam-btp6r](2026-12/fam-btp6r.md) | 26.12. Sechs simulierte Zustände bestanden. Paketprüfung um 06:02 UTC bestätigt alten Sender. |
+| Haushaltssperre bei geöffnetem Rezept | [fam-xevd](2026-12/fam-xevd.md) | 26.12. Titel, Bild und Haushaltsname verschwanden ohne Neustart. Mitglied wieder aufgenommen. |
+| Bildabruf nach Haushaltssperre | [fam-17d5](2026-12/fam-17d5.md) | 26.12. Simulator blendete Testbild aus. App sperrte beide Abrufe. Rückkehr über Rezeptliste bestätigt. Direkter Speicherzugriff separat offen. |
 | Abgleich am Wolkensymbol | [fam-ac02](2026-12/fam-ac02.md) | Bestanden |
 | Alte Einkäufe erneut übernehmen | [fam-na0y](2026-12/fam-na0y.md) | Bestanden |
 | Alte Einkäufe gegen den Server prüfen | [fam-qkol](2026-12/fam-qkol.md) | Fehlgeschlagen |
 | Alten Import nach Neuinstallation erkennen | [fam-f5o3](2026-12/fam-f5o3.md) | Bestanden |
-| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | Querverweis |
+| App-Links und Kaufpreise | [fam-rvzb.2](2026-12/fam-rvzb.2.md) | 26.12. Build 155 öffnet fünf Ansichten. Vier Preise bestätigt. Plus allein und beide Abos beim zweiten Mitglied bestätigt. Käuferanzeige für beide erst nach App-Wechsel korrekt. |
+| Datenschutz in beiden Sprachen | [fam-gfic](2026-12/fam-gfic.md) | 26.12. Verschlüsselte Sitzung und geschützter Schlüssel in beiden Sprachen bestätigt. |
+| Hinweise bei gesperrten Texten | [fam-j587](2026-12/fam-j587.md) | 26.12. Produkt, Rezept und Chat im Simulator bestanden. Keine passenden Einträge im Haushalt. |
+| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | 26.12. Ticket #5 auf Build 155 beantwortet. Echtzeithinweis, eine Teamantwort und „Beantwortet“ nach erneutem Öffnen bestätigt. |
 | Apple Watch für Scrappy 1.0, Store-Aufnahmen DE und EN | [fam-rvzb.2.2](2026-12/fam-rvzb.2.2.md) | Simulator, lokale Beispieldaten |
+| Englische Einkaufsliste und Kategoriefarben auf iPhone und Watch | [fam-wh1bu](2026-12/fam-wh1bu.md) | 27 Farben separat geprüft. Folgelauf unter [fam-vwy0m](2026-12/fam-vwy0m.md). Installationserkennung unter fam-btp6r offen. |
+| Englische Filter, Einzahl und automatische Zuordnung | [fam-vwy0m](2026-12/fam-vwy0m.md) | Nach Korrektur bestanden. Drei automatische Bereiche, Farben und Abgleich mit Live-Demokonto bestätigt. |
 | App-Store-Galerie C | [fam-j1i8](2026-12/fam-j1i8.md) | 24.12. Startprobleme, danach acht neue Simulatoraufnahmen. Zwei Archivmotive. |
 | App-Store-Galerie C, zweite Fassung | [fam-bqgi](2026-12/fam-bqgi.md) | 24.12. Nach lokaler Datenvorbereitung drei neue Aufnahmen. KI-Dialog, Plus-Timer und Prospekt sichtbar. |
 | App-Store-Galerie C, Vorratsprüfung für Motiv 02 | [fam-j3ha](2026-12/fam-j3ha.md) | 24.12. Gespeicherter KI-Entwurf mit einem Vorratshinweis für sieben Zutaten. Bestanden im Simulator. |
@@ -30,7 +39,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | appweite Überschriften | [fam-an1b](2026-12/fam-an1b.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Chef-Koch über den Assistenten | [fam-4teh](2026-12/fam-4teh.md) | Bestanden, Fehlgeschlagen |
 | Darstellung nach Unistyles 3.9.1 | [fam-sk2e](2026-12/fam-sk2e.md) | Bestanden |
-| Datenschutzansicht | [fam-ruy5.11](2026-12/fam-ruy5.11.md) | Bestanden, Blockiert |
+| Datenschutzansicht und Netzwerkvergleich | [fam-ruy5.11](2026-12/fam-ruy5.11.md) | 25.12. Apple 17/17, PostHog und Sentry live geprüft. AdMob meldet null Anfragen und Einblendungen. `fam-winnc` lokal mit vier SDK-Tests inklusive Netzfehler geprüft. 155 und 160 enthalten die Korrektur nicht. |
 | Einkaufswahl vor der Rezeptanfrage | [fam-7j1j](2026-12/fam-7j1j.md) | Bestanden, Fehlgeschlagen, Blockiert, Abgebrochen |
 | Einzelnen Artikel erneut kaufen | [fam-f9ae](2026-12/fam-f9ae.md) | Bestanden |
 | Folgeantwort und Guthaben | [fam-kmk9](2026-12/fam-kmk9.md) | Bestanden |
@@ -43,7 +52,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Hochauflösende Store-Aufnahmen | [fam-ix4t](2026-12/fam-ix4t.md) | Bestanden |
 | Integration und CI zu vier iOS- und Sync-Korrekturen | [fam-r00t](2026-12/fam-r00t.md) | Querverweis |
 | iOS-KI-Einwilligung | [fam-z6xs](2026-12/fam-z6xs.md) | Bestanden, Fehlgeschlagen |
-| KI-Einwilligung und Abo-Sperre | [fam-ruy5.9](2026-12/fam-ruy5.9.md) | 24.12. Build 155. Vier Antworten, 96 Credits übrig. Widerruf in der App und aus zweiter Sitzung, Ablehnung, erneute Freigabe und Neustart bestanden. |
+| KI-Einwilligung und Abo-Sperre | [fam-ruy5.9](2026-12/fam-ruy5.9.md) | 25.12. Werbefreier Start abgeschlossen. Widerruf, Import und erneute Freigabe auf 155 und Simulator bestanden. Schalter nur lokal korrigiert. |
 | Kategorieüberschriften in Prospekten | [fam-lxx4](2026-12/fam-lxx4.md) | Bestanden |
 | KI-Kochablauf | [fam-usfv.8](2026-12/fam-usfv.8.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | KI-Kurztext und Datenschutzhinweis | [fam-87kd](2026-12/fam-87kd.md) | Bestanden |
@@ -71,7 +80,7 @@ Stand 24.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Rezepttitel und Kochschritte | [fam-ylrr](2026-12/fam-ylrr.md) | Bestanden |
 | Scrappy 1.0, sechs Prüfbereiche auf c43482ad | [fam-ouhz](2026-12/fam-ouhz.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Scrappy 1.0, Update mit Altbestand und Remote-Datenbank, zwei erfolgreiche Starts mit GitHub-Build `ab69e1e0` | [fam-nh70](2026-12/fam-nh70.md) | Bestanden, Fehlgeschlagen, Blockiert |
-| Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | 24.12. Build 155, deutsche Apple-Sandbox. Plus und KI gekauft und wiederhergestellt. Haushaltsrechte und Ablauf bestätigt. Der Folgelauf unter fam-wgb9 bestätigte die Europreise. |
+| Scrappy Plus und KI-Abos | [fam-ruy5.12](2026-12/fam-ruy5.12.md) | Build 155. 24.12. Monatskäufe, Restore und Ablauf. 25.12. HTTP 503 mit v7 behoben. Beide Jahreskäufe und Haushaltsrechte bestätigt. |
 | Preise vor dem Apple-Kauf | [fam-wgb9](2026-12/fam-wgb9.md) | 24.12. iPhone 11 Pro Max, Build 155, zweite OTA. Europreise, Kaufbuttons und Rückkehr bestanden. Apple bestätigte vier Eurobilder. |
 | Europreise ohne Wochenfrist | [fam-rimn](2026-12/fam-rimn.md) | 24.12. iPhone 11 Pro Max, Build 155. Vier Europreise bestätigt. Zeitablauf und Preiswechsel im Test geprüft. |
 | Apple-Preise aus RevenueCat | [fam-7o32](2026-12/fam-7o32.md) | 24.12. iPhone 11 Pro Max, Build 155. Nach OTA alle vier Europreise auf Karten und Kaufbuttons bestätigt. Zwei Videoausgaben. |

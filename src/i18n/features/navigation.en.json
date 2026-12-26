@@ -25,6 +25,7 @@
     "calories": "Diary entry"
   },
   "actions": {
+    "addNew": "Add new",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "voiceInput": "Voice input"

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('@/components/theme/index').colorsLight }),
@@ -9,6 +10,16 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 import { QuantityStepper } from './quantity-stepper';
 
 describe('QuantityStepper', () => {
+  it('uses English labels for all quantity controls and direct input', async () => {
+    await i18n.changeLanguage('en');
+    const user = userEvent.setup();
+    await render(<QuantityStepper value={2} onChange={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'Decrease quantity' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Enter quantity directly' }));
+    expect(screen.getByLabelText('Enter quantity')).toBeOnTheScreen();
+  });
+
   it('hält im festen Modus für alle drei Segmente mindestens 44 Punkte Breite', async () => {
     await render(<QuantityStepper value={2} onChange={jest.fn()} label="Einkaufsmenge" />);
 

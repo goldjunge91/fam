@@ -4,6 +4,39 @@ Diese Übersicht verbindet historische Gerätebelege mit den aktuellen Release-G
 
 Das [vollständige Verzeichnis](VERZEICHNIS.md) verlinkt alle Einzelakten.
 
+## Abschluss einer Fehlerkorrektur
+
+Die Geräteabnahme gehört immer zum Ziel. Ein erfolgreicher automatisierter Test allein schließt die Abnahme nicht ab.
+
+- Prüfe den korrigierten Stand auf dem passenden Gerät oder Simulator.
+- Halte den sichtbaren Ablauf und das Ergebnis im Prüfprotokoll und im Bead fest.
+- Fehlt eine passende Installation, kennzeichne die Geräteabnahme als blockiert. Bewahre frühere Kaufbelege getrennt auf.
+
+## Ergänzung vom 26. Dezember 2026
+
+Das Verzeichnis umfasst 225 Akten. Die [App-Links](2026-12/fam-rvzb.2.md), die [Abo-Anzeige](2026-12/fam-x6w7o.md), der [Datenschutzhinweis](2026-12/fam-gfic.md) und die [Textprüfung](2026-12/fam-j587.md) enthalten Ergebnisse vom 26.12.
+Die [Haushaltssperre](2026-12/fam-xevd.md) wirkte in der Ansicht. Der [korrigierte Bildabruf](2026-12/fam-17d5.md) verweigert jetzt beide Bilder.
+Der [Prüfablauf](../../../scripts/qa/README.md) trennt bestätigte Käufe, Anzeigetests, Geräteversion und [Watch-Versand](2026-12/fam-btp6r.md).
+Build 155 zeigte alle vier Europreise und die [Testmeldung #5](2026-12/fam-rvzb.2.1.md) einschließlich Testhinweis.
+Um 01:22 UTC erschien die freigegebene Teamantwort sofort auf dem iPhone. Nach erneutem Öffnen blieb die Antwort sichtbar.
+
+## Quellenabgleich vom 25. Dezember 2026
+
+Codex prüfte für `fam-tcpe` die vorhandenen Akten, Beads und Freigabequellen.
+Die [Release-Prüfung](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md) trennt den eingereichten Build 155 vom jüngsten Upload 160.
+
+- Die [Bestandsaufnahme](2026-12/fam-6i6u.md) und [Ergänzung](2026-12/fam-lt99.md) dokumentieren die historischen Suchläufe.
+- Der damalige Bestand umfasste 218 Akten von August bis Dezember. Zwei Akten enthalten ausschließlich Verweise oder Zusammenfassungen.
+- Die Prüfung erfasste lokale Markdown-Ziele, Verzeichniseinträge und Tabellen. Drei relative Quellverweise in [fam-nh70](2026-12/fam-nh70.md) brauchten eine Korrektur.
+- Der Abgleich umfasste auch Git-Verlauf, GitHub Actions, lokale Simulatorläufe, Gerätebelege und die im Verzeichnis genannten Fachberichte.
+- Die [Datenschutzprüfung](2026-12/fam-ruy5.11.md) vergleicht Build 155 mit PostHog und Sentry. Die Store-App bietet keinen Trackingdialog.
+- Der lokale Versuch mit dem echten PostHog-SDK bestätigte den Fehler und die Korrektur. Die Store-Pakete enthalten die Korrektur noch nicht.
+- AdMob zeigte für iOS null Anfragen und Einblendungen. Der [Apple-Abgleich](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md) bestätigte 22 Bildprüfsummen.
+- Die [Kaufprüfung](2026-12/fam-ruy5.12.md) dokumentiert Monatskäufe, Ablauf, Preisfehler und erfolgreiche Jahreskäufe nach der Serverkorrektur.
+- Die [KI-Prüfung](2026-12/fam-ruy5.9.md) belegt Widerruf und erneute Freigabe über den Simulator. Auf 155 blieb der Schalter zeitweise veraltet.
+- Die [Meldeprüfung](2026-12/fam-rvzb.2.1.md) belegt auf 155 die Auswahl einer Antwort und den Abbruch ohne Versand.
+- Die Quellen enthalten keine vollständige Geräteabnahme für Build 160. Nach der Anmeldung bestätigte Apple [alle 17 Angaben](../../architecture/PRIVACY_LABELS.md).
+
 ## Auswahl aus den Protokollen
 
 | Zeitraum | Bead | Inhalt |

@@ -1,3 +1,4 @@
+import { PLANT_MILK_NAMES } from './name-category-rules';
 import type { PlacementZoneId, ProductFamilyId, ProductFormId } from './placement-taxonomy';
 import type { PlacementEvidence } from './types';
 
@@ -790,6 +791,7 @@ export const NAME_DESCRIPTOR_RULES: readonly NameDescriptorRule[] = [
   {
     values: [
       'hafermilch',
+      ...PLANT_MILK_NAMES,
       'sojamilch',
       'mandelmilch',
       'haferdrink',
@@ -807,7 +809,7 @@ export const NAME_DESCRIPTOR_RULES: readonly NameDescriptorRule[] = [
 
   // 8. Haltbare Milch
   {
-    values: ['h-milch', 'kondensmilch', 'milchpulver', 'dauermilch'],
+    values: ['h-milch', 'kondensmilch', 'milchpulver', 'dauermilch', 'uht milk'],
     family: 'milk',
     form: 'ambient',
     evidence: { kind: 'name_rule', value: 'ambient_milk' },

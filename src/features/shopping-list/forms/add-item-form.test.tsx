@@ -276,10 +276,6 @@ describe('AddItemForm', () => {
     });
   });
 
-  afterEach(async () => {
-    await i18n.changeLanguage('de');
-  });
-
   it('rendert die Formular-Felder für Suche, Menge und Buttons', async () => {
     await renderForm();
 
@@ -287,11 +283,13 @@ describe('AddItemForm', () => {
     expect(screen.getByRole('button', { name: 'Zur Einkaufsliste hinzufügen' })).toBeTruthy();
   });
 
-  it('uses English unit labels without changing canonical values', async () => {
+  it('uses English quantity controls and unit labels without changing stored values', async () => {
     const user = userEvent.setup();
     await i18n.changeLanguage('en');
     await renderForm();
 
+    expect(screen.getByRole('button', { name: 'Increase Quantity' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Decrease Quantity' })).toBeDisabled();
     await user.press(screen.getByRole('button', { name: 'More details' }));
     expect(screen.getByRole('button', { name: 'Unit: Piece' })).toBeOnTheScreen();
     expect(screen.getByText('Piece')).toBeOnTheScreen();

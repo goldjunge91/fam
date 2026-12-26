@@ -1,5 +1,6 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { i18n } from '@/i18n';
 import AppShell from './app-shell';
 
 type FloatingActionButtonProps = {
@@ -64,6 +65,15 @@ jest.mock('@/features/navigation/speed-dial-menu', () => ({ SpeedDialMenu: () =>
 jest.mock('@/components/icons/fam-icon', () => ({ PlusIcon: () => null }));
 
 describe('AppShell', () => {
+  it('labels both states of the global button in English', async () => {
+    await i18n.changeLanguage('en');
+    await render(<AppShell />);
+    expect(screen.getByRole('button', { name: 'Add new' })).toBeOnTheScreen();
+    mockQuickAddOpen = true;
+    await screen.rerender(<AppShell />);
+    expect(screen.getByRole('button', { name: 'Close menu' })).toBeOnTheScreen();
+  });
+
   beforeEach(() => {
     mockPathname = '/inventory';
     mockSessionUserId = 'viewer';

@@ -1,6 +1,6 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
-import { colorsLight as mockColorsLight } from '@/components/theme';
+import { colorsLight as mockColorsLight, space } from '@/components/theme';
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: mockColorsLight }),
@@ -28,7 +28,7 @@ describe('InlineSelect', () => {
     );
 
     const trigger = screen.getByRole('button', { name: 'Quelle auswählen' });
-    expect(trigger).toHaveStyle({ height: 44 });
+    expect(trigger).toHaveStyle({ height: 44, paddingHorizontal: space.sm });
     expect(typeof trigger.props.style).not.toBe('function');
     expect(trigger.props.accessibilityState).toEqual({ expanded: false });
 
@@ -58,6 +58,7 @@ describe('InlineSelect', () => {
     const disabled = screen.getByRole('menuitem', { name: 'Gerichte bald', disabled: true });
 
     expect(selected).toHaveStyle({ minHeight: 44 });
+    expect(disabled).toHaveStyle({ alignItems: 'flex-start', justifyContent: 'center' });
     expect(disabled.props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true, selected: false }),
     );

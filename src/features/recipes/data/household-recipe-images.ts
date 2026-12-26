@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
+import { downloadHouseholdImage } from './download-household-image';
 
 export { pickRecipeImage } from './recipe-image-picker';
 
@@ -16,7 +17,7 @@ async function uploadImageToBucket(
 
   const { error } = await getSupabase()
     .storage.from(bucket)
-    .upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+    .upload(path, bytes, { contentType: 'image/jpeg', upsert: true, cacheControl: '0' });
 
   if (error) throw new Error(error.message);
   return path;
@@ -57,27 +58,26 @@ function readImage(blob: Blob): Promise<string> {
   });
 }
 
-// Jeder Abruf prüft die aktuelle Mitgliedschaft. Die App erzeugt keine weitergebbaren Bildlinks.
 function useHouseholdImage(
   bucket: string,
   queryKeyPrefix: string,
   source: string | null | undefined,
 ) {
   // Alte Supabase-Links nie mit ihrem Token abrufen oder als Cache-Schlüssel speichern.
-  const path = source?.split(`/storage/v1/object/sign/${bucket}/`)[1]?.split('?')[0] ?? source;
+  const stored = source?.match(
+    /\/storage\/v1\/object\/(?:sign|authenticated|public)\/(recipe-covers|recipe-step-images)\/([^?#]+)/,
+  );
+  const path = stored ? (stored[1] === bucket ? stored[2] : null) : source;
   return useQuery({
     queryKey: [queryKeyPrefix, path],
     queryFn: async ({ signal }) => {
       if (!path) return null;
       if (/^https?:\/\//i.test(path)) return path;
-      const { data, error } = await getSupabase()
-        .storage.from(bucket)
-        .download(path, {}, { signal, cache: 'no-store' });
-      if (error) throw new Error(error.message);
-      return readImage(data);
+      const image = await downloadHouseholdImage(getSupabase(), bucket, path, signal);
+      return image ? readImage(image) : null;
     },
     enabled: !!path,
-    staleTime: 60_000,
+    staleTime: 0,
     gcTime: 0,
     retry: false,
   });

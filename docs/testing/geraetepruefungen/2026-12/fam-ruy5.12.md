@@ -313,3 +313,33 @@ Beide monatlichen Testkäufe gelangen auf dem iPhone. Die App zeigte vor dem Kau
 - Geprüfte lokale Kopien liegen in `/Volumes/Programme/Scrappy-Testvideos/2026-12-24-Build-155/`.
 - Die iPhone-Fassung dauert 23:26 Minuten. Die Fassung ab den Käufen dauert 10:27 Minuten. Der Simulatorfilm dauert 09:08 Minuten.
 - Alle drei Dateien ließen sich vollständig dekodieren. Die Kapitelgrenzen sind lückenlos. Die Sichtprüfung der Masken erfolgte stichprobenartig.
+
+## 2026-12-25 08:58 bis 09:00 UTC · Codex · fam-ruy5.12 · Neukauf nach Ablauf
+
+- iPhone 11 Pro Max, iOS 27.0.1, Agent Device. Scrappy 1.0 (155), production, `4eec5144`, aktives Update unbekannt.
+- Freigegebenes Scrappy-Testkonto, Apple-Sandbox vorgesehen. Keine lokale Codeübertragung. Gehostete Supabase mit `revenuecat-prices` v3.
+- Vorlauf am 24.12. [Ablauf](fam-wgb9.md) und [vier deutsche Preise mit Update](fam-7o32.md). Apple führt alle vier Abos inzwischen unter `WAITING_FOR_REVIEW`.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Haushaltsrechte mit Testkonto lesen | Beide Rechte abgelaufen | Plus und KI inaktiv | BESTANDEN | Reguläre Nutzerabfrage im einzigen sichtbaren Haushalt. |
+| Plus öffnen, Preise erneut laden, zur KI wechseln | Vier Europreise | Beide Laufzeiten für beide Gruppen zeigen „Nicht verfügbar“. | FEHLGESCHLAGEN | Gegenprüfung zu [fam-7o32](fam-7o32.md). Siehe `fam-8geed`. |
+| Monat und Jahr je Gruppe über die Preisfunktion abfragen | Gültige Beträge in Cent | Beide Abfragen lieferten HTTP 503 mit `prices_unavailable`. | FEHLGESCHLAGEN | Apple meldete separat vier deutsche Preise. Der Server fasst mehrere Fehler zusammen. |
+| Nach Ablauf erneut freischalten | Apple-Testdialog und aktive Rechte | Die App bot nur erneutes Laden an. | BLOCKIERT | Kein Kauf, keine Wiederherstellung und keine neue Belastung. |
+
+## 2026-12-25 09:13 bis 09:18 UTC · Codex · fam-ruy5.12 und fam-8geed · Jahreskäufe nach Ablauf
+
+- Echtes iPhone 11 Pro Max, iOS 27.0.1, Agent Device und manuelle Apple-Bestätigung. Scrappy 1.0 (155), production, `4eec5144`.
+- Aktives Update unbekannt. Kein lokaler App-Code. Gehostete Supabase mit Preisfunktion v7, Rechteabgleich v19 und Webhook v47.
+- Freigegebenes Scrappy-Testkonto und Apple-Sandbox Deutschland. Beide Monatsabos waren vor dem Lauf abgelaufen. Kein Echtgeld.
+- Wiederholung nach HTTP 503 um 08:58 UTC. [Ursache und Serveränderung](../../../app-store/SUBSCRIPTIONS.md) betreffen beide Gruppen.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nach der Serverkorrektur beide Angebote öffnen | Alle vier Preise in Euro | Plus 4,99 und 44,99. KI 8,99 und 74,99. Jahreskauf jeweils verfügbar. | BESTANDEN | Beide Preispaare und vier Einzelabfragen vor Kauf lieferten HTTP 200. |
+| Plus jährlich wählen und Apple bestätigen | Plus nach Ablauf erneut aktiv | Kauf um 09:14:25. App meldete Erfolg. Plus aktiv, KI noch inaktiv. | BESTANDEN | RevenueCat meldete `fam_plus_yearly` in der Apple-Sandbox. |
+| KI jährlich wählen und Apple bestätigen | KI nach Ablauf erneut aktiv | Kauf um 09:16:09. Nach Apple-Bestätigung meldete Scrappy die Freigabe für den Haushalt. | BESTANDEN | RevenueCat meldete `fam_ai_yearly` in der Apple-Sandbox. |
+| Um 09:17:43 beide Rechte vergleichen | Beide Anbieterstände stimmen überein | Testhaushalt und RevenueCat zeigten Plus bis 10:14:25 und KI bis 10:16:09 UTC. | BESTANDEN | Momentaufnahme vor möglicher Verlängerung. Kein weiterer Haushalt geprüft. |
+
+Die Monatskäufe und beide Wiederherstellungen stammen vom 24.12. Siehe oben sowie [Ablauf und Entzug](fam-wgb9.md).
+Am 25.12. erfolgte der Neukauf jeweils mit anderer Laufzeit. Dieser Lauf prüfte keine erneute Wiederherstellung der Jahresabos.

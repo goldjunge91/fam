@@ -5,7 +5,7 @@ export type NameCategoryRule = {
   /** Legacy-Regeln werden im Classifier vor der Auswertung auf V2 normalisiert. */
   categoryId: StoredPlacementZoneId;
 
-  match: 'word' | 'word-start' | 'word-end';
+  match: 'word' | 'word-pair' | 'word-start' | 'word-end';
   score: number;
 };
 
@@ -24,13 +24,34 @@ const WORD_END = 85;
 /** Generische Modifier-Wortanfänge */
 const WORD_START = 20;
 
+export const PLANT_MILK_NAMES = [
+  'oat milk',
+  'almond milk',
+  'soy milk',
+  'soya milk',
+  'rice milk',
+] as const;
+
 export const NAME_CATEGORY_RULES: readonly NameCategoryRule[] = [
+  // Mehrteilige Namen sollen vor einzelnen Bestandteilen wie „milk“ gewinnen.
+  ...[...PLANT_MILK_NAMES, 'uht milk'].map(
+    (value): NameCategoryRule => ({
+      value,
+      categoryId: 'ambient_milk_drinks',
+      match: 'word-pair',
+      score: PRIMARY_PRODUCT,
+    }),
+  ),
+  { value: 'juice', categoryId: 'cold_drinks', match: 'word', score: PRIMARY_PRODUCT },
+  { value: 'chocolate', categoryId: 'sweets', match: 'word', score: PRIMARY_PRODUCT },
   // =========================================================================
   // produce (Frisches Obst, Gemüse, Salate, Kräuter)
   // =========================================================================
   ...[
     'apfel',
     'äpfel',
+    'apple',
+    'apples',
     'banane',
     'bananen',
     'birne',
@@ -211,6 +232,8 @@ export const NAME_CATEGORY_RULES: readonly NameCategoryRule[] = [
   ...[
     'brot',
     'brote',
+    'bread',
+    'breads',
     'brötchen',
     'semmel',
     'semmeln',
@@ -1243,6 +1266,7 @@ export const NAME_CATEGORY_RULES: readonly NameCategoryRule[] = [
   // =========================================================================
   ...[
     'milch',
+    'milk',
     'frischmilch',
     'fettarme milch',
     'weidemilch',

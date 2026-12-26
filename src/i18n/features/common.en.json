@@ -40,6 +40,21 @@
     "start": "Get started",
     "undo": "Undo"
   },
+  "itemSource": {
+    "groceries": "Groceries",
+    "dishes": "Dishes",
+    "frequent": "Frequent",
+    "recent": "Recent",
+    "favorites": "Favorites",
+    "soon": "soon"
+  },
+  "quantityStepper": {
+    "label": "quantity",
+    "decrease": "Decrease {{label}}",
+    "increase": "Increase {{label}}",
+    "enter": "Enter {{label}}",
+    "enterDirectly": "Enter {{label}} directly"
+  },
   "datePicker": {
     "birthDate": "Date of birth",
     "defaultLabel": "Date",

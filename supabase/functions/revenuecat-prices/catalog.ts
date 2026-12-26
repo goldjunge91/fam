@@ -23,7 +23,7 @@ const appleProduct = z.object({
   store: z.literal('app_store'),
   store_fetched_at: z.iso.datetime({ offset: true }),
   store_status: z.object({
-    status: z.enum(['ok', 'needs_action']),
+    status: z.enum(['ok', 'needs_action', 'action_in_progress']),
     read_error_reason: z.null().optional(),
     raw_store_status: z.string(),
   }),
@@ -59,9 +59,14 @@ export async function readPrices(request: PriceRequest, read: ReadProduct) {
       const state = appleProduct.parse(await read({ project_id: PROJECT, product_id, refresh }));
       const duration = identifier.endsWith('_monthly') ? 'ONE_MONTH' : 'ONE_YEAR';
       const status = state.store_status;
+      const readyToSubmit = status.status === 'needs_action' &&
+        status.raw_store_status === 'READY_TO_SUBMIT';
+      const inReview = status.status === 'action_in_progress' &&
+        (status.raw_store_status === 'WAITING_FOR_REVIEW' ||
+          status.raw_store_status === 'IN_REVIEW');
       if (
         state.product_id !== product_id || state.common.duration !== duration ||
-        (status.status !== 'ok' && status.raw_store_status !== 'READY_TO_SUBMIT')
+        !(status.status === 'ok' || readyToSubmit || inReview)
       ) {
         throw new Error('unexpected_product');
       }

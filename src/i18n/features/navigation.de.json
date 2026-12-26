@@ -25,6 +25,7 @@
     "calories": "Tagebucheintrag"
   },
   "actions": {
+    "addNew": "Neu hinzufügen",
     "openMenu": "Menü öffnen",
     "closeMenu": "Menü schließen",
     "voiceInput": "Spracheingabe"

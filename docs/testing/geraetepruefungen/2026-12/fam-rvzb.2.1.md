@@ -18,3 +18,98 @@ Der Bead enthält umfangreiche lokale Schema-, Synchronisations- und gezielte Ap
 
 - [Freigabecheckliste](../../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 - [Inhalts-Sicherheitsabgleich](../../../app-store/CONTENT_SAFETY_1_2.md)
+
+## 2026-12-25 09:50 bis 09:50:36 UTC · Codex · fam-rvzb.2.1 · Meldeformular für KI-Antworten
+
+- Agent Device, iPhone 11 Pro Max, iOS 27.0.1. Scrappy 1.0 (155), production, `4eec5144`, aktives Update unbekannt.
+- Kein lokaler App-Code. Scrappy-Testkonto an gehosteter Supabase, Gateway v147, Apple-Sandbox aktiv.
+- [Am 23.12.](fam-ouhz.md) prüfte Codex sechs Meldeziele lokal. Dieser Lauf prüft den Einstieg im Store-Build.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| An der [Testantwort von 09:46](fam-ruy5.9.md) die Meldeaktion öffnen | Passende Vorschau, Versand gesperrt | „Inhalt melden“ zeigte die ausgewählte Antwort. „Meldung senden“ war inaktiv. | BESTANDEN | Kein Kontakt zum Betreiber. |
+| Einen Grund auswählen und abbrechen | Versand möglich, Rückkehr zum Chat | „Meldung senden“ war aktiv. „Abbrechen“ schloss das Formular. | BESTANDEN | Kein Versand, keine Betreiberantwort, Entfernung oder Sperre geprüft. |
+
+## 2026-12-25 09:54 bis 09:56:02 UTC · Codex · fam-rvzb.2.1 · Kontakt und Rechtstexte
+
+- Agent Device und lokale Texterkennung auf dem iPhone 11 Pro Max, iOS 27.0.1. Scrappy 1.0 (155), production, `4eec5144`.
+- Aktives Update unbekannt. Kein lokaler App-Code. Scrappy-Testkonto an gehosteter Supabase. Öffentliche Website ohne Anmeldung.
+- [Am 23.12.](fam-ouhz.md) prüfte Codex den Kontakt im Simulator. Die Freigabe verlangte zusätzlich TestFlight.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| In Scrappy „Support & Impressum“ öffnen und den Browser auslesen | Support erkennbar | Die erste Abfrage überschritt die Zeitgrenze des iOS-Werkzeugs. | BLOCKIERT | Kein Hinweis auf einen Ausfall der Website. |
+| Support aus der Datenschutzansicht erneut öffnen | Kontaktseite sichtbar | „Support & Kontakt“ und Hilfe zum Konto erschienen. | BESTANDEN | Bildschirmtext um 09:55:42 UTC. Keine Kontaktaufnahme. |
+| „Vollständige Datenschutzerklärung“ öffnen | Datenschutzerklärung sichtbar | „Datenschutz“ mit Stand 22. Dezember 2026. | BESTANDEN | Bildschirmtext um 09:55:55 UTC. |
+| „Nutzungsbedingungen“ öffnen | Bedingungen sichtbar | Bedingungen für Scrappy mit Stand 23. Dezember 2026. | BESTANDEN | Bildschirmtext um 09:56:02 UTC. Rückkehr zu Scrappy. |
+
+## 2026-12-25 23:29:11 bis 23:29:38 UTC · Codex · fam-rvzb.2.1 · Testticket #5
+
+- Die Probe ergänzt den Abbruch um 09:50 UTC. Das Scrappy-Testkonto nutzte die gehostete Supabase mit normalen Nutzerrechten.
+- Lokaler API-Aufruf wie in [createReport](../../../../src/features/feedback/api.ts) auf Basis von `8f348e26`. Dienstversion unbekannt. Kein neuer Gerätelauf.
+- Ziel war die [Testantwort von 09:46 UTC](fam-ruy5.9.md) aus Scrappy 1.0 (155), production, `4eec5144`.
+- iPhone 11 Pro Max, iOS 27.0.1, aktives Update unbekannt. Der Versand erfolgte separat über die Schnittstelle.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Kennungen, Rolle und Zeit prüfen | Eindeutiges Ziel ohne frühere Meldung | Eine KI-Antwort um 09:46:01 UTC. Keine frühere Chatmeldung des Kontos. | BESTANDEN | Keine Kopie des Chattexts. |
+| Einmal `report_shared_content` mit Grund `other` aufrufen | Ein Ticket mit passendem Ziel | #5 um 23:29:37 UTC, Typ `report`, Ziel `chat_message`, Status `open`. | BESTANDEN | Die Funktion akzeptiert nur vorgegebene Gründe. Der Testhinweis steht im selben Ticket. |
+| Ticket als meldendes Konto erneut lesen | Grund und Testhinweis sichtbar | Beide genau einmal vorhanden. | BESTANDEN | Kein Entfernen oder Sperren. |
+| Betreiberantwort prüfen | Testkonto sieht die Antwort | Um 23:29:38 UTC keine Antwort vorhanden. | BLOCKIERT | Kein Zugriff als Betreiber. Die Anzeige auf iOS bleibt ungeprüft. |
+
+## 2026-12-25 23:32 bis 23:33 UTC · Codex · fam-rvzb.2.1 · Rückmeldung prüfen
+
+- CoreDevice, Simulatorinventar und erneute Abfrage mit dem Scrappy-Testkonto an gehosteter Supabase. Kein erneuter Versand.
+- Letzter bekannter Stand auf dem iPhone 11 Pro Max, iOS 27.0.1, Scrappy 1.0 (155), production, `4eec5144`. Aktives Update unbekannt.
+- Lokale Jest-Tests auf `8f348e26` mit bestehenden Änderungen. Die Tests ersetzen den Dienst. Kein neuer Build.
+- Am 23.12. zeigte der [Simulator](fam-ouhz.md) die lokale Antwort auf Ticket #8. Ticket #5 liegt in einer anderen Umgebung.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Zugriff auf Ticket #5 am iPhone vorbereiten | App zugänglich | CoreDevice meldete eine erforderliche Codeeingabe. | BLOCKIERT | Installierten Stand nicht erneut abgelesen. |
+| Simulator als Alternative prüfen | Bestehende Sitzung nutzbar | iPhone 12 mini mit iOS 26.2 ausgeschaltet. Datenverzeichnis außerhalb des erlaubten Arbeitsvolumens. | BLOCKIERT | Kein Start. Installierter Stand ungeprüft. |
+| Ticket über die Schnittstelle abrufen | Antwort vorhanden | Um 23:32:55 UTC ein Ticket, Status offen und keine Betreiberantwort. | BLOCKIERT | Normaler Nutzerzugriff funktionierte. |
+| Sechs gezielte Testsammlungen zu Formular, Liste, Detailansicht, Meldung, Schnittstelle und Echtzeit ausführen | Antwort und Status sichtbar | 43 Tests bestanden. | BESTANDEN | Lokale Testdaten. Kein Nachweis einer Betreiberantwort auf Ticket #5. |
+
+## 2026-12-26 01:09 bis 01:12:45 UTC · Codex · fam-rvzb.2.1 · Ticketliste auf Build 155
+
+- Ergänzung zur Prüfung vom 25.12. um 23:32 UTC. CoreDevice bestätigte das entsperrte iPhone 11 Pro Max und Scrappy 1.0 (155).
+- iOS zuletzt 27.0.1. Profil production, `4eec5144`, aktives Update unbekannt. Keine lokale App-Änderung am Gerät.
+- Agent Device, App-Links und lokale Texterkennung. Scrappy-Testkonto an gehosteter Supabase. Dienstversion unbekannt. Keine weitere Meldung.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Scrappy öffnen und Bedienelemente lesen | Liste zugänglich | Die Abfrage der Bedienelemente überschritt die Zeitgrenze. | BLOCKIERT | XCTest meldete eine Zeitüberschreitung. |
+| Scrappy mit `fam://settings/feedback` öffnen und Aufnahme auswerten | Liste mit Ticket #5 | „#5“, „Inhalt melden“ und „Offen“ um 01:11 UTC sichtbar. | BESTANDEN | Direkter Start mit URL über CoreDevice. Keine Prüfung von HTTPS-Links. |
+| Ticket über die Schnittstelle des Testkontos gegenprüfen | Dasselbe Ticket und derselbe Status | Ein Ticket, ein Grund, ein Testhinweis, Status offen. Um 01:12:15 UTC keine Betreiberantwort. | BESTANDEN | Keine Statusänderung durch Codex. |
+| Ticket antippen und die Detailansicht zusätzlich direkt aufrufen | Grund und Testhinweis auf iOS lesbar | Der Tipp überschritt die Zeitgrenze. Beim direkten Aufruf verlangte iOS den Code für XCTest. | BLOCKIERT | Das iPhone war entsperrt. Die Freigabe für UI-Tests ist separat. |
+
+## 2026-12-26 01:15 bis 01:18:36 UTC · Codex · fam-rvzb.2.1 · Testhinweis auf dem iPhone
+
+- Nachkontrolle zur XCTest-Abfrage um 01:12 UTC. Dasselbe iPhone 11 Pro Max, iOS zuletzt 27.0.1. Scrappy 1.0 (155), production.
+- Commit `4eec5144`, aktives Update unbekannt. Keine lokale App-Änderung. Testkonto an gehosteter Supabase, Dienstversion unbekannt.
+- Agent Device, lokale Texterkennung und lesende Abfrage mit Nutzerrechten. Keine neue Meldung und keine Aktion als Betreiber.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nach dem ersten Versuch erneut ablesen | Ticket sichtbar | Um 01:15 UTC noch die Codeabfrage für XCTest. | BLOCKIERT | Kein Code eingegeben. |
+| Detailansicht erneut prüfen | Grund und Kennzeichnung im Ticket | Um 01:17 UTC „Inhalt melden“, „Offen“, `other`, „TESTMELDUNG QA-RVZB-2512“ und „Antworten“ sichtbar. | BESTANDEN | iOS zeigt den Grund im Verlauf als technischen Wert. |
+| Nach dem [Linktest](fam-rvzb.2.md) wieder die Ticketliste und direkt die Detailansicht öffnen | Liste und Details passen zusammen | Die Liste zeigte #5. Der direkte Aufruf öffnete dieselbe markierte Testmeldung. | BESTANDEN | Keine private Kennung im Protokoll. |
+| Mit dem Server vergleichen | Status und Antwort sichtbar | Um 01:18:33 UTC Status offen, genau ein Ticket und keine Betreiberantwort. | BLOCKIERT | Die Nutzeransicht stimmt mit dem Server überein. |
+
+## 2026-12-26 01:22:19 bis 01:22:56 UTC · Codex · fam-rvzb.2.1 · Antwort auf Ticket #5
+
+- Der Betreiber beauftragte Codex ausdrücklich mit der Antwort auf diese Testmeldung. Die einmalige Freigabe ändert keine Zuständigkeiten.
+- Gehostete Supabase, kontrollierter Serverzugriff und gesonderte Abfrage als meldendes Scrappy-Testkonto. Dienstversion unbekannt.
+- Agent Device mit XCTest und lokaler Texterkennung. iPhone 11 Pro Max, iOS zuletzt 27.0.1. Scrappy 1.0 (155), production.
+- Commit `4eec5144`, aktives Update unbekannt. Keine lokale App-Änderung. Fortsetzung der Prüfung von 01:18 UTC.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Ticket, Testhinweis, Grund, Ziel und serverseitige Herkunft prüfen | Nur das freigegebene Testticket ohne frühere Teamantwort | #5 offen. Testkonto, Haushalt und KI-Antwort vom 25.12. um 09:46:01 UTC stimmen überein. | BESTANDEN | Kein privater Inhalt im Protokoll. |
+| Status auf `in_progress` setzen, einmal als `staff` antworten und auf `answered` setzen | Eine Bestätigung ohne weitere Maßnahme | Um 01:22:42 UTC bestätigte die Datenbank beide Wechsel und genau eine Antwort. | BESTANDEN | Eingang und Zuordnung bestätigt. Keine Inhalte entfernt. Kein Konto gesperrt. |
+| Offene Detailansicht auf 155 beobachten | Hinweis, Antwort und neuer Status ohne Neuladen | Die Ansicht zeigte den Hinweis auf die Teamantwort, „Team“, den Antworttext und „Beantwortet“. | BESTANDEN | Kein App-Wechsel zwischen Versand und erster Anzeige. |
+| Liste öffnen und Ticket erneut aufrufen | Status und Antwort bleiben sichtbar | Liste und Detailansicht zeigten „Beantwortet“. Um 01:22:53 UTC sah das Testkonto genau eine Teamantwort. | BESTANDEN | Status `answered`. Ticket nicht geschlossen. |
+
+Die Antwortprobe belegt den technischen Weg über den gehosteten Dienst. Sie belegt keine eigenständige tägliche Sichtung durch den Betreiber.
+Die Testmeldung enthielt keinen Vorwurf. Eskalation, Entfernung und Kontosperre waren daher kein Teil dieses Laufs.
