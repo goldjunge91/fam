@@ -39,9 +39,9 @@ Die Wiederholung betrifft den ursprünglichen iPhone-12-mini-Simulator mit iOS 2
 | Ursprüngliche Fehlermeldung im Diagnoseprotokoll suchen | Technische Ursache sichtbar | Erste Diagnoseverbindung kam nicht zustande. Das iOS-Protokoll lieferte keinen passenden Eintrag. | BLOCKIERT | Werkzeugbefund. Die Wiederholung folgt in der nächsten Zeile. |
 | Lokale Entwicklungsverbindung mit Metro herstellen und Fehlerklasse prüfen | Ursache der allgemeinen Meldung eingrenzen | Die App meldet wiederholt CryptoKitError-Fehler 3 und ERR_UNEXPECTED beim Laden der gespeicherten Sitzung. | BESTANDEN | Der konkrete Auslöser im Altbestand bleibt offen. Keine Schlüssel oder Sitzungsdaten ausgelesen. |
 
-Der [Sitzungsspeicher](../../../src/lib/storage/local-supabase-session-storage.ts#L109) meldet den Lesefehler.
-Der [Sitzungsstart](../../../src/features/auth/session-provider.tsx#L119) lädt zuerst den lokalen Stand.
-Die [Startnavigation](../../../src/features/navigation/root-navigator.tsx#L60) zeigt bei einem Fehler die Ersatzansicht.
+Der [Sitzungsspeicher](../../../../src/lib/storage/local-supabase-session-storage.ts#L109) meldet den Lesefehler.
+Der [Sitzungsstart](../../../../src/features/auth/session-provider.tsx#L119) lädt zuerst den lokalen Stand.
+Die [Startnavigation](../../../../src/features/navigation/root-navigator.tsx#L60) zeigt bei einem Fehler die Ersatzansicht.
 Der Fehler betrifft nachweislich diesen Altbestand. Die Prüfung deckt TestFlight 153 und andere Installationen nicht ab.
 
 ## 2026-12-23 11:57:23 UTC · Codex · fam-nh70 · Reparatur und Start mit unverändertem Altbestand

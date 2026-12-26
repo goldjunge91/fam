@@ -1,7 +1,54 @@
 # Abos für Scrappy 1.0
 
-Am 22. Dezember 2026 hat Apple die Anzeigenamen und Beschreibungen aller vier Produkte in beiden Sprachen gespeichert.
-Die vier aktiven Produktkennungen und Preise bleiben unverändert. Kein Produkt ging zur Prüfung.
+Apple führt alle vier Produkte seit der gemeinsamen Einreichung am 24. Dezember unter `WAITING_FOR_REVIEW`.
+Am 25. Dezember behob Codex den [Preisfehler beim Neukauf nach Ablauf](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) auf dem Server.
+
+## Abgleich vom 26. Dezember 2026
+
+Apple meldete um 01:14 UTC weiterhin vier Abos mit `WAITING_FOR_REVIEW`. Für alle vier Produkte ist nur Deutschland aktiv.
+
+- Plus und KI haben jeweils eine eigene Gruppe. Monatsabo und Jahresabo stehen jeweils gemeinsam auf Stufe 1.
+- Apple meldet bei allen vier Produkten `availableInNewTerritories=false`.
+- Keine Gruppe enthält `ai_monatlich`. Der Abgleich veränderte keine Daten und löste keinen Kauf aus.
+
+Der [Zwei-Konten-Test](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) begann mit abgelaufenen Abos.
+Nach dem Beitritt sahen beide Konten Plus und KI als inaktiv. Das zweite Mitglied hatte keine eigene Kaufzuordnung.
+Der Simulator zeigte die Abo-Auswahl und sperrte den Assistenten. Die persönliche KI-Einwilligung blieb aus.
+
+RevenueCat bestätigte am 26.12. beide Jahreskäufe in der Apple-Sandbox. Die Zuordnungen gehörten ausschließlich dem Käufer.
+
+| Zustand | Anzeige beim zweiten Mitglied | Assistent |
+|---|---|---|
+| Vor dem Kauf | Angebote für Plus und KI | „AI-Abo erforderlich“ |
+| Plus ab 04:31:47 UTC gekauft | „Plus ist aktiv“, KI als Angebot | „AI-Abo erforderlich“ |
+| KI ab 04:40:12 UTC dazugekauft | „Plus & KI sind aktiv“ | „95 Credits übrig“ |
+
+Die Zeiten stammen aus den Kaufbelegen. Das Mitglied sah die Änderungen später.
+Die persönliche KI-Zustimmung blieb aus. Das Mitglied sendete keine Nachricht.
+
+Beim Käufer meldete Build 155 nach beiden Käufen eine ausstehende Freigabe. Auch „Erneut versuchen“ zeigte diese Meldung.
+Nach dem App-Wechsel und erneutem Öffnen sah der Käufer beide Rechte korrekt. Die Ursache bleibt offen (`fam-x6w7o`).
+
+Die [lokale Korrektur](../testing/geraetepruefungen/2026-12/fam-x6w7o.md) liest bei ausbleibender Bestätigung den gewählten Haushalt direkt.
+Die Anzeige übernimmt nur den bestätigten Tarif. Die App vergibt keine Rechte und verändert keine Kaufzuordnung.
+Beide Testkonten bestanden die erneute Abfrage mit simuliertem veraltetem Gerätestand. Der Kaufabschluss auf dem iPhone mit der lokalen Korrektur bleibt ungeprüft.
+
+## Abgleich vom 25. Dezember 2026
+
+- Apple und [RevenueCat](https://app.revenuecat.com/projects/ca17095c/product-catalog/products) zeigen für jedes iOS-Abo „Waiting for Review“.
+- Das Standardangebot `plus` enthält `fam_plus_monthly` und `fam_plus_yearly`. Das Angebot `ai` enthält `fam_ai_monthly` und `fam_ai_yearly`.
+- Beide Angebote verwenden `$rc_monthly` und `$rc_annual`. RevenueCat zeigt je Apple-Produkt eine Berechtigung.
+- Apple meldet 4,99 € und 44,99 € für Plus sowie 8,99 € und 74,99 € für KI.
+- Nur Deutschland ist freigeschaltet. Neue Länder bleiben für die App und alle vier Produkte deaktiviert.
+- Die Preisfunktion v3 lieferte für beide Produktpaare HTTP 503. Das blockierte den Testkauf im angemeldeten Testhaushalt.
+- Die erste Korrektur v4 half nicht. Die Diagnose in v5 und v6 grenzte den Fehler auf `store_status.status` ein.
+- RevenueCat lieferte `action_in_progress`. [Version 7](../../supabase/functions/revenuecat-prices/catalog.ts) akzeptiert diesen Wert nur bei `WAITING_FOR_REVIEW` oder `IN_REVIEW`.
+- Die Funktion prüft weiterhin Produkt, Laufzeit, Aktualität, deutsche Verfügbarkeit und Europreis. Lesefehler sperren den Kauf.
+- Beide Angebotsabfragen und alle vier Einzelprüfungen vor dem Kauf lieferten HTTP 200 mit den erwarteten Beträgen.
+- Der Server verlangt weiterhin eine gültige Anmeldung. Version 7 enthält keine zusätzlichen Diagnosefelder.
+- [Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) bestätigte beide Jahreskäufe in der Apple-Sandbox nach Ablauf der Monatsabos.
+- RevenueCat und der Haushalt zeigten beide Rechte um 09:17 UTC wieder aktiv.
+- Die Angaben vom 21. bis 24. Dezember beschreiben die jeweiligen früheren Prüfzeitpunkte.
 
 ## Abgleich vom 21. Dezember 2026
 
@@ -37,6 +84,11 @@ Die Beschreibungen gelten jeweils für beide Laufzeiten.
 | AI | en-US | AI recipes and smart suggestions | AI recipe ideas based on your pantry |
 
 ## Prüfbilder und Prüfhinweise
+
+Am 25.12.2026 um 23:24 UTC bestätigte Apple erneut alle vier Prüfsummen der Euro-Aufnahmen von Build 155.
+Alle Bilder tragen `COMPLETE`. Alle vier Produkte stehen auf `WAITING_FOR_REVIEW`.
+
+### Frühere Prüfungen
 
 Am 22. Dezember 2026 bestätigte der erneute Abruf für alle vier Abos den Apple-Status `READY_TO_SUBMIT`.
 Die vier Prüfsummen und englischen Prüfhinweise stimmen mit dem freigegebenen Entwurf überein.

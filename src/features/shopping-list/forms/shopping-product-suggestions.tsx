@@ -67,10 +67,11 @@ export function formatPackageSize(
   quantity: number | null,
   unit: string | null,
   t: TFunction,
+  locale: string,
 ): string {
   const amount = quantity ?? 1;
   const label = unitLabel(unit, t);
-  return `${amount.toLocaleString('de-DE')} ${label}`;
+  return `${amount.toLocaleString(locale)} ${label}`;
 }
 
 function toProduct(suggestion: ShoppingProductSuggestion): CatalogProduct {
@@ -95,8 +96,8 @@ function SuggestionCard({
   selected: boolean;
   onPress: () => void;
 }) {
-  const { t } = useTranslation();
-  const size = formatPackageSize(suggestion.quantity, suggestion.unit, t);
+  const { t, i18n } = useTranslation();
+  const size = formatPackageSize(suggestion.quantity, suggestion.unit, t, i18n.language);
 
   return (
     <Press

@@ -1,6 +1,6 @@
 # App-Store- & Play-Store-Formulare: App Privacy & Data Safety
 
-> Stand 22. Dezember 2026. Prüfe die Angaben vor der Einreichung mit den tatsächlich eingesetzten Diensten.
+> Stand 25. Dezember 2026. Die Manifeste beider App-Pakete unterscheiden sich von den aktuell veröffentlichten Angaben.
 > Maßgebliche Quellen: [DATENSCHUTZ.md](DATENSCHUTZ.md), [app.json](../../app.json) (`NSPrivacyCollectedDataTypes`), [legal-urls.ts](../../src/lib/config/legal-urls.ts).
 
 ## 1. URLs für App Store Connect & Google Play Console
@@ -23,8 +23,13 @@ Antwort auf Startfrage **"Do you or your third-party partners collect data from 
 
 ### Veröffentlichte Angaben für die werbefreie Store-Version
 
-Apple bestätigt 17 veröffentlichte Datentypen.
-Die Angaben enthalten keine Werbedaten, Werbezwecke oder Tracking-Angaben.
+Am 25.12.2026 um 22:59 UTC bestätigte [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545/distribution/privacy) alle 17 Einträge der Tabelle.
+Alle 17 sind mit der Identität verknüpft. Apple zeigt weder Tracking noch Werbedaten oder Werbezwecke.
+
+- Sieben Datentypen dienen ausschließlich der App-Funktionalität.
+- Neun dienen der App-Funktionalität und der Analyse.
+- Nur sonstige Nutzungsdaten dienen ausschließlich der Analyse.
+- Der [Prüflauf](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) trennt diese Veröffentlichung vom tatsächlich beobachteten Datenverkehr.
 
 | Kategorie -> Datentyp | Collected? | Linked to User's Identity? | Used for Tracking? | Zweck (Purposes) | Quelle im Code |
 | --- | --- | --- | --- | --- | --- |
@@ -66,11 +71,76 @@ für Suchanfragen sind öffentlich nicht belastbar belegt.
 
 ---
 
+### Archivprüfung vom 25. Dezember 2026
+
+Codex prüfte die exportierten Installationspakete aus [Build 155](https://github.com/goldjunge91/fam/actions/runs/51392508585) und [Build 160](https://github.com/goldjunge91/fam/actions/runs/51722576160).
+Die 42 Manifeste je Paket stimmen bei Datentypen, Verknüpfungen, Zwecken, Tracking und Tracking-Domains überein.
+
+- GitHub-Artefakte `17689938553` und `17828118091`. Beide SHA-256-Prüfsummen stimmen mit GitHub überein.
+- Beide Haupt-Apps nutzen iPhoneOS 27.1, Gerätefamilie 1 und den Produktionskanal. Haupt-App, Watch, Widget und Siri tragen jeweils dieselbe Versionsnummer.
+- Der Schlüssel `NSUserTrackingUsageDescription` fehlt. `GADDelayAppMeasurementInit` steht auf `true`. Die App deaktiviert Werbung über [die Entwicklungsabfrage](../../src/lib/config/env.ts).
+- Die [Geräteakte](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) beschreibt den Lauf auf 155. Der Archivvergleich belegt keine tatsächlich gesendeten Daten.
+- Die Apple-Schnittstelle lieferte keine Datenschutzangaben. Nach der Anmeldung gelang der vollständige Abgleich über die Weboberfläche.
+
+| Gruppe der 17 Angaben | Befund in den Paketen |
+|---|---|
+| Name, Gesundheit, Fitness, Fotos oder Videos, andere Nutzerinhalte, Nutzer-ID und Geräte-ID | Die sieben Einträge im Hauptmanifest entsprechen den dokumentierten Verknüpfungen und Zwecken. Die Google-Abweichung steht unten. |
+| E-Mail, ungefährer Standort und Kaufverlauf | Das Hauptmanifest nennt App-Funktionalität. Apple nennt zusätzlich Analyse. |
+| Produktinteraktion | Das Hauptmanifest nennt Analyse. Apple nennt zusätzlich App-Funktionalität. |
+| Absturzdaten | Die App und Sentry melden unverknüpfte Funktionsdaten. Apple nennt verknüpfte Funktions- und Analysedaten. Die App ergänzt Nutzerkennungen. |
+| Leistungsdaten und sonstige Diagnosedaten | Das Hauptmanifest enthält beide nicht. Unter anderem Sentry und Expo Observe nennen unverknüpfte Daten. Apple dokumentiert beide als verknüpft. |
+| Sonstige Nutzungsdaten | PostHog meldet unverknüpfte Analyse. Die App ordnet nach Zustimmung eine technische Nutzerkennung zu. |
+| Suchverlauf und Kundensupport | Kein entsprechender Eintrag in den geprüften Manifesten. Siehe Suchdiagnose und Feedback-Tickets oben. |
+
+Das eingebettete Google-Werbe-SDK nennt zusätzlich Werbedaten und Werbezwecke.
+Es kennzeichnet die Geräte-ID für Tracking. Das Hauptmanifest verneint Tracking und nennt keine Tracking-Domains.
+Diese Abweichung braucht den Abgleich mit den [tatsächlichen Datenflüssen](https://developer.apple.com/app-store/app-privacy-details/).
+Der PostHog-Schalter erteilt keine [Apple-Trackingfreigabe](https://developer.apple.com/support/user-privacy-and-data-use/).
+Die App startet in beiden Produktionsständen weder die [Werbeeinwilligung](../../src/features/ads/ads-consent.ts) noch die [Anzeigeninitialisierung](../../src/features/ads/ads-service.ts).
+Auch eine gespeicherte [Entwicklereinstellung](../../src/features/ads/ads-override.ts) kann Werbung dort nicht aktivieren.
+Damit entfällt die Dialogauswahl für Apples Trackingfreigabe (ATT) im Store-Ablauf. Das belegt keine vollständige Funkstille des eingebetteten SDK.
+
+Der [iOS-Bericht vom 25.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) zeigt für Scrappy unterschiedliche Kontaktzeiten.
+Bei ausgeschalteter Analyse blieb der letzte PostHog-Kontakt trotz erfolgreichem Rezeptimport bei 09:18 UTC.
+Nach erneuter Zustimmung zeigte iOS 09:21 UTC. Der Bericht erfasst Minuten und Domains. Er zeigt keine übertragenen Felder.
+Vier Google-Werbeziele zeigten bis 09:24 UTC weiterhin frühere Kontakte vom 22. und 23.12.
+RevenueCat bestätigte vier Sandbox-Abos des Testkontos samt Kaufzeit, Ablauf und Transaktionskennung.
+Nach HTTP 403 gelang der [Abgleich der Dienstansichten](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) von PostHog und Sentry.
+
+- PostHog zeigte 667 Ereignisse mit 80 Feldnamen für das Testkonto auf 155. Alle enthielten einen aus der IP abgeleiteten Breitengrad.
+- Von 09:19:10 bis vor 09:21:40 UTC entstanden keine zugeordneten Ereignisse. In diesen 150 Sekunden trafen auch keine ein.
+- Zwei vorher erfasste Ereignisse tragen die Versandzeit 09:19:07,840 UTC. Die protokollierte Abschaltung liegt 1,84 Sekunden davor.
+- Sechs Ereignisse tragen die Zeit 09:21:44 UTC. Der Versand erfolgte um 09:21:54,317 UTC, nach der protokollierten Zustimmung um 09:21:46.
+- Die genaue Reihenfolge an den Schaltgrenzen bleibt ungeklärt. Eine direkte Zuordnung zum lokalen Test ist nicht möglich.
+- Sentry enthielt bei ausgeschalteter Analyse weiter eine stabile technische Kennung. In zwei Stichproben fehlte das zusätzliche Feld `user_id`.
+- Der lokale Transporttest mit dem echten SDK zeigte Konfigurations- und Flag-Anfragen vor Zustimmung. Beim Widerruf folgte eine weitere Flag-Anfrage.
+- Vor dem Widerruf gepufferte Ereignisse erreichten danach beim expliziten Versand noch den lokalen Testempfänger.
+- Diese Anfragen für Funktionsfreigaben erscheinen nicht als gewöhnliche Analyseereignisse. Der lokale Test belegt keinen Versand vom iPhone.
+
+### Nachkontrolle vom 25.12. um 23:21 UTC
+
+Die [AdMob-Ansicht und der SDK-Test](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) ergänzen die Gerätebelege.
+Die lokale [PostHog-Korrektur](POSTHOG.md) fehlt weiterhin in beiden Store-Paketen.
+
+- Die AdMob-ID von „Haushaltsapp“ stimmt mit der iOS-Konfiguration überein. Google zeigt keine Shopverknüpfung und begrenzte Anzeigenbereitstellung.
+- Für „Gestern“ und „Letzte 7 Tage“ meldete Google jeweils null Anzeigenanfragen und null Einblendungen.
+- Die europäische Auswahl umfasst 198 gängige Werbepartner. Das belegt keine Übertragung an diese Partner.
+- Die Konsole bot die Erstellung einer EU-Mitteilung und einer Erklärung zur iOS-Werbekennung an. Keine veröffentlichte Mitteilung war sichtbar.
+- Die lokale App startet PostHog erst nach Zustimmung. Bei Widerruf leert sie den Puffer und blockiert neue Aufrufe direkt vor dem Versand.
+- Alle drei neuen SDK-Tests erkannten den alten Fehler. Mit der Korrektur bestanden sie. Der Gerätevergleich am korrigierten Stand fehlt.
+- Um 23:30 UTC bestätigte ein vierter Test die Sperre nach Netzfehler, Widerruf und schneller erneuter Zustimmung.
+
 ### KI und Tracking prüfen
 
 - Die optionale Einwilligung gehört zum angemeldeten Konto. Sie gilt für den Assistenten und KI-Rezeptimporte.
 - `public.ai_consents` speichert die letzte Zustimmung mit Version und Zeitpunkten für Zustimmung und Widerruf.
-- Gateway 143 prüft die Einwilligung vor externen KI-Aufrufen. Die Produktion sperrt den internen Modelltest.
+- Die Geräteprüfung vom 24.12. betraf Gateway 143. Am 25.12. entsprach Gateway 147 dem Stand von `main` auf `b736c8bd`.
+- Am 25.12. blockierte [Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) den Versand nach dem Widerruf im Simulator. Der strukturierte Linkimport gelang ohne KI.
+- Nach erneuter Zustimmung protokollierte Gateway 147 zwei Groq-Aufrufe für dieselbe Frage und verbuchte einen Credit.
+- Der Einwilligungsdialog nennt OpenRouter oder Groq. Die [Website](https://scrappy.tozzi-test.de/datenschutz) nennt nur Groq. Die geprüfte Anfrage enthält keinen OpenRouter-Eintrag.
+- Der Schalter auf 155 konnte in beiden Richtungen veralten. Ein App-Wechsel aktualisierte ihn. Die Prüfung vor dem Versand blieb wirksam.
+- Die [lokale Änderung](../../src/features/ai-consent/ai-consent-switch.tsx) aktualisiert offene Ansichten alle fünf Sekunden. Der Simulator bestätigte beide Richtungen.
+- Bei einem Lesefehler deaktiviert die App den Schalter und zeigt einen Fehler. Sie übernimmt keine frühere Zustimmung als bestätigten Zustand.
 - Das App-Manifest enthält keine Tracking-Domains. Die Produktionskonfiguration enthält keinen Text für eine Tracking-Abfrage.
 - Prüfe auf dem Gerät, ob Übertragungen an Anzeigenserver ausbleiben.
 - Prüfe vor dem Start die Speicherfristen und den Datenschutz aller beteiligten Anbieter.
@@ -80,7 +150,7 @@ für Suchanfragen sind öffentlich nicht belastbar belegt.
 - EAS deaktiviert Werbung in allen drei Umgebungen. `EXPO_PUBLIC_DEV_TOOLS` ist in Produktion eindeutig ausgeschaltet.
 - [Die App](../../src/lib/config/env.ts) erlaubt Werbetests nur im Entwicklungsmodus.
 - [AdMob](../../src/features/ads/ads-service.ts) und [Werbeeinwilligungen](../../src/features/ads/ads-consent.ts) bleiben im Store inaktiv.
-- PostHog startet mit `defaultOptIn: false`. Die App aktiviert die Analyse nach Zustimmung. Sitzungsaufnahmen sind aus.
+- PostHog startet mit `defaultOptIn: false`. Diese Option allein verhindert keine Konfigurationsanfragen. Sitzungsaufnahmen sind aus.
 - [PostHog](https://posthog.com/docs/libraries/react-native) erlaubt standardmäßig die ungefähre Ortung per IP-Adresse. Die App deaktiviert diese Option nicht.
 - Das belegt keine Übertragung der eingegebenen Postleitzahl an PostHog.
 - Aptabase ist standardmäßig aus. Sentry deaktiviert die automatische Übermittlung personenbezogener Standarddaten.
@@ -207,5 +277,5 @@ Settings > Export creates a JSON file. Settings > Delete account starts permanen
 - [x] Zugangsdaten ausschließlich in den Anmeldefeldern für die App-Prüfung hinterlegen
 - [ ] Geräteprüfung mit dem endgültigen Stand abschließen
 - [ ] Vor einer späteren Aktivierung die Einwilligungen und Anbieter im Google-AdMob-Dashboard prüfen
-- [ ] Gespeicherte Datenschutzangaben mit den produktiven Datenflüssen abgleichen und anschließend veröffentlichen
+- [ ] Die bereits veröffentlichten Angaben erneut mit den produktiven Datenflüssen vergleichen. Abweichungen vor einer Änderung fachlich klären.
 - [x] Betreiberangaben als Cloudflare-Variablen hinterlegen und die öffentliche Ausgabe prüfen

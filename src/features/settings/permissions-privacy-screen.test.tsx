@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { PermissionsScreen } from '@/features/settings/permissions-screen';
@@ -8,6 +8,8 @@ import de from '@/i18n/features/settings.de.json';
 import en from '@/i18n/features/settings.en.json';
 
 const mockAdsEnabled = jest.fn(() => true);
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 const mockShowAdsPrivacyOptions = jest.fn<Promise<boolean>, []>();
 const privacyOptionsButton = () =>
   screen.getByRole('button', {
@@ -137,6 +139,53 @@ describe('PermissionsScreen', () => {
 });
 
 describe('PrivacyScreen', () => {
+  describe('consent changes on another device', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      mockReadConsent.mockClear();
+    });
+
+    afterEach(() => {
+      mockFocused = true;
+      mockReadConsent.mockReset().mockResolvedValue(true);
+      jest.useRealTimers();
+    });
+
+    it('updates both directions without leaving the screen and drops stale consent on error', async () => {
+      await renderPrivacy();
+      mockReadConsent.mockResolvedValue(false);
+      await act(() => jest.advanceTimersByTimeAsync(5_100));
+      expect(screen.getByRole('switch')).not.toBeChecked();
+      mockReadConsent.mockResolvedValue(true);
+      await act(() => jest.advanceTimersByTimeAsync(5_100));
+      expect(screen.getByRole('switch')).toBeChecked();
+      mockReadConsent.mockRejectedValue(new Error('offline'));
+      await act(() => jest.advanceTimersByTimeAsync(5_100));
+      expect(screen.getByRole('switch')).not.toBeChecked();
+      expect(screen.getByRole('switch')).toBeDisabled();
+      expect(screen.getByRole('alert')).toBeOnTheScreen();
+    });
+
+    it('pauses reads on a hidden route and rechecks immediately when returning', async () => {
+      const client = testClient();
+      const view = () => (
+        <QueryClientProvider client={client}>
+          <PrivacyScreen />
+        </QueryClientProvider>
+      );
+      await render(view());
+      await screen.findByRole('switch', { checked: true });
+      mockFocused = false;
+      await screen.rerender(view());
+      mockReadConsent.mockResolvedValue(false);
+      await act(() => jest.advanceTimersByTimeAsync(15_000));
+      expect(mockReadConsent).toHaveBeenCalledTimes(1);
+      mockFocused = true;
+      await screen.rerender(view());
+      expect(await screen.findByRole('switch', { checked: false })).toBeEnabled();
+    });
+  });
+
   it('keeps the switch disabled when a read fails and offers a retry', async () => {
     mockReadConsent.mockRejectedValueOnce(new Error('offline'));
     await render(

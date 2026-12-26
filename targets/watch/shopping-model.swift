@@ -1,6 +1,8 @@
 import Foundation
 import SwiftUI
+#if os(watchOS)
 import WatchConnectivity
+#endif
 
 private func decodeWatchSnapshotDate(from decoder: Decoder) throws -> Date {
     let container = try decoder.singleValueContainer()
@@ -32,7 +34,7 @@ struct ShoppingItem: Codable, Equatable, Identifiable {
     let name: String
     let quantityLabel: String
     let category: String
-    let categoryColor: String? = nil
+    var categoryColor: String?
     var isChecked: Bool
 
     var accessibilityLabel: String {
@@ -79,6 +81,8 @@ extension Color {
 }
 
 struct ShoppingSnapshot: Codable, Equatable {
+    var language: String?
+    var displayLanguage: ShoppingLanguage { ShoppingLanguage(snapshotLanguage: language) }
     var householdID: String?
     var storeName: String?
     var updatedAt: Date
@@ -86,6 +90,7 @@ struct ShoppingSnapshot: Codable, Equatable {
     var stores: [ShoppingStore]
 
     private enum CodingKeys: String, CodingKey {
+        case language
         case householdID = "householdId"
         case storeName
         case updatedAt
@@ -94,12 +99,14 @@ struct ShoppingSnapshot: Codable, Equatable {
     }
 
     init(
+        language: String? = nil,
         householdID: String? = nil,
         storeName: String?,
         updatedAt: Date,
         items: [ShoppingItem],
         stores: [ShoppingStore] = [],
     ) {
+        self.language = language
         self.householdID = householdID
         self.storeName = storeName
         self.updatedAt = updatedAt
@@ -109,6 +116,7 @@ struct ShoppingSnapshot: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        language = try container.decodeIfPresent(String.self, forKey: .language)
         householdID = try container.decodeIfPresent(String.self, forKey: .householdID)
         storeName = try container.decodeIfPresent(String.self, forKey: .storeName)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
@@ -134,7 +142,7 @@ struct ShoppingSnapshot: Codable, Equatable {
         var categoryOrder: [String] = []
 
         for item in items {
-            let title = item.category.isEmpty ? "Sonstiges" : item.category
+            let title = item.category.isEmpty ? displayLanguage.other : item.category
             if grouped[title] == nil {
                 categoryOrder.append(title)
                 grouped[title] = []
@@ -154,7 +162,7 @@ struct ShoppingSnapshot: Codable, Equatable {
             return [ShoppingStore(id: "legacy", name: storeName, items: items)]
         }
         guard !items.isEmpty else { return [] }
-        return [ShoppingStore(id: "legacy", name: "Einkaufsliste", items: items)]
+        return [ShoppingStore(id: "legacy", name: displayLanguage.title, items: items)]
     }
 
     static let empty = ShoppingSnapshot(
@@ -214,6 +222,7 @@ struct ShoppingSnapshot: Codable, Equatable {
     )
 }
 
+#if os(watchOS)
 final class ShoppingWatchStore: NSObject, ObservableObject, WCSessionDelegate {
     private static let appGroup = "group.com.goldjunge91.fam1"
 
@@ -398,3 +407,4 @@ final class ShoppingWatchStore: NSObject, ObservableObject, WCSessionDelegate {
         receiveSnapshot(from: message)
     }
 }
+#endif

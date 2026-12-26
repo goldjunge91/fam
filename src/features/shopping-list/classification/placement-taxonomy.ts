@@ -7,7 +7,7 @@ import { debugLog } from '@/lib/observability/debug-log';
  * Hintergrund verwendet werden, wenn der Textkontrast erhalten bleibt.
  */
 export const PLACEMENT_TAXONOMY_VERSION = 'placement-taxonomy-v2' as const;
-export const PLACEMENT_CLASSIFIER_VERSION = 'placement-v2.0.0' as const;
+export const PLACEMENT_CLASSIFIER_VERSION = 'placement-v2.0.1' as const;
 
 export type StorageKind = 'fridge' | 'freezer' | 'pantry';
 

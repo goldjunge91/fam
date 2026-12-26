@@ -60,6 +60,26 @@ describe('ShoppingModeScreen', () => {
     };
   }
 
+  it('zeigt und liest den englischen Bereich mit der passenden Stückzahl', async () => {
+    await i18n.changeLanguage('en');
+    await render(
+      <ShoppingModeScreen
+        visible
+        store={store}
+        items={[makeItem({ quantity: 1 })]}
+        onToggle={jest.fn()}
+        onClose={jest.fn()}
+        onFinish={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Fruit & vegetables, 0 of 1, expanded' }),
+    ).toBeExpanded();
+    expect(screen.getByText('Fruit & vegetables')).toBeOnTheScreen();
+    expect(screen.getByText('1 Piece')).toBeOnTheScreen();
+  });
+
   it('zeigt Artikel gruppiert nach Kategorie mit Menge und Preis', async () => {
     const items = [
       makeItem({ id: 'item-1', name: 'Bananen' }),

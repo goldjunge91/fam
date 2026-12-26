@@ -8,6 +8,8 @@ import { WelcomeCarousel } from '@/features/onboarding/components/welcome-carous
 
 type MockPermission = { granted: boolean; canAskAgain: boolean } | null;
 
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+
 let mockCameraPermission: MockPermission = null;
 let mockLocationPermission: MockPermission = null;
 const mockGetCameraPermission = jest.fn();

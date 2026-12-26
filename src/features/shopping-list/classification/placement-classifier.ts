@@ -27,8 +27,10 @@ function descriptorFromOffTags(categoryTags: readonly string[]): ProductDescript
   return null;
 }
 
-function descriptorFromName(name: string): ProductDescriptor | null {
+function descriptorFromName(name: string, matchedRule?: string): ProductDescriptor | null {
   const tokens = normalizeShoppingName(name);
+  // Nur erkannte Wortpaare ergänzen. Präfixe dürfen keine exakten Treffer erzeugen.
+  if (matchedRule?.includes(' ')) tokens.push(matchedRule);
   const isFrozen = tokens.some(
     (token) =>
       token === 'tk' ||
@@ -44,7 +46,7 @@ function descriptorFromName(name: string): ProductDescriptor | null {
 
   // 1. Zuerst exakte Treffer (z.B. 'olivenöl' schlägt 'oliven' Präfix)
   for (const rule of NAME_DESCRIPTOR_RULES) {
-    const matchedValue = rule.values.find((value) => tokens.some((token) => token === value));
+    const matchedValue = rule.values.find((value) => tokens.includes(value));
     if (matchedValue) {
       return {
         ...rule,
@@ -110,7 +112,7 @@ function classifyPlacementInternal(input: PlacementClassificationInput): Placeme
   const descriptor =
     explicitDescriptor ??
     descriptorFromOffTags(input.categoryTags ?? []) ??
-    descriptorFromName(input.name);
+    descriptorFromName(input.name, categoryTrace.winner.evidence?.value);
   const fallbackZone = normalizePlacementZoneId(legacyCategoryId);
   const fallbackDescriptor = DEFAULT_BY_ZONE[fallbackZone];
   const chosen = descriptor ?? {

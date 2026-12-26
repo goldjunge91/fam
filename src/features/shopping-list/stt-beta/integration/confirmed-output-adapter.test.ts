@@ -3,6 +3,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '../../../../../test/node-sqlite-adapter';
+import { PLACEMENT_CLASSIFIER_VERSION } from '../../classification/placement-taxonomy';
 import { saveConfirmedBetaOutput } from './confirmed-output-adapter';
 
 describe('saveConfirmedBetaOutput', () => {
@@ -65,7 +66,7 @@ describe('saveConfirmedBetaOutput', () => {
         store_id: 'rewe-list',
         category_id: 'fresh_produce',
         category_source: 'name_fallback',
-        category_classifier_version: 'placement-v2.0.0',
+        category_classifier_version: PLACEMENT_CLASSIFIER_VERSION,
       },
       {
         name: 'Milch',
@@ -73,7 +74,7 @@ describe('saveConfirmedBetaOutput', () => {
         store_id: 'aldi-list',
         category_id: 'chilled_dairy_eggs',
         category_source: 'name_fallback',
-        category_classifier_version: 'placement-v2.0.0',
+        category_classifier_version: PLACEMENT_CLASSIFIER_VERSION,
       },
     ]);
     expect(await db.getAllAsync('select entity, op from outbox order by id')).toHaveLength(2);

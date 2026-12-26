@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   normalizePlacementOrder,
   normalizePlacementZoneIdNullable,
@@ -18,11 +19,16 @@ export type {
 export const UNCATEGORIZED_LABEL = 'Sonstiges';
 export const UNCATEGORIZED_SORT_ORDER = 999;
 
-/** Anzeige-/Sortieradapter auf die kanonische Placement-Taxonomie. */
+/** Anzeige und Sortierung der Einkaufsbereiche. */
 export const SHOPPING_CATEGORIES: readonly ShoppingCategory[] = PLACEMENT_ZONES;
 
 export function categoryIdForLabel(label: string | null): PlacementZoneId | null {
   return placementZoneForLabel(label)?.id ?? null;
+}
+
+export function localizedCategoryLabel(label: string, t: TFunction): string {
+  const id = categoryIdForLabel(label);
+  return id ? t(`shoppingList.categories.${id}`) : label;
 }
 
 /** Legacy-IDs werden ausschliesslich beim Lesen auf V2 normalisiert. */

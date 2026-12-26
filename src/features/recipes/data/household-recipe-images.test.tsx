@@ -16,11 +16,20 @@ const mockFileState = {
 };
 const mockUpload = jest.fn();
 const mockDownload = jest.fn();
+const mockAccess = jest.fn();
+const mockFilter = jest.fn().mockReturnThis();
 const mockStorageFrom = jest.fn(() => ({
   upload: mockUpload,
   download: mockDownload,
 }));
 const mockSupabase = {
+  from: jest.fn(() => ({
+    select: jest.fn().mockReturnThis(),
+    eq: mockFilter,
+    setHeader: jest.fn().mockReturnThis(),
+    abortSignal: jest.fn().mockReturnThis(),
+    maybeSingle: mockAccess,
+  })),
   storage: { from: mockStorageFrom },
 };
 
@@ -51,6 +60,7 @@ function createWrapper() {
 describe('household recipe images', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAccess.mockReset().mockResolvedValue({ data: { id: 'household-1' }, error: null });
     mockFileState.bytes.mockResolvedValue(new Uint8Array([1, 2, 3]));
     mockUpload.mockResolvedValue({ error: null });
     mockDownload.mockResolvedValue({
@@ -95,6 +105,7 @@ describe('household recipe images', () => {
     expect(mockUpload).toHaveBeenCalledWith('household-1/recipe-1.jpg', new Uint8Array([1, 2, 3]), {
       contentType: 'image/jpeg',
       upsert: true,
+      cacheControl: '0',
     });
 
     mockUpload.mockResolvedValueOnce({ error: { message: 'Storage unavailable' } });
@@ -140,12 +151,13 @@ describe('household recipe images', () => {
     expect(mockStorageFrom).toHaveBeenNthCalledWith(2, 'recipe-step-images');
     expect(mockDownload).toHaveBeenCalledWith(
       'household-1/step-1/image-1.jpg',
-      {},
+      { cacheNonce: expect.any(String) },
       expect.objectContaining({ cache: 'no-store' }),
     );
   });
 
   it('loads a legacy cover through the current session without reusing its token', async () => {
+    mockAccess.mockResolvedValueOnce({ data: { id: 'hh-a' }, error: null });
     const hook = await renderHook(
       () =>
         useRecipeCoverUrl(
@@ -156,10 +168,56 @@ describe('household recipe images', () => {
     await waitFor(() => expect(hook.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
     expect(mockDownload).toHaveBeenCalledWith(
       'hh-a/r.jpg',
-      {},
+      { cacheNonce: expect.any(String) },
       expect.objectContaining({ cache: 'no-store' }),
     );
   });
+  it.each(['cover', 'step'])('blocks cached %s bytes after a membership change', async (kind) => {
+    const useImage = kind === 'cover' ? useRecipeCoverUrl : useRecipeStepImageUrl;
+    const hook = await renderHook(() => useImage('household-1/private.jpg'), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(hook.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
+    expect(mockFilter).toHaveBeenCalledWith('id', 'household-1');
+    mockAccess.mockResolvedValueOnce({ data: null, error: null });
+    await hook.result.current.refetch();
+    await waitFor(() => expect(hook.result.current.data).toBeNull());
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    await hook.result.current.refetch();
+    await waitFor(() => expect(hook.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
+    expect(mockDownload).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops before storage when membership cannot be checked', async () => {
+    mockAccess.mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    const hook = await renderHook(() => useRecipeCoverUrl('household-1/private.jpg'), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(hook.result.current.isError).toBe(true));
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
+  it('checks authenticated image URLs and rejects paths from another household', async () => {
+    const hook = await renderHook(
+      () =>
+        useRecipeCoverUrl(
+          'https://storage.example/storage/v1/object/authenticated/recipe-covers/hh-b/private.jpg',
+        ),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(hook.result.current.data).toBeNull());
+    expect(mockFilter).toHaveBeenCalledWith('id', 'hh-b');
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
+  it.each(['templates', 'catalog'])('keeps shared %s covers readable', async (folder) => {
+    const hook = await renderHook(() => useRecipeCoverUrl(`${folder}/demo.jpg`), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(hook.result.current.data).toBe('data:image/jpeg;base64,YWJj'));
+    expect(mockAccess).not.toHaveBeenCalled();
+  });
+
   it('exposes denied downloads without returning a link', async () => {
     mockDownload.mockResolvedValueOnce({
       data: null,

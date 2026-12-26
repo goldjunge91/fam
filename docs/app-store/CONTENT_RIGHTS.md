@@ -1,5 +1,19 @@
 # Nutzungsrechte für Scrappy
 
+## Abgleich vom 25. Dezember 2026
+
+Das Testkonto sieht 7.671 veröffentlichte Katalogrezepte in der gehosteten Supabase.
+Bei 7.641 Einträgen stimmen die externe Kennung und der Kurzname mit der lokalen Importdatei überein.
+
+- Codex las ausschließlich veröffentlichte Katalogdaten über den regulären App-Zugang. Die Abfrage nutzte 500 Einträge je Seite.
+- 7.641 externe Kennungen beginnen mit `waivy:`. Ebenso viele Quellenadressen enthalten `waivy`.
+- Für den Textvergleich diente die unten genannte Datei `manual-final-0-7640`. Bei gleichem Kurznamen stimmen 7.511 Titel und 7.609 nichtleere Beschreibungstexte exakt überein.
+- Der Befund widerspricht der Annahme eines Katalogs ohne Waivy-Bezug. Er belegt weder Urheberschaft noch Nutzungsrechte.
+- Der Betreiber verlangt keine weitere Bildprüfung und nimmt kaufDA aus diesem Arbeitsauftrag aus.
+- Diese Entscheidung liefert keinen zusätzlichen Lizenznachweis. Die folgende Quellenprüfung bleibt als historischer Beleg erhalten.
+
+## Frühere Betreiberbestätigung
+
 Der Betreiber bestätigte am 22. Dezember 2026 die Rechte für Prospekte, Rezepte und Bilder in Deutschland und den USA.
 App Store Connect hat die Erklärung zur Nutzung von Drittinhalten gespeichert.
 Die folgenden Befunde stammen aus der Prüfung vom 21. Dezember. Die Vereinbarungen lagen dabei nicht vor.

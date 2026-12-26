@@ -94,6 +94,24 @@ describe('ShoppingProductSuggestions', () => {
     mockUseShoppingProductSuggestions.mockReturnValue({ data: suggestions });
   });
 
+  it('zeigt englische Dezimalmengen auch im Namen der Schaltfläche', async () => {
+    await i18n.changeLanguage('en');
+    mockUseShoppingProductSuggestions.mockReturnValue({
+      data: [{ ...suggestions[2], quantity: 1.5 }],
+    });
+    await render(
+      <ShoppingProductSuggestions
+        userId="user-1"
+        householdId="household-1"
+        mode="recent"
+        selectedName=""
+        onSelect={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Tomaten, 1.5 kg' })).toBeOnTheScreen();
+    expect(screen.getByText('1.5 kg')).toBeOnTheScreen();
+  });
+
   it('zeigt Auswahlstatus, erweitert die Vorschläge und übergibt das Produkt', async () => {
     const user = userEvent.setup();
     const onSelect = jest.fn<void, [CatalogProduct, ShoppingProductSuggestion]>();

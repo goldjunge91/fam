@@ -113,6 +113,7 @@ function Row({ category }: RowProps) {
   const { colors } = useTheme();
   const drag = useReorderableDrag();
   const isActive = useIsActive();
+  const label = t(`shoppingList.categories.${category.id}`);
   const categoryColors = categorySurfaceColors(category.color, colors);
 
   return (
@@ -121,7 +122,7 @@ function Row({ category }: RowProps) {
       tone={isActive ? 'surface' : 'page'}
       style={[styles.row, { backgroundColor: categoryColors.background }]}>
       <Txt variant="body" color={categoryColors.text} weight="600">
-        {category.label}
+        {label}
       </Txt>
       <Press
         haptic="none"
@@ -129,7 +130,7 @@ function Row({ category }: RowProps) {
         style={styles.handle}
         accessibilityRole="adjustable"
         accessibilityLabel={t('shoppingList.categoryOrder.moveAccessibility', {
-          category: category.label,
+          category: label,
         })}>
         <Txt variant="heading" weight="700" color={categoryColors.text}>
           ⠿

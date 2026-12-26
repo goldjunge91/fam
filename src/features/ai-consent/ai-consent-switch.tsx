@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Switch, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
@@ -17,14 +18,18 @@ export function AiConsentSwitch({ onboarding = false }: { onboarding?: boolean }
   const { t } = useTranslation();
   const { session } = useSession();
   const userId = session?.user.id ?? '';
+  const isFocused = useIsFocused();
   const consent = useQuery({
     queryKey: consentKey(userId),
     queryFn: () => readAiConsent(userId),
-    enabled: !!userId,
+    enabled: !!userId && isFocused,
     networkMode: 'always',
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    // Ein zweites Gerät kann die Freigabe ändern, während die Ansicht offen bleibt.
+    refetchInterval: ({ state }) => (state.status === 'error' ? false : 5_000),
   });
   const update = useMutation({
     mutationFn: (allowed: boolean) => writeAiConsent(userId, allowed),
@@ -35,6 +40,7 @@ export function AiConsentSwitch({ onboarding = false }: { onboarding?: boolean }
   const summary = t('settings.groups.data.privacy.sections.aiProcessing.summary');
   const busy = consent.isPending || update.isPending;
   const disabled = !userId || busy || consent.isError;
+  const checked = consent.isSuccess && consent.data;
   return (
     <View style={styles.content}>
       <View style={styles.row}>
@@ -50,9 +56,9 @@ export function AiConsentSwitch({ onboarding = false }: { onboarding?: boolean }
         <Switch
           accessibilityLabel={title}
           accessibilityHint={summary}
-          value={consent.data === true}
+          value={checked}
           disabled={disabled}
-          accessibilityState={{ disabled, busy, checked: consent.data === true }}
+          accessibilityState={{ disabled, busy, checked }}
           onValueChange={(value) => {
             if (!disabled) update.mutate(value);
           }}

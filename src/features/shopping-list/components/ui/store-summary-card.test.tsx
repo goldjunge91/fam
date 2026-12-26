@@ -25,6 +25,25 @@ describe('StoreSummaryCard', () => {
     await i18n.changeLanguage('de');
   });
 
+  it.each([
+    [1, '0 of 1 item,'],
+    [2, '0 of 2 items,'],
+  ] as const)('announces the English total for %i items', async (totalCount, expected) => {
+    await i18n.changeLanguage('en');
+    await render(
+      <StoreSummaryCard
+        name="No store"
+        color="#B5623F"
+        totalCount={totalCount}
+        checkedCount={0}
+        totalEstimate={0}
+        openCategoryColors={[]}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: new RegExp(expected) })).toBeOnTheScreen();
+  });
+
   it('zeigt die Marktfarbe als kräftigen Kartenakzent', async () => {
     const onPress = jest.fn();
     await render(

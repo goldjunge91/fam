@@ -37,7 +37,10 @@ export function TotalEstimateCard({
         {formatEuro(totalEstimate)}
       </Txt>
       <Txt variant="body" tone="onAccent">
-        {t('shoppingList.totalEstimateCard.summary', { items: itemCount, count: storeCount })}
+        {t('shoppingList.totalEstimateCard.summary', {
+          items: t('shoppingList.itemCount', { count: itemCount }),
+          count: storeCount,
+        })}
       </Txt>
     </Surface>
   );

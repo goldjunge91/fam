@@ -8,7 +8,10 @@ import { categorySurfaceColors } from '../components/category-surface-colors';
 import type { PurchaseMemory } from '../domain-logik/purchase-memory';
 import type { GroupedShoppingItems, LocalShoppingItem } from '../hooks/use-shopping-list';
 import type { TransferItem } from '../sheets/complete-run-sheet';
+import { publishWatchShoppingSnapshot } from '../watch/watch-snapshot-publisher';
 import { ShoppingListScreen } from './shopping-list-screen';
+
+jest.mock('../watch/watch-snapshot-publisher', () => ({ publishWatchShoppingSnapshot: jest.fn() }));
 
 const mockPurchaseAction = jest.fn();
 const mockReloadHistory = jest.fn();
@@ -98,6 +101,7 @@ function purchaseFixture(): PurchaseMemory {
 
 let mockParams: { action?: string } = {};
 let mockShoppingListEmpty = false;
+let mockStableStores = false;
 let mockShoppingListChecked = false;
 let mockShoppingListError = false;
 let mockShoppingListLoading = false;
@@ -154,10 +158,25 @@ const mockShoppingListItems: LocalShoppingItem[] = [
     updated_at: '2026-03-29T10:00:00Z',
   },
 ];
-const mockShoppingListGroups: GroupedShoppingItems[] = [
+const defaultShoppingListGroups: GroupedShoppingItems[] = [
   { category: 'Obst & Gemüse', items: mockShoppingListItems.slice(0, 1) },
   { category: 'Getränke', items: mockShoppingListItems.slice(1, 2) },
 ];
+let mockShoppingListGroups = defaultShoppingListGroups;
+
+function mockShoppingListData() {
+  if (mockShoppingListDataUnavailable) return undefined;
+  if (mockShoppingListEmpty) return [];
+  if (!mockShoppingListChecked) return mockShoppingListGroups;
+  return mockShoppingListGroups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      checked_at: '2026-03-29T11:00:00Z',
+      checked_by: 'user-1',
+    })),
+  }));
+}
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
@@ -251,18 +270,7 @@ jest.mock('../hooks/use-shopping-list', () => {
   return {
     ...actual,
     useShoppingList: () => ({
-      data: mockShoppingListDataUnavailable
-        ? undefined
-        : mockShoppingListEmpty
-          ? []
-          : mockShoppingListGroups.map((group) => ({
-              ...group,
-              items: group.items.map((item) => ({
-                ...item,
-                checked_at: mockShoppingListChecked ? '2026-03-29T11:00:00Z' : null,
-                checked_by: mockShoppingListChecked ? 'user-1' : null,
-              })),
-            })),
+      data: mockShoppingListData(),
       isLoading: mockShoppingListLoading,
       isError: mockShoppingListError,
       refetch: mockShoppingListRefetch,
@@ -272,26 +280,26 @@ jest.mock('../hooks/use-shopping-list', () => {
 
 jest.mock('../hooks/use-stores', () => {
   const actual = jest.requireActual('../hooks/use-stores');
+  const stores = [
+    {
+      id: 'store-1',
+      name: 'Supermarkt',
+      color: '#ff5500',
+      icon: 'cart',
+      household_id: 'hh-1',
+    },
+    {
+      id: 'store-2',
+      name: 'Discounter',
+      color: '#0055ff',
+      icon: 'cart',
+      household_id: 'hh-1',
+    },
+  ];
   return {
     ...actual,
-    useStores: () => ({
-      data: [
-        {
-          id: 'store-1',
-          name: 'Supermarkt',
-          color: '#ff5500',
-          icon: 'cart',
-          household_id: 'hh-1',
-        },
-        {
-          id: 'store-2',
-          name: 'Discounter',
-          color: '#0055ff',
-          icon: 'cart',
-          household_id: 'hh-1',
-        },
-      ],
-    }),
+    // Der Router-Mock benachrichtigt den eingebetteten Sprachcontroller nicht selbst.
+    useStores: () => ({ data: mockStableStores ? stores : [...stores] }),
     useSetStoreCategoryOrderMutation: () => ({
       mutateAsync: jest.fn(),
       isPending: false,
@@ -385,6 +393,8 @@ describe('ShoppingListScreen', () => {
     mockHistoryReadError = false;
     mockParams = {};
     mockShoppingListEmpty = false;
+    mockStableStores = false;
+    mockShoppingListGroups = defaultShoppingListGroups;
     mockShoppingListChecked = false;
     mockShoppingListError = false;
     mockShoppingListLoading = false;
@@ -894,6 +904,43 @@ describe('ShoppingListScreen', () => {
     await fireEvent.press(row);
 
     expect(mockToggleMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('zeigt Artikel ohne Markt und Kategorie unter No store und Other', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await i18n.changeLanguage('en');
+    mockShoppingListGroups = [
+      {
+        category: 'Sonstiges',
+        items: [{ ...mockShoppingListItems[0], category_id: null, category: null, store_id: null }],
+      },
+    ];
+    await renderScreen();
+    await user.press(screen.getByRole('button', { name: /No store/ }));
+
+    expect(await screen.findByText('Other')).toBeOnTheScreen();
+    expect(screen.getByText('Bananen')).toBeOnTheScreen();
+    expect(screen.getByText('3 Pieces')).toBeOnTheScreen();
+  });
+
+  it('wechselt im geöffneten Markt die Sprache für Artikel, Kategorien und Watch', async () => {
+    mockStableStores = true;
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen();
+    await user.press(screen.getByRole('button', { name: /Supermarkt/ }));
+    expect(await screen.findByText('3 Stück')).toBeOnTheScreen();
+
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    expect(screen.getByText('Fruit & vegetables')).toBeOnTheScreen();
+    expect(screen.getByText('3 Pieces')).toBeOnTheScreen();
+    expect(screen.getByText('Bananen')).toBeOnTheScreen();
+    expect(publishWatchShoppingSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ language: 'en', storeName: 'Supermarkt' }),
+    );
+    expect(mockShoppingListRefetch).not.toHaveBeenCalled();
   });
 
   it('zeigt die Kategorie im Marktfilter mit der primaeren Textfarbe', async () => {

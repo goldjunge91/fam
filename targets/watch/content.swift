@@ -1,5 +1,16 @@
 import SwiftUI
 
+private struct ShoppingLanguageKey: EnvironmentKey {
+    static let defaultValue = ShoppingLanguage(snapshotLanguage: nil)
+}
+
+private extension EnvironmentValues {
+    var shoppingLanguage: ShoppingLanguage {
+        get { self[ShoppingLanguageKey.self] }
+        set { self[ShoppingLanguageKey.self] = newValue }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var store: ShoppingWatchStore
     @State private var selectedStoreID: String?
@@ -30,6 +41,7 @@ struct ContentView: View {
                 )
             }
         }
+        .environment(\.shoppingLanguage, store.snapshot.displayLanguage)
     }
 
     private var selectedStore: ShoppingStore? {
@@ -39,22 +51,25 @@ struct ContentView: View {
 }
 
 private struct LoadingShoppingListView: View {
+    @Environment(\.shoppingLanguage) private var language
+
     var body: some View {
         VStack(spacing: 8) {
             ProgressView()
-            Text("Einkaufsliste wird geladen")
+            Text(language.loading)
                 .font(.headline)
-            Text("Bitte öffne die App auf dem iPhone.")
+            Text(language.openApp)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .padding()
-        .navigationTitle("Einkaufsliste")
+        .navigationTitle(language.title)
     }
 }
 
 private struct StoreSelectionView: View {
+    @Environment(\.shoppingLanguage) private var language
     let stores: [ShoppingStore]
     let onSelect: (String) -> Void
 
@@ -62,6 +77,7 @@ private struct StoreSelectionView: View {
         List {
             Section {
                 ForEach(stores) { shoppingStore in
+                    let summary = language.storeSummary(shoppingStore.openCount)
                     Button {
                         onSelect(shoppingStore.id)
                     } label: {
@@ -69,7 +85,7 @@ private struct StoreSelectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(shoppingStore.name)
                                     .font(.headline)
-                                Text(summary(for: shoppingStore))
+                                Text(summary)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -83,22 +99,18 @@ private struct StoreSelectionView: View {
                     }
                     .buttonStyle(.plain)
                     .watchGlass()
-                    .accessibilityLabel("\(shoppingStore.name), \(summary(for: shoppingStore))")
+                    .accessibilityLabel("\(shoppingStore.name), \(summary)")
                 }
             } header: {
-                Text("Markt auswählen")
+                Text(language.chooseStore)
             }
         }
-        .navigationTitle("Einkaufen")
-    }
-
-    private func summary(for shoppingStore: ShoppingStore) -> String {
-        let openCount = shoppingStore.openCount
-        return openCount == 1 ? "1 Artikel offen" : "\(openCount) Artikel offen"
+        .navigationTitle(language.shopping)
     }
 }
 
 private struct ShoppingListView: View {
+    @Environment(\.shoppingLanguage) private var language
     let shoppingStore: ShoppingStore
     let isReachable: Bool
     let onToggle: (String) -> Void
@@ -114,8 +126,8 @@ private struct ShoppingListView: View {
 
     private var progressSection: some View {
         Section {
-            Button("Märkte", action: onChooseAnotherStore)
-                .accessibilityLabel("Anderen Markt auswählen")
+            Button(language.stores, action: onChooseAnotherStore)
+                .accessibilityLabel(language.switchStore)
 
             ShoppingProgressView(
                 snapshot: snapshot,
@@ -132,6 +144,7 @@ private struct ShoppingListView: View {
 
     private var snapshot: ShoppingSnapshot {
         ShoppingSnapshot(
+            language: language.rawValue,
             storeName: shoppingStore.name,
             updatedAt: .now,
             items: shoppingStore.items,
@@ -175,13 +188,14 @@ private extension View {
 }
 
 private struct ShoppingProgressView: View {
+    @Environment(\.shoppingLanguage) private var language
     let snapshot: ShoppingSnapshot
     let isReachable: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("\(snapshot.openCount) offen")
+                Text(language.remaining(snapshot.openCount))
                     .font(.headline)
                 Spacer()
                 Text("\(snapshot.checkedCount)/\(snapshot.items.count)")
@@ -194,7 +208,7 @@ private struct ShoppingProgressView: View {
 
             HStack(spacing: 4) {
                 SyncStatusView(isReachable: isReachable)
-                Text(isReachable ? "iPhone verbunden" : "Letzter lokaler Stand")
+                Text(language.status(isReachable: isReachable))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -203,6 +217,7 @@ private struct ShoppingProgressView: View {
 }
 
 private struct ShoppingItemRow: View {
+    @Environment(\.shoppingLanguage) private var language
     let item: ShoppingItem
     let onToggle: () -> Void
 
@@ -237,7 +252,7 @@ private struct ShoppingItemRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.accessibilityLabel)
-        .accessibilityValue(item.isChecked ? "Erledigt" : "Offen")
+        .accessibilityValue(language.itemState(isChecked: item.isChecked))
     }
 }
 
@@ -247,25 +262,27 @@ private struct SyncStatusView: View {
     var body: some View {
         Image(systemName: isReachable ? "iphone.and.arrow.forward" : "iphone.slash")
             .foregroundStyle(isReachable ? .green : .secondary)
-            .accessibilityLabel(isReachable ? "iPhone verbunden" : "Letzter lokaler Stand")
+            .accessibilityHidden(true)
     }
 }
 
 private struct EmptyShoppingListView: View {
+    @Environment(\.shoppingLanguage) private var language
+
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "cart")
                 .font(.title2)
                 .foregroundStyle(.secondary)
-            Text("Keine Einkaufsliste")
+            Text(language.empty)
                 .font(.headline)
-            Text("Die Liste wird vom iPhone synchronisiert.")
+            Text(language.syncHint)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .padding()
-        .navigationTitle("Einkaufsliste")
+        .navigationTitle(language.title)
     }
 }
 

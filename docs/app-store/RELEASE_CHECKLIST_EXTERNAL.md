@@ -1,12 +1,247 @@
 # Scrappy für iOS veröffentlichen
 
-Apple hat Scrappy 1.0 mit Produktionsbuild 155 zur Prüfung angenommen.
-Die Veröffentlichung bleibt manuell.
+Scrappy 1.0 wartet mit Build 155 auf Apples Prüfung.
+Apple bestätigte Build 161 für interne TestFlight-Tests. Die Einreichung enthält weiterhin Build 155.
 
-Stand 24. Dezember 2026, 14:55 UTC · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1`
+Stand 26. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1` · manuelle Veröffentlichung
 
 [Version 1.0](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight), beide Abo-Gruppen und alle vier Abos stehen auf `WAITING_FOR_REVIEW`.
 Apple hat die Version noch nicht genehmigt.
+
+### Nachkontrolle vom 26. Dezember 2026
+
+Um 08:28:21 UTC meldete Apple für 1.0 (161) `VALID` und `IN_BETA_TESTING`. Extern gilt `READY_FOR_BETA_SUBMISSION`.
+Die [Produktions-IPA](https://github.com/goldjunge91/fam/actions/runs/51912338123) enthält Version 1.0 und Build 161 für App, Watch, Siri und Widgets.
+Die beiden Warnungen beim Archivieren beziehen sich auf einen Zwischenstand. Die vier ausgelieferten Eigenschaftslisten stimmen überein.
+Der [Simulatorlauf](https://github.com/goldjunge91/fam/actions/runs/51912332476) trägt separat Version 1.0 und Build 1.
+Beide Läufe verwenden `dae8d4ca`. Der [Installationswechsel](../testing/geraetepruefungen/2026-12/fam-btp6r.md) gelang am gekoppelten Simulatorpaar.
+
+Um 09:01 UTC bestätigte die USB-Abfrage Scrappy 1.0 mit Build 161 auf dem iPhone 11 Pro Max.
+Die [Wiederherstellung beider Tarife](../testing/geraetepruefungen/2026-12/fam-x6w7o.md) gelang ohne App-Wechsel.
+Das zweite Mitglied sah Plus und KI im Simulator. Die [Jahreskäufe](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) stammen von Build 155.
+Die Anzeige unmittelbar nach einem neuen Kauf auf Build 161 bleibt offen.
+Um 12:19:58 UTC bestätigte Apple erneut Build 155 in der Warteschlange und Build 161 im internen Test.
+Um 12:21 UTC bestätigte das [Prüfskript](../../scripts/qa/buyer_restore.py) beide Wiederherstellungen auf dem iPhone erneut.
+Um 12:31 UTC bestätigten beide Geräte Plus und KI nach der Verlängerung von Plus.
+Der [Abgleich vor dem Kauf](../../scripts/qa/buyer_checkout.py) meldete aktive Abos. Es erfolgte kein neuer Kauf.
+Um 13:24 UTC bestätigte RevenueCat die letzte [Kündigung der vier laufenden Sandbox-Abos](../testing/geraetepruefungen/2026-12/fam-x6w7o.md).
+Das zweite Mitglied sah um 13:26 UTC beide Rechte. Die Kaufhistorie blieb erhalten.
+Um 13:32 UTC verloren beide Konten Plus beim [Ablauf eines von zwei gültigen Verträgen](../testing/geraetepruefungen/2026-12/fam-47a7r.md).
+RevenueCat bestätigte ein weiteres Recht bis 19:42:55 UTC. Das Kaufangebot auf beiden Geräten widersprach dieser Freigabe.
+Um 13:37 UTC ging nur `revenuecat-webhook` Version 48 in Betrieb. Der Plus-Abgleich stellte die Freigabe um 13:38 UTC wieder her.
+Um 13:40 UTC übernahm der Webhook nach dem KI-Ablauf automatisch die verbleibende Laufzeit des Monatsabos.
+Die [Gerätekontrolle nach dem Ablauf](../testing/geraetepruefungen/2026-12/fam-47a7r.md) bestätigte beide Rechte für Käufer und Mitglied.
+
+### Frühere Kontrollen vom 26. Dezember 2026
+
+Apple meldete um 01:10 UTC weiter `WAITING_FOR_REVIEW` für 155 und manuelle Veröffentlichung. Der jüngste Upload blieb Build 160.
+Build 155 öffnete die [Ticketliste](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) über `fam://settings/feedback`. Ticket #5 erschien als offen.
+Um 01:18 UTC zeigten die [App-Links auf 155](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) alle vier Europreise, Datenschutz, Ticketliste und Ticketdetails.
+Um 01:20 UTC bestätigte die Wiederherstellung für Plus und KI keine aktiven Käufe. Der Server meldete beide Rechte inaktiv.
+Apple zeigte keinen abbrechbaren Dialog. Der Test eines tatsächlichen Abbruchs auf 155 bleibt offen.
+Um 01:22 UTC bestätigte Build 155 die [Teamantwort auf #5](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) sofort und nach erneutem Öffnen.
+
+Um 04:03 UTC bestätigten beide Testkonten denselben [Testhaushalt](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md).
+Der Simulator zeigte das neue Konto als Mitglied. Ohne aktive Abos erschienen beide Angebote und die Sperre des Assistenten.
+Der Preisdienst bestätigte mit einer frischen Sitzung des Käuferkontos alle vier Europreise.
+Um 04:18 UTC führte Apple weiterhin Build 155 in der Warteschlange. Der letzte Upload blieb 160.
+Um 04:22 UTC waren beide Rechte weiterhin inaktiv. Die Verbindung zum Käufergerät brach vor dem Kaufdialog ab.
+
+Nach dem erneuten Anschluss per USB bestätigte RevenueCat beide jährlichen Apple-Testkäufe auf Build 155.
+Das zweite Mitglied sah zuerst nur Plus. Nach dem KI-Kauf zeigten die Einstellungen ohne weiteren Eingriff beide Abos.
+Der Assistent zeigte 95 Credits. Das Mitglied hatte weder eigene Käufe noch eine persönliche KI-Zustimmung.
+
+Beim Käufer zeigte Build 155 für beide Abos „Haushaltsfreigabe noch nicht aktiv“.
+„Erneut versuchen“ änderte die Meldung nicht. Nach einem App-Wechsel und erneutem Öffnen zeigte Scrappy die aktiven Rechte.
+Das [Prüfprotokoll vom 26.12.](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) dokumentiert den Fehler in `fam-x6w7o`.
+Der [lokale Abgleich](../testing/geraetepruefungen/2026-12/fam-x6w7o.md) bestätigte beide Tarife mit den getrennten Testkonten.
+Der [wiederholbare Prüfablauf](../../scripts/qa/README.md) übernimmt die Kaufzeitpunkte und prüft beide Käuferdialoge mit und ohne Wiederholung.
+Die Apple-Käufe auf 155 sind abgeschlossen. Das USB-Skript bestätigte um 05:30 UTC weiterhin Build 155.
+Für die Gerätewiederholung fehlt ein Käuferstand mit dieser Korrektur. Die Store-Pakete blieben unverändert.
+Der [Datenschutzhinweis](../testing/geraetepruefungen/2026-12/fam-gfic.md) bestand im Simulator auf Deutsch und Englisch.
+Um 04:56 UTC führte Apple weiterhin Build 155 in der Warteschlange. Der jüngste Upload blieb 160.
+
+Die [Haushaltssperre](../testing/geraetepruefungen/2026-12/fam-xevd.md) entfernte das geöffnete Rezept am 26.12. ohne Neustart aus der Ansicht.
+Die [ursprüngliche Testsitzung](../testing/geraetepruefungen/2026-12/fam-17d5.md) erhielt beide Bilder noch nach 75 Sekunden über direkte Downloads.
+Eine frische Sitzung erhielt zweimal HTTP 404. Ursache und maximale Dauer sind offen.
+Das Testmitglied trat erst nach Aufhebung der Sperre erneut bei. Der Simulator zeigte anschließend beide Abos aktiv.
+Um 05:17 UTC bestätigte die Wiederholung mit der lokalen App-Funktion den Entzug für beide Bilder.
+Die App prüft die Mitgliedschaft vor dem Download. Der direkte Zugriff außerhalb der App bleibt getrennt zu bewerten.
+Um 05:54 UTC verschwand das Testbild im [iOS-Simulator](../testing/geraetepruefungen/2026-12/fam-17d5.md) während der Sperre.
+Nach der Wiederaufnahme zeigte das Mitglied beide Tarife. Das Bild erschien nach dem Aufruf der Rezeptliste wieder.
+Der korrigierte Käuferdialog und der [Watch-Sender](../testing/geraetepruefungen/2026-12/fam-btp6r.md) fehlen auf den jeweiligen Geräten.
+
+### Abgleich vom 25. Dezember 2026
+
+Codex prüfte die Zuordnung in App Store Connect, die Pakete und die produktiven Dienste.
+Die Freigabe bleibt offen.
+
+| Bereich | Aktueller Beleg | Grenze |
+|---|---|---|
+| Apple, 08:32 UTC | Die Einreichung vom 24.12. um 14:55:18 UTC umfasst sieben Versionen. Alle vier Abos haben Prüfbilder und je zwei Sprachfassungen. | Modus `MANUAL`. Keine Änderung, keine Auslieferung. |
+| Produktseite | DE und EN mit Beschreibungen, Schlüsselwörtern, Marketing-, Datenschutz- und Supportlinks. Je sechs iPhone- und drei Watch-Bilder vollständig. Kontakt, Prüfhinweise und Anmeldefelder vorhanden. | Kein erneuter Login als Apple-Prüfer. Ortsfreigabe und Dating aus, nutzergenerierte Inhalte und Werbung im Altersfragebogen an. Werbeangabe mit Betreiber klären. |
+| Vertrieb | 175 Gebiete geprüft. App nur in Deutschland für 0 €. [Vier Abos](SUBSCRIPTIONS.md) nur in Deutschland. Neue Gebiete aus. | Verträge und Händlerstatus aktiv. Apple bestätigt für 155 und 160 die Angabe `usesNonExemptEncryption=false`. Keine eigenständige rechtliche Einstufung. |
+| Build 155 | `4eec5144`, [Produktionslauf](https://github.com/goldjunge91/fam/actions/runs/51392508585), [CI](https://github.com/goldjunge91/fam/actions/runs/51388557205) grün. | Testgerät meldet 155. Der aktive Aktualisierungsstand blieb unbekannt. |
+| Build 160 | Upload 25.12. 05:42 UTC. `8f348e26`, [Produktionslauf](https://github.com/goldjunge91/fam/actions/runs/51722576160), [CI](https://github.com/goldjunge91/fam/actions/runs/51722547560) grün. | Eigener Branch. Apple meldet `VALID` und `APP_STORE_ELIGIBLE`. Keine Zuordnung zu 1.0. |
+| Hauptzweig | `b736c8bd`, [CI](https://github.com/goldjunge91/fam/actions/runs/51715292178) grün. Alle drei CI-Läufe bestanden einschließlich `Unit-Coverage`. | Die nachträgliche Serverkorrektur aus `fam-8geed` fehlt diesen Läufen. |
+| Produktion | Gateway 147, Rechteabgleich 19 und Webhook 47 entsprechen den jeweiligen Dateien auf `main`. Preisfunktion v3 entsprach zunächst ebenfalls diesem Stand. | [Version 7](SUBSCRIPTIONS.md) behebt die Ablehnung von `action_in_progress`. Alle vier Kaufpreise serverseitig bestätigt. |
+| Käufe | [Apple-Sandbox auf Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md). Monatskäufe, Wiederherstellung und Entzug am 24.12. Beide Jahreskäufe am 25.12. bestätigten die erneute Freigabe. | Testhaushalt geprüft. Keine Live-Abbuchung. |
+| Datenschutz | [Apple 17/17 bestätigt](../architecture/PRIVACY_LABELS.md). Alle verknüpft, kein Tracking angegeben. [PostHog, Sentry und AdMob live geprüft](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md). | AdMob meldete null Anfragen und Einblendungen. Zwei PostHog-Ereignisse trugen Versandzeiten kurz nach der Abschaltung. Die Korrektur fehlt in 155 und 160. Der Quellstand für 161 enthält sie. |
+| KI und Inhaltsregeln | [Zwei Geräte](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) am 25.12. Widerruf und Freigabe im Simulator. Build 155 blockierte die Anfrage und erlaubte den strukturierten Import. Nach Freigabe zwei Groq-Aufrufe für einen Credit. | Veraltete Schalteranzeige auf 155 (`fam-os6w7`). Der Dialog nennt zusätzlich OpenRouter. [Testticket #5](CONTENT_SAFETY_1_2.md) am 26.12. beantwortet. Tägliche Sichtung bleibt ungeprüft. |
+| Inhalte | [Produktivkatalog](CONTENT_RIGHTS.md) geprüft. 7.641 passende externe Kennungen. | Keine neuen Lizenzbelege. Der Betreiber nimmt Bilder und kaufDA aus dem Prüfauftrag aus. |
+| Website | Startseite, Datenschutz, AGB, Support und Impressum liefern HTTP 200. Die Datenschutzerklärung nennt Groq, Sentry, RevenueCat und PostHog. | Beide Dateien unter `/.well-known/` für Apple und Android liefern 404. Die App konfiguriert das eigene Schema `fam`. Das belegt keine HTTPS-Verknüpfung. |
+
+Die [Quellenbilanz](../testing/geraetepruefungen/README.md) trennt historische Geräteprüfungen vom heutigen Stand.
+Den vollständigen Abgleich für `fam-rvzb` enthält die folgende Tabelle.
+
+
+Zwischen `4eec5144` und `8f348e26` änderten sich die Preisprüfung in der App und die Vorratslogik des Gateways.
+Die zugehörigen Commits sind `878794ac`, `0fcff155` und `905c45ff`. Die Einwilligungs- und Importmodule blieben im Vergleich unverändert.
+Auf 155 war die Serverabfrage tatsächlich sichtbar. Die genaue Zuordnung zum geladenen Update blieb offen.
+Ein Wechsel auf 160 braucht deshalb eine eigene Prüfung von Preisanzeige und Kaufabgleich.
+
+### Nachkontrolle von 23:22 bis 23:25 UTC
+
+Apple bestätigt die vier Abo-Prüfbilder und die 18 eingereichten Galeriebilder als vollständig verarbeitet.
+Alle 22 Prüfsummen stimmen mit den zugehörigen lokalen Dateien überein.
+
+| Bereich | Ergebnis | Grenzen |
+|---|---|---|
+| Verträge und Händlerstatus | Beide App-Verträge, Bankstatus und beide Steuerformulare aktiv. EU-Händlerstatus für 27 Gebiete aktiv. | Nur Status gelesen. Keine Angaben geändert. |
+| Verschlüsselung | Apple meldet für 155 und 160 `VALID` und `usesNonExemptEncryption=false`. | Bestätigung der hinterlegten Angabe. |
+| [Abo-Prüfbilder](SUBSCRIPTIONS.md) | Vier Originalaufnahmen von Build 155 stimmen mit Apple überein. Alle vier Produkte warten auf Prüfung. | Die Freigabe steht aus. |
+| iPhone | Je sechs Bilder aus [Deutsch](../../screenshots/) und [Englisch](../../screenshots/app-store/raw/en/iphone-17-pro-max/). Motive 01, 03, 04, 05, 06 und 08 in dieser Reihenfolge. | Deutsche Originale direkt in `screenshots/`. Die Dateien unter `raw/de/iphone-17-pro-max/` haben abweichende Prüfsummen. |
+| Watch | Je drei Bilder aus [Deutsch](../../screenshots/app-store/raw/de/apple-watch-series-11-46mm/) und [Englisch](../../screenshots/app-store/raw/en/apple-watch-series-11-46mm/). | Die Dateigleichheit belegt keinen neuen Gerätelauf. |
+
+Die zwölf iPhone-Aufnahmen zeigen Startseite, Vorrat, Einkauf, Wochenplan, Rezepte und Rezeptdetails in beiden Sprachen.
+Sie stammen aus dem Entwicklungsclient. Seit `9591dcd0` änderten sich bis `4eec5144` unter anderem Rezeptbilder und die Produktansicht.
+Eine exakte visuelle Übereinstimmung mit Build 155 lässt sich daraus nicht ableiten.
+
+### Zehn Freigabepunkte aus `fam-fqu3` vom 21. Dezember
+
+Der Abgleich vom 26.12. folgt der ursprünglichen Reihenfolge. Die Bestätigung einzelner Punkte gibt die Veröffentlichung nicht frei.
+
+| Nr. | Prüfung | Ergebnis und Grenze |
+|---|---|---|
+| 1 | Name | Das Gerät meldet Scrappy. Beide Quellstände verwenden Scrappy für iOS-Anzeige und gesprochenen Namen. Der technische Projektname bleibt `fam`. |
+| 2 | Portionsanzeige | [Früherer Gerätenachweis](../testing/geraetepruefungen/2026-12/fam-9meh.md) für normale und große Schrift. Der Komponententest mit 375 Punkten bestätigte erneut Einzahl und Mehrzahl. |
+| 3 | Symbol und Produktionskonfiguration | Die Quellen beider Builds enthalten Transparenz. Das vorhandene native iOS-Symbol misst 1024 × 1024 Pixel ohne Alphakanal. Kein neuer Archivexport. |
+| 4 | Englische Bilder | Sechs iPhone- und drei Watch-Dateien stimmen mit Apple überein. Bilder aus dem Entwicklungsclient ersetzen keinen visuellen Endvergleich. |
+| 5 | Abotexte und Prüfhinweise | [Beide Sprachen und vier Produkte](SUBSCRIPTIONS.md) geprüft. Apple hat die Hinweise und Anmeldefelder. |
+| 6 | RevenueCat und Prüfbilder | Vier Apple-Produkte in zwei Angeboten. Alle vier Prüfaufnahmen von Build 155 stimmen mit Apple überein. |
+| 7 | Werbung und Datenschutz | AdMob ohne Anzeigenanfragen im Prüfzeitraum. Der TestFlight-Stand für 161 enthält die [PostHog-Korrektur](../architecture/POSTHOG.md). Der vollständige Netzwerknachweis steht aus. |
+| 8 | KI-Gateway | [Gateway 147](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) lieferte eine Groq-Antwort nach Zustimmung. Der Widerruf blockierte den Aufruf. |
+| 9 | Nutzungsrechte | [Quellenabgleich](CONTENT_RIGHTS.md) abgeschlossen. Die Rezeptkennungen belegen keine Lizenz. Bilder und kaufDA liegen außerhalb der weiteren Prüfung. |
+| 10 | App Store Connect | Apple bestätigt die gemeinsame Einreichung und die Pflichtfelder. Die Entscheidung steht aus. Die Werbeangabe im Altersfragebogen bleibt ungeklärt. |
+
+Am 26.12. von 01:16 bis 01:17 UTC bestanden lokal 77 Tests auf `8f348e26` mit bestehenden Änderungen.
+Sie prüften Store-Felder, Rezeptdetails, RevenueCat, Kaufansicht und Kaufsteuerung.
+Die Tests prüfen Fehler und fehlende Rechte bei der Wiederherstellung. Sie belegen keinen Abbruch des Apple-Dialogs auf 155.
+
+### Zuordnung des Auftrags `fam-rvzb` vom 22. Dezember
+
+Am 26.12. fand Codex die vom Betreiber markierte Ursprungsliste im Projektverlauf vom 22.12. wieder.
+Sie umfasst 14 Punkte. Die Nummern 6 bis 8 und 18 lagen außerhalb dieses Auftrags.
+
+| Nr. | Prüfung | Ergebnis und Nachweis |
+|---|---|---|
+| 1 | Supportadresse | 26.12. Apple bestätigt HTTPS-Adressen für Deutsch und Englisch. |
+| 2 | Suchbegriffe | 26.12. Apple meldet 89 Byte für Deutsch und 91 Byte für Englisch. |
+| 3 | Angaben auf die werbefreie Version abstimmen | 25.12. [17 verknüpfte Angaben](../architecture/PRIVACY_LABELS.md) ohne Tracking und Werbedaten bestätigt. Der Altersfragebogen ist separat. |
+| 4 | Datenschutzangaben veröffentlichen | 25.12. Alle 17 Angaben in der veröffentlichten Fassung gelesen. Die Laufzeitprüfung bleibt in `fam-ruy5.11`. |
+| 5 | Exportangabe klären | 23.12. Betreiberentscheidung dokumentiert. Am 25.12. meldete Apple für 155 und 160 `usesNonExemptEncryption=false`. |
+| 9 | Optionale Werbetexte | 26.12. Beide Sprachfassungen enthalten jeweils 116 Zeichen. |
+| 10 | Pflichtfelder automatisch prüfen | 26.12. `bun run check:ios-release:store` bestand für beide Sprachen. [Prüfprogramm](../../scripts/ios-release-store-metadata-check.ts). |
+| 11 | Abo-Gruppen und Stufen | 26.12. Apple bestätigt zwei Gruppen mit je einem Monatsabo und einem Jahresabo auf Stufe 1. Kein Tarifwechsel am Gerät geprüft. |
+| 12 | Altprodukt bereinigen | [Löschung dokumentiert](SUBSCRIPTIONS.md). Am 26.12. enthalten beide Gruppen zusammen vier Produkte ohne `ai_monatlich`. |
+| 13 | Ländererweiterung deaktivieren | 26.12. Alle vier Produkte nur in Deutschland. Automatische Erweiterung jeweils aus. |
+| 14 | Dokumentation aktualisieren | [Datenschutz](../architecture/PRIVACY_LABELS.md), [Abos](SUBSCRIPTIONS.md) und diese Checkliste enthalten die späteren Prüfstände. |
+| 15 | KI mit Abo und Zustimmung | 25.12. [Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) lieferte nach erneuter Zustimmung eine Antwort über Groq. |
+| 16 | Apple-Sandbox und Haushalt | 24. und 25.12. [Käufe und Wiederherstellungen](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) bestätigt. Am 26.12. bestätigte das [zweite Mitglied](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) erst die Sperre und danach beide Freigaben. Falsche Meldung beim Käufer in `fam-x6w7o`. |
+| 17 | Support-Testmail | Der Betreiber bestätigte den Eingang der Testmail EQT5. Die [Inhaltsmeldung #5](CONTENT_SAFETY_1_2.md) ist eine eigene Probe. |
+
+Die Apple-Abfrage vom 26.12. um 01:14 UTC las die hinterlegten Werte. Sie änderte keine Store-Einstellungen.
+Die Prüfung der Einreichung und die Freigabe bleiben unter `fam-rvzb.2` getrennt erfasst.
+
+### Nachkontrolle vom 25. Dezember um 23:30 UTC
+
+- Der [vierte SDK-Test](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) erfasst erneuten Versand nach einem Netzfehler. Alle 165 gezielten Tests bestanden mit der ergänzten Korrektur.
+- Der Betreiber bestätigte den Abschluss der KI-Prüfung für die werbefreie Version. Beide Antworten auf Apples Trackingabfrage betreffen erst eine Werbeversion.
+- Das Testkonto sah [Ticket #5](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) nach dem Versand über die Schnittstelle. Die Betreiberantwort stand damals aus.
+
+### Nachkontrolle um 23:21 UTC
+
+Apple zeigte weiter `WAITING_FOR_REVIEW` für 155. Die lokale PostHog-Korrektur ändert den eingereichten Stand nicht.
+
+- Die drei neuen Tests mit dem echten SDK bestanden nur mit Korrektur. 164 gezielte Tests, Typecheck, Biome und iOS-Releaseprüfung bestanden.
+- Die AdMob-ID für iOS stimmt überein. Die Siebentagesansicht meldete null Anzeigenanfragen und Einblendungen. Das ist keine vollständige Netzwerkmessung.
+
+### Nachkontrolle um 22:58 und 22:59 UTC
+
+Apple meldete weiterhin `WAITING_FOR_REVIEW` für 1.0 (155). Der jüngste Upload blieb Build 160.
+Die angemeldete Webansicht bestätigte die veröffentlichten Datenschutzangaben einschließlich aller Zwecke und Verknüpfungen.
+
+- Die Datenschutzangaben enthalten keine Werbedaten. Der Altersfragebogen ist eine separate Angabe.
+- Die Produktionsversion startet keine Trackingabfrage. Ein Test beider Dialogantworten setzt eine andere Konfiguration voraus.
+- RevenueCat lieferte vier Sandbox-Abos. Die Dienstabfrage ersetzt keine vollständige Messung der Nutzdaten auf dem Gerät.
+
+### Nachkontrolle von 09:53 bis 09:58 UTC
+
+Apple zeigte weiterhin `WAITING_FOR_REVIEW` für 1.0 (155). Der jüngste Upload blieb Build 160.
+Die [lokale Schalterkorrektur](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) ist in keinem der beiden Pakete enthalten.
+
+- Der iPhone-12-mini-Simulator lud die Änderung über Metro. Die Ansicht übernahm Widerruf und Zustimmung vom iPhone ohne App-Wechsel.
+- Beide Richtungen gelangen in der Datenschutzansicht und im sechsten Schritt des Onboardings. Das Konto blieb am Ende freigeschaltet.
+- Auf 155 öffneten [Support und Rechtstexte](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) die richtigen Seiten. Der Test der Meldefunktion endete ohne Versand.
+- Die laufende Ansicht gleicht die Entscheidung alle fünf Sekunden ab. Im Hintergrund oder auf verdeckten Seiten pausiert dieser Abruf.
+- Die App prüft die Freigabe weiterhin vor dem Versand. Die Änderung betrifft ausschließlich die Anzeige.
+- Die 35 gezielten Tests bestanden. Beide neuen Tests schlugen ohne Korrektur fehl. Mit der Änderung bestanden wieder alle 35 Tests.
+- Der erweiterte Prüflauf bestand mit 127 Tests in elf Dateien. TypeScript, Biome und die iOS-Releaseprüfung bestanden ebenfalls.
+- Die lokale Korrektur hat keine eigene CI-Abnahme. Kein neuer Build und kein Deployment.
+
+### Nachkontrolle um 09:25 UTC
+
+Apple meldete weiterhin `WAITING_FOR_REVIEW` für 1.0 (155) und die vier Abos.
+Die beiden Preispaare und vier Einzelpreise lieferten erneut HTTP 200. Der Test löste keinen weiteren Kauf aus.
+
+- Lokal bestanden Biome, TypeScript, `check:ios-release` und `check:functions` mit der Korrektur an `revenuecat-prices`.
+- 265 gezielte Funktionstests bestanden. Sie betreffen die Preislogik, das KI-Gateway und den Rezeptimport.
+- Der Preistest scheiterte ohne Korrektur wie erwartet. Nach Wiedereinbau bestanden alle sieben Preistests.
+- 194 gezielte App-Tests bestanden im Prüfverlauf. Der Arbeitsbaum enthielt separate Änderungen an App und Übersetzungen.
+- Die Prüfung änderte keine Apple-Zuordnung. Die Serverkorrektur ist produktiv und im lokalen Arbeitsbaum enthalten.
+
+Am 25.12. geprüft nach [Apples Prüfregeln](https://developer.apple.com/app-store/review/guidelines/), [Einreichungshinweisen](https://developer.apple.com/app-store/submitting/), [Store-Hilfe](https://developer.apple.com/help/app-store-connect/) und [Datenschutzvorgaben](https://developer.apple.com/app-store/app-privacy-details/).
+
+### Abhängigkeiten am 25. Dezember 2026
+
+Codex prüfte die Versionen aus `bun.lock` erneut mit [OSV](https://osv.dev/list?ecosystem=npm).
+Der Graph der Produktionsabhängigkeiten enthält auch Entwicklungswerkzeuge. Ein Treffer belegt keine Ausführung auf dem iPhone.
+
+| Prüfbereich | Versionen gesamt | Betroffene Versionen | Eindeutige Hinweise | Paare hoher Schwere | Kritisch |
+|---|---:|---:|---:|---:|---:|
+| Produktionsabhängigkeiten | 830 | 11 | 31 | 16 | 0 |
+| Alle Abhängigkeiten einschließlich Produktion | 1.779 | 20 | 84 | 51 | 0 |
+
+Der Vergleich zählt jede Kombination aus Paketversion und Sicherheitshinweis einmal.
+Gegenüber dem 23.12. entfiel der Treffer `plist@3.1.1` mit `GHSA-rwwr-mcmf-whxp`. Diese Prüfung änderte keine Abhängigkeiten.
+
+| Hohe Treffer | Pfad und Bewertung |
+|---|---|
+| 1 · `decode-uri-component@0.2.2` | `query-string@7.1.3` enthält den betroffenen Pfad. Die [korrigierte Version](https://github.com/advisories/GHSA-qr28-fpjm-wq7f) liegt außerhalb des Bereichs `^0.2.2`. Der reguläre Expo-Linkeingang nutzt einen anderen Parser. |
+| 13 · `@xmldom/xmldom@0.7.13` | Über `@expo/plist@0.0.18` im Werkzeugpfad. Bei der Verarbeitung fremder Projektdateien berücksichtigen. Keine direkte App-Nutzung belegt. |
+| 2 · `domutils@3.2.2` | Unter anderem über `css-select` und `react-native-svg`. Die Suche in `src/` ergab keine direkten Aufrufe der XML-, URI- oder CSS-Parser. Indirekte Nutzung bleibt möglich. |
+| 22 · `tar@7.5.22` | Entwicklungswerkzeuge mit `cmake-js` und Argent. Risiko beim Entpacken von Archiven im Build. |
+| 9 · `ws@8.21.0`, `undici@7.29.0`, `sharp@0.35.2` | Ein, sechs und zwei Treffer im Werkzeugumfeld von Miniflare und Wrangler. |
+| 4 · `image-size@1.2.1`, `parse5@7.3.0`, `zod@3.25.76` | Zwei Treffer im Bundler, je einer bei jsdom und Expo-Werkzeugen. Die App verwendet direkt Zod 4.6.7. |
+
+Die letzten drei Zeilen betreffen 35 zusätzliche Treffer außerhalb des Produktionsgraphen.
+Für die Werkzeugpfade sind Updates der jeweiligen Elternpakete und ein erneuter Scan sinnvoll. Eine Risikofreigabe liegt nicht vor.
+
+Expo Router 57.0.32 enthält zwei Parser für eingehende Links.
+Der Standardparser von React Navigation ruft in `build/react-navigation/core/getStateFromPath.js:499` die Methode `queryString.parse` auf.
+Expo bindet über `build/getLinkingConfig.js:90` und `build/link/linking.js:45` seine eigene Variante ein.
+Diese Variante liest in `build/fork/getStateFromPath-forks.js:371` die URL-Suchparameter direkt.
+Für diesen Eingang ergab sich kein Aufruf des betroffenen Decoders. Das schließt andere Einstiegspunkte nicht aus.
 
 ### Einreichung am 24.12.2026
 
@@ -22,7 +257,8 @@ Apple hat die Version noch nicht genehmigt.
 
 Am 24.12. bestand Build 155 die deutschen Apple-Testkäufe und die [KI-Prüfung](#ki-prüfung-mit-einem-getrennten-qa-konto).
 Die [Preisprüfung vor dem Kauf](../testing/geraetepruefungen/2026-12/fam-wgb9.md) bestand auch [ohne Wochenfrist](../testing/geraetepruefungen/2026-12/fam-rimn.md) auf Build 155.
-Seit dem [RevenueCat-Update](../testing/geraetepruefungen/2026-12/fam-7o32.md) bestätigt Build 155 alle vier Europreise ohne manuelle Beträge.
+Am 24.12. bestätigte Build 155 nach dem [RevenueCat-Update](../testing/geraetepruefungen/2026-12/fam-7o32.md) alle vier Europreise.
+Der [Folgelauf am 25.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) dokumentiert die spätere Störung und den Nachtest.
 
 | Gate | Stand am 23.12.2026 | Folge |
 | --- | --- | --- |
@@ -31,7 +267,7 @@ Seit dem [RevenueCat-Update](../testing/geraetepruefungen/2026-12/fam-7o32.md) b
 | GitHub CI | [Lauf 51388557205](https://github.com/goldjunge91/fam/actions/runs/51388557205) für `4eec5144` bestand einschließlich `Unit-Coverage`. | Beim ersten Versuch fehlte das erste Vorratsereignis nach fünf Sekunden. Beim zweiten Versuch bestanden alle 336 Integrationstests ohne Codeänderung. |
 | Simulator | [Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320) lieferte `development-local` 1.0 (1). Nach dem Update gelangen beide Starts bis zur Anmeldung. | [Start mit Altbestand](../testing/geraetepruefungen/2026-12/fam-nh70.md). Die [sechs Fachprüfungen](../testing/geraetepruefungen/2026-12/fam-ouhz.md) betreffen `c43482ad`. |
 | Supabase und Gateway | Produktion und `c43482ad` enthalten die Freigabe der Rezeptbilder mit Migration `20261223090042`. | Die Abnahme der Store-Version bleibt offen. |
-| Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Die praktische Betreiberprobe und iOS-Abnahme bleiben offen. |
+| Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Teamantwort auf 155 bestätigt. Tägliche Sichtung und Eskalation bleiben offen. |
 
 Codex prüfte die externen Systeme am 23.12.2026. Die Zuordnung von Build 155 erfolgte um 18:22 UTC.
 
@@ -63,23 +299,23 @@ Produktion erlaubt Haushaltsmitgliedern wieder das Hochladen und Ersetzen von Ti
 ## Korrekturen nach TestFlight 154
 
 Die [Gerätebefunde](../testing/geraetepruefungen/2026-12/fam-ouhz.md) betreffen den früheren Simulatorstand.
-Die folgenden Änderungen haben automatische Tests, bisher keine erneute Geräteabnahme.
+Automatische Tests decken die folgenden Änderungen ab. Auf Build 155 bestätigte Codex zusätzlich den deutschen Speicherhinweis.
 
 - `fam-xevd` aktualisiert die aktive Haushaltsliste bei Rechteverlust. Die Rezeptansicht blendet fremde oder nicht verfügbare Daten aus.
 - `fam-17d5` lädt private Rezeptbilder über die angemeldete Sitzung. Alte Links können bis zum Ablauf funktionieren.
-- `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar.
-- `fam-gfic` beschreibt auf Deutsch und Englisch die verschlüsselte Sitzung und den getrennt geschützten Schlüssel.
+- `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar. [Drei Simulatorfälle am 26.12. bestanden.](../testing/geraetepruefungen/2026-12/fam-j587.md)
+- `fam-gfic` beschreibt auf Deutsch und Englisch die verschlüsselte Sitzung und den getrennt geschützten Schlüssel. [Gerätelauf am 25.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) [Beide Sprachen am 26.12.](../testing/geraetepruefungen/2026-12/fam-gfic.md)
 
 ## Vor der manuellen Veröffentlichung
 
-1. Prüfe den Zugang zu Plus und KI über Apples Testkauf. Die Anmeldung funktioniert, beide Abos sind im Demohaushalt inaktiv.
+1. Trenne den Apple-Prüfzugang vom Testhaushalt. Die [Testkäufe](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) belegen den Zugang für den Testhaushalt.
 2. Prüfe Apples Rückmeldung. Veröffentliche nach Genehmigung erst mit gesonderter Freigabe.
 
 ### Interne Abnahme
 
 - Prüfe den Start mit Altbestand auf einem iPhone. Der Simulatorlauf zu `fam-nh70` bestand.
 - Prüfe die vier Korrekturen und gleiche die Datenschutzangaben mit den tatsächlich aktiven Diensten ab.
-- Prüfe den [automatischen Preisabruf](SUBSCRIPTIONS.md) mit allen vier Apple-Produkten. Beachte den [Verteilungsstand](../testing/geraetepruefungen/2026-12/fam-7o32.md).
+- Der [automatische Preisabruf](SUBSCRIPTIONS.md) bestand mit allen vier Apple-Produkten. Beachte den [Verteilungsstand](../testing/geraetepruefungen/2026-12/fam-7o32.md).
 
 Diese Nachweise dienen der Qualitätssicherung. Apple fordert dafür keine eigenen Geräteprotokolle als Store-Felder.
 
@@ -467,7 +703,7 @@ Der Scan belegt weder, dass betroffene Funktionen in der App erreichbar sind, no
 
 Apple Guideline 1.2 nennt ausdrücklich Apps zur KI-Inhaltserstellung. Sie verlangt Inhaltsfilter, Meldungen mit zügiger Bearbeitung, Nutzersperren und Kontaktangaben. Die App erzeugt KI-Rezepte und teilt Haushaltsinhalte mit Mitgliedern. Der Stand auf `main` enthält Meldeaktionen und Haushaltssperren. Der lokale App-Code und Supabase erlauben wieder Rezeptbilder im eigenen Haushalt. Der [Abgleich](CONTENT_SAFETY_1_2.md) nennt alle geprüften Wege und offenen Gates.
 
-Der Textfilter bleibt aktiv. Supabase prüft die Schreibrechte für Rezeptbilder. Eine automatische Bildprüfung findet nicht statt. AGB und Support zeigen laut Live-Read die Regeln und den Meldeweg. Die praktische Betreiberprobe, die Wirksamkeit der breiteren Textprüfung und die iOS-Abnahme mit aktuellem Build bleiben offen. Das Release bleibt bis zu dieser Abnahme blockiert.
+Der Textfilter bleibt aktiv. Supabase prüft die Schreibrechte für Rezeptbilder. Eine automatische Bildprüfung findet nicht statt. AGB und Support zeigen laut Live-Read die Regeln und den Meldeweg. Die Antwortprobe auf Build 155 bestand. Tägliche Sichtung, Eskalation und breitere Textprüfung bleiben offen. Das Release bleibt bis zu dieser Abnahme blockiert.
 
 Guideline 1.2.1 betrifft eine kuratierte Creator-Community mit Werkzeugen zum Veröffentlichen und Monetarisieren von Creator-Erfahrungen. Der aktuelle Code belegt keine solche Community. Eine Pflicht nach 1.2.1 wird daher nicht allein aus KI oder privater Haushaltsfreigabe abgeleitet.
 
@@ -481,13 +717,14 @@ Apple verlangt eine Händlererklärung für EU-Vertrieb und kann den Händlersta
 
 - [ ] Gleiche die installierte App mit dem Store-Eintrag und den Abo-Texten ab.
 - [ ] Prüfe Speicherfristen, Dienstleister und tatsächlich aktive Datenflüsse.
-- [ ] Prüfe auf dem Gerät, ob Anzeigenanfragen und die Tracking-Abfrage ausbleiben.
+- [x] Build 155 zeigte keine Trackingabfrage. Vier Google-Kontaktzeiten blieben unverändert. AdMob meldete null Anzeigenanfragen. [Prüfgrenzen](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md).
 - [ ] Gleiche die Datenschutzantworten mit dem tatsächlichen Verhalten der App und aller eingebundenen Dienste ab.
 - [x] Prüfe Vertrags-, Bank- und Steuerstatus. Der letzte sichtbare Read zeigte diese Statuswerte aktiv.
-- [x] Lies den DSA-Händlerstatus in App Store Connect. Er steht auf „Aktiv“ für 27 EU-Länder/Regionen; zuletzt aktualisiert am 19. Aug. 2026. Vor dem Einreichen erneut kontrollieren.
+- [x] Apple bestätigte am 25.12. um 23:23 UTC den aktiven Händlerstatus für 27 EU-Gebiete. Letzte Aktualisierung am 19.08.2026.
 - [ ] Halte Nachweise zu den bestätigten Rechten bereit. Die Altersfreigabe beträgt 16+.
-- [ ] Prüfe Plus und KI in RevenueCat und bei Apple. Teste Kauf, Wiederherstellung und Haushaltsfreigabe über Apples Testumgebung.
-- [ ] Vergleiche die Prüfbilder mit der Store-Version.
+- [x] [Kauf und Wiederherstellung](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) sowie [Freigabe an das zweite Mitglied](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) in der Apple-Sandbox nachgewiesen.
+- [ ] Prüfe die Käuferanzeige nach Kauf und erneutem Abgleich für beide Abos. Build 155 meldete trotz aktiver Rechte eine fehlende Freigabe (`fam-x6w7o`).
+- [x] Alle vier Abo-Prüfbilder stimmen mit den Euro-Aufnahmen von Build 155 überein.
 - [x] App-Version, beide Abogruppen und vier Produkte im selben Entwurf geprüft.
 - [x] Prüfe die Icons für App und Watch. Apple meldet je 1024 × 1024 Pixel.
 - [ ] Vergleiche die deutschen und englischen Aufnahmen mit der Store-Version.

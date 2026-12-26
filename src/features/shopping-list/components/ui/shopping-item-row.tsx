@@ -28,10 +28,15 @@ export const ShoppingItemRow = memo(function ShoppingItemRow({
   onSelect,
   showPrice = false,
 }: ShoppingItemRowProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const styles = shoppingListStyles;
   const isChecked = item.checked_at !== null;
-  const packageHint = formatPackageHint(item.package_size, item.package_size_unit);
+  const packageHint = formatPackageHint(
+    item.package_size,
+    item.package_size_unit,
+    t,
+    i18n.language,
+  );
 
   return (
     <View style={styles.itemRow}>
@@ -81,7 +86,7 @@ export const ShoppingItemRow = memo(function ShoppingItemRow({
                 weight="600"
                 style={styles.quantity}
                 numberOfLines={1}>
-                {formatAmount(item.quantity, item.unit)}
+                {formatAmount(item.quantity, item.unit, t, i18n.language)}
               </Txt>
               {showPrice && item.price_estimate != null ? (
                 <Txt variant="caption" tone="secondary" style={styles.price} numberOfLines={1}>

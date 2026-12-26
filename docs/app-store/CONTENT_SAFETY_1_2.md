@@ -57,7 +57,41 @@ Meldegründe im Ticket-RPC: `harassment`, `hate`, `sexual`, `violence`, `privacy
 
 Die Tabelle nennt die maßgeblichen Pfade. Direkte SQL-Schreibrechte und weitere RPCs müssen dieselben Regeln tragen.
 
-## Vor der Einreichung offen
+## Nachkontrolle vom 25. Dezember 2026
+
+Auf Build 155 prüfte Codex den [Meldeweg für eine KI-Antwort](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md).
+Vorschau, Auswahlpflicht und Abbruch funktionierten. Der Lauf erzeugte kein Ticket und belegt keine Betreiberreaktion.
+Die drei Links in der Datenschutzansicht öffneten die Kontaktseite, die Datenschutzerklärung und die Nutzungsbedingungen auf dem iPhone.
+
+Um 23:29 UTC sendete das Testkonto eine Meldung zur selben Antwort über die App-Schnittstelle.
+Das Konto sah Ticket #5, den Grund und den Testhinweis. Die Betreiberantwort und deren Anzeige auf iOS standen damals aus.
+
+Am 26.12. um 01:11 UTC zeigte die Ticketliste auf Build 155 „#5 · Inhalt melden“ mit dem Status „Offen“.
+Das Testkonto bestätigte den Eingangsstatus über die Schnittstelle. Für die Detailansicht verlangte iOS eine zusätzliche XCTest-Freigabe.
+Um 01:18 UTC zeigte das iPhone den Grund `other` und den Testhinweis. Die Betreiberantwort stand weiter aus.
+
+## Antwortprobe am 26. Dezember 2026
+
+Der Betreiber beauftragte Codex einmalig mit der Antwort auf [Testticket #5](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md).
+Codex prüfte die Zielzuordnung und bestätigte den Eingang über die Betreiberfunktion.
+
+- Um 01:22 UTC zeigte Build 155 die Teamantwort unmittelbar und nach erneutem Öffnen an.
+- Das Testkonto sah genau eine Antwort und den Status „Beantwortet“. Es gab keine Entfernung oder Sperre.
+- Die Probe belegt weder die tägliche Sichtung durch den Betreiber noch den Umgang mit dringenden Fällen.
+
+## Mitgliedschaft und Bildzugriff am 26. Dezember 2026
+
+Die [Haushaltssperre](../testing/geraetepruefungen/2026-12/fam-xevd.md) entfernte das geöffnete Rezept am 26.12. ohne Neustart aus der Ansicht.
+Die [ursprüngliche Testsitzung](../testing/geraetepruefungen/2026-12/fam-17d5.md) erhielt beide Bilder noch nach 75 Sekunden über direkte Downloads.
+Eine frische Sitzung erhielt zweimal HTTP 404. Ursache und maximale Dauer sind offen.
+Das Testmitglied trat erst nach Aufhebung der Sperre erneut bei. Der Simulator zeigte anschließend beide Abos aktiv.
+
+Die Sperre erfolgte über das Administratorkonto mit der regulären Serverfunktion. Der Test prüfte die Mitgliederansicht im iOS-Simulator.
+Um 05:17 UTC prüfte Codex den [lokal korrigierten Bildabruf](../testing/geraetepruefungen/2026-12/fam-17d5.md) mit denselben Testkonten.
+Die App verweigerte beide Bilder während der Sperre. Nach der Wiederaufnahme gelangen beide Abrufe.
+Die Änderung betrifft neue Abrufe der App. Sie widerruft keine bereits ausgestellten Links oder extern gespeicherten Kopien.
+
+## Stand vor der Einreichung
 
 - **Filter:** Der Datenbank-Trigger prüft 17 geteilte Texttabellen und KI-Antworten vor dem Speichern. Seine Muster decken Missbrauch nicht vollständig ab.
 - **Bilder:** Prüfe Upload, Ersatz und Meldung auf iOS. Prüfe nach einer Haushaltssperre auch die bereits laufende Sitzung.
@@ -111,9 +145,9 @@ Diese Notizen dürfen erst nach einer iOS-Abnahme in App Store Connect stehen. S
 | Schutzweg aus Richtlinie 1.2 | Geplanter Prüfschritt im Testkonto | Stand |
 | --- | --- | --- |
 | Filter vor Veröffentlichung | Gesperrten Beispieltext in Chat, Rezept und Produkt speichern. | Server blockiert alle drei. Hinweise fehlen oder nennen die Verbindung als Ursache (fam-j587). |
-| Melden und Reaktion | Sechs Ziele melden, Antwort und Produktentfernung prüfen. | Lokale Tickets #8 bis #13 korrekt. Antwort und Entfernung sichtbar. Echte Betreiberprobe offen. |
+| Melden und Reaktion | Sechs Ziele melden, Antwort und Produktentfernung prüfen. | Lokale Tickets #8 bis #13 korrekt. Antwort und Entfernung sichtbar. Gehostete Teamantwort auf #5 auf Build 155 bestätigt. |
 | Missbräuchliches Konto blockieren | Bei offenem Rezept sperren, zwei Einladungen und Bildspeicher prüfen. | Neue Zugriffe scheitern. Sichtbare alte Inhalte und bestehende Links bleiben problematisch. Beitritt nach Entsperrung erfolgreich. |
-| Kontakt | Einstellungen, Datenschutz und Support öffnen. | Safari lädt die Kontaktseite aus dem Simulator. Der Nachweis für TestFlight fehlt. |
+| Kontakt | Einstellungen, Datenschutz und Support öffnen. | Safari lädt die Kontaktseite aus dem Simulator. [Build 155](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestätigte den Kontaktweg am 25.12. |
 
 Die Testdaten enthalten nur erfundene Namen und Texte. Ein Testfall mit nicht einvernehmlichen Bildern nutzt keine echten Personenbilder.
 
@@ -122,12 +156,13 @@ Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/f
 ## Release-Gates
 
 - Der Server weist das geprüfte Textmuster ab. Andere Formulierungen und die Rückmeldung in der Store-App bleiben offen.
+- Am 26.12. bestätigte der [Simulator](../testing/geraetepruefungen/2026-12/fam-j587.md) die Hinweise bei Produkt, Rezept und Chat. Die Eingaben blieben bearbeitbar.
 - **Rezeptbilder:** Migration `20261223033705` sperrte Uploads und Ersetzungen. Die Folgemigration [20261223090042](../../supabase/migrations/20261223090042_declarative_sync.sql) erlaubt beide Aktionen für berechtigte Haushaltsmitglieder. Die App kann wieder Katalogbilder kopieren. Die Meldewege bleiben bestehen.
 - **NEEDS EVIDENCE:** Produkt-Schnellvorschläge und weitere reine Anzeigen brauchen eine Sichtprüfung auf erreichbare Meldewege.
 - **DEPLOYED:** Der Betreiber kann manuelle Produkte mit `hide_manual_product` global neutralisieren. Der lokale Spiegel übernimmt den Status und entfernt Treffer nach Sync. Bereits gespeicherte Freitextkopien bleiben bis zur gesonderten Bereinigung offen.
 - **NEEDS EVIDENCE:** Ein Auth-Ban stoppt vorhandene JWTs nicht sofort. Der lokale Test bestätigt weiter lesbare Profildaten, abgewiesenen Refresh und gesperrte geteilte Schreibwege. Der Produktionsvergleich meldet keine Abweichung bei `auth.jwt_expiry = 3600`. Realtime und andere Lesewege brauchen eine Geräteprüfung.
 - Die laufende App zeigte weiterhin Rezepttitel und Foto. Nach Neustart öffnete sie die Haushaltsauswahl. Siehe `fam-xevd`. Die frühere Android-Beobachtung bleibt separat offen.
-- **NEEDS EVIDENCE:** Marco ist alleiniger Betreiber. Tägliche Prüfung, Eskalation und Antworten sind noch nicht praktisch erprobt.
+- Die [Antwortprobe am 26.12.](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestand. Für tägliche Sichtung und Eskalation fehlt ein praktischer Nachweis.
 - **DEPLOYED:** Der Live-Read vom 23.12.2026 um 07:52 UTC bestätigte Nutzungsregeln und Meldehinweis auf AGB und Support.
 - **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. Prüfzugang für KI sowie der Ablauf im iOS-Release-Kandidaten bleiben offen.
 

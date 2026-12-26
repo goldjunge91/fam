@@ -58,6 +58,44 @@ Deno.test('uses Apple product IDs and returns only current amounts in cents', as
   }
 });
 
+Deno.test('keeps German prices available for display and checkout during Apple review', async () => {
+  for (const raw_store_status of ['WAITING_FOR_REVIEW', 'IN_REVIEW']) {
+    for (const checkout of [false, true]) {
+      const live = state();
+      live.store_status.raw_store_status = raw_store_status;
+      live.store_status.status = 'action_in_progress';
+      const result = await readPrices({ ...request, checkout }, ({ refresh }) => {
+        assertEquals(refresh, checkout);
+        return Promise.resolve(live);
+      });
+      assertEquals(result.prices, [{
+        identifier: 'fam_plus_monthly',
+        currency: 'EUR',
+        cents: 499,
+      }]);
+    }
+  }
+});
+
+Deno.test('review status never substitutes for a successful store read', async () => {
+  const live = state();
+  for (
+    const status of [
+      { status: 'action_in_progress', raw_store_status: 'REJECTED' },
+      {
+        status: 'action_in_progress',
+        raw_store_status: 'WAITING_FOR_REVIEW',
+        read_error_reason: 'timeout',
+      },
+      { status: 'error', raw_store_status: 'WAITING_FOR_REVIEW' },
+    ]
+  ) {
+    await assertRejects(() =>
+      readPrices(request, () => Promise.resolve({ ...live, store_status: status }))
+    );
+  }
+});
+
 Deno.test('refreshes old or scheduled prices and never uses pending amounts', async () => {
   for (
     const old of [

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -36,6 +37,7 @@ export function ItemSourceFilterRow({
   suggestionAccessibilityLabel,
   testIDPrefix,
 }: ItemSourceFilterRowProps) {
+  const { t } = useTranslation();
   const [openSelect, setOpenSelect] = useState<'source' | 'suggestion' | null>(null);
 
   const testID = (suffix: string) => (testIDPrefix ? `${testIDPrefix}-${suffix}` : undefined);
@@ -51,17 +53,17 @@ export function ItemSourceFilterRow({
         options={[
           {
             value: 'food',
-            label: 'Lebensmittel',
+            label: t('common.itemSource.groceries'),
             icon: '🥕',
             testID: testID('source-food-option'),
           },
           {
             value: 'dish',
-            label: 'Gerichte',
+            label: t('common.itemSource.dishes'),
             icon: '🍽️',
             testID: testID('source-dish-option'),
             disabled: true,
-            disabledHint: 'bald',
+            disabledHint: t('common.itemSource.soon'),
           },
         ]}
         onChange={(next) => {
@@ -77,23 +79,23 @@ export function ItemSourceFilterRow({
         options={[
           {
             value: 'frequent',
-            label: 'Häufig',
+            label: t('common.itemSource.frequent'),
             icon: '🕘',
             testID: testID('suggestion-frequent-option'),
           },
           {
             value: 'recent',
-            label: 'Zuletzt',
+            label: t('common.itemSource.recent'),
             icon: '🔁',
             testID: testID('suggestion-recent-option'),
           },
           {
             value: 'favorites',
-            label: 'Favoriten',
+            label: t('common.itemSource.favorites'),
             icon: '⭐',
             testID: testID('suggestion-favorites-option'),
             disabled: true,
-            disabledHint: 'bald',
+            disabledHint: t('common.itemSource.soon'),
           },
         ]}
         onChange={(next) => {

@@ -1,4 +1,5 @@
 import { Stack, usePathname } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -78,6 +79,7 @@ export default function AppShell() {
 }
 
 function GlobalAddButton() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { isQuickAddOpen, toggleQuickAdd } = useNavigationChrome();
   const insets = useSafeAreaInsets();
@@ -94,7 +96,7 @@ function GlobalAddButton() {
         { paddingBottom: insets.bottom },
       ]}>
       <FloatingActionButton
-        label={isQuickAddOpen ? 'Menü schließen' : 'Neu hinzufügen'}
+        label={isQuickAddOpen ? t('navigation.actions.closeMenu') : t('navigation.actions.addNew')}
         onPress={toggleQuickAdd}>
         <PlusIcon size={space.xl} color={colors.onAccent} />
       </FloatingActionButton>

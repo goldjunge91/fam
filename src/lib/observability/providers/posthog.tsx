@@ -1,7 +1,7 @@
-import PostHog, { PostHogProvider } from 'posthog-react-native';
+import PostHog, { PostHogPersistedProperty, PostHogProvider } from 'posthog-react-native';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
-import { getAnalyticsSettings, useAnalyticsSettingsStore } from '@/constants/analytics';
+import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { env } from '@/lib/config/env';
 import { isAnalyticsProviderEnabled } from '@/lib/telemetry/policy';
 import { debugError, debugLogEvent, debugWarn } from '../debug-log';
@@ -16,6 +16,17 @@ const FEATURE_FLAG_RELOAD_TIMEOUT_MS = 15_000;
 
 const FeatureFlagContext = createContext<FeatureFlagValues>(undefined);
 let posthogOfflineErrorFilterInstalled = false;
+
+// optOut() sperrt Ereignisse, aber weder Flag-Abfragen noch bereits geplante Versandversuche.
+class ConsentAwarePostHog extends PostHog {
+  override async fetch(...args: Parameters<PostHog['fetch']>): ReturnType<PostHog['fetch']> {
+    if (!isAnalyticsProviderEnabled('posthog')) {
+      // Lokale Ablehnung. Das SDK wiederholt Netzwerkfehler automatisch.
+      return { status: 403, text: async () => '', json: async () => ({}) };
+    }
+    return super.fetch(...args);
+  }
+}
 
 function isPostHogOfflineFlushError(args: readonly unknown[]): boolean {
   const [message, error] = args;
@@ -71,9 +82,7 @@ function FeatureFlagProvider({
 }
 
 export function initPostHog(): void {
-  if (attempted) return;
-  const analyticsSettings = getAnalyticsSettings();
-  if (!analyticsSettings.enabled || !analyticsSettings.providers.posthog) return;
+  if (attempted || !isAnalyticsProviderEnabled('posthog')) return;
   attempted = true;
 
   const apiKey = env.posthogApiKey;
@@ -90,10 +99,13 @@ export function initPostHog(): void {
   installPostHogOfflineErrorFilter();
 
   try {
-    const initializedClient = new PostHog(apiKey, {
+    const initializedClient = new ConsentAwarePostHog(apiKey, {
       host: env.posthogHost,
-      // Der SDK bleibt bis zur ausdrücklichen Nutzerentscheidung vollständig opt-out.
       defaultOptIn: false,
+      // SDK-Wiederholungen behalten die alte Nutzlast auch über einen Widerruf hinweg.
+      // Nach Netzfehlern kann der nächste Versand die aktuelle Warteschlange erneut lesen.
+      fetchRetryCount: 0,
+      featureFlagsRequestMaxRetries: 0,
       // Erfasst App-Lifecycle (Open, Background, Install/Update) mit IP & Gerätedaten
       captureAppLifecycleEvents: true,
       enableSessionReplay: false,
@@ -108,6 +120,15 @@ export function initPostHog(): void {
       },
     });
     client = initializedClient;
+    syncPostHogCapture(true);
+    // Der Client lebt für die gesamte App-Sitzung. Auf Widerruf vor dem nächsten Render reagieren.
+    let enabled = true;
+    useAnalyticsSettingsStore.subscribe(() => {
+      const next = isAnalyticsProviderEnabled('posthog');
+      if (enabled === next) return;
+      enabled = next;
+      syncPostHogCapture(next);
+    });
     debugLogEvent('posthog.initialized', { host: env.posthogHost });
   } catch (err) {
     initializationError = err instanceof Error ? err.message : String(err);
@@ -126,11 +147,11 @@ export function getPostHogInitializationError(): string | undefined {
 }
 
 export function getPostHogClient(): PostHog | undefined {
-  return client;
+  return isAnalyticsProviderEnabled('posthog') ? client : undefined;
 }
 
 export function getPostHogDistinctId(): string | undefined {
-  return client?.getDistinctId();
+  return getPostHogClient()?.getDistinctId();
 }
 
 export async function reloadPostHogFeatureFlags(): Promise<FeatureFlagValues> {
@@ -166,7 +187,7 @@ export async function reloadPostHogFeatureFlags(): Promise<FeatureFlagValues> {
 }
 
 function syncPostHogCapture(enabled: boolean): void {
-  const activeClient = getPostHogClient();
+  const activeClient = client;
   if (!activeClient) return;
 
   try {
@@ -174,7 +195,11 @@ function syncPostHogCapture(enabled: boolean): void {
     void Promise.resolve(operation).catch((error: unknown) => {
       debugWarn('[posthog] Einwilligungsstatus konnte nicht synchronisiert werden:', error);
     });
-    if (!enabled) activeClient.reset();
+    if (!enabled) {
+      // reset() behält die Versandwarteschlange des SDK.
+      activeClient.setPersistedProperty(PostHogPersistedProperty.Queue, null);
+      activeClient.reset();
+    }
   } catch (error) {
     debugWarn('[posthog] Einwilligungsstatus konnte nicht synchronisiert werden:', error);
   }
@@ -195,7 +220,6 @@ export function PostHogAppProvider({ children }: { children: ReactNode }): React
 
   useEffect(() => {
     if (posthogEnabled) initPostHog();
-    syncPostHogCapture(posthogEnabled);
     setProviderClient(posthogEnabled ? getPostHogClient() : undefined);
   }, [posthogEnabled]);
 

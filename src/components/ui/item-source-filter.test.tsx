@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { colorsLight as mockColorsLight } from '@/components/theme';
+import { i18n } from '@/i18n';
 
 jest.mock('@/components/theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: mockColorsLight }),
@@ -9,6 +10,28 @@ jest.mock('@/components/theme/ThemeProvider', () => ({
 import { ItemSourceFilterRow } from './item-source-filter';
 
 describe('ItemSourceFilterRow', () => {
+  it('translates both menus and their disabled options', async () => {
+    await i18n.changeLanguage('en');
+    const user = userEvent.setup();
+    await render(
+      <ItemSourceFilterRow
+        source="food"
+        onSourceChange={jest.fn()}
+        sourceAccessibilityLabel="Source"
+        suggestionFilter="recent"
+        onSuggestionFilterChange={jest.fn()}
+        suggestionAccessibilityLabel="Suggestions"
+      />,
+    );
+    await user.press(screen.getByRole('button', { name: 'Source' }));
+    expect(screen.getByRole('menuitem', { name: '🥕 Groceries' })).toBeOnTheScreen();
+    expect(screen.getByRole('menuitem', { name: '🍽️ Dishes soon' })).toBeDisabled();
+    await user.press(screen.getByRole('button', { name: 'Suggestions' }));
+    expect(screen.getByRole('menuitem', { name: '🔁 Recent' })).toBeOnTheScreen();
+    expect(screen.getByRole('menuitem', { name: '🕘 Frequent' })).toBeOnTheScreen();
+    expect(screen.getByRole('menuitem', { name: '⭐ Favorites soon' })).toBeDisabled();
+  });
+
   it('reports a source selection and ignores the disabled source option', async () => {
     const onSourceChange = jest.fn();
     const user = userEvent.setup();

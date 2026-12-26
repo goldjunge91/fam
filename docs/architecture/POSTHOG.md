@@ -9,11 +9,15 @@ in `src/lib/observability/providers/posthog.tsx`, `src/lib/telemetry/` und
 
 ## Mobile Datenverarbeitung
 
-- PostHog startet mit `defaultOptIn: false`.
+- Die App startet PostHog erst nach Zustimmung und nur bei aktivierter Analyse. Das SDK startet mit `defaultOptIn: false`.
 - Die App speichert den Status `pending`, `granted` oder `denied` lokal auf dem
   Gerät. `pending` und `denied` blockieren den vollständigen PostHog-Fan-out.
-- Die Datenschutzseite bietet Einwilligung und Widerruf. Ein Widerruf ruft
-  `optOut()` und `reset()` auf.
+- Bei Widerruf ruft die App `optOut()` auf, löscht die Ereigniswarteschlange und setzt die Identität mit `reset()` zurück.
+  Das SDK allein behält die Warteschlange beim Zurücksetzen.
+- Die App deaktiviert automatische Wiederholungen für Versand und Funktionsabfragen. Sonst kann das SDK nach erneuter Zustimmung alte Daten senden.
+  Bei durchgehender Zustimmung liest der nächste Versand die gepufferten Ereignisse erneut.
+- Vor jeder Netzwerkabfrage prüft die App die aktuelle Freigabe. Die Sperre gilt auch für Konfiguration und Funktionsfreigaben.
+  Der [lokale SDK-Test](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) belegt die Korrektur. Die Store-Pakete 155 und 160 enthalten sie noch nicht.
 - Touch-Autocapture, automatische JavaScript-Fehlererfassung und automatische
   native Crash-Erfassung bleiben deaktiviert.
 - Die App identifiziert einen Account über die technische Supabase-ID. Nach
