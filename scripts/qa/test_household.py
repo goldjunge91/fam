@@ -7,11 +7,140 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from household import DOC, buyer_check, finish_report, live_check, verify_evidence, setup
 from device_acceptance import acceptance, CASES, source_stamp
 from simulator import watch_sender
+from buyer_restore import BuyerScreen, restore
+from buyer_checkout import checkout, eligible, new_purchase
+
+
+class RestoreTests(unittest.TestCase):
+    home = '@e1 [button] "Menü öffnen"\n@e2 [button] "Profil öffnen"'
+    profile = 'buyer@example.invalid\n@e3 [button] "Plus & KI, Aktiv für den Haushalt, ›"'
+    plus = 'Plus ist aktiv\n@e4 [button] "Käufe wiederherstellen"'
+    alert = 'Scrappy Plus ist jetzt für deinen Haushalt aktiv!\n✓ Plus aktiv\n@e5 [button] "Fertig"'
+
+    def run_flow(self, screens, cases, presses):
+        snapshots = iter(screens)
+        def phone(action, arg):
+            if action == 'snapshot':
+                return next(snapshots)
+            self.assertEqual(action,'press')
+            presses.append(arg)
+        with redirect_stdout(StringIO()):
+            restore(phone,'buyer@example.invalid',cases)
+
+    def test_restore_does_not_prove_checkout(self):
+        cases, presses = {}, []
+        self.run_flow([self.home,self.profile,self.plus,self.alert,self.home,self.profile,
+                       '@e6 [cell] "KI"',self.plus.replace('Plus','KI'),
+                       self.alert.replace('Scrappy Plus','Scrappy AI').replace('✓ Plus','✓ KI')],cases,presses)
+        self.assertEqual(presses,['@e2','@e3','@e4','@e5','@e2','@e3','@e6','@e4','@e5'])
+        self.assertTrue(cases.keys().isdisjoint({'plus_checkout','ai_checkout'}))
+        with TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            run=base/'run'
+            run.mkdir()
+            issue='fam-x6w7o'
+            proof=dict(issue=issue,platform='iphone',model='test',build='161',version='1.0',os='iOS',
+                       utc=dt.datetime.now(dt.timezone.utc).isoformat(),source=source_stamp(issue),cases=cases)
+            path=run/(issue+'.device.json')
+            path.write_text(json.dumps(proof))
+            self.assertFalse(acceptance(base)[issue].get('restore_passed'))
+            cases['both_accounts']=True
+            path.write_text(json.dumps(proof))
+            row=acceptance(base)[issue]
+            self.assertTrue(row['restore_passed'])
+            self.assertFalse(row['passed'])
+
+    def test_refuses_wrong_account_or_ambiguous_button(self):
+        for screens in ([self.home,self.profile.replace('buyer','otherbuyer')],
+                        [self.home,self.profile,self.plus+'\n'+self.plus],
+                        [self.home,self.profile,self.plus+'\nJahresabo starten'],
+                        [self.home,self.profile,self.plus+'\nJahresabo für 44,99 € starten'],
+                        [self.home,self.profile,self.plus+'\nMonatsabo für 4,99 € starten']):
+            presses=[]
+            with self.assertRaises(RuntimeError):
+                self.run_flow(screens,{},presses)
+            self.assertNotIn('@e4',presses)
+
+    def test_rejects_pending_activation(self):
+        cases = {}
+        with self.assertRaisesRegex(RuntimeError,'Freigabe|freigabe'):
+            self.run_flow([self.home,self.profile,self.plus,'Haushaltsfreigabe noch nicht aktiv'],cases,[])
+        self.assertEqual(cases,{})
+
+
+class CheckoutTests(unittest.TestCase):
+    def setUp(self):
+        self.started='2026-12-26T12:00:00Z'
+        self.inactive=dict(annualSandbox=True,annualActive=False,memberOwnPlan=False,
+                           buyerActive=False,memberActive=False,activeUntil=None,householdUntil=None)
+        self.active=dict(self.inactive,annualActive=True,buyerActive=True,memberActive=True,
+                         activeUntil='2026-12-26T13:00:00Z',latestPurchase=self.started)
+
+    def state(self, plan, **overrides):
+        return dict(rolesVerified=True,utc='2026-12-26T12:00:10Z',plus=dict(plan,**overrides))
+
+    def test_requires_inactive_apple_and_household(self):
+        self.assertTrue(eligible(self.state(self.inactive),'plus'))
+        for key in ('memberOwnPlan','annualActive','buyerActive','memberActive','annualSandbox'):
+            self.assertFalse(eligible(self.state(self.inactive,**{key:not self.inactive[key]}),'plus'))
+        for key in ('activeUntil','householdUntil'):
+            self.assertFalse(eligible(self.state(self.inactive,**{key:self.active['activeUntil']}),'plus'))
+
+    def test_rejects_old_purchase_member_purchase_or_live_store(self):
+        self.assertTrue(new_purchase(self.state(self.active),'plus',self.started))
+        for change in (dict(latestPurchase='2026-12-26T11:59:59Z'),dict(memberOwnPlan=True),
+                       dict(annualSandbox=False),dict(annualActive=False),dict(memberActive=False),
+                       dict(latestPurchase='2026-12-26T12:00:11Z')):
+            self.assertFalse(new_purchase(self.state(self.active,**change),'plus',self.started))
+
+    def test_only_press_expected_yearly_button_once(self):
+        offer = 'Mehr für euren Haushalt\nKäufe wiederherstellen\n@e4 [button] "Jahresabo für 44,99 € starten"'
+        for price, expected in [('74,99',[]),('44,99',['@e4'])]:
+            screens=iter([RestoreTests.home,RestoreTests.profile,offer.replace('44,99',price),
+                          'Haushaltsfreigabe noch nicht aktiv'])
+            presses=[]
+            def phone(action,arg):
+                if action=='snapshot':
+                    return next(screens)
+                presses.append(arg)
+            proof={'cases':{},'purchases':{}}
+            with patch('buyer_checkout.live',return_value=self.state(self.inactive)), \
+                 redirect_stdout(StringIO()), self.assertRaises(RuntimeError):
+                checkout(BuyerScreen(phone,'buyer@example.invalid'),'plus',proof)
+            self.assertEqual(presses,['@e2','@e3',*expected])
+            self.assertEqual(proof['cases'],{})
+
+    def test_requires_fresh_receipt_and_immediate_success_for_both_products(self):
+        proof={'cases':{},'purchases':{}}
+        for tier, heading, price in (('plus','Mehr für euren Haushalt','44,99'),('ai','Kochen mit KI','74,99')):
+            screens=[RestoreTests.home,RestoreTests.profile]
+            if tier=='ai':
+                screens.append('@e6 [cell] "KI"')
+            screens.append(heading+'\nKäufe wiederherstellen\n@e4 [button] "Jahresabo für '+price+'\u00a0€ starten"')
+            screens.append(RestoreTests.alert if tier=='plus' else RestoreTests.alert.replace('Scrappy Plus','Scrappy AI').replace('✓ Plus','✓ KI'))
+            presses=[]
+            def phone(action,arg):
+                if action=='snapshot':
+                    return screens.pop(0)
+                presses.append(arg)
+            def live():
+                now=dt.datetime.now(dt.timezone.utc)
+                if '@e4' in presses:
+                    plan=dict(self.active,latestPurchase=now.isoformat(),activeUntil=(now+dt.timedelta(hours=1)).isoformat())
+                else:
+                    plan=self.inactive
+                return {'rolesVerified':True,'utc':now.isoformat(),tier:plan}
+            with patch('buyer_checkout.live',side_effect=live), redirect_stdout(StringIO()):
+                checkout(BuyerScreen(phone,'buyer@example.invalid'),tier,proof)
+            self.assertTrue(proof['cases'][tier+'_checkout'])
+            self.assertTrue(proof['cases'][tier+'_active'])
+            self.assertEqual(presses.count('@e4'),1)
+            self.assertEqual(presses[-1],'@e5')
 
 class SenderTests(unittest.TestCase):
     def test_watch_protocol_is_not_the_sender(self):

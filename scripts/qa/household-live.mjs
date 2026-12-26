@@ -111,6 +111,15 @@ async function run() {
     status[tier] = {
       annualSandbox: true,
       latestPurchase: new Date(sub.purchase_date).toISOString(),
+      annualActive: active(sub),
+      activeUntil:
+        ['monthly', 'yearly']
+          .map((period) => subscriptions.buyer[`fam_${tier}_${period}`])
+          .filter((plan) => plan && active(plan))
+          .map((plan) => new Date(plan.expires_date).toISOString())
+          .sort()
+          .at(-1) ?? null,
+      householdUntil: result.buyer[`${tier}_expires_at`],
       buyerActive: expected,
       memberActive: expected,
       memberOwnPlan: false,

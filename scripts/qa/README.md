@@ -98,3 +98,48 @@ flowchart TD
 - Das Skript startet keine App. Es unterscheidet den Verweis auf das Systemprotokoll von der eigenen Methode des Senders.
 - Ein erfolgreicher Aufruf bestätigt nur die Abfrage. Der Befund steht in `watch-pair.json` im jeweiligen Laufordner.
 - Der Installationswechsel erfordert den Empfang des neuesten Listenstands ohne erneutes Senden durch die App-Oberfläche.
+
+### Bestehende Sandbox-Käufe auf dem iPhone wiederherstellen
+
+Der Lauf prüft die Anzeige auf Scrappy 1.0 mit Build 161. Er startet keine neuen Käufe.
+
+1. Prüfe vorab die TestFlight-Installation aus dem [Produktionslauf](https://github.com/goldjunge91/fam/actions/runs/51912338123) und das verwendete Apple-Testkonto.
+2. Verbinde das iPhone 11 Pro Max per USB. Öffne die Scrappy-Startseite mit dem Testkäufer.
+3. Verwende die aktive XCTest-Sitzung. Hinterlege ihre Werte in `.tmp/household-qa/phone.json` mit Dateirechten `0600`.
+4. Verwende die Schlüssel `udid`, `session`, `state-dir`, `ios-xctestrun-file` und `ios-xctest-derived-data-path`. Alle Pfade müssen im Projekt liegen.
+5. Starte `python3 scripts/qa/buyer_restore.py`. Das Skript prüft beide Konten vor und nach den Dialogen.
+6. Prüfe die zweite Oberfläche separat mit `bun run qa:household simulator`.
+
+Das Skript prüft das Käuferprofil vor jedem Tarif. Es bricht bei Kaufangeboten und mehrdeutigen Schaltflächen ab.
+Der Beleg liegt unter `.tmp/household-qa/<Lauf>/fam-x6w7o.device.json`.
+Bei erfolgreicher Wiederherstellung vermerkt `verify` den Teilerfolg. Die Kaufprüfung verlangt weiterhin zwei tatsächliche Kaufabschlüsse.
+
+### Jahreskäufe nach Ablauf prüfen
+
+Der Modus ohne Argument liest nur den aktuellen Stand. Ein aktives Monatsabo kann den erneuten Jahreskauf weiterhin verhindern.
+
+1. Starte `python3 scripts/qa/buyer_checkout.py`. Der Bericht liegt unter `.tmp/household-qa/<Lauf>/checkout-status.json`.
+2. Vergleiche die Laufzeiten des Haushalts mit den aktiven Monats- und Jahresabos bei RevenueCat. Automatische Verlängerungen können die Zeiten ändern.
+3. Rückgabewert 2 sperrt die vollständige Kaufprobe bei aktiven Rechten. Fehler im Kontoabgleich brechen den Lauf ebenfalls ab.
+4. Für den Kauf gelten dieselben Voraussetzungen wie für die Wiederherstellung. Prüfe vorab die ausdrückliche Freigabe für beide Testkäufe am iPhone.
+5. Starte nur im freigegebenen TestFlight-Test `python3 scripts/qa/buyer_checkout.py --start-sandbox`. Der Lauf öffnet zuerst Plus und danach KI.
+6. Bestätige am iPhone ausschließlich „Nur zu Testzwecken“ mit 44,99 € für Plus und 74,99 € für KI jährlich.
+7. Schließe Apples Erfolgsmeldung mit „OK“. Lass die App im Vordergrund. Das Skript liest und schließt die Scrappy-Erfolgsmeldung.
+8. Prüfe anschließend das Mitglied im Simulator und starte `bun run qa:household verify`.
+
+Der Lauf öffnet jedes Angebot höchstens einmal. Er betätigt keine Schaltfläche im Apple-Dialog.
+Bei einem Abbruch zuerst den Kontostand prüfen. Ein abgeschlossener Kauf kann trotz fehlender App-Meldung gültig sein.
+Der Beleg verlangt je Tarif eine neue Sandbox-Transaktion, die aktive Anzeige im Dialog und die Freigabe für beide Konten.
+Eine erfolgreiche Bereitschaftsprüfung allein erzeugt keinen Gerätebeleg.
+
+### Watch-App im Simulator neu installieren
+
+Der Lauf entfernt nur die Watch-App im gekoppelten Simulator. Er installiert dieselbe Watch-App aus dem geprüften Paket erneut.
+
+- Starte das freigegebene Paar in Device Hub. Beide Apps müssen bereits zum entpackten GitHub-Paket passen.
+- Verwende das angemeldete Testmitglied mit leerer Einkaufsliste auf beiden Geräten.
+- Übernimm den vollständigen Commit aus dem GitHub-Lauf. Prüfe vorab die Herkunft des entpackten Pakets.
+- Starte `python3 scripts/qa/simulator.py watch-install <Paketordner> <Commit>`.
+- Das Skript vergleicht beide Debug-Bibliotheken. Es prüft die Kopplung und startet Metro auf Port 8188.
+- Ohne installierte Watch-App sendet der Simulator die Teststände A und B. Die Watch muss ausschließlich B speichern.
+- Der Test überträgt zum Schluss die ursprüngliche leere Liste. Der Beleg liegt unter `.tmp/household-qa/<Lauf>/fam-btp6r.device.json`.

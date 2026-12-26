@@ -8,7 +8,7 @@ import tempfile
 BUNDLE = 'com.goldjunge91.fam1'
 MODEL = 'iPhone 11 Pro Max'
 
-def inspect(out):
+def inspect(out, expected_udid=None):
     def info(name,*args):
         path=out/(name+'.json')
         subprocess.run(['xcrun','devicectl',*args,'--timeout','15','--json-output',str(path)],
@@ -20,6 +20,8 @@ def inspect(out):
     if len(matches)!=1:
         return {'model':MODEL,'status':'USB nicht eindeutig erreichbar'}
     device=matches[0]
+    if expected_udid and device['hardwareProperties']['udid'] != expected_udid:
+        raise ValueError('Anderes USB-Gerät')
     apps=info('apps','device','info','apps','--device',device['hardwareProperties']['udid'],
               '--bundle-id',BUNDLE)['apps']
     app,=[a for a in apps if a['bundleIdentifier']==BUNDLE]

@@ -178,7 +178,8 @@ class Simulator:
 
 
 def run():
-    if sys.argv[1:] not in (['plans'],['observe'],['restored'],['access'],['watch-pair']):
+    reinstall = len(sys.argv)==4 and sys.argv[1]=='watch-install'
+    if not reinstall and sys.argv[1:] not in (['plans'],['observe'],['restored'],['access'],['watch-pair']):
         raise RuntimeError('Unbekannter Simulatorlauf')
     work = setup()
     if sys.argv[1]=='watch-pair':
@@ -235,6 +236,10 @@ def run():
                     'Willkommen','Abmelden und Onboarding neu starten')),360)
         record('App bereit')
         device.member()
+        if reinstall:
+            from watch_install import verify_install
+            verify_install(device,info,work,sys.argv[2],sys.argv[3],call,record)
+            return
         device.plans()
         if sys.argv[1]=='restored':
             previous=device.modules(True)

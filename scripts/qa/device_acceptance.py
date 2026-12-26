@@ -63,6 +63,12 @@ def acceptance(base):
                 continue
             if not all(proof['cases'].get(k) is True for k in required):
                 state['reason']='Letzter Gerätelauf unvollständig'
+                if issue=='fam-x6w7o' and all(proof['cases'].get(k) is True for k in (
+                    'plus_restore','ai_restore','plus_active','ai_active','same_session','both_accounts'
+                )):
+                    state.update(restore_passed=True,utc=proof['utc'],model=proof['model'],
+                                 proof=str(candidates[0].relative_to(base)),
+                                 reason='Wiederherstellung beider Tarife bestanden. Kaufabschluss auf diesem Stand offen.')
                 continue
             state.update(passed=True,reason='BESTANDEN',utc=proof['utc'],model=proof['model'],
                          proof=str(candidates[0].relative_to(base)))

@@ -1,7 +1,7 @@
 # Scrappy für iOS veröffentlichen
 
 Scrappy 1.0 wartet mit Build 155 auf Apples Prüfung.
-Der jüngste Produktionsbuild 160 ist gültig und bleibt getrennt von dieser Einreichung.
+Apple bestätigte Build 161 für interne TestFlight-Tests. Die Einreichung enthält weiterhin Build 155.
 
 Stand 26. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com/apps/6803078545) · `com.goldjunge91.fam1` · manuelle Veröffentlichung
 
@@ -9,6 +9,30 @@ Stand 26. Dezember 2026 · [App Store Connect](https://appstoreconnect.apple.com
 Apple hat die Version noch nicht genehmigt.
 
 ### Nachkontrolle vom 26. Dezember 2026
+
+Um 08:28:21 UTC meldete Apple für 1.0 (161) `VALID` und `IN_BETA_TESTING`. Extern gilt `READY_FOR_BETA_SUBMISSION`.
+Die [Produktions-IPA](https://github.com/goldjunge91/fam/actions/runs/51912338123) enthält Version 1.0 und Build 161 für App, Watch, Siri und Widgets.
+Die beiden Warnungen beim Archivieren beziehen sich auf einen Zwischenstand. Die vier ausgelieferten Eigenschaftslisten stimmen überein.
+Der [Simulatorlauf](https://github.com/goldjunge91/fam/actions/runs/51912332476) trägt separat Version 1.0 und Build 1.
+Beide Läufe verwenden `dae8d4ca`. Der [Installationswechsel](../testing/geraetepruefungen/2026-12/fam-btp6r.md) gelang am gekoppelten Simulatorpaar.
+
+Um 09:01 UTC bestätigte die USB-Abfrage Scrappy 1.0 mit Build 161 auf dem iPhone 11 Pro Max.
+Die [Wiederherstellung beider Tarife](../testing/geraetepruefungen/2026-12/fam-x6w7o.md) gelang ohne App-Wechsel.
+Das zweite Mitglied sah Plus und KI im Simulator. Die [Jahreskäufe](../testing/geraetepruefungen/2026-12/fam-rvzb.2.md) stammen von Build 155.
+Die Anzeige unmittelbar nach einem neuen Kauf auf Build 161 bleibt offen.
+Um 12:19:58 UTC bestätigte Apple erneut Build 155 in der Warteschlange und Build 161 im internen Test.
+Um 12:21 UTC bestätigte das [Prüfskript](../../scripts/qa/buyer_restore.py) beide Wiederherstellungen auf dem iPhone erneut.
+Um 12:31 UTC bestätigten beide Geräte Plus und KI nach der Verlängerung von Plus.
+Der [Abgleich vor dem Kauf](../../scripts/qa/buyer_checkout.py) meldete aktive Abos. Es erfolgte kein neuer Kauf.
+Um 13:24 UTC bestätigte RevenueCat die letzte [Kündigung der vier laufenden Sandbox-Abos](../testing/geraetepruefungen/2026-12/fam-x6w7o.md).
+Das zweite Mitglied sah um 13:26 UTC beide Rechte. Die Kaufhistorie blieb erhalten.
+Um 13:32 UTC verloren beide Konten Plus beim [Ablauf eines von zwei gültigen Verträgen](../testing/geraetepruefungen/2026-12/fam-47a7r.md).
+RevenueCat bestätigte ein weiteres Recht bis 19:42:55 UTC. Das Kaufangebot auf beiden Geräten widersprach dieser Freigabe.
+Um 13:37 UTC ging nur `revenuecat-webhook` Version 48 in Betrieb. Der Plus-Abgleich stellte die Freigabe um 13:38 UTC wieder her.
+Um 13:40 UTC übernahm der Webhook nach dem KI-Ablauf automatisch die verbleibende Laufzeit des Monatsabos.
+Die [Gerätekontrolle nach dem Ablauf](../testing/geraetepruefungen/2026-12/fam-47a7r.md) bestätigte beide Rechte für Käufer und Mitglied.
+
+### Frühere Kontrollen vom 26. Dezember 2026
 
 Apple meldete um 01:10 UTC weiter `WAITING_FOR_REVIEW` für 155 und manuelle Veröffentlichung. Der jüngste Upload blieb Build 160.
 Build 155 öffnete die [Ticketliste](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) über `fam://settings/feedback`. Ticket #5 erschien als offen.
@@ -62,7 +86,7 @@ Die Freigabe bleibt offen.
 | Hauptzweig | `b736c8bd`, [CI](https://github.com/goldjunge91/fam/actions/runs/51715292178) grün. Alle drei CI-Läufe bestanden einschließlich `Unit-Coverage`. | Die nachträgliche Serverkorrektur aus `fam-8geed` fehlt diesen Läufen. |
 | Produktion | Gateway 147, Rechteabgleich 19 und Webhook 47 entsprechen den jeweiligen Dateien auf `main`. Preisfunktion v3 entsprach zunächst ebenfalls diesem Stand. | [Version 7](SUBSCRIPTIONS.md) behebt die Ablehnung von `action_in_progress`. Alle vier Kaufpreise serverseitig bestätigt. |
 | Käufe | [Apple-Sandbox auf Build 155](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md). Monatskäufe, Wiederherstellung und Entzug am 24.12. Beide Jahreskäufe am 25.12. bestätigten die erneute Freigabe. | Testhaushalt geprüft. Keine Live-Abbuchung. |
-| Datenschutz | [Apple 17/17 bestätigt](../architecture/PRIVACY_LABELS.md). Alle verknüpft, kein Tracking angegeben. [PostHog, Sentry und AdMob live geprüft](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md). | AdMob meldet null Anfragen und Einblendungen. Zwei frühere PostHog-Ereignisse mit Versandzeit kurz nach dokumentierter Abschaltung. Die lokale Korrektur fehlt in beiden Paketen. |
+| Datenschutz | [Apple 17/17 bestätigt](../architecture/PRIVACY_LABELS.md). Alle verknüpft, kein Tracking angegeben. [PostHog, Sentry und AdMob live geprüft](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md). | AdMob meldete null Anfragen und Einblendungen. Zwei PostHog-Ereignisse trugen Versandzeiten kurz nach der Abschaltung. Die Korrektur fehlt in 155 und 160. Der Quellstand für 161 enthält sie. |
 | KI und Inhaltsregeln | [Zwei Geräte](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) am 25.12. Widerruf und Freigabe im Simulator. Build 155 blockierte die Anfrage und erlaubte den strukturierten Import. Nach Freigabe zwei Groq-Aufrufe für einen Credit. | Veraltete Schalteranzeige auf 155 (`fam-os6w7`). Der Dialog nennt zusätzlich OpenRouter. [Testticket #5](CONTENT_SAFETY_1_2.md) am 26.12. beantwortet. Tägliche Sichtung bleibt ungeprüft. |
 | Inhalte | [Produktivkatalog](CONTENT_RIGHTS.md) geprüft. 7.641 passende externe Kennungen. | Keine neuen Lizenzbelege. Der Betreiber nimmt Bilder und kaufDA aus dem Prüfauftrag aus. |
 | Website | Startseite, Datenschutz, AGB, Support und Impressum liefern HTTP 200. Die Datenschutzerklärung nennt Groq, Sentry, RevenueCat und PostHog. | Beide Dateien unter `/.well-known/` für Apple und Android liefern 404. Die App konfiguriert das eigene Schema `fam`. Das belegt keine HTTPS-Verknüpfung. |
@@ -105,7 +129,7 @@ Der Abgleich vom 26.12. folgt der ursprünglichen Reihenfolge. Die Bestätigung 
 | 4 | Englische Bilder | Sechs iPhone- und drei Watch-Dateien stimmen mit Apple überein. Bilder aus dem Entwicklungsclient ersetzen keinen visuellen Endvergleich. |
 | 5 | Abotexte und Prüfhinweise | [Beide Sprachen und vier Produkte](SUBSCRIPTIONS.md) geprüft. Apple hat die Hinweise und Anmeldefelder. |
 | 6 | RevenueCat und Prüfbilder | Vier Apple-Produkte in zwei Angeboten. Alle vier Prüfaufnahmen von Build 155 stimmen mit Apple überein. |
-| 7 | Werbung und Datenschutz | AdMob ohne Anzeigenanfragen im Prüfzeitraum. [PostHog-Korrektur](../architecture/POSTHOG.md) nur lokal. Der vollständige Netzwerknachweis steht aus. |
+| 7 | Werbung und Datenschutz | AdMob ohne Anzeigenanfragen im Prüfzeitraum. Der TestFlight-Stand für 161 enthält die [PostHog-Korrektur](../architecture/POSTHOG.md). Der vollständige Netzwerknachweis steht aus. |
 | 8 | KI-Gateway | [Gateway 147](../testing/geraetepruefungen/2026-12/fam-ruy5.9.md) lieferte eine Groq-Antwort nach Zustimmung. Der Widerruf blockierte den Aufruf. |
 | 9 | Nutzungsrechte | [Quellenabgleich](CONTENT_RIGHTS.md) abgeschlossen. Die Rezeptkennungen belegen keine Lizenz. Bilder und kaufDA liegen außerhalb der weiteren Prüfung. |
 | 10 | App Store Connect | Apple bestätigt die gemeinsame Einreichung und die Pflichtfelder. Die Entscheidung steht aus. Die Werbeangabe im Altersfragebogen bleibt ungeklärt. |

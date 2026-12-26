@@ -184,3 +184,15 @@
 | Automatische Wiederholungen ausschalten. Gleiche Folge und danach Versand auslösen | Altes Ereignis fehlt | Auch nach 20 simulierten Sekunden und manuellem Versand kein alter Eintrag | BESTANDEN | Bereits abgesendete Anfragen kann die App nicht zurückholen. |
 | Nach Netzfehler durchgehend zugestimmt lassen und erneut senden | Ereignis bleibt erhalten | Der nächste Versand enthielt das gepufferte Ereignis. | BESTANDEN | Kein Kontakt zum echten Dienst. |
 | Korrektur prüfen, entfernen und wieder einsetzen | Nur der fehlerhafte Stand scheitert | Vier grün, einer rot, wieder vier grün. Insgesamt 165 Tests in 16 Sammlungen bestanden. | BESTANDEN | Typecheck, Biome und iOS-Releaseprüfung bestanden. Die Pakete 155 und 160 bleiben unverändert. |
+
+## 2026-12-26 12:23:47 bis 12:24:59 UTC · Codex · fam-ruy5.11 · PostHog im Quellstand für 161
+
+Der [TestFlight-Lauf](https://github.com/goldjunge91/fam/actions/runs/51912338123) verwendet `dae8d4ca`. Der Commit enthält die Korrektur aus `fam-winnc`.
+
+- Jest auf dem Mac mit lokalen Änderungen an Prüfskripten und Dokumentation. Keine Geräteaktion oder Änderung am Backend.
+- Vergleichsstand Scrappy 1.0, Build 161, production. Die Tests laden Quellcode außerhalb der App.
+- Synthetische Ereignisse, echtes PostHog-SDK im Transporttest, kontrollierte Netzwerkantworten. Keine Daten an PostHog gesendet.
+
+| Fall und Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Anbieter und Transport nach Widerruf, erneuter Zustimmung und Netzausfall prüfen | Keine alten Ereignisse nach Widerruf | 26 Tests in zwei Sammlungen bestanden. | BESTANDEN | [Anbieter](../../../../src/lib/observability/providers/posthog.test.tsx) und [Transport](../../../../src/lib/observability/providers/posthog-transport.test.tsx). Kein vollständiger Feldvergleich am iPhone. |
