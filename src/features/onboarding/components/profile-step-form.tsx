@@ -8,6 +8,7 @@ import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
 import { useSession } from '@/features/auth/session-provider';
 import { useProfile } from '@/features/profile/api';
+import { DiaryChoice, useDiaryConsent } from '@/features/profile/diary-consent';
 import { useFeatureAccess } from '@/features/settings/use-feature-access';
 import {
   createOnboardingProfileFormSchema,
@@ -101,7 +102,9 @@ export function ProfileStepForm({ onNext, onSkip }: ProfileStepFormProps) {
   const { session } = useSession();
   const { data: userProfile } = useProfile(session?.user.id);
   const { isFeatureEnabled } = useFeatureAccess();
-  const caloriesTrackingEnabled = isFeatureEnabled('calories');
+  const diary = useDiaryConsent();
+  const caloriesTrackingEnabled =
+    isFeatureEnabled('calories') && diary.data === true && !diary.isError;
 
   const {
     control,
@@ -149,7 +152,19 @@ export function ProfileStepForm({ onNext, onSkip }: ProfileStepFormProps) {
   }, [dateInputOrder, getValues, reset, userProfile]);
 
   const submit = (values: OnboardingProfileForm) => {
-    updateProfileData(values);
+    updateProfileData(
+      caloriesTrackingEnabled
+        ? values
+        : {
+            displayName: values.displayName,
+            birthDate: undefined,
+            heightCm: undefined,
+            weightKg: undefined,
+            sex: undefined,
+            weightGoal: undefined,
+            activityLevel: undefined,
+          },
+    );
 
     onNext();
   };
@@ -171,6 +186,7 @@ export function ProfileStepForm({ onNext, onSkip }: ProfileStepFormProps) {
           placeholder={t('onboarding.profile.displayNamePlaceholder')}
         />
 
+        {isFeatureEnabled('calories') && !caloriesTrackingEnabled ? <DiaryChoice /> : null}
         {caloriesTrackingEnabled ? (
           <>
             <Txt variant="body" weight="700" style={styles.sectionLabel}>

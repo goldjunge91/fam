@@ -9,6 +9,11 @@
 -- noch Kommentare — mit ihr waeren alle Statements hier wirkungslos. Siehe
 -- AGENTS.md.
 
+revoke all on public.diary_consents from public, anon, authenticated, service_role;
+grant insert, select, update on public.diary_consents to authenticated;
+grant select on public.diary_consents to service_role;
+revoke execute on function private.check_diary_withdrawal() from public, anon, authenticated;
+revoke execute on function private.record_food_rule_consent() from public, anon, authenticated;
 -- Neue Tabellen starten geschlossen. Supabase' breite Default-Privilegien
 -- wuerden einer spaeter erzeugten push-only Tabelle sonst unter anderem
 -- TRUNCATE/REFERENCES/TRIGGER geben, bevor die expliziten Grants unten

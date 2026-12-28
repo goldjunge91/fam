@@ -382,3 +382,8 @@ it('explains which part of the session is kept in secure storage in both languag
     'The device stores the key in secure storage.',
   );
 });
+
+jest.mock('@/features/profile/diary-consent', () => ({
+  useDiaryConsent: () => ({ data: true }),
+  DiaryChoice: () => null,
+}));

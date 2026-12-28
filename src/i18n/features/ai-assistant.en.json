@@ -205,7 +205,8 @@
     "loadFallback": "The Assistant could not be loaded.",
     "sendFallback": "The response could not be loaded.",
     "retryFallback": "The response could not be loaded. Please try again.",
-    "retryMissing": "The message could not be loaded again. Please send it once more."
+    "retryMissing": "The message could not be loaded again. Please send it once more.",
+    "chatPrivacy": "Your household can read this chat. Do not enter other people’s health information."
   },
   "units": {
     "packagePlural": "packages",

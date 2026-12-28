@@ -11,6 +11,9 @@ create table if not exists public.profile_food_rules (
   intolerance_codes text[] not null default '{}',
   custom_intolerances text[] not null default '{}',
   disliked_foods text[] not null default '{}',
+  health_consent_version integer,
+  health_decided_by uuid,
+  health_decided_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
@@ -83,6 +86,9 @@ create table if not exists public.child_profile_food_rules (
   intolerance_codes text[] not null default '{}',
   custom_intolerances text[] not null default '{}',
   disliked_foods text[] not null default '{}',
+  health_consent_version integer,
+  health_decided_by uuid,
+  health_decided_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
@@ -170,6 +176,63 @@ create policy child_profile_food_rules_update_manager on public.child_profile_fo
     )
   );
 
+-- Die App bestätigt Version 1 für den jeweiligen Zweck. Der Server setzt Zeitpunkt
+-- und Identität. Ein Widerruf entfernt alle vier Gesundheitsfelder in derselben Zeile.
+create or replace function private.record_food_rule_consent()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  sensitive boolean := cardinality(new.allergy_codes) + cardinality(new.custom_allergies)
+    + cardinality(new.intolerance_codes) + cardinality(new.custom_intolerances) > 0;
+begin
+  -- Build 162 sendet bei jeder Profiländerung alle Listen per Upsert.
+  -- PostgreSQL prüft INSERT vor dem Konflikt. Die Sperre verhindert, dass
+  -- zwischen Vergleich und UPDATE ein Widerruf verloren geht.
+  if tg_table_name = 'profile_food_rules' and sensitive and new.health_consent_version is null then
+    if tg_op = 'INSERT' then
+      perform 1 from public.profile_food_rules saved
+       where saved.user_id = new.user_id
+         and (saved.allergy_codes, saved.custom_allergies, saved.intolerance_codes, saved.custom_intolerances)
+           = (new.allergy_codes, new.custom_allergies, new.intolerance_codes, new.custom_intolerances)
+       for update;
+      if found then
+        return new;
+      end if;
+    elsif old.health_consent_version is null
+      and (old.allergy_codes, old.custom_allergies, old.intolerance_codes, old.custom_intolerances)
+        = (new.allergy_codes, new.custom_allergies, new.intolerance_codes, new.custom_intolerances) then
+      -- Altbestand bleibt unbestätigt und für Vorschläge gesperrt.
+      new.health_decided_by := old.health_decided_by;
+      new.health_decided_at := old.health_decided_at;
+      return new;
+    end if;
+  end if;
+  if sensitive and new.health_consent_version is distinct from 1 then
+    raise exception 'food_rule_consent_required' using errcode = '23514';
+  end if;
+  if not sensitive then
+    new.health_consent_version := null;
+  end if;
+  if tg_op = 'UPDATE' and old.health_consent_version is not distinct from new.health_consent_version
+    and (old.allergy_codes, old.custom_allergies, old.intolerance_codes, old.custom_intolerances)
+      is not distinct from (new.allergy_codes, new.custom_allergies, new.intolerance_codes, new.custom_intolerances) then
+    new.health_decided_by := old.health_decided_by;
+    new.health_decided_at := old.health_decided_at;
+  elsif sensitive or tg_op = 'UPDATE' then
+    new.health_decided_by := auth.uid();
+    new.health_decided_at := clock_timestamp();
+  else
+    new.health_decided_by := null;
+    new.health_decided_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger record_child_food_consent before insert or update on public.child_profile_food_rules
+  for each row execute function private.record_food_rule_consent();
+create or replace trigger record_profile_food_consent before insert or update on public.profile_food_rules
+  for each row execute function private.record_food_rule_consent();
+
 -- Der Gateway braucht alle vorgesehenen Mitessenden, ohne die privaten
 -- Regelzeilen ueber einen Client lesbar zu machen. Das RPC laeuft als Aufrufer:
 -- Nur der serverseitige Secret-Key-Client besitzt Tabellen- und Ausfuehrrechte.
@@ -242,7 +305,27 @@ as $$
       where child.household_id = p_household_id
     ), '[]'::jsonb) else '[]'::jsonb end
   )
-  from access;
+  from access
+  -- Ein fehlender Snapshot sperrt den Vorschlag. Fehlende Einzelregeln würden
+  -- dagegen wie ein Profil ohne Einschränkungen behandelt.
+  where not access.authorized or (
+    not exists (
+      select 1 from public.profile_food_rules rules
+      join public.household_members member on member.user_id = rules.user_id
+      where member.household_id = p_household_id
+        and rules.health_consent_version is distinct from 1
+        and cardinality(rules.allergy_codes) + cardinality(rules.custom_allergies)
+          + cardinality(rules.intolerance_codes) + cardinality(rules.custom_intolerances) > 0
+    )
+    and not exists (
+      select 1 from public.child_profile_food_rules rules
+      join public.child_profiles child on child.id = rules.child_profile_id
+      where child.household_id = p_household_id
+        and rules.health_consent_version is distinct from 1
+        and cardinality(rules.allergy_codes) + cardinality(rules.custom_allergies)
+          + cardinality(rules.intolerance_codes) + cardinality(rules.custom_intolerances) > 0
+    )
+  );
 $$;
 
 comment on function public.get_ai_household_food_rule_snapshot(uuid, uuid) is

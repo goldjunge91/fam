@@ -1180,6 +1180,11 @@ export function AssistantScreen() {
                     ))}
                   </View>
                 ) : null}
+                {activeHouseholdId && (
+                  <Txt variant="body" tone="secondary">
+                    {t('aiAssistant.screen.chatPrivacy')}
+                  </Txt>
+                )}
                 <View style={styles.composerRow}>
                   <IconButton
                     icon="paperclip"

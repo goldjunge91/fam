@@ -346,10 +346,10 @@
       "nativeSettingsHint": "Native Optionen gelten nur für den nächsten OCR-Lauf.",
       "options": {
         "resize": {
-          "source": "Quelle behalten",
           "1600": "1600 px · kleiner",
           "2400": "2400 px · Standard",
-          "3200": "3200 px · hochskalieren"
+          "3200": "3200 px · hochskalieren",
+          "source": "Quelle behalten"
         },
         "crop": {
           "none": "Kein Zuschnitt",
@@ -362,19 +362,42 @@
           "standard": "JPEG 82 · Standard",
           "max": "JPEG 100 · maximale Qualität"
         },
-        "colorMode": { "color": "Farbe", "grayscale": "Graustufen" },
-        "contrast": { "none": "Normal", "low": "+20 %", "high": "+45 %" },
-        "sharpen": { "off": "Aus", "medium": "Mittel" },
-        "brightness": { "low": "−15 %", "none": "Normal", "high": "+15 %" },
-        "threshold": { "off": "Aus", "auto": "Auto" },
+        "colorMode": {
+          "color": "Farbe",
+          "grayscale": "Graustufen"
+        },
+        "contrast": {
+          "none": "Normal",
+          "low": "+20 %",
+          "high": "+45 %"
+        },
+        "sharpen": {
+          "off": "Aus",
+          "medium": "Mittel"
+        },
+        "brightness": {
+          "low": "−15 %",
+          "none": "Normal",
+          "high": "+15 %"
+        },
+        "threshold": {
+          "off": "Aus",
+          "auto": "Auto"
+        },
         "language": {
           "auto": "Auto / Gerät",
           "de-DE": "Deutsch · de-DE",
           "en-US": "Englisch · en-US",
           "fr-FR": "Französisch · fr-FR"
         },
-        "recognition": { "accurate": "Genau", "fast": "Schnell" },
-        "onOff": { "on": "An", "off": "Aus" }
+        "recognition": {
+          "accurate": "Genau",
+          "fast": "Schnell"
+        },
+        "onOff": {
+          "on": "An",
+          "off": "Aus"
+        }
       },
       "detectedReceiptOutline": "Erkannte Bon-Umrandung",
       "segmentAccessibility": "OCR-Segment {{index}}: {{text}}",
@@ -803,7 +826,11 @@
         "basics": "Motion Basics",
         "basicsHint": "Kurzlebige Rückmeldung läuft auf dem UI-Thread und reagiert direkt auf eine Nutzeraktion.",
         "modeLabel": "Motion-Modus",
-        "modes": { "spring": "Spring", "timing": "Timing", "sequence": "Sequence" },
+        "modes": {
+          "spring": "Spring",
+          "timing": "Timing",
+          "sequence": "Sequence"
+        },
         "transientFeedback": "Kurzlebige Rückmeldung",
         "startAnimation": "Animation starten",
         "runs": "Ausgeführt: {{count}}",
@@ -1238,7 +1265,7 @@
           },
           "dataProcessed": {
             "title": "Welche Daten verarbeitet werden",
-            "body": "Konto (E-Mail), Profil (Anzeigename, Geburtsdatum, Größe, Aktivitätslevel), Gesundheits-/Ernährungsdaten (Tagebuch, Gewicht, Ziele — privat, nicht mit dem Haushalt geteilt), Kinderprofile, Haushaltsdaten (Name, Mitglieder, Rollen — geteilt mit dem Haushalt), Kühlschrank- und Einkaufslisten-Daten (geteilt mit dem Haushalt), Produktdaten (Barcode, Nährwerte)."
+            "body": "Dein Konto, dein Tagebuch, Gewicht, Ziele und persönliche Lebensmittelregeln bleiben privat. Dein Haushalt teilt Listen, Rezepte, Chats und Grundangaben zu Kindern. Die verwaltende Person und Haushaltsadmins sehen die Lebensmittelregeln des Kindes."
           },
           "thirdParties": {
             "title": "Drittdienste",
@@ -1246,9 +1273,9 @@
           },
           "aiProcessing": {
             "title": "KI-Funktionen",
-            "summary": "Für den Assistenten und Rezeptimporte darf die App meine Anfragen an externe KI-Dienste senden. Dazu können auch Angaben zu Allergien gehören.",
+            "summary": "Ich erlaube der externen KI, meine Anfragen, Anhänge und Prüfergebnisse zu Zutaten zu verarbeiten.",
             "privacyLink": "Datenschutz bei KI",
-            "body": "Ich erlaube der App, meine Anfragen für den Assistenten und Rezeptimporte an OpenRouter oder Groq zu senden. Je nach Anfrage gehören dazu Chatverlauf, Anhänge, Rezeptquellen, Vorräte, Rezepte und Lebensmittelregeln wie Allergien. Ich kann die Einwilligung jederzeit unter Einstellungen › Datenschutz widerrufen."
+            "body": "Ich erlaube Scrappy die externe KI-Verarbeitung für den Assistenten und Rezeptimporte. Scrappy sendet meine Anfragen an Groq oder über OpenRouter an Modellanbieter. Dazu können Nachrichten, Anhänge, Rezeptquellen und freigegebene Haushaltsdaten gehören. Die KI kann Prüfergebnisse zu Zutaten erhalten. Der automatische Abgleich nennt keine persönlichen Allergiebezeichnungen. Was ich selbst schreibe oder anhänge, kann der Dienst lesen. Ich kann jederzeit unter Einstellungen → Datenschutz widerrufen."
           },
           "permissions": {
             "title": "Berechtigungen",

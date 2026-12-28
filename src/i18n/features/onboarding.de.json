@@ -19,7 +19,7 @@
       },
       "tracking": {
         "title": "Privates Kalorien-Tracking",
-        "description": "Verfolge deine Nährwerte und Kalorien mit 100% Privatsphäre. Deine Gesundheitsdaten bleiben garantiert deine eigenen."
+        "description": "Du entscheidest, ob du Mahlzeiten und Gewicht festhältst. Andere Haushaltsmitglieder sehen dein persönliches Tagebuch nicht. Scrappy speichert deine Einträge bei Supabase in Irland."
       }
     },
     "next": "Weiter",
