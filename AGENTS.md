@@ -56,6 +56,22 @@ werden. Bestehende Formulierungen werden bei Berührung durch „verbindlich“,
 
 ---
 
+## Verbindliche App-Konten für Agenten
+
+Agenten dürfen für sämtliche App-Aufgaben ausschließlich die beiden bestehenden Konten des Demohaushalts verwenden.
+Der Demohaushalt soll jederzeit für eine Vorführung geeignet sein.
+
+- Verwende nur `buyer` (Haushaltsadministrator) und `member` (Haushaltsmitglied) aus `.tmp/household-qa/accounts.json`.
+- Verwende diese Zugangsdaten ausschließlich für das gehostete Supabase-Projekt `ivvebtqasotqpikuydov`. Prüfe vor der Anmeldung das tatsächliche Ziel.
+- Prüfe auch bei bereits angemeldeten Geräten die aktive Identität und den Haushalt anhand von `.tmp/household-qa/fixture.json`.
+- `actor` bezeichnet die Konto-ID von `buyer`, `uid` die von `member` und `hid` die ID des Demohaushalts.
+- Fehlt die Zuordnung oder stimmt sie nicht, stoppe die betroffene Aufgabe. Lass fremde Sitzungen unangetastet.
+- Erstelle keine weiteren App-Konten. Verwende auch in Skripten, Simulatoren und automatisierten Abläufen keine anderen Konten.
+- Halte beide Dateien lokal mit Dateirechten `0600`. Gib Zugangsdaten niemals in Befehlsargumenten, Ausgaben, Prüfberichten, Beads oder Git weiter.
+- Halte die Lagerorte mit echten Lebensmitteln in plausiblen Mengen gefüllt. Verwende passende Einheiten und realistische Haltbarkeitsdaten.
+- Verwende für Artikel überall ausschließlich echte Lebensmittel mit üblichen Namen, etwa „Haferflocken“ oder „Karotten“.
+- Verwende niemals Platzhalter wie „Test A“, Fantasienamen, Testzusätze oder technische Kennungen. Das gilt auch für kurzzeitige Einträge.
+
 ## Multi-Surface Layer
 
 - **Mobile (iOS):** Hauptzielplattform mit Expo SDK 57, React Native 0.86 und React 19.2. Erfordert für native Module (Kamera, Barcode-Scanner, SQLite, SecureStore, Notifications) einen Dev Client; läuft nicht in Standard Expo Go.
