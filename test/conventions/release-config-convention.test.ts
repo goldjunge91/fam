@@ -25,6 +25,7 @@ type AppJson = {
 };
 
 type EasJson = {
+  build: { production: { ios: { env?: { USE_CCACHE?: string } } } };
   submit?: {
     'preview-testflight'?: { ios?: { ascAppId?: string; appleTeamId?: string } };
     production?: { ios?: { ascAppId?: string; appleTeamId?: string } };
@@ -37,6 +38,10 @@ function readJson<T>(relativePath: string): T {
 }
 
 describe('Release configuration conventions', () => {
+  it('disables the incompatible compiler wrapper for the production iOS watch target', () => {
+    expect(readJson<EasJson>('eas.json').build.production.ios.env?.USE_CCACHE).toBe('0');
+  });
+
   it('rejects missing production configuration and a test-store key', () => {
     const url = 'EXPO_PUBLIC_SUPABASE_URL=https://ivvebtqasotqpikuydov.supabase.co';
     const keys =

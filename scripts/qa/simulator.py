@@ -154,8 +154,10 @@ class Simulator:
         self.wait(lambda t: 'Profil & Account' in t and email in t.lower())
         record('Testmitglied verifiziert')
 
-    def plans(self):
+    def plans(self, selected=None):
         for tier,label in [('plus','Plus'),('ai','KI')]:
+            if selected and tier != selected:
+                continue
             self.open('fam://settings/plus-and-ai?tier='+tier)
             self.wait(lambda t: label+' ist aktiv' in t and 'Gilt für alle aktuellen Haushaltsmitglieder' in t,60)
             record(label+' aktiv im Haushalt')
@@ -179,7 +181,8 @@ class Simulator:
 
 def run():
     reinstall = len(sys.argv)==4 and sys.argv[1]=='watch-install'
-    if not reinstall and sys.argv[1:] not in (['plans'],['observe'],['restored'],['access'],['watch-pair']):
+    selected = sys.argv[2] if sys.argv[1:] in (['plans','plus'],['plans','ai']) else None
+    if not reinstall and not selected and sys.argv[1:] not in (['plans'],['observe'],['restored'],['access'],['watch-pair']):
         raise RuntimeError('Unbekannter Simulatorlauf')
     work = setup()
     if sys.argv[1]=='watch-pair':
@@ -240,7 +243,7 @@ def run():
             from watch_install import verify_install
             verify_install(device,info,work,sys.argv[2],sys.argv[3],call,record)
             return
-        device.plans()
+        device.plans(selected)
         if sys.argv[1]=='restored':
             previous=device.modules(True)
             try:

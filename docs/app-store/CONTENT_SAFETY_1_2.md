@@ -78,12 +78,35 @@ Codex prüfte die Zielzuordnung und bestätigte den Eingang über die Betreiberf
 - Um 01:22 UTC zeigte Build 155 die Teamantwort unmittelbar und nach erneutem Öffnen an.
 - Das Testkonto sah genau eine Antwort und den Status „Beantwortet“. Es gab keine Entfernung oder Sperre.
 - Die Probe belegt weder die tägliche Sichtung durch den Betreiber noch den Umgang mit dringenden Fällen.
+- Um 22:31 UTC bestätigte [Build 162](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) die Antwort erneut. Der Testfall erhielt nach rund 113 Minuten eine Antwort.
+- Um 22:33 UTC ergab die Zählung eine beantwortete Meldung. Keine Meldung war offen oder in Bearbeitung.
+
+## Moderations-Tischübung am 28. Dezember 2026
+
+Die Übung prüft den Ablauf für eine dringende Bildmeldung.
+Sie nutzt kein echtes Ticket und keine Produktivschreibaktion.
+
+- Luna-Moderation führte die Übung durch.
+- Das Szenario nutzt ein synthetisches Rezeptbild.
+- Das Bild könnte eine nicht einvernehmliche intime Darstellung zeigen.
+- Der Ablauf priorisiert das Ticket und prüft Ursprung, Abrufe und Kopien.
+- Bei akuter Gefahr erfolgt die Eskalation sofort.
+- Die meldende Person erhält keine private Bildkopie.
+- Das Runbook beschreibt den Ablauf und die Zuständigkeit.
+- Die Übung belegt keine tägliche Sichtung und keine konkrete Reaktionszeit.
+- Sie belegt keine echte Eskalation, Entfernung, Kontosperre oder Rückmeldung.
+
+Apple Guideline 1.2 verlangt vier Schutzfunktionen.
+Dazu gehören Filterung, Meldung, Kontosperre und veröffentlichte Kontaktinformationen.
+Die Übung ersetzt keinen Nachweis dieser Funktionen.
 
 ## Mitgliedschaft und Bildzugriff am 26. Dezember 2026
 
 Die [Haushaltssperre](../testing/geraetepruefungen/2026-12/fam-xevd.md) entfernte das geöffnete Rezept am 26.12. ohne Neustart aus der Ansicht.
 Die [ursprüngliche Testsitzung](../testing/geraetepruefungen/2026-12/fam-17d5.md) erhielt beide Bilder noch nach 75 Sekunden über direkte Downloads.
-Eine frische Sitzung erhielt zweimal HTTP 404. Ursache und maximale Dauer sind offen.
+Eine frische Sitzung erhielt zweimal HTTP 404. Die maximale Dauer bleibt unbekannt.
+Um 22:32 UTC meldete der Zwischenspeicher bei beiden alten Anfragen einen Treffer. Neue Abrufe erhielten keine Bilddaten.
+Die App sperrte beide Bilder. Das gezielte Leeren des Zwischenspeichers scheiterte mit HTTP 403. Das Testmitglied ist wieder aufgenommen.
 Das Testmitglied trat erst nach Aufhebung der Sperre erneut bei. Der Simulator zeigte anschließend beide Abos aktiv.
 
 Die Sperre erfolgte über das Administratorkonto mit der regulären Serverfunktion. Der Test prüfte die Mitgliederansicht im iOS-Simulator.
@@ -163,6 +186,7 @@ Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/f
 - **NEEDS EVIDENCE:** Ein Auth-Ban stoppt vorhandene JWTs nicht sofort. Der lokale Test bestätigt weiter lesbare Profildaten, abgewiesenen Refresh und gesperrte geteilte Schreibwege. Der Produktionsvergleich meldet keine Abweichung bei `auth.jwt_expiry = 3600`. Realtime und andere Lesewege brauchen eine Geräteprüfung.
 - Die laufende App zeigte weiterhin Rezepttitel und Foto. Nach Neustart öffnete sie die Haushaltsauswahl. Siehe `fam-xevd`. Die frühere Android-Beobachtung bleibt separat offen.
 - Die [Antwortprobe am 26.12.](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestand. Für tägliche Sichtung und Eskalation fehlt ein praktischer Nachweis.
+- **NEEDS EVIDENCE:** Die Tischübung vom 28.12. beschreibt den Ablauf für dringende Bildmeldungen. Sie ersetzt keine echte Betreiberreaktion und keinen Nachweis täglicher Sichtung.
 - **DEPLOYED:** Der Live-Read vom 23.12.2026 um 07:52 UTC bestätigte Nutzungsregeln und Meldehinweis auf AGB und Support.
 - **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. Prüfzugang für KI sowie der Ablauf im iOS-Release-Kandidaten bleiben offen.
 
@@ -185,5 +209,8 @@ Die automatisierten Tests prüfen den geänderten App-Code. Die historischen Ger
   Die aktive Haushaltsliste behält ihre Beobachter. Die App entfernt dabei auch gespeicherte Bildabfragen des betroffenen Haushalts.
 - `fam-17d5` lädt private Titelbilder und Schrittbilder direkt mit der Sitzung. Die App erzeugt dafür keine signierten Links mehr.
   Die Änderung widerruft keine bereits ausgestellten Links. Hochladen, Ersetzen und Melden bleiben verfügbar.
+  Die direkte Gegenprobe lieferte alte Antworten mindestens nach 75 Sekunden und später als CDN-HIT.
+  Neue Bildabrufe und die App-Ansicht waren gesperrt. Die maximale Dauer alter Antworten bleibt unbekannt.
+  Der Fall ist daher für den Release-Sicherheitsnachweis relevant, aber kein Nachweis für die tägliche Moderationsbesetzung.
 - `fam-j587` prüft dieselben fünf Textmuster vor dem lokalen Speichern oder Senden.
   Produktformular, Rezeptassistent und Chat zeigen einen Korrekturhinweis. Der Server prüft weiterhin unabhängig.

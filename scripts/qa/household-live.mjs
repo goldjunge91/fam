@@ -86,7 +86,9 @@ async function run() {
     subscriptions[role] = (await response.json()).subscriber.subscriptions;
   }
   const status = { utc: new Date().toISOString(), rolesVerified: true };
-  for (const tier of ['plus', 'ai']) {
+  const tiers = process.argv[2] === 'checkout' ? [process.argv[3]] : ['plus', 'ai'];
+  for (const tier of tiers) {
+    requireTrue(tier === 'plus' || tier === 'ai');
     stage.name = `Rechte ${tier}`;
     const product = `fam_${tier}_yearly`;
     const sub = subscriptions.buyer[product];
