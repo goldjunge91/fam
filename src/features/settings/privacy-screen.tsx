@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
@@ -9,6 +10,9 @@ import { useAnalyticsSettingsStore } from '@/constants/analytics';
 import { Button, Txt } from '@/constants/ui';
 import { showAdsPrivacyOptions, useAdsEnabled } from '@/features/ads';
 import { AiConsentSwitch } from '@/features/ai-consent/ai-consent-switch';
+import { useSession } from '@/features/auth/session-provider';
+import { RuleEditor } from '@/features/profile/components/rule-editor';
+import { DiaryChoice } from '@/features/profile/diary-consent';
 import { getLegalUrls, openExternalUrl } from '@/lib/config/legal-urls';
 
 const styles = StyleSheet.create((theme) => ({
@@ -35,6 +39,8 @@ const SECTION_KEYS = [
 
 export function PrivacyScreen() {
   const { t } = useTranslation();
+  const userId = useSession().session?.user.id;
+  const [showRules, setShowRules] = useState(false);
   const [privacyOptionsLoading, setPrivacyOptionsLoading] = useState(false);
   const posthogConsent = useAnalyticsSettingsStore((state) => state.posthogConsent);
   const setPostHogConsent = useAnalyticsSettingsStore((state) => state.setPostHogConsent);
@@ -73,6 +79,24 @@ export function PrivacyScreen() {
       back={{ label: t('settings.backToSettings'), href: '/settings' }}
       backStyle="icon">
       <View style={styles.sectionList}>
+        {userId && (
+          <>
+            <ContentCard title={t('profile.health.title')}>
+              <Button
+                title={t(showRules ? 'profile.health.close' : 'profile.health.own')}
+                variant="secondary"
+                onPress={() => setShowRules(!showRules)}
+              />
+              {showRules && <RuleEditor key={userId} userId={userId} />}
+              <Button
+                title={t('profile.health.children')}
+                variant="secondary"
+                onPress={() => router.push('/household/children')}
+              />
+            </ContentCard>
+            <DiaryChoice />
+          </>
+        )}
         {SECTION_KEYS.filter((key) => key !== 'adsAndTracking' || adsEnabled).map((key) => (
           <ContentCard key={key}>
             {key === 'aiProcessing' ? (

@@ -1,6 +1,8 @@
 # App-Store- & Play-Store-Formulare: App Privacy & Data Safety
 
-> Stand 25. Dezember 2026. Die Manifeste beider App-Pakete unterscheiden sich von den aktuell veröffentlichten Angaben.
+> Stand 26. Dezember 2026. Der [Netzwerkvergleich auf Build 161](#netzwerkvergleich-auf-build-161) ergänzt die veröffentlichten Angaben.
+> App Store Connect bestätigt [Version 1.0 mit Build 162](../testing/geraetepruefungen/2026-12/fam-ym4fc.md) seit 21:35 UTC.
+> Alle 42 Datenschutzdateien stimmen mit 161 überein. Die Netzwerkmessung stammt von 161.
 > Maßgebliche Quellen: [DATENSCHUTZ.md](DATENSCHUTZ.md), [app.json](../../app.json) (`NSPrivacyCollectedDataTypes`), [legal-urls.ts](../../src/lib/config/legal-urls.ts).
 
 ## 1. URLs für App Store Connect & Google Play Console
@@ -70,6 +72,41 @@ Datentyp als App Functionality, verknüpft, ohne Tracking. OFF-Aufbewahrungsfris
 für Suchanfragen sind öffentlich nicht belastbar belegt.
 
 ---
+
+### Netzwerkvergleich auf Build 161
+
+Auf dem iPhone stoppte der PostHog-Versand nach beiden Widerrufen. Die Funktionsdienste und Sentry blieben aktiv.
+
+- [Geräteprotokoll vom 26.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) mit 2.848 Anfragen, TestFlight 1.0 (161), production, `dae8d4ca`.
+- Die 42 geprüften Manifeste entsprechen Build 160. Die Apple-Spalte bezieht sich auf den Live-Abgleich vom 25.12.
+- Apple verknüpft alle 17 Kategorien mit der Identität. F bedeutet App-Funktionalität. A bedeutet Analyse.
+- Die Tabelle unterscheidet Anfragen, Serverantworten und Deklarationen. Ein empfangenes Bild belegt keinen Upload.
+
+| Apple | Manifest im Paket | Messung und Einordnung |
+|---|---|---|
+| 1. Name · F | App, verknüpft | Supabase erhielt einen Profilfilter und lieferte `display_name`. Kein Profil geändert. |
+| 2. E-Mail · F+A | App, nur F | Neun von zwölf PostHog-Flag-Abfragen enthielten `email`. Kein E-Mail-Feld in 17 Ereignispaketen. Der zusätzliche Analysezweck deckt die Funktionsfreigaben ab. |
+| 3. Gesundheit · F | App, verknüpft | Supabase-Zugriffe auf `food_entries`, `weight_entries` und `user_goals`. Keine neuen Gesundheitswerte eingetragen. |
+| 4. Fitness · F | App, verknüpft | Keine Anfrage an `workout_sessions` beobachtet. [Trainingsschema](../../supabase/schemas/19_workouts.sql) und [Funktionsschalter](../../src/constants/feature-registry.ts) vorhanden. Kein aktiver Trainingsablauf belegt. |
+| 5. Ungefährer Standort · F+A | App, nur F | Prospektanfrage mit `zip_code` an Supabase. Der PostHog-Befund zur IP-Ortung vom 25.12. erklärt A. Kein GPS-Nachweis. |
+| 6. Kaufverlauf · F+A | App, nur F. RevenueCat unverknüpft | Zwei Belegabgleiche mit `app_user_id`, `price`, `product_id`, `transaction_id`. Antworten mit Kaufzeit, Ablauf und Sandbox-Feld. Kaufanalyse siehe 25.12. |
+| 7. Nutzer-ID · F+A | App, verknüpft | Profil-ID stimmte im Speicher mit RevenueCat `app_user_id`, PostHog `distinct_id` und Sentry `extra.user_id` überein. |
+| 8. Geräte-ID · F+A | App verknüpft. Google nennt Tracking. | Sentry übermittelte eine technische `user.id` und Gerätekontext. Kein Nachweis einer Werbekennung an den geprüften Google-Zielen. |
+| 9. Produktinteraktion · F+A | App, nur A | PostHog erhielt `event` und `properties`. Sentry übermittelte Navigationstransaktionen zur Diagnose. |
+| 10. Sonstige Nutzungsdaten · A | PostHog, unverknüpft | Ereignispakete enthielten `$session_id`, `timestamp` und `distinct_id`. Die App stellt nach Zustimmung einen Kontobezug her. |
+| 11. Suchverlauf · F | Kein Eintrag | Zwei ausdrückliche Onlinesuchen mit `q` an Open Food Facts. Sentry enthielt `http.query`. Der synthetische Suchtext war dort nicht nachweisbar. |
+| 12. Absturzdaten · F+A | App und Sentry, unverknüpft | Sentry übermittelte Fehler mit `exception`. Kein Absturz provoziert. Fehlerdiagnosen können eine Konto-ID enthalten. |
+| 13. Leistung · F+A | Sentry und Expo Observe, unverknüpft | Sentry übermittelte `transaction`, `spans` und `trace_id`. Die Diagnose blieb bei ausgeschaltetem PostHog aktiv. |
+| 14. Sonstige Diagnose · F+A | Sentry und Expo Observe, unverknüpft | 37 Sentry-Sendungen. App-, Betriebssystem- und Gerätefelder. Bei Analyse an auch eine bestätigte Konto-ID. |
+| 15. Kundensupport · F | Kein Eintrag | Fünf Aufrufe von `feedback_tickets`. Antworten mit `subject`, `status` und `user_id`. [Ticketprobe](../app-store/CONTENT_SAFETY_1_2.md) vom 26.12. |
+| 16. Fotos oder Videos · F | App, verknüpft | 128 bestätigte Bildantworten im zweiten Teil der Messung. [Früherer Bildtest](../testing/geraetepruefungen/2026-12/fam-17d5.md). Kein neuer Upload. |
+| 17. Sonstige Inhalte · F | App, verknüpft | Abfragen für Haushalt, Vorrat, Rezepte und `ai_consents`. Antworten mit Titel, Rezept-ID und Einwilligungsversion. |
+
+Die Herstellerangaben beschreiben auch mögliche Betriebsarten. Für die App zählt zusätzlich die tatsächliche Zuordnung durch Scrappy.
+Die veröffentlichten Angaben berücksichtigen den Kontobezug und zusätzliche Zwecke. Die Manifestunterschiede bleiben im Archiv sichtbar.
+Die neun geprüften Google-Werbeziele erhielten weder Leistungsdaten noch Gerätekennungen oder Werbedaten im beobachteten Verkehr.
+Die beiden Antworten auf Apples Trackingdialog betreffen eine spätere Werbeversion. Der Schalter in Scrappy regelt ausschließlich PostHog.
+Die Messung betrifft Build 161. Sie bestätigt die PostHog-Korrektur für diesen Stand. Build 155 und 160 enthalten sie nicht.
 
 ### Archivprüfung vom 25. Dezember 2026
 
@@ -277,5 +314,5 @@ Settings > Export creates a JSON file. Settings > Delete account starts permanen
 - [x] Zugangsdaten ausschließlich in den Anmeldefeldern für die App-Prüfung hinterlegen
 - [ ] Geräteprüfung mit dem endgültigen Stand abschließen
 - [ ] Vor einer späteren Aktivierung die Einwilligungen und Anbieter im Google-AdMob-Dashboard prüfen
-- [ ] Die bereits veröffentlichten Angaben erneut mit den produktiven Datenflüssen vergleichen. Abweichungen vor einer Änderung fachlich klären.
+- [x] Alle 17 veröffentlichten Angaben mit dem [Netzwerkvergleich auf Build 161](#netzwerkvergleich-auf-build-161) abgleichen. Messgrenzen und Unterschiede stehen in der Tabelle.
 - [x] Betreiberangaben als Cloudflare-Variablen hinterlegen und die öffentliche Ausgabe prüfen

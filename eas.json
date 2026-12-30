@@ -100,7 +100,10 @@
       "credentialsSource": "remote",
       "environment": "production",
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "env": {
+          "USE_CCACHE": "0"
+        }
       },
       "android": {
         "buildType": "app-bundle"

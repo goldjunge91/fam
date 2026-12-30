@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, View } from 'react-native';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Button, Press, TextField, Txt } from '@/constants/ui';
 import {
@@ -130,7 +130,10 @@ export function FoodRuleSelectionSheet<Code extends string>({
       animationType="slide"
       statusBarTranslucent
       onRequestClose={onClose}>
-      <View style={foodRuleSelectionSheetStyles.backdrop}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        testID="food-sheet-keyboard"
+        style={foodRuleSelectionSheetStyles.backdrop}>
         <View style={foodRuleSelectionSheetStyles.sheet}>
           <View style={foodRuleSelectionSheetStyles.handle} />
           <View style={foodRuleSelectionSheetStyles.header}>
@@ -247,7 +250,7 @@ export function FoodRuleSelectionSheet<Code extends string>({
             }}
           />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

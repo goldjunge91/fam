@@ -113,3 +113,18 @@ Der Bead enthält umfangreiche lokale Schema-, Synchronisations- und gezielte Ap
 
 Die Antwortprobe belegt den technischen Weg über den gehosteten Dienst. Sie belegt keine eigenständige tägliche Sichtung durch den Betreiber.
 Die Testmeldung enthielt keinen Vorwurf. Eskalation, Entfernung und Kontosperre waren daher kein Teil dieses Laufs.
+
+## 2026-12-26 22:30:44 bis 22:31:09 UTC · Codex · fam-rvzb.2.1 · Bestehende Antwort auf 162
+
+Die Antwort aus dem Test auf 155 ist auf 162 weiterhin sichtbar. Der Test löste keine neue Meldung aus.
+
+- TestFlight production 1.0 (162), `cb0a6ee1`, iPhone 11 Pro Max, iOS 27.0.1, USB und XCTest.
+- Aktives Update unbekannt. Lokale Prüfskripte. Gehostete Supabase und öffentliche Website, Dienstversionen unbekannt. Scrappy-Testkäufer.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Ticket #5 über das meldende Konto lesen | Eine Antwort | Status `answered`. Eine Teamantwort nach rund 113 Minuten. | BESTANDEN | Differenz der Erstellungszeiten. Kein Rückschluss auf andere Tickets. |
+| Feedbackliste öffnen und #5 antippen | Antwort und „Beantwortet“ sichtbar | Liste und Detailansicht zeigen „Beantwortet“. Die Detailansicht enthält „Team“ und den Eingangshinweis. | BESTANDEN | Wiederholung nach Update. Kein neuer Versand. |
+| Support, Impressum, AGB und Datenschutz aufrufen | Erreichbar mit Kontaktweg | Viermal HTTP 200 mit Mail-Link. Datenschutz enthält das KI-Sprungziel. | BESTANDEN | Kein Mustermann-Text gefunden. Keine Prüfung der rechtlichen Vollständigkeit. |
+
+Die technische Probe prüft keine tägliche Besetzung oder Eskalation eines dringenden Falls.

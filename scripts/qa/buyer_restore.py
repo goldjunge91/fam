@@ -10,7 +10,7 @@ import sys
 import tempfile
 import time
 
-from device_acceptance import CASES, source_stamp
+from device_acceptance import BUYER_RELEASE, CASES, source_stamp
 from household import ROOT, setup
 from simulator import call, private, record
 
@@ -19,9 +19,9 @@ def inspect_phone(config, run, commit):
     inspect = runpy.run_path(str(ROOT/'scripts/qa/household-device.py'))['inspect']
     with tempfile.TemporaryDirectory(dir=run) as folder:
         device = inspect(Path(folder), config['udid'])
-    if (device.get('version'), device.get('build')) != ('1.0', '161'):
-        raise RuntimeError('TestFlight 1.0 (161) fehlt')
-    if not commit.startswith('dae8d4ca') or call('git','rev-parse','dae8d4ca') != commit:
+    if (device.get('version'), device.get('build')) != BUYER_RELEASE[:2]:
+        raise RuntimeError(f'TestFlight {BUYER_RELEASE[0]} ({BUYER_RELEASE[1]}) fehlt')
+    if commit != BUYER_RELEASE[2]:
         raise RuntimeError('Commit passt nicht zum geprüften TestFlight-Paket')
     if subprocess.run(['git','diff','--quiet',commit,'--',*CASES['fam-x6w7o'][1]]).returncode:
         raise RuntimeError('Geprüfte Quellen weichen vom Paket ab')

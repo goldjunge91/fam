@@ -20,6 +20,7 @@ describe('FoodRuleSelectionSheet', () => {
       />,
     );
 
+    expect(screen.getByTestId('food-sheet-keyboard')).toHaveStyle({ paddingBottom: 0 });
     await user.press(screen.getByRole('checkbox', { name: 'Erdnüsse' }));
     await user.type(screen.getByLabelText('Allergie suchen oder ergänzen'), '  Histamin  ');
     await user.press(screen.getByRole('button', { name: 'Histamin hinzufügen' }));

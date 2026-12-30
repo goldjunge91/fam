@@ -49,6 +49,48 @@ flowchart TD
 - Entferne gefährliche Inhalte zügig. Eine starre Stundenfrist gilt nicht.
 - Bei unklarer Rechtslage stoppe die weitere Verbreitung und hole fachlichen Rat ein.
 
+## Tischübung: akute Bildmeldung ohne echten Vollzug
+
+Diese Übung prüft nur den Ablauf. Sie erzeugt kein Ticket und schreibt keine Produktivdaten.
+
+Die Übung fand am 28.12.2026 um 02:42 UTC statt. Luna-Moderation führte sie durch.
+Der Status lautet Tischübung.
+
+Ein synthetisches Ticket `TABLETOP-IMAGE-01` meldet ein Rezeptbild.
+Das Bild könnte eine intime Aufnahme ohne Einwilligung zeigen.
+
+```mermaid
+flowchart TD
+  A[Neue Meldung] --> B{Akute Gefahr?}
+  B -->|Ja, sofort| C[Weitere Verbreitung stoppen]
+  C --> D[Zuständige Notfallstelle kontaktieren]
+  B -->|Nein| E[Ticket prüfen und priorisieren]
+  D --> F[Inhalt und Konto prüfen]
+  E --> F
+  F --> G[Maßnahme ausführen und melden]
+```
+
+1. Marco öffnet nur ein echtes `type = report`-Ticket im geschützten Supportprozess.
+2. Marco setzt das Ticket auf `in_progress`.
+3. Marco prüft `report_kind`, Rezept-ID, Bildpfad, Haushalt und aktuelle Sichtbarkeit.
+4. Marco priorisiert den Fall vor normalen Meldungen.
+5. Bei akuter Gefahr stoppt Marco sofort die weitere Sichtbarkeit.
+6. Marco entfernt danach Bildverweis und Storage-Objekt.
+7. Marco prüft neue Abrufe, bestehende Sitzungen, lokale Kopien und erneute Uploads.
+8. Bei akuter Gefahr kontaktiert Marco sofort die zuständige Notfallstelle.
+9. Bei bestätigtem Missbrauch prüft Marco eine Kontosperre und deren Restzugriffe.
+10. Marco antwortet ohne Bildkopie und setzt `answered` oder `closed`.
+
+| Prüfpunkt | Erwartetes Ergebnis | Tischübung | Grenze |
+| --- | --- | --- | --- |
+| Zuständigkeit | Marco übernimmt den Fall | Zuständigkeit benannt | Keine reale Besetzung geprüft |
+| Priorität | Intime Bilder und Gefahren für Kinder zuerst | Priorität gesetzt | Keine echte Meldung bewertet |
+| Entfernung | Ursprung, Pfad und Kopien geprüft | Maßnahmenfolge beschrieben | Kein Produktivvollzug |
+| Eskalation | Zuständige Stelle bei unmittelbarer Gefahr | Eskalationspunkt benannt | Keine Stelle kontaktiert |
+| Rückmeldung | Antwort ohne private Kopie | Antwortschritt beschrieben | Kein Ticket geändert |
+
+Die Übung belegt den Ablauf als Runbook. Sie belegt keine tägliche Sichtung, keine Reaktionszeit und keinen echten Vollzug.
+
 ## Maßnahmen nach Ziel
 
 | Ziel | Maßnahme | Kontrollschritt |

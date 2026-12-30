@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from device_acceptance import acceptance
+from device_acceptance import BUYER_RELEASE, acceptance
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / 'docs/testing/geraetepruefungen/2026-12/fam-rvzb.2.md'
@@ -119,6 +119,8 @@ def buyer_check(report):
         return 'GERÄT_NICHT_ERREICHBAR'
     if device['build'] in ('155','160'):
         return 'LOKALE_KORREKTUR_FEHLT_IM_PAKET'
+    if (device.get('version'), device['build']) == BUYER_RELEASE[:2] and 'device_acceptance' in report:
+        return report['device_acceptance']['fam-x6w7o']['reason']
     return 'KORREKTUR_UND_UPDATE_NACHWEISEN'
 
 
@@ -129,9 +131,12 @@ def finish_report(run, report):
     report['passed'] = report['checks_passed']
     if report['mode'] == 'verify':
         report['device_acceptance'] = acceptance(run.parent)
+        report['corrected_device'] = report['device_acceptance']['fam-x6w7o']['reason']
         report['passed'] = report['checks_passed'] and all(
             result['passed'] for result in report['device_acceptance'].values()
         )
+    if report['mode'] in ('buyer','verify'):
+        report['buyer_check'] = buyer_check(report)
     lines = [
         '# Scrappy · Haushaltsprüfung',
         '',
@@ -158,12 +163,20 @@ def finish_report(run, report):
         lines.append(f"- {check} · {'BESTANDEN' if ok else 'FEHLGESCHLAGEN'}" + (f' · {detail}' if detail else ''))
     if 'device' in report:
         device = report['device']
-        lines.extend(['', f"USB · {device['model']} · Build {device.get('build', 'unbekannt')} · {device['status']}"])
+        lines.extend(['', f"USB · {device['model']} · Version {device.get('version', 'unbekannt')} · Build {device.get('build', 'unbekannt')} · {device['status']}"])
     if 'device_acceptance' in report:
         lines.extend(['','## Geräteabnahme',''])
         for issue,value in report['device_acceptance'].items():
             lines.append(f"- {issue} · {value['case']} · {value['reason']}")
-    lines.extend(['', 'Dieser Lauf prüft keinen Kauf auf einem korrigierten iPhone. Die bestätigten Käufe bleiben gültige Nachweise.', ''])
+        receipts = report['device_acceptance']['fam-x6w7o']['checkouts']
+        version, build = BUYER_RELEASE[:2]
+        lines.extend(['',f'## Automatischer Mitschnitt des Kaufdialogs · Version {version} · Build {build}',''])
+        for tier,label in [('plus','Plus'),('ai','KI')]:
+            result = 'BESTANDEN' if tier in receipts else 'Kein vollständiger automatischer Nachweis'
+            lines.append(f'- {label} · {result}')
+        lines.extend(['', 'Manuelle Gerätebeobachtungen stehen in der Prüfakte zu fam-x6w7o.',
+                      'Ein fehlender Mitschnitt ist kein Grund für einen weiteren Kauf.'])
+    lines.extend(['', 'Dieser Lauf startet keinen neuen Kauf.', ''])
     (run/'report.md').write_text('\n'.join(lines))
     if report['mode'] == 'verify':
         temp = run/'latest.tmp'
@@ -241,11 +254,9 @@ def main():
         except (OSError,ValueError,subprocess.TimeoutExpired):
             print('Live-Abgleich abgebrochen. Bei unterbrochener Sperrprobe Wiederaufnahme prüfen.')
         save()
-    if mode in ('buyer','verify'):
-        report['buyer_check']=buyer_check(report)
-        print('Käufergerät',report['buyer_check'])
-        save()
     finish_report(run, report)
+    if 'buyer_check' in report:
+        print('Käufergerät',report['buyer_check'])
     save()
     print(report['checks'])
     if not report['checks_passed']:

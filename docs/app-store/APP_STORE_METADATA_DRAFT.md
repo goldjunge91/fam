@@ -115,6 +115,18 @@ shopping,list,fridge,recipes,household,cooking,barcode,groceries,freezer,calorie
 
 ## Screenshot-Auswahl
 
+Apple bestätigt für 1.0 (162) die [Galerie C2](../../screenshots/app-store/gallery-c2/) mit 24 Bildern.
+Der [Abgleich vom 26.12.](../testing/geraetepruefungen/2026-12/fam-ym4fc.md) bestätigt Reihenfolge, Maße und Prüfsummen.
+
+| Sprache | iPhone 1320 × 2868 | Watch 416 × 496 |
+| --- | --- | --- |
+| Deutsch | [01 bis 10](../../screenshots/app-store/gallery-c2/de/iPhone/) | [Liste, Fortschritt, Märkte](../../screenshots/app-store/gallery-c2/de/Watch/) |
+| Englisch | [01 bis 10](../../screenshots/app-store/gallery-c2/en/iPhone/) | [Liste](../../screenshots/app-store/gallery-c2/en/Watch/01-list.png) |
+
+Die [Simulatoraufnahmen](../testing/geraetepruefungen/2026-12/fam-66ev.md) zeigen Beispieldaten. Im englischen Watch-Bild bleibt deutscher Text hinter der Uhrzeit teilweise sichtbar.
+
+### Frühere Auswahl für Build 155
+
 Die deutsche Galerie liegt in [screenshots](../../screenshots/).
 Die englische Galerie liegt im [Sprachordner](../../screenshots/app-store/raw/en/iphone-17-pro-max/).
 Das [Skript](../../scripts/capture-screenshots.sh) nimmt die aktuelle App-Sprache auf.
@@ -131,7 +143,7 @@ Das zweite Argument `en` wählt den englischen Zielordner. Es übersetzt keine I
 | 08-recipe-detail | Rezeptdetails | Portionsanzeige und Zutaten |
 
 Die Aufnahmen stammen aus dem vorhandenen Entwicklungsclient mit lokalen Beispieldaten ohne Werbung.
-Die [Medienverwaltung](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight/media-manager/iphone) enthält je sechs Originalbilder mit 1320 × 2868 Pixeln ohne Prospektmotiv.
+Die [Medienverwaltung](https://appstoreconnect.apple.com/apps/6803078545/distribution/ios/version/inflight/media-manager/iphone) enthielt je sechs Originalbilder mit 1320 × 2868 Pixeln ohne Prospektmotiv.
 Apple übernimmt sie für das mittlere Display. Vergleiche die Motive vor der Einreichung mit der endgültigen App.
 Prüfe das Symbol im Archiv. Das vorhandene native iOS-Symbol misst 1024 × 1024 Pixel und enthält keinen Alphakanal.
 
@@ -159,6 +171,6 @@ Das [Geräteprotokoll](../testing/geraetepruefungen/2026-12/fam-rvzb.2.2.md) bes
 - [x] `bun run check:ios-release:store` prüft Pflichtfelder beider Sprachen. Der Werbetext bleibt optional.
 - [x] Altersfreigabe laut Fragebogen 13+, gemäß Abschnitt 3 der [AGB](https://scrappy.tozzi-test.de/agb) auf 16+ angehoben
 - [ ] Screenshots aus dem finalen Build erstellt
-- [x] Apple bestätigt je Sprache sechs iPhone- und drei Watch-Bilder als vollständig verarbeitet.
+- [x] Apple bestätigt 20 iPhone- und vier Watch-Bilder für 1.0 (162) als vollständig verarbeitet.
 - [ ] Plus, KI und private Gesundheitsfunktionen mit der finalen Version abgleichen
 - [ ] Keine Aussagen zu nicht ausgelieferten KI- oder Zukunftsfunktionen

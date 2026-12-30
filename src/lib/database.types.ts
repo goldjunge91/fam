@@ -951,6 +951,9 @@ export type Database = {
           custom_allergies: string[];
           custom_intolerances: string[];
           disliked_foods: string[];
+          health_consent_version: number | null;
+          health_decided_at: string | null;
+          health_decided_by: string | null;
           intolerance_codes: string[];
           updated_at: string;
         };
@@ -962,6 +965,9 @@ export type Database = {
           custom_allergies?: string[];
           custom_intolerances?: string[];
           disliked_foods?: string[];
+          health_consent_version?: number | null;
+          health_decided_at?: string | null;
+          health_decided_by?: string | null;
           intolerance_codes?: string[];
           updated_at?: string;
         };
@@ -972,6 +978,9 @@ export type Database = {
           custom_allergies?: string[];
           custom_intolerances?: string[];
           disliked_foods?: string[];
+          health_consent_version?: number | null;
+          health_decided_at?: string | null;
+          health_decided_by?: string | null;
           intolerance_codes?: string[];
           updated_at?: string;
         };
@@ -1110,6 +1119,28 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      diary_consents: {
+        Row: {
+          granted: boolean;
+          updated_at: string;
+          user_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          granted: boolean;
+          updated_at?: string;
+          user_id: string;
+          version: number;
+        };
+        Update: {
+          granted?: boolean;
+          updated_at?: string;
+          user_id?: string;
+          version?: number;
+        };
+        Relationships: [];
       };
       exercises: {
         Row: {
@@ -4400,6 +4431,9 @@ export type Database = {
           custom_allergies: string[];
           custom_intolerances: string[];
           disliked_foods: string[];
+          health_consent_version: number | null;
+          health_decided_at: string | null;
+          health_decided_by: string | null;
           intolerance_codes: string[];
           updated_at: string;
           user_id: string;
@@ -4411,6 +4445,9 @@ export type Database = {
           custom_allergies?: string[];
           custom_intolerances?: string[];
           disliked_foods?: string[];
+          health_consent_version?: number | null;
+          health_decided_at?: string | null;
+          health_decided_by?: string | null;
           intolerance_codes?: string[];
           updated_at?: string;
           user_id: string;
@@ -4421,6 +4458,9 @@ export type Database = {
           custom_allergies?: string[];
           custom_intolerances?: string[];
           disliked_foods?: string[];
+          health_consent_version?: number | null;
+          health_decided_at?: string | null;
+          health_decided_by?: string | null;
           intolerance_codes?: string[];
           updated_at?: string;
           user_id?: string;

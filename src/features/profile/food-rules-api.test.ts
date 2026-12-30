@@ -20,7 +20,7 @@ import {
 const mockMaybeSingle = jest.fn();
 const mockEq = jest.fn();
 const mockSelect = jest.fn();
-const mockUpsert = jest.fn();
+const mockInsert = jest.fn();
 const mockFrom = jest.fn();
 
 jest.mock('@/lib/backend/supabase/remote-client', () => ({
@@ -31,7 +31,9 @@ const queryBuilder = {
   eq: mockEq,
   maybeSingle: mockMaybeSingle,
   select: mockSelect,
-  upsert: mockUpsert,
+  insert: mockInsert,
+  update: mockInsert,
+  single: jest.fn(),
 };
 
 let queryClient: QueryClient;
@@ -45,7 +47,8 @@ beforeEach(() => {
   mockEq.mockReturnValue(queryBuilder);
   mockSelect.mockReturnValue(queryBuilder);
   mockMaybeSingle.mockResolvedValue({ data: null, error: null });
-  mockUpsert.mockResolvedValue({ error: null });
+  mockInsert.mockReturnValue(queryBuilder);
+  queryBuilder.single.mockResolvedValue({ data: { updated_at: 'now' }, error: null });
   mockFrom.mockReturnValue(queryBuilder);
   queryClient = new QueryClient({
     defaultOptions: {
@@ -111,36 +114,42 @@ test('liest gespeicherte Codes und freie Einträge in den logischen Vertrag', as
   });
 });
 
-test('speichert alle drei Kategorien gemeinsam per Upsert', async () => {
-  await saveProfileFoodRules('user-1', {
-    allergies: [{ source: 'preset', code: 'peanuts' }, createCustomFoodSelection('Johannisbrot')],
-    intolerances: [{ source: 'preset', code: 'lactose' }],
-    dislikedFoods: [createCustomFoodSelection('Oliven')],
-  });
-
-  expect(mockUpsert).toHaveBeenCalledWith(
+test('speichert alle drei Kategorien gemeinsam mit Einwilligung', async () => {
+  await saveProfileFoodRules(
+    'user-1',
     {
-      user_id: 'user-1',
-      allergy_codes: ['peanuts'],
-      custom_allergies: ['Johannisbrot'],
-      intolerance_codes: ['lactose'],
-      custom_intolerances: [],
-      disliked_foods: ['Oliven'],
+      allergies: [{ source: 'preset', code: 'peanuts' }, createCustomFoodSelection('Johannisbrot')],
+      intolerances: [{ source: 'preset', code: 'lactose' }],
+      dislikedFoods: [createCustomFoodSelection('Oliven')],
     },
-    { onConflict: 'user_id' },
+    { accepted: true },
   );
+
+  expect(mockInsert).toHaveBeenCalledWith({
+    health_consent_version: 1,
+    user_id: 'user-1',
+    allergy_codes: ['peanuts'],
+    custom_allergies: ['Johannisbrot'],
+    intolerance_codes: ['lactose'],
+    custom_intolerances: [],
+    disliked_foods: ['Oliven'],
+  });
 });
 
 test('reicht Datenbankfehler beim Speichern weiter', async () => {
-  mockUpsert.mockResolvedValueOnce({ error: { message: 'permission denied' } });
+  queryBuilder.single.mockResolvedValueOnce({ error: { message: 'permission denied' } });
 
   await expect(
-    saveProfileFoodRules('user-1', {
-      allergies: [],
-      intolerances: [],
-      dislikedFoods: [],
-    }),
-  ).rejects.toThrow('permission denied');
+    saveProfileFoodRules(
+      'user-1',
+      {
+        allergies: [],
+        intolerances: [],
+        dislikedFoods: [],
+      },
+      { accepted: true },
+    ),
+  ).rejects.toThrow('food_rules_save_failed');
 });
 
 test('Android liest gespeicherte Regeln, leere Zeilen und Datenbankfehler', async () => {
@@ -173,7 +182,7 @@ test('Android liest gespeicherte Regeln, leere Zeilen und Datenbankfehler', asyn
   await expect(fetchAndroidProfileFoodRules('user-android')).rejects.toThrow('offline');
 });
 
-test('Android bindet die Regelabfrage ein und speichert alle Kategorien per Upsert', async () => {
+test('Android bindet die Regelabfrage ein und speichert alle Kategorien mit Einwilligung', async () => {
   mockMaybeSingle.mockResolvedValue({ data: null, error: null });
   const { result } = await renderHook(() => useAndroidProfileFoodRules('user-android'), {
     wrapper,
@@ -181,29 +190,72 @@ test('Android bindet die Regelabfrage ein und speichert alle Kategorien per Upse
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current.data?.allergies).toEqual([]);
 
-  await saveAndroidProfileFoodRules('user-android', {
-    allergies: [createCustomFoodSelection('Sesam')],
-    intolerances: [],
-    dislikedFoods: [],
-  });
-  expect(mockUpsert).toHaveBeenLastCalledWith(
+  await saveAndroidProfileFoodRules(
+    'user-android',
     {
-      user_id: 'user-android',
-      allergy_codes: [],
-      custom_allergies: ['Sesam'],
-      intolerance_codes: [],
-      custom_intolerances: [],
-      disliked_foods: [],
-    },
-    { onConflict: 'user_id' },
-  );
-
-  mockUpsert.mockResolvedValueOnce({ error: { message: 'permission denied' } });
-  await expect(
-    saveAndroidProfileFoodRules('user-android', {
-      allergies: [],
+      allergies: [createCustomFoodSelection('Sesam')],
       intolerances: [],
       dislikedFoods: [],
-    }),
-  ).rejects.toThrow('permission denied');
+    },
+    { accepted: true },
+  );
+  expect(mockInsert).toHaveBeenLastCalledWith({
+    health_consent_version: 1,
+    user_id: 'user-android',
+    allergy_codes: [],
+    custom_allergies: ['Sesam'],
+    intolerance_codes: [],
+    custom_intolerances: [],
+    disliked_foods: [],
+  });
+
+  queryBuilder.single.mockResolvedValueOnce({ error: { message: 'permission denied' } });
+  await expect(
+    saveAndroidProfileFoodRules(
+      'user-android',
+      {
+        allergies: [],
+        intolerances: [],
+        dislikedFoods: [],
+      },
+      { accepted: true },
+    ),
+  ).rejects.toThrow('food_rules_save_failed');
+});
+
+test('Kind braucht eigene Einwilligung und Vertretungsbefugnis', async () => {
+  const rules = {
+    allergies: [createCustomFoodSelection('Test')],
+    intolerances: [],
+    dislikedFoods: [],
+  };
+  for (const options of [
+    { guardian: false, accepted: true },
+    { guardian: true, accepted: false },
+  ]) {
+    await expect(
+      saveProfileFoodRules('u', rules, { childId: 'child', ...options }),
+    ).rejects.toThrow('food_rule_consent_required');
+  }
+  expect(mockFrom).not.toHaveBeenCalled();
+  await saveProfileFoodRules('u', rules, {
+    childId: 'child',
+    guardian: true,
+    accepted: true,
+    revision: 'old',
+  });
+  expect(mockFrom).toHaveBeenCalledWith('child_profile_food_rules');
+  expect(mockEq).toHaveBeenCalledWith('child_profile_id', 'child');
+  expect(mockEq).toHaveBeenCalledWith('updated_at', 'old');
+  expect(profileFoodRulesQueryKey('u', 'child')).not.toEqual(
+    profileFoodRulesQueryKey('other', 'child'),
+  );
+  queryBuilder.single.mockResolvedValueOnce({ data: null, error: null });
+  await expect(
+    saveProfileFoodRules(
+      'u',
+      { ...rules, allergies: [] },
+      { childId: 'child', accepted: false, revision: 'stale' },
+    ),
+  ).rejects.toThrow('food_rules_save_failed');
 });

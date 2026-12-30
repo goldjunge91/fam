@@ -1,6 +1,13 @@
 import { PostgrestError } from '@supabase/postgrest-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -46,6 +53,7 @@ jest.mock('@/lib/backend/supabase/remote-client', () => ({
 }));
 
 jest.mock('@/features/profile/food-rules-api', () => ({
+  needsHealthConsent: jest.requireActual('@/features/profile/food-rule-storage').needsHealthConsent,
   profileFoodRulesQueryKey: (userId: string | undefined) => ['profile-food-rules', userId],
   useProfileFoodRules: jest.fn(),
   saveProfileFoodRules: jest.fn().mockResolvedValue(undefined),
@@ -95,7 +103,10 @@ async function renderScreen(
   });
 
   (useProfileFoodRules as jest.Mock).mockReturnValue({
+    isFetchedAfterMount: true,
     data: {
+      consent: true,
+      revision: 'old',
       allergies: [{ source: 'preset', code: 'peanuts' }],
       intolerances: [{ source: 'preset', code: 'lactose' }],
       dislikedFoods: [{ source: 'custom', label: 'Oliven', normalizedLabel: 'oliven' }],
@@ -190,19 +201,11 @@ describe('EditProfileScreen', () => {
     );
   });
 
-  it('speichert die accountweiten Lebensmittelregeln über den vorhandenen Profil-Button', async () => {
+  it('trennt die Regeln von allgemeinen Profiländerungen', async () => {
     const user = userEvent.setup();
     await renderScreen();
-
     await user.press(screen.getByRole('button', { name: 'Änderungen speichern' }));
-
-    await waitFor(() =>
-      expect(saveProfileFoodRules).toHaveBeenCalledWith('user-1', {
-        allergies: [{ source: 'preset', code: 'peanuts' }],
-        intolerances: [{ source: 'preset', code: 'lactose' }],
-        dislikedFoods: [{ source: 'custom', label: 'Oliven', normalizedLabel: 'oliven' }],
-      }),
-    );
+    expect(saveProfileFoodRules).not.toHaveBeenCalled();
   });
 
   it('speichert ein neues Passwort direkt im Passwort-Sheet', async () => {
@@ -300,11 +303,7 @@ describe('EditProfileScreen Android', () => {
         activityLevel: 'moderate',
       }),
     );
-    expect(saveProfileFoodRules).toHaveBeenCalledWith('user-1', {
-      allergies: [{ source: 'preset', code: 'peanuts' }],
-      intolerances: [{ source: 'preset', code: 'lactose' }],
-      dislikedFoods: [{ source: 'custom', label: 'Oliven', normalizedLabel: 'oliven' }],
-    });
+    expect(saveProfileFoodRules).not.toHaveBeenCalled();
   });
 
   it('speichert ein neues Passwort aus dem Android-Passwort-Sheet', async () => {
@@ -422,6 +421,12 @@ describe.each([
     await user.press(screen.getByRole('button', { name: /Allergien bearbeiten/ }));
     await user.press(screen.getByRole('checkbox', { name: 'Erdnüsse' }));
     await user.press(screen.getByRole('button', { name: 'Auswahl übernehmen' }));
+    await fireEvent(
+      screen.getByRole('switch', { name: /Ich willige ausdrücklich/ }),
+      'valueChange',
+      true,
+    );
+    await user.press(screen.getByRole('button', { name: 'Lebensmittelregeln speichern' }));
     await user.press(screen.getByRole('button', { name: 'Änderungen speichern' }));
 
     await waitFor(() =>
@@ -433,6 +438,7 @@ describe.each([
     expect(saveProfileFoodRules).toHaveBeenCalledWith(
       'user-1',
       expect.objectContaining({ allergies: [] }),
+      expect.objectContaining({ accepted: true, revision: 'old' }),
     );
   });
 
@@ -445,3 +451,7 @@ describe.each([
     expect(updateProfile).not.toHaveBeenCalled();
   });
 });
+jest.mock('@/features/profile/diary-consent', () => ({
+  useDiaryConsent: () => ({ data: true }),
+  DiaryChoice: () => null,
+}));

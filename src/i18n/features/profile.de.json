@@ -1,4 +1,31 @@
 {
+  "health": {
+    "title": "Essen und Gesundheit",
+    "own": "Meine Lebensmittelregeln",
+    "child": "Essen für {{name}}",
+    "children": "Lebensmittelregeln für Kinder",
+    "close": "Auswahl schließen",
+    "childNotice": "Das Kind braucht kein Konto. Die verwaltende Person und Haushaltsadmins sehen diese Angaben. Prüfe Zutaten und Verpackungen selbst.",
+    "ownNotice": "Deine Regeln bleiben privat. Andere können aus Rezeptvorschlägen auf Einschränkungen schließen.",
+    "guardian": "Ich darf für dieses Kind entscheiden und habe es altersgerecht informiert.",
+    "childPermission": "Ich willige ausdrücklich ein, dass Scrappy Allergien und Unverträglichkeiten des Kindes für die Rezeptplanung speichert und prüft. Ich kann jederzeit widerrufen.",
+    "permission": "Ich willige ausdrücklich ein, dass Scrappy meine Allergien und Unverträglichkeiten für die Rezeptplanung speichert und prüft. Ich kann jederzeit widerrufen.",
+    "active": "Einwilligung erteilt.",
+    "withdraw": "Einwilligung widerrufen",
+    "confirm": "Scrappy entfernt die gespeicherten Allergien und Unverträglichkeiten. Gespeicherte Abneigungen bleiben erhalten.",
+    "withdrawn": "Deine Einwilligung ist widerrufen. Scrappy verwendet die Gesundheitsangaben nicht mehr für neue Vorschläge. Gespeicherte Vorlieben bleiben erhalten. Prüfe ältere Rezeptvorschläge selbst.",
+    "remove": "Gesundheitsangaben entfernen",
+    "only": "Nur Vorlieben speichern",
+    "save": "Lebensmittelregeln speichern",
+    "retry": "Erneut laden",
+    "error": "Speichern fehlgeschlagen. Prüfe die Verbindung und lade die aktuellen Angaben erneut.",
+    "diary": "Mein Tagebuch",
+    "diaryText": "Ich willige ausdrücklich ein, dass Scrappy Mahlzeiten, Körperdaten, Gewicht und Ziele für mein privates Tagebuch speichert und auswertet. Ich kann jederzeit unter Einstellungen › Datenschutz widerrufen.",
+    "diaryOn": "Du hast der Verarbeitung deiner Gesundheitsangaben für dein privates Tagebuch zugestimmt.",
+    "diaryStop": "Scrappy stoppt neue Tagebucheinträge. Bisherige Daten bleiben gespeichert. Du kannst ihre Löschung über den Support anfordern.",
+    "grant": "Einwilligen und Tagebuch aktivieren",
+    "skip": "Ohne Tagebuch fortfahren"
+  },
   "sex": {
     "male": "Männlich",
     "female": "Weiblich"

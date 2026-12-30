@@ -68,3 +68,8 @@ describe('ProfileStepForm migration contract', () => {
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 });
+
+jest.mock('@/features/profile/diary-consent', () => ({
+  useDiaryConsent: () => ({ data: true }),
+  DiaryChoice: () => null,
+}));

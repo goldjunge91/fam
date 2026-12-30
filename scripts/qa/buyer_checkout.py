@@ -1,4 +1,4 @@
-"""Prüft die Kaufbereitschaft. Nur mit --start-sandbox die zwei Jahresangebote öffnen."""
+"""Prüft die Kaufbereitschaft. --start-sandbox öffnet nur das gewählte Jahresangebot."""
 import argparse
 import datetime as dt
 import json
@@ -15,8 +15,8 @@ TIERS = {'plus': ('Plus', 'Mehr für euren Haushalt', '44,99'),
          'ai': ('KI', 'Kochen mit KI', '74,99')}
 
 
-def live():
-    return json.loads(call('node','scripts/qa/household-live.mjs','live',limit=180))
+def live(tier):
+    return json.loads(call('node','scripts/qa/household-live.mjs','checkout',tier,limit=180))
 
 
 def instant(value):
@@ -64,40 +64,48 @@ def wait_for_result(screen, tier):
 def checkout(screen, tier, proof):
     label, heading, price = TIERS[tier]
     screen.open_tier(tier)
-    if not eligible(live(),tier):
+    if not eligible(live(tier),tier):
         raise RuntimeError('Kein eindeutiger inaktiver Ausgangszustand')
     plans = screen.wait(heading,'Jahresabo für ','Käufe wiederherstellen')
     if '✓ '+label+' aktiv' in plans or 'Fertig' in plans:
         raise RuntimeError('Unerwarteter Ausgangszustand im Kaufdialog')
     started = dt.datetime.now(dt.timezone.utc).isoformat()
+    proof['started'] = started
     record(label+' · Nur bei „Nur zu Testzwecken“ und '+price+' € jährlich am Gerät bestätigen.')
     screen.press(plans,r'\[button\] "Jahresabo für '+price+r'\s*€ starten"')
     result = wait_for_result(screen,tier)
     proof['cases'][tier+'_active'] = True
     record(label+' · Erfolg und aktive Anzeige gemeinsam gesehen')
-    state = live()
+    state = live(tier)
     if not new_purchase(state,tier,started):
         raise RuntimeError('Keine passende neue Sandbox-Transaktion für beide Konten')
     proof['purchases'][tier] = state[tier]['latestPurchase']
     proof['cases'][tier+'_checkout'] = True
+    proof['cases']['same_session'] = True
     screen.press(result,r'\[button\] "Fertig"')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tier',choices=TIERS)
     parser.add_argument('--start-sandbox',action='store_true')
     args = parser.parse_args()
+    if args.start_sandbox and not args.tier:
+        parser.error('Für einen Testkauf --tier plus oder --tier ai angeben.')
     run = setup()
     evidence = {}
     verify_evidence(evidence)
-    state = live()
+    tiers = [args.tier] if args.tier else list(TIERS)
+    state = live(args.tier) if args.tier else json.loads(
+        call('node','scripts/qa/household-live.mjs','live',limit=180))
     (run/'checkout-status.json').write_text(json.dumps(state,indent=2)+'\n')
     record(str(run.relative_to(ROOT)))
-    for tier,(label,_,_) in TIERS.items():
+    for tier in tiers:
+        label = TIERS[tier][0]
         plan = state[tier]
         record(f"{label} · Kauf möglich {eligible(state,tier)} · RevenueCat {plan['activeUntil']} · Haushalt {plan['householdUntil']}")
-    if not all(eligible(state,tier) for tier in TIERS):
-        record('Beide Tarife müssen für die vollständige Kaufprobe inaktiv sein. Kein Dialog gestartet.')
+    if not any(eligible(state,tier) for tier in tiers):
+        record('Kein gewählter Tarif kaufbereit. Kein Dialog gestartet.')
         return 2
     if not args.start_sandbox:
         return 0
@@ -108,13 +116,13 @@ def main():
     proof = dict(issue='fam-x6w7o',platform='iphone',model=device['model'],os='iOS '+device['ios'],
                  build=device['build'],version=device['version'],commit=commit,source=source_stamp('fam-x6w7o'),
                  utc=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),cases={},purchases={})
-    path = run/'fam-x6w7o.device.json'
+    proof['tier'] = args.tier
+    path = run/f'fam-x6w7o.{args.tier}.device.json'
     try:
-        for tier in TIERS:
-            checkout(screen,tier,proof)
-            path.write_text(json.dumps(proof,indent=2)+'\n')
-        proof['cases']['same_session'] = True
+        checkout(screen,args.tier,proof)
+        record(TIERS[args.tier][0]+' · Sandbox-Kauf und Freigabe beider Konten bestätigt')
     finally:
+        proof['utc'] = dt.datetime.now(dt.timezone.utc).isoformat()
         path.write_text(json.dumps(proof,indent=2)+'\n')
     return 0
 

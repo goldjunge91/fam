@@ -40,13 +40,10 @@ export const profileEditStyles = StyleSheet.create((theme) => ({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.border,
   },
-  summaryLabel: {
-    width: 128,
-  },
-  summaryValue: {
+  summaryContent: {
     flex: 1,
     minWidth: 0,
-    textAlign: 'right',
+    gap: theme.space.xs,
   },
   summaryChevron: {
     minWidth: 24,

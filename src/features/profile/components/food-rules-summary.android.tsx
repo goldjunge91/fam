@@ -48,12 +48,14 @@ function SummaryRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={[profileEditStyles.summaryRow, bordered && profileEditStyles.summaryRowBordered]}>
-      <Txt variant="body" weight="700" style={profileEditStyles.summaryLabel}>
-        {label}
-      </Txt>
-      <Txt variant="body" tone="secondary" style={profileEditStyles.summaryValue} numberOfLines={2}>
-        {summary}
-      </Txt>
+      <View style={profileEditStyles.summaryContent}>
+        <Txt variant="body" weight="700">
+          {label}
+        </Txt>
+        <Txt variant="body" tone="secondary" numberOfLines={2}>
+          {summary}
+        </Txt>
+      </View>
       <View style={profileEditStyles.summaryChevron}>
         <Txt
           variant="title"

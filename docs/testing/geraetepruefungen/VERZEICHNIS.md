@@ -28,20 +28,23 @@ Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Lesefehler ohne Prüfhinweis | [fam-2oxqo](2026-12/fam-2oxqo.md) | 29.12.2026 · iPhone 1.0 (166), acht Aufnahmen. 88/98 Namen, 0 statt 3 unmarkierte Abweichungen. Update bf80194b gestartet. Prüfordner fehlt. |
 | Automatische Artikelnamen | [fam-wf2l0](2026-12/fam-wf2l0.md) | 29.12.2026 16:52 UTC. 57/64 Namen, 64/64 Preise, 6/6 Endbeträge. Bereinigter Start und fehlender Prüfordner bestätigt. |
 | Zeilen und Zeichengröße | [fam-2b94i](2026-12/fam-2b94i.md) | 58/64 Namen, 53/64 zeichengetreu. Alle 64 Zeilenpreise und sechs Endbeträge stimmen. Start und Bereinigung bestätigt. |
+| Profil mit Build 162 | [fam-og8pi](2026-12/fam-og8pi.md) | Build 162 mit dem korrigierten EAS-Update auf dem iPhone bestätigt. Zwei erfolgreiche Starts, null Fehlstarts. Datenschutz und Kinderprofile bestanden |
+| Lebensmittelregeln und Einwilligungen | [fam-wy2wp](2026-12/fam-wy2wp.md) | iOS-Simulator mit drei Rollen, Speichern, Widerruf, Entfernung, Tastatur und Namen bestanden. 270 Tests grün. Website und Datenbank live. iOS 1.0 (165) erfolgreich gebaut. |
 | Abgleich als normales Mitglied | [fam-vjgz](2026-12/fam-vjgz.md) | Bestanden, Fehlgeschlagen |
-| Abo-Anzeige nach Kauf und Wiederherstellung | [fam-x6w7o](2026-12/fam-x6w7o.md) | 26.12. Wiederherstellung auf 1.0 (161) zweimal bestanden. Alle vier laufenden Testabos gekündigt. Späterer Rechteverlust unter fam-47a7r. |
+| Apple-Einreichung 1.0 (162) | [fam-ym4fc](2026-12/fam-ym4fc.md) | 26.12. 1.0 (162) auf dem iPhone geprüft. Um 21:35 UTC sieben Positionen in der Warteschlange. 24 Bilder und vier Preise bestätigt. |
+| Abo-Anzeige nach Kauf und Wiederherstellung | [fam-x6w7o](2026-12/fam-x6w7o.md) | 27.12. 00:46 UTC · 1.0 (162). Käufer und Mitglied sehen beide Rechte. Wiederherstellungen bestanden. Verlängerungen aus. Automatische Neukaufbelege unvollständig. |
 | Überlappende Abos im Haushalt | [fam-47a7r](2026-12/fam-47a7r.md) | 26.12. Webhook 48 aktiv. Plus abgeglichen. Beim KI-Ablauf blieb der zweite Vertrag wirksam. Beide Geräte zeigen beide Rechte. |
 | Watch nach Installationswechsel | [fam-btp6r](2026-12/fam-btp6r.md) | 26.12. um 08:34 und 08:38 UTC am Simulatorpaar bestanden. Nur Liste B erschien. Ausgangszustand wiederhergestellt. |
 | Haushaltssperre bei geöffnetem Rezept | [fam-xevd](2026-12/fam-xevd.md) | 26.12. Titel, Bild und Haushaltsname verschwanden ohne Neustart. Mitglied wieder aufgenommen. |
-| Bildabruf nach Haushaltssperre | [fam-17d5](2026-12/fam-17d5.md) | 26.12. Simulator blendete Testbild aus. App sperrte beide Abrufe. Rückkehr über Rezeptliste bestätigt. Direkter Speicherzugriff separat offen. |
+| Bildabruf nach Haushaltssperre | [fam-17d5](2026-12/fam-17d5.md) | 26.12. App sperrt beide Bilder. Alte direkte Abrufe lieferten beide Dateien. Cache-Löschung HTTP 403. Mitglied wieder aufgenommen. |
 | Abgleich am Wolkensymbol | [fam-ac02](2026-12/fam-ac02.md) | Bestanden |
 | Alte Einkäufe erneut übernehmen | [fam-na0y](2026-12/fam-na0y.md) | Bestanden |
 | Alte Einkäufe gegen den Server prüfen | [fam-qkol](2026-12/fam-qkol.md) | Fehlgeschlagen |
 | Alten Import nach Neuinstallation erkennen | [fam-f5o3](2026-12/fam-f5o3.md) | Bestanden |
-| App-Links und Kaufpreise | [fam-rvzb.2](2026-12/fam-rvzb.2.md) | 26.12. Build 155 öffnet fünf Ansichten. Vier Preise und zwei Jahreskäufe bestätigt. Käuferanzeige auf 155 erst nach App-Wechsel korrekt. [Wiederherstellung auf 161](2026-12/fam-x6w7o.md) bestanden. |
+| App-Links und Kaufpreise | [fam-rvzb.2](2026-12/fam-rvzb.2.md) | 27.12. 00:53 UTC · 1.0 (162) eingereicht. Sieben Positionen und 24 C2-Bilder bestätigt. Optionale Kopfzeile und Suche in beiden Sprachen leer. |
 | Datenschutz in beiden Sprachen | [fam-gfic](2026-12/fam-gfic.md) | 26.12. Verschlüsselte Sitzung und geschützter Schlüssel in beiden Sprachen bestätigt. |
 | Hinweise bei gesperrten Texten | [fam-j587](2026-12/fam-j587.md) | 26.12. Produkt, Rezept und Chat im Simulator bestanden. Keine passenden Einträge im Haushalt. |
-| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | 26.12. Ticket #5 auf Build 155 beantwortet. Echtzeithinweis, eine Teamantwort und „Beantwortet“ nach erneutem Öffnen bestätigt. |
+| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | 26.12. Ticket #5 auf 155 beantwortet. Auf 162 um 22:31 UTC Liste, Teamantwort und Status bestätigt. |
 | Apple Watch für Scrappy 1.0, Store-Aufnahmen DE und EN | [fam-rvzb.2.2](2026-12/fam-rvzb.2.2.md) | Simulator, lokale Beispieldaten |
 | Englische Einkaufsliste und Kategoriefarben auf iPhone und Watch | [fam-wh1bu](2026-12/fam-wh1bu.md) | 27 Farben separat geprüft. Folgelauf unter [fam-vwy0m](2026-12/fam-vwy0m.md). [Installationswechsel](2026-12/fam-btp6r.md) am 26.12. bestanden. |
 | Englische Filter, Einzahl und automatische Zuordnung | [fam-vwy0m](2026-12/fam-vwy0m.md) | Nach Korrektur bestanden. Drei automatische Bereiche, Farben und Abgleich mit Live-Demokonto bestätigt. |
@@ -52,7 +55,7 @@ Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | appweite Überschriften | [fam-an1b](2026-12/fam-an1b.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | Chef-Koch über den Assistenten | [fam-4teh](2026-12/fam-4teh.md) | Bestanden, Fehlgeschlagen |
 | Darstellung nach Unistyles 3.9.1 | [fam-sk2e](2026-12/fam-sk2e.md) | Bestanden |
-| Datenschutzansicht und Netzwerkvergleich | [fam-ruy5.11](2026-12/fam-ruy5.11.md) | 25.12. Apple 17/17, PostHog und Sentry live geprüft. AdMob meldet null Anfragen und Einblendungen. 26.12. 26 PostHog-Tests im Quellstand für 161 bestanden. Feldvergleich am Gerät offen. |
+| Datenschutzansicht und Netzwerkvergleich | [fam-ruy5.11](2026-12/fam-ruy5.11.md) | 25.12. Apple 17/17 bestätigt. 26.12. TestFlight 1.0 (161), 2.848 Anfragen. Null PostHog-Aufrufe in zwei Sperrfenstern. Neun Werbeziele ohne Kontakt. Rückbau geprüft. Um 21:35 UTC bestätigte Apple [Build 162](2026-12/fam-ym4fc.md). |
 | Einkaufswahl vor der Rezeptanfrage | [fam-7j1j](2026-12/fam-7j1j.md) | Bestanden, Fehlgeschlagen, Blockiert, Abgebrochen |
 | Einzelnen Artikel erneut kaufen | [fam-f9ae](2026-12/fam-f9ae.md) | Bestanden |
 | Folgeantwort und Guthaben | [fam-kmk9](2026-12/fam-kmk9.md) | Bestanden |
@@ -65,7 +68,7 @@ Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Hochauflösende Store-Aufnahmen | [fam-ix4t](2026-12/fam-ix4t.md) | Bestanden |
 | Integration und CI zu vier iOS- und Sync-Korrekturen | [fam-r00t](2026-12/fam-r00t.md) | Querverweis |
 | iOS-KI-Einwilligung | [fam-z6xs](2026-12/fam-z6xs.md) | Bestanden, Fehlgeschlagen |
-| KI-Einwilligung und Abo-Sperre | [fam-ruy5.9](2026-12/fam-ruy5.9.md) | 25.12. Werbefreier Start abgeschlossen. Widerruf, Import und erneute Freigabe auf 155 und Simulator bestanden. Schalter nur lokal korrigiert. |
+| KI-Einwilligung und Abo-Sperre | [fam-ruy5.9](2026-12/fam-ruy5.9.md) | 25.12. Werbefreier Start abgeschlossen. Widerruf, Import und erneute Freigabe auf 155 und Simulator bestanden. Schalterkorrektur ab 161 enthalten. Kein erneuter Zwei-Geräte-Nachweis auf 162. |
 | Kategorieüberschriften in Prospekten | [fam-lxx4](2026-12/fam-lxx4.md) | Bestanden |
 | KI-Kochablauf | [fam-usfv.8](2026-12/fam-usfv.8.md) | Bestanden, Fehlgeschlagen, Blockiert |
 | KI-Kurztext und Datenschutzhinweis | [fam-87kd](2026-12/fam-87kd.md) | Bestanden |

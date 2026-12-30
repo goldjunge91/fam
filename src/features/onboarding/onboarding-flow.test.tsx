@@ -157,3 +157,8 @@ describe('OnboardingFlow — Bestaetigung waehrend Schritt 2 (#Bruchteil-Sekunde
     expect(screen.queryByText('Schritt 5 von 7')).toBeNull();
   });
 });
+
+jest.mock('@/features/profile/diary-consent', () => ({
+  useDiaryConsent: () => ({ data: true }),
+  DiaryChoice: () => null,
+}));
