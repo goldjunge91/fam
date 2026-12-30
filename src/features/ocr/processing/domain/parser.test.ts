@@ -1556,6 +1556,33 @@ describe('physical receipt columns', () => {
   function block(text: string, x: number, y: number, width: number, height = 0.02) {
     return { text, confidence: 0.99, boundingBox: { x, y, width, height } };
   }
+  it.each([
+    ['ALDI', 0.012],
+    ['Kaufland', -0.012],
+  ] as const)(
+    'aligns a tilted price column at %s without filling a missing price',
+    (market, offset) => {
+      const draft = parseGermanReceipt(
+        [
+          block(market, 0.15, 0.02, 0.2),
+          block('Milch', 0.1, 0.1, 0.2),
+          block('1,19', 0.7, 0.1 + offset, 0.1),
+          block('Möhren', 0.1, 0.15, 0.2),
+          block('Äpfel', 0.1, 0.2, 0.2),
+          block('2,49', 0.7, 0.2 + offset, 0.1),
+          block('Joghurt', 0.1, 0.25, 0.2),
+          block('0,79', 0.7, 0.25 + offset, 0.1),
+        ].reverse(),
+      );
+      expect(draft.items.map((item) => [item.name, item.lineTotalCents.value])).toEqual([
+        ['Milch', 119],
+        ['Möhren', null],
+        ['Äpfel', 249],
+        ['Joghurt', 79],
+      ]);
+    },
+  );
+
   it('keeps a second printed line separate from the next article and balances an uncertain total', () => {
     const draft = parseGermanReceipt(
       [

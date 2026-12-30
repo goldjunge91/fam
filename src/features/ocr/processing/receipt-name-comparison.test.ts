@@ -59,7 +59,7 @@ describe('receipt name evidence', () => {
   });
   it('recovers only corroborated suffixes inside the name column', () => {
     const source = reading('Bio Saft', [0.12, 0.25]);
-    const item = { ...items[0], name: source.text };
+    const item = { ...items[0], name: source.text, needsReview: false };
     const row = { ...layout[0], priceFragment: { box: price.boundingBox, text: price.text } };
     const page = { whole: [source], sections: [source] };
     const choose = (a: string, b = a, x = 0.37) => {
@@ -75,8 +75,8 @@ describe('receipt name evidence', () => {
     expect(choose('I').name).toBe('Bio Saft I');
     expect(choose('A').name).toBe(source.text);
     expect(choose('2,99').name).toBe(source.text);
-    expect(choose('0,7l', '0,3l').name).toBe(source.text);
-    expect(choose('0,7l', '0,7l', 0.71).name).toBe(source.text);
+    expect(choose('0,7l', '0,3l')).toEqual({ ...item, needsReview: true });
+    expect(choose('0,7l', '0,3l', 0.71)).toEqual(item);
   });
 
   it('uses the entire package reading and preserves conflicting digits or labels', () => {

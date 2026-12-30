@@ -511,10 +511,21 @@ function alignMultipliers(assignments: Map<PageEntry, LineGroup>, entries: reado
   }
 }
 
+function isColumnPrice(entry: PageEntry, column: ReceiptOcrBoundingBox | null) {
+  return (
+    column &&
+    entry.boundingBox &&
+    sharesHorizontalColumn(entry.boundingBox, column) &&
+    LAYOUT_MONEY_PATTERN.test(entry.line.text) &&
+    !isPrimaryRowEntry(entry, column.x)
+  );
+}
+
 // Keep standalone multiplier lines intact until the store's reading direction is known.
-function physicalRows(entries: PageEntry[]) {
+function physicalRows(entries: PageEntry[], column: ReceiptOcrBoundingBox | null) {
   const rows: LineGroup[] = [];
-  for (const entry of entries) {
+  const prices: PageEntry[] = [];
+  function place(entry: PageEntry) {
     const box = entry.boundingBox;
     const target =
       box &&
@@ -529,6 +540,16 @@ function physicalRows(entries: PageEntry[]) {
         )[0];
     if (target) addToGroup(target, entry, true);
     else rows.push(createGroup(entry, true));
+  }
+  // Keep quantity lines separate. Estimate tilt before attaching the price column.
+  for (const entry of entries) {
+    if (isColumnPrice(entry, column)) prices.push(entry);
+    else place(entry);
+  }
+  const aligned = alignedPriceColumn(rows, prices, column);
+  for (const [price, row] of aligned) addToGroup(row, price);
+  for (const price of prices) {
+    if (!aligned.has(price)) place(price);
   }
   return rows;
 }
@@ -546,7 +567,7 @@ function reconstructPage(entries: PageEntry[]): ReconstructedLine[] {
   const groups: LineGroup[] = [];
   const column = detectPriceColumn(entries);
   if (entries.slice(0, 6).some(({ line }) => marketHeading(line.text))) {
-    return renderRows(physicalRows(entries), column);
+    return renderRows(physicalRows(entries, column), column);
   }
   const primaryEntries = entries.filter((entry) => isPrimaryRowEntry(entry, column?.x ?? null));
   const secondaryEntries = entries.filter((entry) => !isPrimaryRowEntry(entry, column?.x ?? null));
@@ -680,14 +701,7 @@ function renderRows(groups: LineGroup[], column: ReceiptOcrBoundingBox | null) {
         .join(' ');
       const geometry = groupGeometry(group);
       const firstLine = entriesInReadingOrder[0].line;
-      const price = entriesInReadingOrder.findLast(
-        (entry) =>
-          entry.boundingBox &&
-          column &&
-          sharesHorizontalColumn(entry.boundingBox, column) &&
-          LAYOUT_MONEY_PATTERN.test(entry.line.text) &&
-          !isPrimaryRowEntry(entry, column.x),
-      );
+      const price = entriesInReadingOrder.findLast((entry) => isColumnPrice(entry, column));
       const priceFragment = price?.boundingBox
         ? { box: price.boundingBox, text: normalizedText(price.line.text) }
         : undefined;

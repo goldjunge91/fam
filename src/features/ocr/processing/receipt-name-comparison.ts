@@ -607,6 +607,11 @@ export function compareReceiptNames(
       ...new Set([...candidates, ...broader, ...endings.flat()].map((s) => s.text)),
     ];
     const accent = !changes.length ? accentedReading(source, aligned) : undefined;
+    const conflict = () => {
+      stats.conflicts++;
+      return { ...item, needsReview: true };
+    };
+    if (new Set(endings.flat().map((span) => span.text)).size > 1) return conflict();
     if (!changes.length && !tight && !accent && !extended && !split && !sizeReading) {
       const spacingDispute = aligned.some((span) => punctuationConflict(source.text, span.text));
       if (spacingDispute || page.unusualWidths?.has(row.index))
@@ -653,10 +658,6 @@ export function compareReceiptNames(
           })
         );
       });
-    const conflict = () => {
-      stats.conflicts++;
-      return { ...item, needsReview: true };
-    };
     if (
       detail.length > 1 ||
       matches.length > 1 ||
