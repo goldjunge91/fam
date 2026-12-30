@@ -1,23 +1,38 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { saveProfileFoodRules } from '@/features/profile/food-rules-api';
+import { createCustomFoodSelection } from '@/features/profile/domain/food-rules';
+import { type SavedRules, saveProfileFoodRules } from '@/features/profile/food-rules-api';
 import { RuleEditor } from './rule-editor';
+
+let mockRules: SavedRules;
 
 jest.mock('@/features/profile/food-rules-api', () => ({
   ...jest.requireActual('@/features/profile/food-rule-storage'),
   useProfileFoodRules: () => ({
-    data: { allergies: [], intolerances: [], dislikedFoods: [] },
+    data: mockRules,
     isFetchedAfterMount: true,
   }),
   saveProfileFoodRules: jest.fn().mockResolvedValue('revision'),
 }));
 
-it('erfordert zwei getrennte Entscheidungen für das Kind und lässt Ablehnung zu', async () => {
+let client: QueryClient;
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  mockRules = { allergies: [], intolerances: [], dislikedFoods: [] };
+  jest.mocked(saveProfileFoodRules).mockClear();
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  client.clear();
+});
+
+async function openEditor(childId?: string) {
   const user = userEvent.setup();
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const client = new QueryClient();
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -25,10 +40,15 @@ it('erfordert zwei getrennte Entscheidungen für das Kind und lässt Ablehnung z
         insets: { top: 0, bottom: 0, left: 0, right: 0 },
       }}>
       <QueryClientProvider client={client}>
-        <RuleEditor userId="adult" childId="child" />
+        <RuleEditor userId="adult" childId={childId} />
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
+  return user;
+}
+
+it('erfordert zwei getrennte Entscheidungen für das Kind und lässt Ablehnung zu', async () => {
+  const user = await openEditor('child');
   await user.press(screen.getByRole('button', { name: /Allergien bearbeiten/ }));
   await user.press(screen.getByRole('checkbox', { name: 'Erdnüsse' }));
   await user.press(screen.getByRole('button', { name: 'Auswahl übernehmen' }));
@@ -54,6 +74,56 @@ it('erfordert zwei getrennte Entscheidungen für das Kind und lässt Ablehnung z
       expect.objectContaining({ accepted: true, guardian: true, childId: 'child' }),
     ),
   );
-  alert.mockRestore();
-  client.clear();
+});
+
+it('erlaubt eigene Abneigungen ohne Einwilligung und verlangt sie für eine neue Unverträglichkeit', async () => {
+  const user = await openEditor();
+  const save = () => screen.getByRole('button', { name: 'Lebensmittelregeln speichern' });
+  await user.press(screen.getByRole('button', { name: /Mag ich nicht bearbeiten/ }));
+  await user.type(screen.getByPlaceholderText('Lebensmittel ergänzen'), 'Oliven');
+  await user.press(screen.getByRole('button', { name: 'Oliven hinzufügen' }));
+  await user.press(screen.getByRole('button', { name: 'Auswahl übernehmen' }));
+  expect(save()).toBeEnabled();
+  expect(screen.queryByRole('switch')).toBeNull();
+
+  await user.press(screen.getByRole('button', { name: /Unverträglichkeiten bearbeiten/ }));
+  await user.press(screen.getByRole('checkbox', { name: 'Laktose' }));
+  await user.press(screen.getByRole('button', { name: 'Auswahl übernehmen' }));
+  expect(save()).toBeDisabled();
+  await fireEvent(screen.getByRole('switch', { name: /Ich willige/ }), 'valueChange', true);
+  await user.press(save());
+  expect(saveProfileFoodRules).toHaveBeenCalledWith(
+    'adult',
+    {
+      allergies: [],
+      intolerances: [{ source: 'preset', code: 'lactose' }],
+      dislikedFoods: [createCustomFoodSelection('Oliven')],
+    },
+    expect.objectContaining({ accepted: true, guardian: false }),
+  );
+});
+
+it('entfernt nach bestätigtem Widerruf nur Gesundheitsangaben und erhält gespeicherte Abneigungen', async () => {
+  const dislikedFoods = [createCustomFoodSelection('Pilze')];
+  mockRules = {
+    allergies: [{ source: 'preset', code: 'peanuts' }],
+    intolerances: [{ source: 'preset', code: 'lactose' }],
+    dislikedFoods,
+    consent: true,
+    revision: '2026-12-27T12:00:00Z',
+  };
+  const user = await openEditor();
+  await user.press(screen.getByRole('button', { name: 'Einwilligung widerrufen' }));
+  expect(saveProfileFoodRules).not.toHaveBeenCalled();
+  const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+  await act(async () => buttons?.find((button) => button.style === 'destructive')?.onPress?.());
+  expect(saveProfileFoodRules).toHaveBeenCalledWith(
+    'adult',
+    { allergies: [], intolerances: [], dislikedFoods },
+    expect.objectContaining({ revision: mockRules.revision }),
+  );
+  expect(Alert.alert).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.stringContaining('Deine Einwilligung ist widerrufen'),
+  );
 });

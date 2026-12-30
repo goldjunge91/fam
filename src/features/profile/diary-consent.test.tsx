@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import CorrelationRoute from '@/app/(app)/glp1/correlation';
-import { DiaryGate } from './diary-consent';
+import { DiaryChoice, DiaryGate } from './diary-consent';
 
 const mockRead = jest.fn();
 const mockWrite = jest.fn();
@@ -45,7 +45,30 @@ beforeEach(() => {
   mockWrite.mockReset();
   mockAnalysis.mockClear();
 });
-afterEach(() => client.clear());
+afterEach(() => {
+  jest.restoreAllMocks();
+  client.clear();
+});
+
+it('widerruft die Tagebucheinwilligung erst nach Bestätigung in den Einstellungen', async () => {
+  const user = userEvent.setup();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockRead.mockResolvedValue(decision(true));
+  mockWrite.mockResolvedValue({ error: null });
+  await render(
+    <QueryClientProvider client={client}>
+      <DiaryChoice />
+    </QueryClientProvider>,
+  );
+  await user.press(await screen.findByRole('button', { name: 'Einwilligung widerrufen' }));
+  expect(mockWrite).not.toHaveBeenCalled();
+  const buttons = alert.mock.calls[0][2];
+  await act(async () => buttons?.find((button) => button.style === 'destructive')?.onPress?.());
+  expect(mockWrite).toHaveBeenCalledWith({ user_id: 'adult', granted: false, version: 1 });
+  expect(
+    await screen.findByRole('button', { name: /Einwilligen und Tagebuch aktivieren/ }),
+  ).toBeEnabled();
+});
 
 it('startet die GLP-1-Auswertung beim Direktaufruf erst nach der Einwilligung', async () => {
   const user = userEvent.setup();
@@ -107,10 +130,14 @@ it('sperrt das offene Tagebuch während der erneuten Prüfung und nach einem Wid
   expect(screen.queryByText('Einträge')).toBeNull();
 });
 
-it('bleibt bei einem Lesefehler trotz gespeicherter Zustimmung gesperrt', async () => {
+it('bleibt bei einem Lesefehler gesperrt, bis erneutes Laden die Zustimmung bestätigt', async () => {
+  const user = userEvent.setup();
   client.setQueryData(key, true);
   mockRead.mockResolvedValue({ data: null, error: new Error('offline') });
   await openDiary();
-  await screen.findByText('Erneut laden');
+  const retry = await screen.findByRole('button', { name: 'Erneut laden' });
   expect(screen.queryByText('Einträge')).toBeNull();
+  mockRead.mockResolvedValue(decision(true));
+  await user.press(retry);
+  expect(await screen.findByText('Einträge')).toBeOnTheScreen();
 });
