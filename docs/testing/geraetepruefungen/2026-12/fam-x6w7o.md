@@ -297,3 +297,142 @@ Lokale Berichte unter `.tmp/household-qa/` in `20261226T132514Z-wgy6qf0p` und `2
 Um 13:32 UTC verloren beide Konten Plus trotz des zweiten gültigen Vertrags. Siehe [Prüfung überlappender Abos](fam-47a7r.md).
 Nach dem Abgleich um 13:38 UTC war Plus wieder aktiv. Webhook 48 erhielt das KI-Recht beim Ablauf des kürzeren Vertrags.
 Der erneute Kauf aus inaktivem Zustand bleibt separat offen.
+
+## 2026-12-26 22:19 bis 22:23 UTC · Codex · fam-x6w7o · Getrennte Kaufbereitschaft
+
+Plus kann einen neuen Testkauf starten. Das KI-Monatsabo gilt noch bis zum 27.12. um 01:51:03 UTC.
+
+- USB und XCTest, iPhone 11 Pro Max, iOS 27.0.1. TestFlight production 1.0 (162), `cb0a6ee1`, geladenes Update unbekannt.
+- Lokale Änderungen nur an Prüfskripten und Dokumenten. Gehostete Supabase, Webhook 48, RevenueCat und Apple-Sandbox. Testkäufer und Testmitglied.
+- Vorlauf [21:30 UTC](fam-ym4fc.md). Die Wiederherstellung auf 161 belegt keinen Neukauf.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| USB und beide Rollen prüfen | 162, Plus abgelaufen, KI aktiv | Um 22:19:43 stimmen beide Rollen überein. | BESTANDEN | Kein eigener Kauf des Mitglieds. |
+| Bereitschaft je Tarif abfragen | Nur Plus kaufbar | 22:21:10 Plus frei. 22:21:12 KI gesperrt. | BESTANDEN | `buyer_checkout.py --tier plus` und `--tier ai` ohne Kauf. |
+| Testskripte mit und ohne Korrektur prüfen | Fehler im Altstand erkennbar | 25 Tests grün. Mit den alten Modulen scheitern sieben Prüfungen. Danach 25 grün. | BESTANDEN | `scripts/qa/test_household.py`. Keine Gerätekäufe im Skripttest. |
+| 22:21:18 App öffnen | Startseite | Erster Start des XCTest-Dienstes endete mit Zeitüberschreitung. | BLOCKIERT | Kein Kauf gestartet. |
+
+## 2026-12-26 22:23 bis 22:30 UTC · Codex · fam-x6w7o · Erster Plus-Versuch auf 162
+
+Apple zeigte ausschließlich das Plus-Jahresangebot. RevenueCat meldete nach dem Schließen des Dialogs keinen neuen Kauf.
+
+- iPhone und Server wie um 22:19 UTC. TestFlight 1.0 (162), `cb0a6ee1`. Aktives Update unbekannt.
+- Zweites Mitglied im iPhone 12 mini, iOS 26.2, Entwicklungsclient 1.0 (1), lokales Metro. Kein eigener Kauf.
+- Lokale Prüfskripte. Keine lokalen App-Änderungen. Testdienst über USB nach Bestätigung am Gerät aktiv.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| XCTest um 22:23 und 22:24 erneut starten | App steuerbar | Beide Versuche liefen ins Zeitlimit. Nach Bestätigung erschien um 22:27:04 die Startseite. | BESTANDEN | Vorherige Zeitlimits betrafen den Testdienst. |
+| Lokale Prüfungen starten | Betroffene Tests und Typen gültig | 120 App-Tests, 25 Skripttests, sechs Watch-Zustände, Typecheck, Biome und Diff bestanden. | BESTANDEN | `bun run qa:household local` um 22:24:14. |
+| Käuferprofil prüfen und nur Plus öffnen | Apple zeigt das richtige Testangebot | Ab 22:27:17 Plus jährlich, 44,99 €, „Nur zu Testzwecken“, Seitentaste erforderlich. | BESTANDEN | Keine KI-Bestellung. |
+| Direkt auf die Freigabe warten | Erfolg und aktive Anzeige im selben Dialog | Um 22:29:31 erschien wieder das Angebot. Bis 22:30:21 kein neuer Kauf. | BLOCKIERT | Keine belegte Bestätigung. Letzter Kauf vom 25.12. Keine Aussage über die Anzeige nach Kauf. |
+| Mitglied im Simulator auf Plus prüfen | Freigabe nach Kauf | Testkonto um 22:28:21 bestätigt. Bis 22:29:24 keine Aktivierung. | BLOCKIERT | Entspricht den fehlenden Rechten. Lokal `.tmp/household-qa/20261226T222704Z-zjq5c98o/`. |
+
+## 2026-12-26 22:35:18 bis 22:36:06 UTC · Codex · fam-x6w7o · Einzelprüfung KI beim Mitglied
+
+Das Testmitglied sieht die aktive KI-Freigabe. Der Plus-Status blockiert die KI-Prüfung nicht mehr.
+
+- iPhone 12 mini im Simulator, iOS 26.2, Scrappy 1.0 (1), Entwicklungsclient, Metro mit `cb0a6ee1`.
+- Nativer Commit und geladenes Update unbekannt. Lokale Prüfskripte. Gehostete Supabase und laufende Apple-Sandbox-Freigabe des Käufers.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nach Wiederaufnahme nur `simulator.py plans ai` starten | Mitglied und aktive KI sichtbar | 22:36:03 Mitglied bestätigt. 22:36:05 „KI ist aktiv“ mit Haushaltsfreigabe. | BESTANDEN | Laufendes Monatsabo. Kein neuer Kauf und kein Nachweis des Käuferdialogs. |
+
+## 2026-12-26 22:37 bis 22:45 UTC · Codex · fam-x6w7o · Plus nach Rückmeldung
+
+Der Tester meldete die Bestätigung und das Schließen des Apple-Dialogs. Der Abgleich ergab noch keinen neuen Plus-Beleg.
+
+- iPhone 11 Pro Max, iOS 27.0.1, TestFlight 1.0 (162), `cb0a6ee1`, Update unbekannt.
+- Käufer des Testhaushalts. Apple-Sandbox, RevenueCat und gehostete Supabase. Nur lokale Prüfskripte geändert.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Kaufstatus um 22:37 und 22:44:59 erneut lesen | Neuer Jahreskauf und Freigabe auf beiden Konten | Letzter Kauf am 25.12. um 19:42:55. Plus auf beiden Konten inaktiv. | BLOCKIERT | `household-live.mjs checkout plus` und RevenueCat. Letztes Plus-Ereignis war der Ablauf um 20:48:23. |
+| In den iOS-Einstellungen die Sandbox-Abos aufrufen | Status direkt bei Apple lesen | Face ID meldete „Gesicht nicht erkannt“. | BLOCKIERT | Bis 22:44:49 keine Abo-Liste sichtbar. Kein weiterer Kauf. |
+
+## 2026-12-26 22:45 bis 22:49:10 UTC · Codex · fam-x6w7o · Getrennte Auswertung für 162
+
+Alle zehn technischen Prüfungen bestanden. Der Bericht verlangt für jeden Tarif einen eigenen neuen Kaufbeleg.
+
+- USB, iPhone 11 Pro Max, iOS 27.0.1, TestFlight 1.0 (162), `cb0a6ee1`. Geladenes Update unbekannt.
+- Lokale Prüfskripte. Käufer und Mitglied in der gehosteten Supabase. Apple-Sandbox und RevenueCat. Dienstversionen unbekannt.
+- Lokal unter `.tmp/household-qa/20261226T224647Z-2j1zd9gu/report.md`. Keine neue Bestellung.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Aboverwaltung per XCTest lesen | Liste der Abos | XCTest lieferte einen Sitzungsfehler. Der Bildschirm zeigte weiterhin den Face-ID-Hinweis. | BLOCKIERT | Kein Nachweis aus der Liste. |
+| Zwei getrennte Kaufbelege und eine erfolglose Wiederholung simulieren | Bericht übernimmt nur den letzten gültigen Stand jedes Tarifs | Neuer Bericht bestand. Alte Auswertung scheiterte am fehlenden Käuferstatus. Nach Wiedereinbau 25 Tests bestanden. | BESTANDEN | `test_independent_receipts_and_failed_retry`. Keine Gerätebelege aus Testdaten. |
+| Um 22:46:47 `bun run qa:household verify` starten | Technik und Geräte getrennt auswerten | 120 App-Tests, 25 Skripttests, sechs Watch-Zustände, Gegenproben, Typen, Biome, Diff, USB und Live-Abgleich bestanden. | BESTANDEN | Die Rezeptprüfung beschreibt nur den App-Zugriff. Siehe [direkte Bildabrufe](fam-17d5.md). |
+| Abos um 22:49:10 vergleichen | Neuer Kauf und Käuferanzeige je Tarif | Plus inaktiv. KI auf beiden Konten aktiv bis 27.12. 01:51:03 UTC. Kein neuer Jahreskauf im Bericht. | BLOCKIERT | Gesamtstatus 2. Die Wiederherstellungen stammen von 161. |
+
+## 2026-12-26 22:53:35 bis 22:53:40 UTC · Codex · fam-x6w7o · Einzelaufrufe ohne Bestellung
+
+Die KI-Laufzeit sperrte nur KI. Für Plus blieb die Kaufprüfung verfügbar.
+
+- Teststand und Rollen wie um 22:49 UTC. Node und Python mit getrennten Aufrufen von `buyer_checkout.py --tier`.
+- Apple-Sandbox, RevenueCat und gehostete Supabase. Das iPhone zeigte weiterhin den Face-ID-Hinweis. Kein weiterer Kaufdialog.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nur KI abfragen | Aktives Abo sperrt Bestellung | Laufzeit bis 27.12. 01:51:03 UTC stimmt im Haushalt und bei RevenueCat überein. | BESTANDEN | Lokal `.tmp/household-qa/20261226T225335Z-mxk19byz/checkout-status.json`. |
+| Nur Plus abfragen | Laufende KI sperrt Plus nicht | RevenueCat und Haushalt melden keine aktive Laufzeit für Plus. | BESTANDEN | Lokal `.tmp/household-qa/20261226T225337Z-reqyneqb/checkout-status.json`. Apples Abo-Liste fehlt noch. |
+
+## 2026-12-26 23:15:53 bis 23:16:50 UTC · Codex · fam-x6w7o · Apple-Liste nach Face ID
+
+Apple zeigte beide Scrappy-Einträge der geöffneten Sandbox als inaktiv. Im Testhaushalt bestand die ältere KI-Freigabe weiter.
+
+- Einstellungen und Scrappy per XCTest auf iPhone 11 Pro Max, iOS 27.0.1. TestFlight 1.0 (162), `cb0a6ee1`, Update unbekannt.
+- Lokale Prüfskripte. Käufer und Mitglied in der gehosteten Supabase, RevenueCat und Apple-Sandbox. Dienstversionen unbekannt.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Beide Konten um 23:15:55 abgleichen | Plus nur bei inaktivem Ausgangszustand erneut prüfen | Plus beidseitig inaktiv. Kein eigener Vertrag des Mitglieds. KI bis 27.12. 01:51:03 UTC aktiv. | BESTANDEN | `household-live.mjs live`. |
+| Nach Face ID die Sandbox-Abos öffnen | Plus-Status bei Apple lesen | Erster Tipp verschob die Liste. Um 23:16:36 zeigte Apple beide Scrappy-Abos als am 26. Dezember abgelaufen. | BESTANDEN | Gilt für das geöffnete Apple-Testkonto. Der ältere KI-Vertrag bei RevenueCat bleibt maßgeblich für den Haushalt. |
+
+## 2026-12-26 23:16:53 bis 2026-12-27 00:41:58 UTC · Codex · fam-x6w7o · Plus und KI getrennt
+
+Scrappy bestätigte die Plus-Freigabe direkt nach Apples Erfolgsmeldung. Beide Geräte zeigten beide Rechte getrennt an.
+
+- iPhone 11 Pro Max, iOS 27.0.1, USB und XCTest, TestFlight 1.0 (162), `cb0a6ee1`, Update unbekannt.
+- Zweites Mitglied im iPhone 12 mini, iOS 26.2, Entwicklungsclient 1.0 (1). Metro mit `cb0a6ee1`, nativer Commit und Update unbekannt.
+- Lokale Prüfskripte. Apple-Sandbox für den Testkäufer, RevenueCat und gehostete Supabase. Keine Änderung der Rechte von Hand.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nur Plus öffnen und auf Apple warten | Erfolg und Status im selben Bildschirm | Apple zeigte 44,99 € jährlich und „Nur zu Testzwecken“. Das Skript erreichte sein Zeitlimit. | BLOCKIERT | Lokal `.tmp/household-qa/20261226T231653Z-686mmuey/`. Bis 00:36:59 fehlte der Beleg. |
+| Zur Startseite navigieren und Apple prüfen | Neuer Sandbox-Beleg | Plus jährlich um 00:37:04. Apple zeigte „Dein Kauf war erfolgreich.“ | BESTANDEN | RevenueCat meldete um 00:37:13 `PURCHASES_RENEWAL` in der Sandbox. Kein weiterer Kaufstart. |
+| Apple mit OK schließen und App-Dialog lesen | Sofortige Freigabe ohne App-Wechsel | Um 00:37:46 „Scrappy Plus ist jetzt für deinen Haushalt aktiv!“ und „Fertig“. Beide Konten um 00:37:45 aktiv. | BESTANDEN | Die Startseite lag unter der Meldung. Das Häkchen war erst in der Tarifansicht sichtbar. Kein automatischer Beleg für Gleichzeitigkeit. |
+| Mitglied getrennt mit `plans plus` und `plans ai` prüfen | Beide Rechte ohne eigenen Kauf | Um 00:38:43 Plus aktiv. Um 00:40:31 KI aktiv. | BESTANDEN | Beide Läufe bestätigten das zweite Testprofil. |
+| Einstellungen und anschließend die Aboverwaltung in Scrappy öffnen | Laufenden Plus-Vertrag identifizieren | XCTest zunächst mit Sitzungsfehler. Passwortdialog geschlossen. Apples bisherige Liste zeigte die abgelaufenen Einträge. Scrappy zeigte Plus jährlich mit Verlängerung. | BESTANDEN | Für die Testabfrage wählte Codex „Versehentlich gekauft“ als simulierten Grund. |
+| Im Apple-Dialog mit „[Sandbox]“ nur Plus jährlich kündigen | Keine automatische Verlängerung | Erster Tipp ohne Wirkung. Um 00:41:13 „Du hast dein Abo gekündigt“. Um 00:41:22 bestätigte RevenueCat die Kündigung. | BESTANDEN | Beide Verträge `will_not_renew`. Apple zeigte den 27.12. für Plus. RevenueCat meldete den 28.12. um 00:37:04 UTC. |
+| Beide Konten und anschließend die Tabs am iPhone einzeln prüfen | Plus und KI aktiv | Beide Konten um 00:41:33 aktiv. Um 00:41:53 „✓ Plus aktiv“, um 00:41:58 „✓ KI aktiv“. | BESTANDEN | KI monatlich bis 01:51:03 UTC. Kein neuer KI-Kauf. |
+
+## 2026-12-27 00:42:08 bis 00:42:41 UTC · Codex · fam-x6w7o · Wiederherstellung auf 162
+
+Beide Wiederherstellungen zeigten die richtige Freigabe ohne App-Wechsel. Beide Sandbox-Verträge blieben gekündigt.
+
+- Käufergerät, Teststand und Dienste wie im Lauf um 00:41 UTC. `buyer_restore.py` mit bestätigtem Testprofil.
+- Beleg nur lokal unter `.tmp/household-qa/20261227T004212Z-i3yzztpy/fam-x6w7o.device.json`.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Plus wiederherstellen | Erfolg, Häkchen und „Fertig“ gemeinsam sichtbar | Um 00:42:23 alle drei Merkmale für Plus sichtbar. | BESTANDEN | Kein App-Wechsel. |
+| KI separat wiederherstellen | Erfolg, Häkchen und „Fertig“ gemeinsam sichtbar | Um 00:42:37 alle drei Merkmale für KI sichtbar. | BESTANDEN | Bestehendes Monatsabo. Kein neuer KI-Jahreskauf. |
+| Beide Konten und Verlängerungen erneut abfragen | Beide Rechte geteilt, beide Verlängerungen aus | 00:42:40 beide Rechte bestätigt. RevenueCat weiterhin zweimal `will_not_renew`. | BESTANDEN | Kein weiteres Abo gestartet. |
+
+## 2026-12-27 00:43:44 bis 00:46:12 UTC · Codex · fam-x6w7o · Abschluss der Anzeigeprüfung
+
+Käufer und Mitglied sahen die tatsächlich bestätigten Rechte. Die automatische Kaufprüfung hat keine vollständigen Aufzeichnungen beider Neukäufe auf 162.
+
+- `bun run qa:household verify`, USB am iPhone 11 Pro Max, iOS 27.0.1. TestFlight 1.0 (162), `cb0a6ee1`, Update unbekannt.
+- Lokale Prüfskripte. Gehostete Supabase, Apple-Sandbox und RevenueCat für die beiden Testrollen. Kein Kauf.
+- Lokaler Bericht `.tmp/household-qa/20261227T004344Z-iiuvgada/report.md`. Die vorigen beiden Läufe enthalten die Gerätebeobachtungen.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Prüfausgabe mit neuer, alter und erneut neuer Fassung prüfen | Fehlende Aufzeichnung von fehlender Buchung unterscheiden | Zuerst 25 Tests bestanden. Gegenprobe mit alter Formulierung erkannte beide Fehler. Danach 25 bestanden. | BESTANDEN | Prüfbedingungen unverändert. |
+| Direkte Freigabe und „Erneut versuchen“ für jeden Tarif prüfen | Kein Zugriff ohne Freigabe. Erneute Prüfung ohne zweiten Kauf. | Alle vier Fälle bestanden. Gegenprobe erkannte die alte Logik. | BESTANDEN | Kontrollierte Store-Antworten in [household-purchase-replay](../../../../src/features/premium/household-purchase-replay.test.tsx). |
+| Zehn technische Prüfungen und beide Konten abgleichen | Alle Prüfungen grün | 120 App-Tests, 25 Skripttests, sechs Watch-Zustände, Gegenproben, Typen, Biome, Diff, USB, Belege und Live-Abgleich bestanden. | BESTANDEN | Um 00:46:12 beide Rollen aktiv. Mitglied ohne eigenen Kauf. |
+| Automatische Aufzeichnungen der Neukäufe einlesen | Zwei vollständige Kaufaufzeichnungen | Plus-Zeitlimit vor Bestätigung. Für KI bestehendes Monatsabo genutzt. | BLOCKIERT | Status 2. Kein Anlass für einen weiteren Kauf. Die Anzeigeprüfung berücksichtigt die separaten Geräteläufe. |

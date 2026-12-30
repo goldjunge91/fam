@@ -43,7 +43,8 @@ insert into public.child_profile_food_rules (
   custom_allergies,
   intolerance_codes,
   custom_intolerances,
-  disliked_foods
+  disliked_foods,
+  health_consent_version
 )
 values (
   :'child_id',
@@ -51,7 +52,8 @@ values (
   array['Johannisbrot'],
   array['lactose'],
   array['Histamin'],
-  array['Brokkoli']
+  array['Brokkoli'],
+  1
 );
 
 select is(

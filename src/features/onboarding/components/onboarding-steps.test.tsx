@@ -176,7 +176,7 @@ describe('Onboarding Components', () => {
       const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
       try {
         await renderPermissions();
-        expect(screen.getByText(/an externe KI-Dienste senden/)).toBeVisible();
+        expect(screen.getByText(/Ich erlaube der externen KI, meine Anfragen/)).toBeVisible();
         await userEvent.setup().press(screen.getByRole('button', { name: 'Datenschutz bei KI' }));
         expect(openUrl).toHaveBeenCalledWith(
           expect.stringMatching(/^https:\/\/.+\/datenschutz#ki$/),

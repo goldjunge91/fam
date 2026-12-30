@@ -170,3 +170,56 @@ Sie prüfen weder die Auswahl durch Safari noch universelle HTTPS-Links oder die
 | Assistent öffnen und persönliche Einwilligung prüfen | Keine Abo-Sperre. Zustimmung bleibt getrennt. | „95 Credits übrig“ und „Nachricht senden“ statt „AI-Abo erforderlich“. Der Server bestätigte keine KI-Zustimmung des Mitglieds. | BESTANDEN | Keine Nachricht gesendet. Keine Aussage über die Verarbeitung einer Anfrage dieses Mitglieds. |
 | Käuferanzeige nach dem KI-Kauf und nach „Erneut versuchen“ kontrollieren | Freigabe erkennbar | Beide Male „Haushaltsfreigabe noch nicht aktiv“. Nach „Später“ blieb das Kaufangebot sichtbar. | FEHLGESCHLAGEN | Wie bei Plus. Siehe `fam-x6w7o`. Der Server bestätigte beide Rechte. |
 | Zum Home-Bildschirm wechseln und KI wieder öffnen | Tatsächlicher Status erscheint | „Euer Haushalt nutzt alle KI-Funktionen“ und „KI aktiv“. | BESTANDEN | Kein weiterer Kauf. Aktives App-Update unbekannt. |
+
+## 2026-12-26 22:30 bis 22:41 UTC · Codex · fam-rvzb.2 · Endkontrolle auf 162
+
+Apple führt die sieben Positionen weiter in der Warteschlange. Die Veröffentlichung bleibt manuell.
+
+- Echtes iPhone 11 Pro Max, iOS 27.0.1, USB und XCTest, TestFlight production 1.0 (162), `cb0a6ee1`. Geladenes Update unbekannt.
+- Lokale Prüfskripte. Scrappy-Testkäufer, gehostete Supabase, Version unbekannt. Dazu Apple-API, Paketvergleich und öffentliche [OSV-Daten](https://osv.dev/).
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| 22:30 bis 22:33 Meldung und Kontakt prüfen | Ticket beantwortet und Kontakt erreichbar | [Eine Antwort und vier Seiten mit HTTP 200](fam-rvzb.2.1.md). Offene Meldungen 0. In Bearbeitung 0. Beantwortet 1. Geschlossen 0. | BESTANDEN | Momentaufnahme der Anzahl ohne Nachrichtentexte. |
+| 22:33 Funktionen prüfen | Typecheck, Format und gezielte Tests grün | Prüfung erfolgreich. Erster Testaufruf enthielt den Funktionspfad doppelt. Nach Korrektur 64 Tests bestanden. | BESTANDEN | `check:functions`, `test:functions` für Webhook, Status und Preise. |
+| 22:34 Einreichung und Bilder lesen | Sieben Positionen und 24 Bilder | Version 1.0 (162), zwei Gruppen und vier Abos in `WAITING_FOR_REVIEW`. Galerie unverändert. | BESTANDEN | Manueller Modus. |
+| Produktionspaket und Lockdatei prüfen | Aktueller Befund | 16 hohe Paare im Produktionsgraphen. 51 insgesamt, keine kritischen. | BESTANDEN | [Reichweitenprüfung](../../../app-store/RELEASE_CHECKLIST_EXTERNAL.md#abhängigkeiten-in-build-162). Kein Nachweis der Risikofreigabe. |
+| 22:36 Testprofil und Seite „Konto löschen“ öffnen | Aktive Sitzung und Löschweg sichtbar | Testprofil, Warnung zu privaten Daten und „Account löschen“ sichtbar. | BESTANDEN | Kein neuer Login und keine Kontolöschung. |
+| 22:36 bis 22:41 Produktdaten abfragen | Nur Deutschland und keine Erweiterung | Alle vier Abos auf Stufe 1, nur DEU. App kostenlos, DEU als einziges von 175 Gebieten. Erweiterung aus. | BESTANDEN | DE und EN mit Support, Beschreibungen, Suchbegriffen und Werbetexten. |
+| Altersfragebogen lesen | Angaben für 1.0 abgleichen | 16+, Nutzerinhalte und Werbung an. Dating und Standortfreigabe aus. | BLOCKIERT | Die Werbeangabe bedarf der Klärung. Keine Apple-Änderung. |
+
+## 2026-12-27 00:37 bis 00:43 UTC · Codex · fam-rvzb.2 · Abos und Apple-Status
+
+Beide Rollen sahen beide Freigaben. Apple führte weiterhin alle sieben Positionen in der Warteschlange.
+
+- [Geräte und Belege](fam-x6w7o.md) vom 27.12. TestFlight 1.0 (162), `cb0a6ee1`, iPhone 11 Pro Max, iOS 27.0.1.
+- Mitglied auf iPhone 12 mini im Simulator, iOS 26.2, Entwicklungsclient 1.0 (1). Nachgeladenes Update unbekannt.
+- Apple-Sandbox, RevenueCat und gehostete Supabase. Lokale Prüfskripte. App Store Connect nur gelesen.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Plus nach Ablauf prüfen | Direkte Bestätigung | Apple meldete Erfolg. Scrappy bestätigte direkt die Freigabe. Mitglied sah Plus um 00:38:43. | BESTANDEN | Manuell abgelesen. RevenueCat meldete eine erneute Aktivierung. |
+| KI mit bestehendem Abo prüfen | Beide Konten aktiv | Mitglied um 00:40:31, iPhone um 00:41:58 aktiv. | BESTANDEN | Kein neuer KI-Kauf. |
+| Beide Tarife getrennt wiederherstellen und Verlängerung lesen | Sofort aktiv ohne App-Wechsel | Plus um 00:42:23, KI um 00:42:37. Beide Verlängerungen aus. | BESTANDEN | Pro Tarif Erfolgsmeldung, Häkchen und „Fertig“ gemeinsam sichtbar. |
+| Apple um 00:43 UTC abgleichen | Einreichung und Bilder stimmen | Alle sieben Positionen in `WAITING_FOR_REVIEW`. 24 von 24 Bildern stimmen mit C2 überein. Hinweise bestätigt. | BESTANDEN | Manueller Modus. Keine Apple-Entscheidung. |
+
+## 2026-12-27 00:53 bis 00:57 UTC · Codex · fam-rvzb.2 und fam-q6sul · Einreichung und Kreativ-Inhalte
+
+Die Einreichung für Scrappy 1.0 (162) ist abgeschlossen. Apple hat die App noch nicht freigegeben.
+
+- App Store Connect per API und in Safari. Geprüfter Commit `cb0a6ee1`. Keine Änderung an Apple oder der App.
+- Administrativer Abgleich ohne Gerätelauf. Gerät, Betriebssystem und App-Update entfallen. Prüfzeit der API um 00:53:39 UTC.
+- Die Einreichung vom 26.12. um 21:34:51 UTC beendet den Einreichungsauftrag nach Vorgabe des Betreibers.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Version, Build und Positionen nachlesen | Genau sieben Positionen | Version 1.0, Build 162, zwei Abo-Gruppen und vier Produkte. Alle warten auf Prüfung. | BESTANDEN | Manuelle Veröffentlichung bleibt eingestellt. |
+| C2 mit beiden Sprachfassungen vergleichen | 24 Bilder vollständig | Je zehn iPhone-Bilder. Drei deutsche und ein englisches Watch-Bild. | BESTANDEN | Alle 24 Prüfsummen stimmen. |
+| Kopfzeile und Suchergebnisse einzeln für Deutsch und Englisch (USA) aufrufen | Alle vier Platzierungen prüfen | Alle vier zeigen keinen Inhalt. Die Upload-Fläche der Version ist deaktiviert. | BESTANDEN | Optionale Kreativ-Inhalte. Keine Auswirkung auf die eingereichten Bildschirmfotos. |
+| Lokale PNG-Dateien prüfen | Richtige Maße und Farbraum | Kopfzeile 3840 × 1646. Suche 1920 × 1280. Beide sRGB ohne Transparenz. | BESTANDEN | Zwei Ausschnitte eines textfreien Motivs. Lokal unter `/Volumes/Programme/Scrappy-Galerie/Kopfzeile-Suche-162/`. Keine Übertragung an Apple. |
+
+Apple-Quellen vom 27.12.2026
+
+- [Verwaltung und gesonderte Prüfung von Kreativ-Inhalten](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets)
+- [Bildmaße und sichtbare Bereiche](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications)
+- [Gestaltung der Produktseite](https://developer.apple.com/app-store/asset-best-practices/)

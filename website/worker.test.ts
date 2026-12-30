@@ -130,8 +130,14 @@ describe('website worker legal variable injection', () => {
 
   it('exposes a unique target for the app link to the AI privacy notice', () => {
     const policy = fs.readFileSync(path.join(__dirname, 'datenschutz.html'), 'utf8');
+    for (const [, anchor] of policy.matchAll(/href="#([^"]+)"/g)) {
+      expect(policy).toContain(`id="${anchor}"`);
+    }
+    expect(policy).toContain('{{LEGAL_NAME}}');
+    expect(policy).toContain('{{LEGAL_EMAIL_ENCODED}}');
+    expect(policy).toContain('kein eigenes Konto');
     expect(policy.match(/id="ki"/g)).toHaveLength(1);
-    expect(policy).toContain('<h3 id="ki">KI-Assistent und Rezeptimport</h3>');
+    expect(policy).toContain('<h2 id="ki">5. KI-Assistent und Rezeptimport</h2>');
   });
 
   it('renders the legal templates and excludes address pages from search results', async () => {

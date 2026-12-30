@@ -13,9 +13,11 @@ import {
   useAddChildProfileMutation,
   useChildProfiles,
   useDeleteChildProfileMutation,
+  useHouseholdMembers,
   useUpdateChildProfileMutation,
 } from '@/features/household/api';
 import { parseChildHeight } from '@/features/household/household-helpers';
+import { RuleEditor } from '@/features/profile/components/rule-editor';
 
 const styles = StyleSheet.create((theme) => ({
   form: {
@@ -63,8 +65,7 @@ const styles = StyleSheet.create((theme) => ({
     borderBottomColor: theme.border,
   },
   childRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'column',
     gap: theme.space.sm,
     paddingVertical: theme.space.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -72,6 +73,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   childActionButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: theme.space.xs,
   },
 }));
@@ -85,6 +87,9 @@ export function ChildProfilesScreen() {
   const householdId = currentHousehold?.id ?? '';
 
   const { data: children = [], isLoading } = useChildProfiles(householdId);
+  const members = useHouseholdMembers(householdId);
+  const membership = members.data?.find((m) => m.user_id === userId);
+  const [rulesId, setRulesId] = useState<string | null>(null);
   const addMutation = useAddChildProfileMutation();
   const updateMutation = useUpdateChildProfileMutation();
   const deleteMutation = useDeleteChildProfileMutation();
@@ -292,7 +297,12 @@ export function ChildProfilesScreen() {
              virtualisierte Liste im ScrollView wird nicht unterstuetzt (#139).
              Die Profilanzahl ist klein, eine Direktabbildung reicht. */
           children.map((item) => {
-            const isEditing = editingId === item.id;
+            const canManage =
+              !!userId &&
+              !members.isError &&
+              !!membership &&
+              (membership.role === 'admin' || item.managed_by === userId);
+            const isEditing = canManage && editingId === item.id;
             if (isEditing) {
               return (
                 /* Inline-Bearbeitungsformular für ein Kind */
@@ -377,43 +387,62 @@ export function ChildProfilesScreen() {
 
             return (
               /* Zeile mit Profil-Stammdaten und Aktions-Buttons */
-              <View key={item.id} style={styles.childRow}>
-                <View style={styles.flex}>
-                  <Txt variant="body" weight="700">
-                    {item.sex === 'female' ? '👧' : item.sex === 'male' ? '👦' : '👶'}{' '}
-                    {item.display_name}
-                  </Txt>
-                  <Txt variant="body" tone="secondary">
-                    {[
-                      item.birth_date
-                        ? t('household.children.born', {
-                            date: new Date(item.birth_date).toLocaleDateString(i18n.language),
-                          })
-                        : null,
-                      item.height_cm ? `${item.height_cm} cm` : null,
-                      item.sex === 'male'
-                        ? t('household.children.maleShort')
-                        : item.sex === 'female'
-                          ? t('household.children.femaleShort')
+              <View key={item.id}>
+                <View style={styles.childRow}>
+                  <View>
+                    <Txt variant="body" weight="700">
+                      {item.sex === 'female' ? '👧' : item.sex === 'male' ? '👦' : '👶'}{' '}
+                      {item.display_name}
+                    </Txt>
+                    <Txt variant="body" tone="secondary">
+                      {[
+                        item.birth_date
+                          ? t('household.children.born', {
+                              date: new Date(item.birth_date).toLocaleDateString(i18n.language),
+                            })
                           : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || t('household.children.none')}
-                  </Txt>
-                </View>
+                        item.height_cm ? `${item.height_cm} cm` : null,
+                        item.sex === 'male'
+                          ? t('household.children.maleShort')
+                          : item.sex === 'female'
+                            ? t('household.children.femaleShort')
+                            : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || t('household.children.none')}
+                    </Txt>
+                  </View>
 
-                <View style={styles.childActionButtons}>
-                  <Button
-                    title={t('household.children.edit')}
-                    variant="secondary"
-                    onPress={() => startEdit(item)}
-                  />
-                  <Button
-                    title={t('household.children.delete')}
-                    variant="danger"
-                    onPress={() => handleDelete(item.id, item.display_name)}
-                  />
+                  {canManage && (
+                    <View style={styles.childActionButtons}>
+                      <Button
+                        title={t('household.children.edit')}
+                        variant="secondary"
+                        onPress={() => startEdit(item)}
+                      />
+                      <Button
+                        title={t('household.children.delete')}
+                        variant="danger"
+                        onPress={() => handleDelete(item.id, item.display_name)}
+                      />
+                    </View>
+                  )}
                 </View>
+                {canManage && userId && (
+                  <View style={styles.form}>
+                    <Button
+                      variant="secondary"
+                      title={t(
+                        rulesId === item.id ? 'profile.health.close' : 'profile.health.child',
+                        { name: item.display_name },
+                      )}
+                      onPress={() => setRulesId(rulesId === item.id ? null : item.id)}
+                    />
+                    {rulesId === item.id && (
+                      <RuleEditor key={userId + item.id} userId={userId} childId={item.id} />
+                    )}
+                  </View>
+                )}
               </View>
             );
           })

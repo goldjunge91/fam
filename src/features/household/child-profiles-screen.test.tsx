@@ -29,6 +29,7 @@ jest.mock('@/features/household/active-household-provider', () => ({
 }));
 
 jest.mock('@/features/household/api', () => ({
+  useHouseholdMembers: () => ({ data: [{ user_id: 'user-1', role: 'admin' }] }),
   useChildProfiles: () => ({ data: mockChildProfiles, isLoading: false }),
   useAddChildProfileMutation: () => ({ mutateAsync: mockAddMutateAsync, isPending: false }),
   useUpdateChildProfileMutation: () => ({ mutateAsync: mockUpdateMutateAsync, isPending: false }),
@@ -177,7 +178,7 @@ it('zeigt Zusatzangaben eines Profils an und kann die Bearbeitung abbrechen', as
   await userEvent.setup().press(screen.getByRole('button', { name: 'Bearbeiten' }));
   await userEvent.setup().press(screen.getByRole('button', { name: 'Abbrechen' }));
 
-  expect(screen.getByText(/Lina/)).toBeOnTheScreen();
+  expect(screen.getByText(/👧 Lina/)).toBeOnTheScreen();
   expect(screen.queryByLabelText('Name des Kindes')).not.toBeOnTheScreen();
 });
 

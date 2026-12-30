@@ -13,28 +13,17 @@ import { useSession } from '@/features/auth/session-provider';
 import { updateProfile, useProfile } from '@/features/profile/api';
 import { pickAvatarImage, uploadAvatarImage } from '@/features/profile/avatar-uploader';
 import { BiometricsSummary } from '@/features/profile/components/biometrics-summary';
-import { FoodRulesSummary } from '@/features/profile/components/food-rules-summary';
 import { ProfileAvatarEditor } from '@/features/profile/components/profile-avatar-editor';
+import { RuleEditor } from '@/features/profile/components/rule-editor';
+import { useDiaryConsent } from '@/features/profile/diary-consent';
 import {
   EMPTY_PROFILE_BIOMETRICS,
   type ProfileBiometrics,
   profileBiometricsSchema,
 } from '@/features/profile/domain/biometrics';
-import {
-  ALLERGY_PRESETS,
-  EMPTY_PROFILE_FOOD_RULES,
-  INTOLERANCE_PRESETS,
-  type ProfileFoodRules,
-} from '@/features/profile/domain/food-rules';
 import { getInitials } from '@/features/profile/domain/initials';
-import {
-  profileFoodRulesQueryKey,
-  saveProfileFoodRules,
-  useProfileFoodRules,
-} from '@/features/profile/food-rules-api';
 import { profileEditStyles } from '@/features/profile/profile-edit-styles';
 import { BiometricsSheet } from '@/features/profile/sheets/biometrics-sheet';
-import { FoodRuleSelectionSheet } from '@/features/profile/sheets/food-rule-selection-sheet';
 import { PasswordChangeSheet } from '@/features/profile/sheets/password-change-sheet';
 import { useFeatureAccess } from '@/features/settings/use-feature-access';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
@@ -52,22 +41,20 @@ export function EditProfileScreen() {
   const userId = session?.user.id;
   const currentEmail = session?.user.email ?? '';
   const { data: profile, isLoading: profileLoading } = useProfile(userId);
-  const { data: storedFoodRules, isLoading: foodRulesLoading } = useProfileFoodRules(userId);
   const { isFeatureEnabled } = useFeatureAccess();
-  const caloriesTrackingEnabled = isFeatureEnabled('calories');
+  const diary = useDiaryConsent();
+  const caloriesTrackingEnabled =
+    isFeatureEnabled('calories') && diary.data === true && !diary.isError;
   const queryClient = useQueryClient();
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [foodRules, setFoodRules] = useState<ProfileFoodRules>(EMPTY_PROFILE_FOOD_RULES);
-  const [activeFoodRule, setActiveFoodRule] = useState<keyof ProfileFoodRules | null>(null);
   const [biometrics, setBiometrics] = useState<ProfileBiometrics>(EMPTY_PROFILE_BIOMETRICS);
   const [biometricsSheetVisible, setBiometricsSheetVisible] = useState(false);
   const [passwordSheetVisible, setPasswordSheetVisible] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordSaveError, setPasswordSaveError] = useState<string | null>(null);
-  const hydratedFoodRulesUserId = useRef<string | null>(null);
   const hydratedBiometricsUserId = useRef<string | null>(null);
   const {
     control,
@@ -100,21 +87,6 @@ export function EditProfileScreen() {
       setAvatarUrl(profile.avatar_url);
     }
   }, [profile, currentEmail, reset]);
-
-  useEffect(() => {
-    if (!userId) {
-      hydratedFoodRulesUserId.current = null;
-      setFoodRules(EMPTY_PROFILE_FOOD_RULES);
-      setActiveFoodRule(null);
-      return;
-    }
-
-    if (!storedFoodRules || hydratedFoodRulesUserId.current === userId) return;
-
-    hydratedFoodRulesUserId.current = userId;
-    setFoodRules(storedFoodRules);
-    setActiveFoodRule(null);
-  }, [storedFoodRules, userId]);
 
   useEffect(() => {
     if (!userId || !caloriesTrackingEnabled) {
@@ -205,10 +177,7 @@ export function EditProfileScreen() {
         if (emailErr) throw emailErr;
       }
 
-      await saveProfileFoodRules(userId, foodRules);
-
       await queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-      await queryClient.invalidateQueries({ queryKey: profileFoodRulesQueryKey(userId) });
 
       Alert.alert(t('profile.edit.successTitle'), t('profile.edit.successMessage'), [
         { text: t('common.actions.done'), onPress: () => router.back() },
@@ -314,7 +283,7 @@ export function EditProfileScreen() {
         {caloriesTrackingEnabled ? (
           <BiometricsSummary value={biometrics} onPress={() => setBiometricsSheetVisible(true)} />
         ) : null}
-        <FoodRulesSummary rules={foodRules} onSelect={setActiveFoodRule} />
+        {userId && <RuleEditor key={userId} userId={userId} />}
       </View>
 
       {caloriesTrackingEnabled ? (
@@ -345,39 +314,6 @@ export function EditProfileScreen() {
         onClose={closePasswordSheet}
       />
 
-      <FoodRuleSelectionSheet
-        visible={activeFoodRule === 'allergies'}
-        title={t('profile.foodRules.allergies')}
-        inputLabel={t('profile.foodRules.searchAllergy')}
-        presets={ALLERGY_PRESETS}
-        value={foodRules.allergies}
-        onApply={(allergies) => setFoodRules((current) => ({ ...current, allergies }))}
-        onClose={() => setActiveFoodRule(null)}
-      />
-      <FoodRuleSelectionSheet
-        visible={activeFoodRule === 'intolerances'}
-        title={t('profile.foodRules.intolerances')}
-        inputLabel={t('profile.foodRules.searchIntolerance')}
-        presets={INTOLERANCE_PRESETS}
-        value={foodRules.intolerances}
-        onApply={(intolerances) => setFoodRules((current) => ({ ...current, intolerances }))}
-        onClose={() => setActiveFoodRule(null)}
-      />
-      <FoodRuleSelectionSheet
-        visible={activeFoodRule === 'dislikedFoods'}
-        title={t('profile.foodRules.dislikedFoods')}
-        inputLabel={t('profile.foodRules.addFood')}
-        presets={[]}
-        value={foodRules.dislikedFoods}
-        onApply={(selections) =>
-          setFoodRules((current) => ({
-            ...current,
-            dislikedFoods: selections.filter((selection) => selection.source === 'custom'),
-          }))
-        }
-        onClose={() => setActiveFoodRule(null)}
-      />
-
       {formError ? (
         <Txt
           accessibilityRole="alert"
@@ -390,7 +326,7 @@ export function EditProfileScreen() {
       <Button
         title={t('profile.edit.save')}
         onPress={() => void handleSubmit(submit)()}
-        loading={isSubmitting || profileLoading || foodRulesLoading}
+        loading={isSubmitting || profileLoading}
       />
     </Screen>
   );

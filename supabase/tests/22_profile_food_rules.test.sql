@@ -22,7 +22,8 @@ insert into public.profile_food_rules (
   custom_allergies,
   intolerance_codes,
   custom_intolerances,
-  disliked_foods
+  disliked_foods,
+  health_consent_version
 )
 values (
   '11111111-1111-1111-1111-111111111111',
@@ -30,7 +31,8 @@ values (
   array['Johannisbrot'],
   array['lactose'],
   array['Histamin'],
-  array['Oliven', 'Pilze']
+  array['Oliven', 'Pilze'],
+  1
 );
 
 select is(
@@ -56,8 +58,8 @@ select is(
 );
 
 select throws_ok(
-  $$ insert into public.profile_food_rules (user_id, allergy_codes)
-     values ('11111111-1111-1111-1111-111111111111', array['unbekannt']) $$,
+  $$ insert into public.profile_food_rules (user_id, allergy_codes, health_consent_version)
+     values ('11111111-1111-1111-1111-111111111111', array['unbekannt'], 1) $$,
   '23514',
   null,
   'unbekannte Allergie-Codes werden abgelehnt'

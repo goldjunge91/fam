@@ -11,9 +11,9 @@ from unittest.mock import Mock, patch
 
 from household import DOC, buyer_check, finish_report, live_check, verify_evidence, setup
 from device_acceptance import acceptance, CASES, source_stamp
-from simulator import watch_sender
-from buyer_restore import BuyerScreen, restore
-from buyer_checkout import checkout, eligible, new_purchase
+from simulator import Simulator, watch_sender
+from buyer_restore import BuyerScreen, inspect_phone, restore
+from buyer_checkout import checkout, eligible, main as checkout_main, new_purchase
 
 
 class RestoreTests(unittest.TestCase):
@@ -53,6 +53,7 @@ class RestoreTests(unittest.TestCase):
             path.write_text(json.dumps(proof))
             row=acceptance(base)[issue]
             self.assertTrue(row['restore_passed'])
+            self.assertIn('Build 161',row['reason'])
             self.assertFalse(row['passed'])
 
     def test_refuses_wrong_account_or_ambiguous_button(self):
@@ -128,7 +129,8 @@ class CheckoutTests(unittest.TestCase):
                 if action=='snapshot':
                     return screens.pop(0)
                 presses.append(arg)
-            def live():
+            def live(selected):
+                self.assertEqual(selected,tier)
                 now=dt.datetime.now(dt.timezone.utc)
                 if '@e4' in presses:
                     plan=dict(self.active,latestPurchase=now.isoformat(),activeUntil=(now+dt.timedelta(hours=1)).isoformat())
@@ -141,6 +143,84 @@ class CheckoutTests(unittest.TestCase):
             self.assertTrue(proof['cases'][tier+'_active'])
             self.assertEqual(presses.count('@e4'),1)
             self.assertEqual(presses[-1],'@e5')
+
+    def test_select_one_tariff_and_refuse_active_plan(self):
+        for tier,other in [('plus','ai'),('ai','plus')]:
+            with self.subTest(tier=tier), TemporaryDirectory() as tmp, \
+                    patch('buyer_checkout.setup',return_value=Path(tmp)), \
+                    patch('buyer_checkout.live') as live, patch('buyer_checkout.private') as private, \
+                    patch('sys.argv',['buyer_checkout.py','--tier',tier]), redirect_stdout(StringIO()):
+                live.return_value=dict(self.state(self.inactive),**{tier:self.inactive,other:self.active})
+                self.assertEqual(checkout_main(),0)
+                live.assert_called_once_with(tier)
+                live.return_value[tier]=self.active
+                with patch('sys.argv',['buyer_checkout.py','--tier',tier,'--start-sandbox']):
+                    self.assertEqual(checkout_main(),2)
+                private.assert_not_called()
+
+    def test_purchase_needs_explicit_tariff(self):
+        with patch('sys.argv',['buyer_checkout.py','--start-sandbox']), patch('sys.stderr',StringIO()), \
+                patch('buyer_checkout.live') as live, self.assertRaises(SystemExit) as exc:
+            checkout_main()
+        self.assertEqual(exc.exception.code,2)
+        live.assert_not_called()
+
+    def test_release_162_requires_matching_version_and_commit(self):
+        commit='cb0a6ee1bb0885a441f4dcef94dcb18abaddd0a1'
+        phone={'version':'1.0','build':'162'}
+        with TemporaryDirectory() as tmp, patch('buyer_restore.runpy.run_path',return_value={
+                'inspect':Mock(return_value=phone)}), patch('buyer_restore.subprocess.run',return_value=CompletedProcess([],0)):
+            self.assertEqual(inspect_phone({'udid':'test'},tmp,commit),phone)
+            for version,build,sha in [('162','1.0',commit),('1.0','161',commit),('1.0','162','wrong')]:
+                phone.update(version=version,build=build)
+                with self.assertRaises(RuntimeError):
+                    inspect_phone({'udid':'test'},tmp,sha)
+
+    def test_member_checks_only_selected_tier(self):
+        for tier in ('plus','ai'):
+            device=Mock()
+            with redirect_stdout(StringIO()):
+                Simulator.plans(device,tier)
+            device.open.assert_called_once_with('fam://settings/plus-and-ai?tier='+tier)
+            device.wait.assert_called_once()
+
+    def test_independent_receipts_and_failed_retry(self):
+        with TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            issue='fam-x6w7o'
+            def receipt(name,tier,**changes):
+                folder=base/name
+                folder.mkdir()
+                now=dt.datetime.now(dt.timezone.utc).isoformat()
+                data=dict(issue=issue,platform='iphone',model='test',os='iOS',source=source_stamp(issue),
+                          commit='cb0a6ee1bb0885a441f4dcef94dcb18abaddd0a1',version='1.0',build='162',
+                          cases={tier+'_active':True,tier+'_checkout':True,'same_session':True},
+                          tier=tier,utc=now,started=now,purchases={tier:now})
+                data.update(changes)
+                (folder/f'{issue}.{tier}.device.json').write_text(json.dumps(data))
+                return acceptance(base)[issue]
+            self.assertFalse(receipt('a','plus')['passed'])
+            self.assertFalse(receipt('b','ai',build='161')['passed'])
+            self.assertFalse(receipt('c','ai',purchases={'ai':'2020-01-01T00:00:00Z'})['passed'])
+            self.assertTrue(receipt('d','ai')['passed'])
+            run = base/'run'
+            run.mkdir()
+            report = dict(mode='verify',commit='test',checks=dict(evidence=True,live=True),
+                          device=dict(model='test',version='1.0',build='162',status='USB'))
+            verify_evidence(report)
+            finish_report(run,report)
+            self.assertEqual(report['buyer_check'],'BESTANDEN')
+            self.assertEqual(report['corrected_device'],'BESTANDEN')
+            self.assertFalse(report['passed'])  # Weitere Gerätefälle fehlen.
+            row=receipt('e','plus',cases={})
+            self.assertFalse(row['passed'])
+            self.assertEqual(list(row['checkouts']),['ai'])
+            finish_report(run,report)
+            self.assertEqual(report['buyer_check'],row['reason'])
+            document=(run/'report.md').read_text()
+            self.assertIn('Version 1.0 · Build 162',document)
+            self.assertIn('Plus · Kein vollständiger automatischer Nachweis',document)
+            self.assertIn('KI · BESTANDEN',document)
 
 class SenderTests(unittest.TestCase):
     def test_watch_protocol_is_not_the_sender(self):

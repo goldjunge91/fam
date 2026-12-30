@@ -346,10 +346,10 @@
       "nativeSettingsHint": "Native options apply only to the next OCR run.",
       "options": {
         "resize": {
-          "source": "Keep source size",
           "1600": "1600 px · smaller",
           "2400": "2400 px · standard",
-          "3200": "3200 px · upscale"
+          "3200": "3200 px · upscale",
+          "source": "Keep source size"
         },
         "crop": {
           "none": "No crop",
@@ -362,19 +362,42 @@
           "standard": "JPEG 82 · standard",
           "max": "JPEG 100 · maximum quality"
         },
-        "colorMode": { "color": "Color", "grayscale": "Grayscale" },
-        "contrast": { "none": "Normal", "low": "+20%", "high": "+45%" },
-        "sharpen": { "off": "Off", "medium": "Medium" },
-        "brightness": { "low": "−15%", "none": "Normal", "high": "+15%" },
-        "threshold": { "off": "Off", "auto": "Auto" },
+        "colorMode": {
+          "color": "Color",
+          "grayscale": "Grayscale"
+        },
+        "contrast": {
+          "none": "Normal",
+          "low": "+20%",
+          "high": "+45%"
+        },
+        "sharpen": {
+          "off": "Off",
+          "medium": "Medium"
+        },
+        "brightness": {
+          "low": "−15%",
+          "none": "Normal",
+          "high": "+15%"
+        },
+        "threshold": {
+          "off": "Off",
+          "auto": "Auto"
+        },
         "language": {
           "auto": "Auto / device",
           "de-DE": "German · de-DE",
           "en-US": "English · en-US",
           "fr-FR": "French · fr-FR"
         },
-        "recognition": { "accurate": "Accurate", "fast": "Fast" },
-        "onOff": { "on": "On", "off": "Off" }
+        "recognition": {
+          "accurate": "Accurate",
+          "fast": "Fast"
+        },
+        "onOff": {
+          "on": "On",
+          "off": "Off"
+        }
       },
       "detectedReceiptOutline": "Detected receipt outline",
       "segmentAccessibility": "OCR segment {{index}}: {{text}}",
@@ -803,7 +826,11 @@
         "basics": "Motion basics",
         "basicsHint": "Transient feedback runs on the UI thread and responds directly to a user action.",
         "modeLabel": "Motion mode",
-        "modes": { "spring": "Spring", "timing": "Timing", "sequence": "Sequence" },
+        "modes": {
+          "spring": "Spring",
+          "timing": "Timing",
+          "sequence": "Sequence"
+        },
         "transientFeedback": "Transient feedback",
         "startAnimation": "Start animation",
         "runs": "Runs: {{count}}",
@@ -1238,7 +1265,7 @@
           },
           "dataProcessed": {
             "title": "What data is processed",
-            "body": "Account (email), profile (display name, birth date, height, activity level), health/nutrition data (diary, weight, goals — private, not shared with the household), child profiles, household data (name, members, roles — shared with the household), fridge and shopping list data (shared with the household), product data (barcode, nutrition facts)."
+            "body": "Your account, diary, weight, goals and personal food rules are private. Your household shares lists, recipes, chats and basic child profiles. The profile manager and household admins can see food rules for a child."
           },
           "thirdParties": {
             "title": "Third-party services",
@@ -1246,9 +1273,9 @@
           },
           "aiProcessing": {
             "title": "AI features",
-            "summary": "I allow the app to send my requests to external AI services for the assistant and recipe imports. These requests may include information about my allergies.",
+            "summary": "I allow external AI to process my requests, attachments and ingredient check results.",
             "privacyLink": "AI and privacy",
-            "body": "I allow the app to send my requests to OpenRouter or Groq for the assistant and recipe imports. Depending on the request, this may include chat history, attachments, recipe sources, inventory, recipes and dietary rules such as allergies. I can withdraw consent at any time in Settings › Privacy."
+            "body": "I consent to external AI processing for the assistant and recipe imports. Scrappy sends requests to Groq or through OpenRouter to model providers. This may include messages, attachments, recipe sources, shared household data and ingredient check results. Automatic checks omit personal allergy labels. Providers can read what I write or attach. I can withdraw at any time in Settings › Privacy."
           },
           "permissions": {
             "title": "Permissions",

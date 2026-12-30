@@ -72,3 +72,31 @@ Der Simulator blendete das Bild aus. Das allein bestätigt keinen vollständigen
 
 Die App-Navigation in `src/app/(app)/_layout.tsx` startet den regulären Abgleich in der Rezeptliste.
 Der [Direktlink](../../../../src/features/recipes/hooks/use-recipes.ts) liest das Rezept aus der lokalen Datenbank.
+
+## 2026-12-26 22:31:58 bis 22:32:19 UTC · Codex · fam-17d5 · Bereits gespeicherte Antworten
+
+Die App sperrte beide Bilder sofort. Die alte Sitzung erhielt beide Dateien bei Wiederholung derselben Speicheranfrage.
+
+- Node mit der App-Funktion von `cb0a6ee1`, lokale Prüfskripte. Kein Gerät, Build und Update entfallen.
+- Testkäufer und Testmitglied, gehostete Supabase, Version unbekannt. Dieselben privaten Testbilder wie um 05:03 UTC.
+- Die Antwort enthält `cf-cache-status`. Der Wert `HIT` bezeichnet einen Treffer im Zwischenspeicher.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Titel- und Schrittbild im Testhaushalt öffnen | Beide verfügbar | Je 1.129 Bytes | BESTANDEN | Private Testdateien. |
+| Mitglied sperren und mit der App-Funktion laden | Kein Bild | Zweimal kein Bild. Die Einladung blieb gesperrt. | BESTANDEN | 22:32:00 UTC. |
+| Direkte Abrufe mit derselben Sitzung wiederholen | Kein Bild | Zweimal je 1.129 Bytes bei HTTP 200 und `HIT`. Neue Anfragen mit eigenem Cache-Schlüssel lieferten keine Bilder. | FEHLGESCHLAGEN | 22:32:00 und 22:32:04. Bei `BYPASS` HTTP 400 und Storage-Code 404. Maximale Dauer unbekannt. |
+| Mitglied entsperren und erneut einladen | Beide Bilder und Mitgliedschaft zurück | Um 22:32:05 beide Bilder verfügbar. Um 22:32:19 beide Rollen bestätigt. | BESTANDEN | Keine Aboänderung. |
+
+## 2026-12-26 22:32:53 bis 22:33:07 UTC · Codex · fam-17d5 · Gezielte Cache-Löschung
+
+Die gehostete Instanz unterstützt die gezielte Cache-Löschung aktuell nicht. Das Testmitglied ist wieder im Haushalt.
+
+- Gleiche Testkonten und Testbilder wie um 22:31 UTC. Serverseitige Prüfung mit dem Supabase-SDK. Keine Geräteaktion.
+- Die [Supabase-Dokumentation](https://supabase.com/docs/guides/storage/cdn/purge-cdn-cache) beschreibt den Einzelabruf zur Cache-Löschung.
+
+| Schritte | Soll | Ist | Ergebnis | Beleg und Grenzen |
+|---|---|---|---|---|
+| Nur das Testmitglied sperren und beide Bilder prüfen | Kein Bild nach Sperre | App-Abruf gesperrt. Alter direkter Abruf lieferte erneut beide Dateien. | FEHLGESCHLAGEN | Identisch zur vorigen Probe. |
+| Cache-Eintrag des Test-Titelbilds leeren | Dienst akzeptiert Auftrag | HTTP 403, `feature not enabled for this tenant`. | BLOCKIERT | Bestätigt bei Einzelabfrage nach Wiederaufnahme. Kein Auftrag für weitere Objekte. |
+| Testmitglied sofort wieder aufnehmen | Beide Rollen vorhanden | Wiederaufnahme 22:32:55, beide Rollen 22:33:07 bestätigt. | BESTANDEN | Keine Bilddatei verändert oder entfernt. |

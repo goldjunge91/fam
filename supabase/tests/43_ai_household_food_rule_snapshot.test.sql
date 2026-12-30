@@ -2,7 +2,7 @@
 begin;
 \ir helpers.sql
 
-select plan(21);
+select plan(22);
 
 select has_function(
   'public',
@@ -55,19 +55,28 @@ insert into public.household_members (household_id, user_id, role)
 values
   (:'hid', '22222222-2222-4222-8222-222222222222', 'member'),
   (:'hid', '33333333-3333-4333-8333-333333333333', 'member');
-insert into public.profile_food_rules (user_id, allergy_codes, custom_allergies)
+insert into public.profile_food_rules (user_id, allergy_codes, custom_allergies, health_consent_version)
 values
-  ('11111111-1111-4111-8111-111111111111', array['peanuts'], array['Johannisbrot']),
-  ('22222222-2222-4222-8222-222222222222', array['milk'], '{}'),
-  ('33333333-3333-4333-8333-333333333333', '{}', '{}');
+  ('11111111-1111-4111-8111-111111111111', array['peanuts'], array['Johannisbrot'], 1),
+  ('22222222-2222-4222-8222-222222222222', array['milk'], '{}', 1),
+  ('33333333-3333-4333-8333-333333333333', '{}', '{}', null);
 
 select tests.authenticate_as('22222222-2222-4222-8222-222222222222');
 insert into public.child_profiles (household_id, managed_by, display_name, birth_date)
 values (:'hid', '22222222-2222-4222-8222-222222222222', 'Mia Snapshot', '2018-04-12')
 returning id as child_id \gset
-insert into public.child_profile_food_rules (child_profile_id, allergy_codes, disliked_foods)
-values (:'child_id', array['eggs'], array['Oliven']);
+insert into public.child_profile_food_rules (child_profile_id, allergy_codes, disliked_foods, health_consent_version)
+values (:'child_id', array['eggs'], array['Oliven'], 1);
 
+-- Altbestand ohne Entscheidung nur innerhalb dieser Testtransaktion nachbilden.
+select tests.as_postgres();
+alter table public.child_profile_food_rules disable trigger record_child_food_consent;
+update public.child_profile_food_rules set health_consent_version=null where child_profile_id=:'child_id';
+alter table public.child_profile_food_rules enable trigger record_child_food_consent;
+select ok(public.get_ai_household_food_rule_snapshot(:'hid','22222222-2222-4222-8222-222222222222') is null,
+  'Unbestätigte Altangaben sperren den gesamten Vorschlag');
+select tests.authenticate_as('22222222-2222-4222-8222-222222222222');
+update public.child_profile_food_rules set health_consent_version=1 where child_profile_id=:'child_id';
 select tests.authenticate_as('33333333-3333-4333-8333-333333333333');
 select is(
   (

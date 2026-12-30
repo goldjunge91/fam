@@ -163,7 +163,10 @@
         "label": "Intermittent fasting",
         "description": "Fasting timers and custom eating windows"
       },
-      "lowCarb": { "label": "Low-carb", "description": "Focus on net carbohydrates and fibre" },
+      "lowCarb": {
+        "label": "Low-carb",
+        "description": "Focus on net carbohydrates and fibre"
+      },
       "keto": {
         "label": "Keto (ketogenic)",
         "description": "Ketogenic eating (<20–50g carbs) and ketone logs"
@@ -172,7 +175,10 @@
         "label": "Strength training",
         "description": "Document exercises, sets, reps, and weights"
       },
-      "cgm": { "label": "Blood sugar & CGM", "description": "Log glucose before and after meals" },
+      "cgm": {
+        "label": "Blood sugar & CGM",
+        "description": "Log glucose before and after meals"
+      },
       "volumetrics": {
         "label": "Volumetrics",
         "description": "Use energy-density guidance and satiety scoring"
@@ -185,5 +191,32 @@
     "invalidBirthDate": "Enter the date as DD.MM.YYYY.",
     "futureBirthDate": "The date of birth cannot be in the future.",
     "normalizedLabel": "The normalized label does not match the visible entry."
+  },
+  "health": {
+    "title": "Food and health",
+    "own": "My food preferences",
+    "child": "Food for {{name}}",
+    "children": "Food preferences for children",
+    "close": "Close preferences",
+    "childNotice": "The child needs no account. The profile manager and household admins can see these details. Always check ingredients and labels.",
+    "ownNotice": "Your rules are private. Other members may infer restrictions from suggested recipes.",
+    "guardian": "I am authorised to decide for this child and have informed them in an age-appropriate way.",
+    "childPermission": "I explicitly consent to Scrappy storing and checking this child’s allergies and intolerances for meal planning. I can withdraw at any time.",
+    "permission": "I explicitly consent to Scrappy storing and checking my allergies and intolerances for meal planning. I can withdraw at any time.",
+    "active": "Consent given.",
+    "withdraw": "Withdraw consent",
+    "confirm": "Scrappy will remove saved allergies and intolerances. Saved dislikes will remain.",
+    "withdrawn": "Consent withdrawn. Scrappy will no longer use this health information for new suggestions. Preferences remain saved. Check earlier suggestions yourself.",
+    "remove": "Remove health information",
+    "only": "Save preferences only",
+    "save": "Save food preferences",
+    "retry": "Reload",
+    "error": "Could not save. Check your connection and reload the latest details.",
+    "diary": "My diary",
+    "diaryText": "I explicitly consent to Scrappy storing and analysing meals, body measurements, weight and goals for my private diary. I can withdraw at any time under Settings › Privacy.",
+    "diaryOn": "You consented to processing your health information for your private diary.",
+    "diaryStop": "Scrappy will stop new diary entries. Existing data remains stored. You can request deletion through support.",
+    "grant": "Consent and enable diary",
+    "skip": "Continue without diary"
   }
 }

@@ -91,7 +91,7 @@ flowchart TD
 - Von den Simulatorläufen ändert nur `sim-access` die Mitgliedschaft. Die Regeln des separaten Sperrtests gelten auch hier.
 - Nach der Wiederaufnahme öffnet die Prüfung die Rezeptliste. Dort startet die App den Abgleich der Rezepte.
 - `python3 scripts/qa/simulator.py restored` prüft diesen Rückweg separat. Der Lauf sperrt niemanden und ersetzt keine vollständige Sperrprobe.
-- `verify` liest den jeweils letzten Beleg aus `.tmp/household-qa/<Lauf>/<Bead>.device.json`.
+- `verify` liest die letzten Gerätebelege aus `.tmp/household-qa/<Lauf>/`. Für Käufe zählt der letzte Beleg je Tarif.
 - Der Beleg muss zum geprüften Quellstand passen. Ein unvollständiger späterer Lauf hebt einen älteren Erfolg auf.
 - Die Geräteprüfung des Käuferdialogs und die Prüfung am gekoppelten Watch-Paar benötigen jeweils eine passende Installation.
 - `python3 scripts/qa/simulator.py watch-pair` liest die Kopplung und die Methoden des installierten Swift-Senders.
@@ -101,9 +101,9 @@ flowchart TD
 
 ### Bestehende Sandbox-Käufe auf dem iPhone wiederherstellen
 
-Der Lauf prüft die Anzeige auf Scrappy 1.0 mit Build 161. Er startet keine neuen Käufe.
+Der Lauf prüft die Anzeige auf Scrappy 1.0 mit Build 162. Er startet keine neuen Käufe.
 
-1. Prüfe vorab die TestFlight-Installation aus dem [Produktionslauf](https://github.com/goldjunge91/fam/actions/runs/51912338123) und das verwendete Apple-Testkonto.
+1. Prüfe vorab die TestFlight-Installation aus dem [Produktionslauf](https://github.com/goldjunge91/fam/actions/runs/52006159272) und das verwendete Apple-Testkonto.
 2. Verbinde das iPhone 11 Pro Max per USB. Öffne die Scrappy-Startseite mit dem Testkäufer.
 3. Verwende die aktive XCTest-Sitzung. Hinterlege ihre Werte in `.tmp/household-qa/phone.json` mit Dateirechten `0600`.
 4. Verwende die Schlüssel `udid`, `session`, `state-dir`, `ios-xctestrun-file` und `ios-xctest-derived-data-path`. Alle Pfade müssen im Projekt liegen.
@@ -112,25 +112,28 @@ Der Lauf prüft die Anzeige auf Scrappy 1.0 mit Build 161. Er startet keine neue
 
 Das Skript prüft das Käuferprofil vor jedem Tarif. Es bricht bei Kaufangeboten und mehrdeutigen Schaltflächen ab.
 Der Beleg liegt unter `.tmp/household-qa/<Lauf>/fam-x6w7o.device.json`.
-Bei erfolgreicher Wiederherstellung vermerkt `verify` den Teilerfolg. Die Kaufprüfung verlangt weiterhin zwei tatsächliche Kaufabschlüsse.
+Bei erfolgreicher Wiederherstellung vermerkt `verify` den Teilerfolg. Die automatische Kaufprüfung verlangt getrennte Aufzeichnungen der beiden Kaufdialoge.
+Ein fehlender Mitschnitt belegt keinen fehlgeschlagenen Kauf. Prüfe zuerst [Geräteakte](../../docs/testing/geraetepruefungen/2026-12/fam-x6w7o.md), Apple-Status und Haushalt.
+Starte für einen fehlenden Mitschnitt keinen weiteren Kauf.
 
 ### Jahreskäufe nach Ablauf prüfen
 
-Der Modus ohne Argument liest nur den aktuellen Stand. Ein aktives Monatsabo kann den erneuten Jahreskauf weiterhin verhindern.
+Der Modus ohne Argument liest den aktuellen Stand beider Tarife. Ein aktives Monatsabo sperrt nur den Jahreskauf desselben Tarifs.
 
-1. Starte `python3 scripts/qa/buyer_checkout.py`. Der Bericht liegt unter `.tmp/household-qa/<Lauf>/checkout-status.json`.
+1. Starte `python3 scripts/qa/buyer_checkout.py --tier plus` oder `python3 scripts/qa/buyer_checkout.py --tier ai`.
 2. Vergleiche die Laufzeiten des Haushalts mit den aktiven Monats- und Jahresabos bei RevenueCat. Automatische Verlängerungen können die Zeiten ändern.
-3. Rückgabewert 2 sperrt die vollständige Kaufprobe bei aktiven Rechten. Fehler im Kontoabgleich brechen den Lauf ebenfalls ab.
-4. Für den Kauf gelten dieselben Voraussetzungen wie für die Wiederherstellung. Prüfe vorab die ausdrückliche Freigabe für beide Testkäufe am iPhone.
-5. Starte nur im freigegebenen TestFlight-Test `python3 scripts/qa/buyer_checkout.py --start-sandbox`. Der Lauf öffnet zuerst Plus und danach KI.
+3. Rückgabewert 2 sperrt den Kauf bei aktiven Rechten. Fehler im Kontoabgleich brechen den Lauf ebenfalls ab.
+4. Prüfe die Freigabe für den gewählten Testkauf und die Installation von 1.0 (162). Öffne die Startseite mit dem Testkäufer.
+5. Starte `python3 scripts/qa/buyer_checkout.py --tier plus --start-sandbox`. Verwende für KI separat `--tier ai`.
 6. Bestätige am iPhone ausschließlich „Nur zu Testzwecken“ mit 44,99 € für Plus und 74,99 € für KI jährlich.
 7. Schließe Apples Erfolgsmeldung mit „OK“. Lass die App im Vordergrund. Das Skript liest und schließt die Scrappy-Erfolgsmeldung.
-8. Prüfe anschließend das Mitglied im Simulator und starte `bun run qa:household verify`.
+8. Prüfe das Mitglied über `python3 scripts/qa/simulator.py plans plus` oder `python3 scripts/qa/simulator.py plans ai`.
+9. Starte `bun run qa:household verify`. Der Bericht kombiniert die letzten Kaufbelege je Tarif für denselben geprüften Build.
 
 Der Lauf öffnet jedes Angebot höchstens einmal. Er betätigt keine Schaltfläche im Apple-Dialog.
 Bei einem Abbruch zuerst den Kontostand prüfen. Ein abgeschlossener Kauf kann trotz fehlender App-Meldung gültig sein.
 Der Beleg verlangt je Tarif eine neue Sandbox-Transaktion, die aktive Anzeige im Dialog und die Freigabe für beide Konten.
-Eine erfolgreiche Bereitschaftsprüfung allein erzeugt keinen Gerätebeleg.
+Der Status steht in `checkout-status.json`. Nur ein Kaufversuch schreibt `fam-x6w7o.<Tarif>.device.json` im jeweiligen Laufordner.
 
 ### Watch-App im Simulator neu installieren
 

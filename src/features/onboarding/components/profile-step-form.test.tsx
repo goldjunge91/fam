@@ -170,3 +170,8 @@ describe('ProfileStepForm', () => {
     });
   });
 });
+
+jest.mock('@/features/profile/diary-consent', () => ({
+  useDiaryConsent: () => ({ data: true }),
+  DiaryChoice: () => null,
+}));
