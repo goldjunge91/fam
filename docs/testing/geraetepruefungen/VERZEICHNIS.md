@@ -12,10 +12,12 @@ Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 96 Akten
+## 2026-12 · 98 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
+| Produktionsupdate auf dem iPhone | [fam-k8svw](2026-12/fam-k8svw.md) | TestFlight und CoreDevice bestätigen Build 167. Produktionsstart mit diesem Vorschaukanal blockiert. |
+| Tagebuch und Telemetrie | [fam-i3l3a](2026-12/fam-i3l3a.md) | Produktionsupdate im Simulator geprüft. Aktivierung und Widerruf bestanden. Build 167 nutzt den Vorschaukanal. |
 | Zeichengetreue Bontexte | [fam-9cbos](2026-12/fam-9cbos.md) | 30.12. Acht vollständige Aufnahmen auf Build 166. 80/98 Namen exakt, vorher 79. Vier Abweichungen ohne Hinweis. Zahlenwerte korrekt. Prüfzugang entfernt, Abschlusspaket gestartet. |
 | Wortabstände auf Bons | [fam-pdax4](2026-12/fam-pdax4.md) | 30.12. 84/98 Namen exakt, Kaufland 13/17. Alle 14 Abweichungen markiert. Zahlenwerte korrekt. Abschlusspaket ohne Prüfzugang auf Build 166 gestartet. |
 | Bonzeilen und Bildaufbereitung | [fam-1vbpa](2026-12/fam-1vbpa.md) | 30.12. 89/98 Namen exakt, Kaufland 14/17. Alle neun Abweichungen markiert. Zahlenwerte korrekt. Paket ohne Prüfzugang auf Build 166 gestartet. |

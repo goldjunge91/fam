@@ -32,6 +32,25 @@ jest.mock('@/lib/observability/providers/sentry', () => ({
     captureException: jest.fn(),
     captureMessage: jest.fn(),
   },
+  sanitizeSentryError: (_error: unknown) => {
+    const safeError = new Error('telemetry_error:unknown_error');
+    safeError.name = 'TelemetryError';
+    return safeError;
+  },
+  sanitizeSentryProperties: (properties: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(properties).filter(([key]) =>
+        [
+          'operation',
+          'outcome',
+          'error_code',
+          'error_id',
+          'correlation_id',
+          'timestamp',
+          'platform',
+        ].includes(key),
+      ),
+    ),
 }));
 
 function hasPostHogOperation(value: string, operation: string): boolean {
@@ -180,7 +199,10 @@ describe('telemetry fan-out', () => {
 
     reportError(error, { operation: 'sync.pull', entity: 'households' });
 
-    expect(Sentry.captureException).toHaveBeenCalledWith(error, expect.any(Object));
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'TelemetryError', message: 'telemetry_error:unknown_error' }),
+      expect.any(Object),
+    );
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), expect.any(Object));
     expect(trackAptabaseError).toHaveBeenCalledWith(error);
     expect(capture).toHaveBeenCalledWith(
@@ -204,10 +226,7 @@ describe('telemetry fan-out', () => {
       error_code: 'sync_pull_failed',
     });
 
-    expect(Sentry.captureMessage).toHaveBeenCalledWith(
-      'Pull ist fehlgeschlagen',
-      expect.any(Object),
-    );
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('telemetry_warning', expect.any(Object));
     expect(capture).toHaveBeenCalledWith(
       'warning.occurred',
       expect.objectContaining({

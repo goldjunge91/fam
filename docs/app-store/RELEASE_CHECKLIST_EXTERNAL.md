@@ -1,5 +1,18 @@
 # Scrappy für iOS veröffentlichen
 
+## Produktionsupdate vom 30. Dezember 2026
+
+Die [CI für 307bfe0d](https://github.com/goldjunge91/fam/actions/runs/52680701357) bestand.
+Die Produktionsdatenbank enthält die Migration `20261230034528_diary_withdrawal_guards`. Die Rechteprüfung bestand.
+Das [iOS-Update für Runtime 1.0](https://expo.dev/accounts/goldjunge91/projects/fam/updates/81b99166-5482-46d7-a350-accdd4244fa1) enthält zusätzlich die Sentry- und Telemetrieänderungen aus `7ac33b34`.
+PR 395 übernimmt die vier Dateien aus dem Release-Arbeitsbaum.
+
+Die [Geräteakte](../testing/geraetepruefungen/2026-12/fam-i3l3a.md) belegt den Paketvergleich und die Prüfung im iOS-Simulator.
+Die [iPhone-Prüfung](../testing/geraetepruefungen/2026-12/fam-k8svw.md) belegt Build 167 auf preview-testflight. Der Produktionsstart bleibt offen.
+Der Lauf umfasste keinen nativen Build und keine Apple-Einreichung.
+
+## Frühere Einreichung und Updates
+
 Scrappy 1.0 wartet mit Build 162 auf Apples Prüfung.
 Die Einreichung vom 26.12. um 21:34:51 UTC ersetzt Build 155.
 

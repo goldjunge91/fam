@@ -14,7 +14,11 @@ import {
   metricPerformance,
 } from '@/lib/observability/performance';
 import { getPostHogClient, isPostHogConfigured } from '@/lib/observability/providers/posthog';
-import { Sentry } from '@/lib/observability/providers/sentry';
+import {
+  Sentry,
+  sanitizeSentryError,
+  sanitizeSentryProperties,
+} from '@/lib/observability/providers/sentry';
 import { debugLogEvent, debugWarn } from '../observability/debug-log';
 import {
   getTelemetryChannelForEvent,
@@ -184,14 +188,14 @@ function sendError(error: unknown, context: TelemetryProperties, captureInSentry
 
   if (captureInSentry) {
     try {
-      Sentry.captureException(error, {
+      Sentry.captureException(sanitizeSentryError(error), {
         tags: {
           telemetry_event: TELEMETRY_EVENTS.errorOccurred,
           correlation_id: properties.correlation_id,
           error_code: properties.error_code,
           operation: properties.operation,
         },
-        extra: properties,
+        extra: sanitizeSentryProperties(properties),
       });
     } catch (reportingError) {
       debugWarn('[telemetry] Sentry-Fehlerbericht fehlgeschlagen', reportingError);
@@ -242,14 +246,14 @@ export function reportWarning(message: string, context: TelemetryProperties = {}
   });
 
   try {
-    Sentry.captureMessage(message, {
+    Sentry.captureMessage('telemetry_warning', {
       level: 'warning',
       tags: {
         telemetry_event: TELEMETRY_EVENTS.warningOccurred,
         correlation_id: properties.correlation_id,
         operation: properties.operation,
       },
-      extra: properties,
+      extra: sanitizeSentryProperties(properties),
     });
   } catch (reportingError) {
     debugWarn('[telemetry] Sentry-Warnung fehlgeschlagen', reportingError);
@@ -269,7 +273,7 @@ export function addDiagnosticStep(
       category: 'diagnostic',
       message: name,
       level: 'info',
-      data: properties,
+      data: sanitizeSentryProperties(properties),
     });
   } catch (reportingError) {
     debugWarn('[telemetry] Sentry-Breadcrumb fehlgeschlagen', reportingError);
