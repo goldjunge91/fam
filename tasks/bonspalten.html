@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonzeilen bei Kaufland und ALDI</title>
+<style>
+body{font:1rem/1.5 system-ui;color:#442f3b;background:#faf5eb;margin:2rem auto;padding:0 1rem;max-width:38rem}
+h1{font-size:1.55rem}svg{display:block;width:100%;margin:1rem auto;background:white;border-block:1px dashed #806c77}text{fill:#442f3b;font:17px monospace}text.head{fill:#79576b;font:14px system-ui}
+label{display:grid;gap:.3rem}form{display:flex;flex-wrap:wrap;gap:.8rem}input,select{width:7.6rem;box-sizing:border-box;font:inherit;color:inherit;padding:.45rem;background:white;border:1px solid #806c77;border-radius:.35rem}output{display:block;font-weight:650}small{display:block;margin:1.2rem auto}
+</style>
+<main>
+<h1>Wohin gehört die zweite Zeile?</h1>
+<p>Bei Kaufland können beide Preise unter dem Namen stehen. Bei ALDI steht die Mengenangabe oft darüber.</p>
+<form id="inputs">
+<label>Markt<select id="shop"><option>Kaufland</option><option>ALDI</option></select></label>
+<label>Stück<input id="count" type="number" step="1" min="1" max="99" value="3" required></label>
+<label>Einzelpreis (€)<input id="price" type="number" step=".01" min=".01" max="99.99" value="1.09" required></label>
+<label>Zeilenpreis (€)<input id="sum" type="number" step=".01" min=".01" max="9999" value="3.27" required></label>
+</form>
+<svg viewBox="0 0 430 145" role="img" aria-labelledby="caption">
+<title id="caption">Beispiel für die Zuordnung einer Menge zu Milch</title>
+<text class="head" x="16" y="28">Artikel</text><text class="head" x="142" y="28">Menge × Einzelpreis</text><text class="head" x="410" y="28" text-anchor="end">Gesamt</text>
+<text id="product" x="16" y="73">Milch</text><text id="rate" x="142" y="112"></text><text id="amount" text-anchor="end" x="410" y="112"></text>
+</svg>
+<output id="result" aria-live="polite"></output>
+<p>Ändere den Zeilenpreis um einen Cent. Bei einer Abweichung braucht die Position eine Prüfung.</p>
+<small>Rechenbeispiel mit frei gewählten Werten. Die Seite arbeitet lokal und liest keine Fotos.</small>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const eur = cents => (cents / 100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
+function render() {
+  const below = el('shop').value === 'Kaufland'
+  el('product').setAttribute('y',below ? 73 : 112)
+  el('rate').setAttribute('y',below ? 112 : 73)
+  if (!el('inputs').checkValidity()) {
+    el('rate').textContent = el('amount').textContent = ''
+    el('result').textContent = 'Bitte ganze Stückzahlen und positive Preise mit maximal zwei Nachkommastellen eingeben.'
+    return
+  }
+  const qty = el('count').valueAsNumber
+  const cents = Math.round(el('price').valueAsNumber * 100)
+  const total = Math.round(el('sum').valueAsNumber * 100)
+  el('rate').textContent = qty + ' × ' + eur(cents)
+  el('amount').textContent = eur(total)
+  el('result').textContent = qty*cents === total ? 'Die Rechnung stimmt für Milch.' : 'Bitte prüfen. Die Rechnung ergibt ' + eur(qty*cents) + '.'
+}
+el('inputs').addEventListener('input',render)
+el('inputs').addEventListener('submit',event=>event.preventDefault())
+render()
+</script>
+</html>

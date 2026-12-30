@@ -28,6 +28,391 @@ function goldArticleLine(anchor: GoldArticleAnchor): string {
 }
 
 describe('parseGermanReceipt', () => {
+  it('distinguishes printed package measures from euro amounts', () => {
+    const draft = parseGermanReceipt('Apfelsaft 0,75 l 1,29\nKartoffeln 2,50 kg 3,99\nGesamt 5,28');
+    expect(draft.items.map((item) => [item.name, item.lineTotalCents.value])).toEqual([
+      ['Apfelsaft 0,75 l', 129],
+      ['Kartoffeln 2,50 kg', 399],
+    ]);
+    expect(draft.totalCents.differenceCents).toBe(0);
+  });
+  describe('article boundaries', () => {
+    const line = (text: string, x: number, y: number, width: number, pageIndex = 0) => ({
+      text,
+      confidence: 0.94,
+      pageIndex,
+      boundingBox: { x, y, width, height: 0.025 },
+    });
+
+    it('detects an isolated heading without relying on a postal code or shop', () => {
+      const draft = parseGermanReceipt([
+        line('Willkommen in der Markthalle', 0.32, 0.08, 0.33),
+        line('6 Bio Eier 2,49', 0.08, 0.38, 0.79),
+        line('REWE Bio Milch 1,29', 0.08, 0.43, 0.78),
+        line('Birnen 1,99 EUR', 0.08, 0.48, 0.8),
+      ]);
+      expect(draft.items.map((item) => item.name)).toEqual([
+        '6 Bio Eier',
+        'REWE Bio Milch',
+        'Birnen',
+      ]);
+    });
+
+    it('keeps prices with the nearest row after a missing amount on a translated page', () => {
+      const draft = parseGermanReceipt([
+        line('Haferflocken', 0.56, 0.2, 0.15),
+        line('1,25', 0.79, 0.2, 0.07),
+        line('Birnen', 0.56, 0.232, 0.15),
+        line('Kartoffeln', 0.56, 0.264, 0.15),
+        line('3,49', 0.79, 0.264, 0.07),
+        line('Äpfel', 0.56, 0.296, 0.15),
+        line('1,99', 0.79, 0.296, 0.07),
+      ]);
+      expect(draft.items.map((item) => item.lineTotalCents.value)).toEqual([125, null, 349, 199]);
+      expect(draft.items[1]?.needsReview).toBe(true);
+    });
+
+    it('uses the repeated vertical offset despite a missing price and a separate unit column', () => {
+      const names = ['Käse', 'Haferflocken', 'Apfelsaft', 'Oliven', 'Mandeln', 'Quark'];
+      const prices = ['1,23', '2,98', null, '1,89', '3,49', '0,75'];
+      const draft = parseGermanReceipt(
+        names.flatMap((name, i) => {
+          const y = 0.1 + i * 0.035;
+          const price = prices[i];
+          return [
+            line(name, 0.04, y, 0.24),
+            ...(i === 1 ? [line('1,49 € x 2', 0.31, y, 0.16)] : []),
+            ...(price ? [line(price, 0.55, y + 0.019, 0.09)] : []),
+          ];
+        }),
+      );
+      expect(draft.items.map((item) => item.lineTotalCents.value)).toEqual([
+        123,
+        298,
+        null,
+        189,
+        349,
+        75,
+      ]);
+    });
+
+    it('uses the dominant column when a shorter column occurs further right', () => {
+      const products = ['Mehl', 'Eier', 'Käse', 'Birnen', 'Mais', 'Salz', 'Milch'];
+      const rows = products.flatMap((name, i) => [
+        line(name, 0.04, 0.12 + i * 0.031, 0.21),
+        line(`E${i + 1},15`, 0.61, 0.14 + i * 0.029, 0.11),
+      ]);
+      const draft = parseGermanReceipt([
+        ...rows,
+        line('Summe 29,05', 0.03, 0.43, 0.65),
+        line('1,12', 0.84, 0.51, 0.08),
+        line('2,15', 0.84, 0.55, 0.09),
+      ]);
+      expect(draft.items.map((item) => item.name)).toEqual(products);
+      expect(draft.items.map((item) => item.lineTotalCents.value)).toEqual([
+        115, 215, 315, 415, 515, 615, 715,
+      ]);
+    });
+
+    it('uses overlapping price boxes and subtotal together to identify a repeated observation', () => {
+      const scan = (amount: string) =>
+        parseGermanReceipt([
+          line('Sellerie', 0.1, 0.2, 0.32),
+          line('1,15', 0.72, 0.2, 0.12),
+          line('Knollensellerie', 0.19, 0.202, 0.22),
+          line('1.15', 0.72, 0.202, 0.12),
+          line('Mandeln', 0.1, 0.247, 0.31),
+          line('2,15', 0.72, 0.247, 0.12),
+          line('Milch', 0.1, 0.282, 0.31),
+          line('1,10', 0.72, 0.282, 0.12),
+          line(`Zwischensumme ${amount}`, 0.1, 0.349, 0.75),
+        ]);
+      expect(scan('4,40').items.map((item) => item.name)).toEqual(['Sellerie', 'Mandeln', 'Milch']);
+      expect(scan('4,40').items[0]?.needsReview).toBe(true);
+      expect(scan('5,55').items).toHaveLength(4);
+    });
+
+    it('requires a unique nearby multiplication for detached markers and rates', () => {
+      const draft = parseGermanReceipt([
+        line('Mehl', 0.14, 0.2, 0.3),
+        line('2,20', 0.75, 0.2, 0.1),
+        line('Zwiebeln', 0.14, 0.23, 0.3),
+        line('4,50 §', 0.75, 0.23, 0.1),
+        line('3X', 0.06, 0.247, 0.05),
+        line('€1,50', 0.55, 0.215, 0.08),
+        line('Käse', 0.14, 0.26, 0.3),
+        line('1,25', 0.75, 0.26, 0.1),
+        line('Zucker', 0.14, 0.29, 0.3),
+        line('2,50', 0.75, 0.29, 0.1),
+      ]);
+      expect(draft.items.map((item) => item.quantity)).toEqual([null, 3, null, null]);
+      expect(draft.items[1]?.unitPriceCents?.value).toBe(150);
+    });
+
+    it('uses a visible count with damaged separators only when the arithmetic proves it', () => {
+      const draft = parseGermanReceipt(
+        'Reis 1,20 E X 3 3,60\nMais 0,95 S 4 3,80\nMilch 1,25 E X 3 2,50\nNüsse 1,15 2,30',
+      );
+      expect(draft.items.map((item) => item.quantity)).toEqual([3, 4, null, null]);
+      expect(draft.items[0]?.unitPriceCents?.value).toBe(120);
+      expect(draft.items.every((item) => item.needsReview)).toBe(true);
+    });
+
+    it('requires an exact multiplication for joined symbols and never changes the printed price', () => {
+      const draft = parseGermanReceipt('Gurken 1,19 EX 3 3,57\nKürbis 1,25 EX 4 4,75');
+      expect(draft.items.map((item) => item.quantity)).toEqual([3, null]);
+      expect(draft.items.map((item) => item.lineTotalCents.value)).toEqual([357, 475]);
+      expect(draft.items[0]?.needsReview).toBe(true);
+    });
+
+    it('counts printed savings once while retaining coupon evidence', () => {
+      const draft = parseGermanReceipt(
+        [
+          'Nudeln 3,50',
+          'Zwischensumme 3,50',
+          'Coupon -0,20',
+          'Rabatt -0,45',
+          'Sie haben insgesamt 0,65 gespart',
+          'Summe 2,85',
+        ].map((text) => ({ text, confidence: 1 })),
+      );
+      expect(draft.excludedLines.map((line) => line.reason)).toEqual([
+        'coupon',
+        'discount',
+        'discount',
+      ]);
+      expect(draft.totalCents.needsReview).toBe(false);
+    });
+
+    it('marks a contradictory savings summary even when it balances the receipt', () => {
+      const draft = parseGermanReceipt(
+        [
+          'Nudeln 3,50',
+          'Zwischensumme 3,50',
+          'Coupon -0,20',
+          'Sie haben insgesamt 0,65 gespart',
+          'Summe 2,85',
+        ].map((text) => ({ text, confidence: 1 })),
+      );
+      expect(draft.totalCents).toMatchObject({
+        value: 285,
+        needsReview: true,
+        reviewReasons: ['conflicting_savings'],
+        differenceCents: null,
+      });
+    });
+
+    it('ignores a coupon heading only when a priced coupon follows on the same page', () => {
+      const parse = (pageIndex: number) =>
+        parseGermanReceipt(
+          ['Mehl 3,00', 'Coupons:', 'Coupon -0,50', 'Summe 2,50'].map((text, index) => ({
+            text,
+            confidence: 1,
+            pageIndex: index < 2 ? 0 : pageIndex,
+          })),
+        );
+      expect(parse(0).totalCents).toMatchObject({
+        value: 250,
+        needsReview: false,
+        differenceCents: 0,
+      });
+      expect(parse(1).totalCents).toMatchObject({
+        needsReview: true,
+        reviewReasons: ['ambiguous_adjustment'],
+      });
+      expect(
+        parseGermanReceipt(
+          ['Birnen 1,20', 'Coupon Äpfel', 'Gesamt 1,20'].map((text) => ({ text, confidence: 1 })),
+        ).totalCents.needsReview,
+      ).toBe(true);
+    });
+
+    it('keeps printed totals when returns, deposits and discounts differ by one cent', () => {
+      const draft = parseGermanReceipt(
+        ['Wasser 3,00', 'Pfand 0,25', 'Leergut 0,15', 'Rabatt 0,10', 'Summe 2,99'].map((text) => ({
+          text,
+          confidence: 1,
+        })),
+      );
+      expect(draft.totalCents).toMatchObject({
+        value: 299,
+        differenceCents: 1,
+        reviewReasons: ['balance_difference'],
+      });
+      const summary = parseGermanReceipt(
+        ['Reis 2,99', 'Sie haben insgesamt 0,49 gespart', 'Summe 2,50'].map((text) => ({
+          text,
+          confidence: 1,
+        })),
+      );
+      expect(summary.totalCents).toMatchObject({
+        value: 250,
+        needsReview: false,
+        differenceCents: 0,
+      });
+    });
+
+    it('links separated weight and unit price only when their product matches the printed price', () => {
+      const draft = parseGermanReceipt(
+        'Birnen 2,10\n0,350 kg x\n6,00 €/kg\nMilch 1,29\nGesamt 3,39',
+      );
+      expect(draft.items).toHaveLength(2);
+      expect(draft.items[0]).toMatchObject({
+        name: 'Birnen',
+        quantity: 0.35,
+        unit: 'kg',
+        unitPriceCents: { value: 600 },
+      });
+      const mismatch = parseGermanReceipt('Tomaten 2,99\n0,350 kg x 6,00 €/kg\nÄpfel 1,29');
+      expect(mismatch.items).toHaveLength(2);
+      expect(mismatch.items[0]).toMatchObject({
+        name: 'Tomaten',
+        quantity: null,
+        needsReview: true,
+      });
+    });
+
+    it('keeps repeated actual purchases and flags a geometrically overlapping double reading', () => {
+      const draft = parseGermanReceipt([
+        line('Mehl 1,20', 0.1, 0.12, 0.8),
+        line('Reis 2,30', 0.1, 0.17, 0.8),
+        line('Reis 2,30', 0.1, 0.21, 0.8),
+        line('Bio fein 1,50 2,30', 0.1, 0.22, 0.8),
+        line('Äpfel 3,00', 0.1, 0.25, 0.8),
+        line('Zwischensumme 8,80', 0.1, 0.35, 0.8),
+      ]);
+      expect(draft.items.map((item) => item.name)).toEqual(['Mehl', 'Reis', 'Reis', 'Äpfel']);
+      expect(draft.items[2]?.needsReview).toBe(true);
+      expect(draft.items[2]?.evidence).toContain('Bio fein');
+    });
+
+    it('keeps an equidistant price unassigned', () => {
+      const draft = parseGermanReceipt([
+        line('Äpfel', 0.1, 0.2, 0.24),
+        line('1,25', 0.64, 0.22, 0.12),
+        line('Birnen', 0.1, 0.24, 0.24),
+      ]);
+      expect(draft.items.map((item) => item.lineTotalCents.value)).toEqual([null, null]);
+    });
+
+    it('checks quantities and reconciles discounts and deposits exactly once', () => {
+      const scan = (amount: string) =>
+        parseGermanReceipt(
+          [
+            '2 x Birnen 1,25 2,50',
+            'Pfand 0,25',
+            'Coupon -0,20',
+            'Rabatt 0,05',
+            `Summe ${amount}`,
+            'Sie haben insgesamt 0,25',
+            'EC-Karte 2,50',
+          ].map((text) => ({ text, confidence: 1 })),
+        );
+      expect(scan('2,50').totalCents.needsReview).toBe(false);
+      expect(scan('2,51').totalCents).toMatchObject({ value: 251, needsReview: true });
+      const conflict = parseGermanReceipt([{ text: '2 x Birnen 1,25 2,45', confidence: 1 }]);
+      expect(conflict.items[0]).toMatchObject({
+        needsReview: true,
+        lineTotalCents: { value: 245, needsReview: true },
+      });
+    });
+
+    it('handles signed adjustments and a deposit added after the subtotal', () => {
+      const draft = parseGermanReceipt(
+        ['Apfelsaft 1,50', 'Zwischensumme 1,50', 'Pfand 0,25', 'Rabatt 0,05-', 'Gesamt 1,70'].map(
+          (text) => ({ text, confidence: 1 }),
+        ),
+      );
+      expect(draft.totalCents).toMatchObject({ value: 170, needsReview: false });
+    });
+
+    it('preserves a product name including a city and keeps uncertain quantities for review', () => {
+      const draft = parseGermanReceipt(
+        ['Hamburg Kaffee 4,75', '2 x 2,35', 'Apfelsaft 1,29', 'Gesamt 6,04'].map((text) => ({
+          text,
+          confidence: 1,
+        })),
+      );
+      expect(draft.items[0]).toMatchObject({
+        name: 'Hamburg Kaffee',
+        quantity: null,
+        needsReview: true,
+      });
+      expect(draft.items[1]).toMatchObject({
+        name: 'Apfelsaft',
+        lineTotalCents: { value: 129 },
+        needsReview: false,
+      });
+    });
+
+    it('handles a subtotal with character errors without mistaking products for totals', () => {
+      const draft = parseGermanReceipt(
+        'Birnen 1,00\nZwischenmahlzeit 2,00\nZwischensumxe: 3,00\nDanke für Ihren Einkauf\nGesamt 3,00',
+      );
+      expect(draft.items.map((item) => item.name)).toEqual(['Birnen', 'Zwischenmahlzeit']);
+    });
+
+    it('skips an isolated postal heading above the priced column', () => {
+      const draft = parseGermanReceipt([
+        line('50667 Köln', 0.35, 0.23, 0.28),
+        line('6 Bio Eier 2,49', 0.06, 0.41, 0.8),
+        line('Birnen 1,99', 0.06, 0.46, 0.8),
+      ]);
+      expect(draft.items.map((item) => item.name)).toEqual(['6 Bio Eier', 'Birnen']);
+    });
+
+    it.each([
+      ['12345 Birnen', 0.06, 0.23, 0],
+      ['12345 Birnen', 0.35, 0.37, 0],
+      ['12345 Birnen', 0.35, 0.23, 1],
+      ['12345 Birnen 1,49', 0.35, 0.23, 0],
+    ] as const)('preserves %s at %s/%s before page %s', (text, x, y, page) => {
+      const draft = parseGermanReceipt([
+        line(text, x, y, 0.28),
+        line('Haferflocken 0,99', 0.06, 0.41, 0.8, page),
+      ]);
+      expect(draft.items[0]?.name).toBe('12345 Birnen');
+    });
+
+    it('ends the item list at a misread subtotal and keeps the discounted total', () => {
+      const draft = parseGermanReceipt(
+        'Birnen 1,99\nZuischensumne: 1,99\nIhre Ersparnis 0,19\nZu zahlen 1,80',
+      );
+      expect(draft.items.map((item) => item.name)).toEqual(['Birnen']);
+      expect(draft.totalCents.value).toBe(180);
+    });
+
+    it('never transfers a price by a mask and number length alone', () => {
+      const draft = parseGermanReceipt(
+        'Haferflocken **a******/123\nEAN 1234567890123\n1234567 Bio fein €3,99 E1.99 A E1,99 f\nBirnen 3,99\nZuischensumne: 5,98',
+      );
+      expect(draft.items).toHaveLength(3);
+      expect(draft.items[0]?.lineTotalCents.value).toBeNull();
+      expect(draft.items[1]?.needsReview).toBe(true);
+    });
+
+    it.each([
+      ['1,99 A', '1,99'],
+      ['1,99 A E1,99', '2,49'],
+      ['1,49 A E1,99', '1,99'],
+    ])('keeps masked first name separate for %s and subtotal %s', (price, subtotal) => {
+      const draft = parseGermanReceipt(
+        `Haferflocken **a******/123\n1234567 Birnen ${price}\nZwischensumme: ${subtotal}`,
+      );
+      expect(draft.items).toHaveLength(2);
+    });
+
+    it('keeps independent products and never merges across a page boundary', () => {
+      const draft = parseGermanReceipt([
+        line('Haferflocken **a******/123', 0.06, 0.45, 0.6),
+        line('1234567 Birnen 1,99 A', 0.06, 0.1, 0.8, 1),
+        line('Bananen', 0.06, 0.2, 0.4, 1),
+        line('1234567 Karotten 1,49 A', 0.06, 0.3, 0.8, 1),
+      ]);
+      expect(draft.items).toHaveLength(4);
+    });
+  });
+
   it('extracts market, ISO date and EUR total with source evidence and confidence', () => {
     const draft = parseGermanReceipt(REWE_RECEIPT_LINES);
 
@@ -47,11 +432,26 @@ describe('parseGermanReceipt', () => {
       value: 496,
       sourceLineIndex: 11,
       evidence: 'GESAMT 4,96',
-      needsReview: false,
+      needsReview: true,
     });
     expect(draft.market.confidence).toBeGreaterThan(0.9);
     expect(draft.purchaseDate.confidence).toBeGreaterThan(0.9);
     expect(draft.totalCents.confidence).toBeGreaterThan(0.9);
+  });
+
+  it('joins an isolated paid-total label with the next standalone amount line', () => {
+    const draft = parseGermanReceipt([
+      { text: 'MARKT', confidence: 0.95 },
+      { text: 'Zu zahlen', confidence: 0.92 },
+      { text: '43,37 €', confidence: 0.9 },
+    ]);
+
+    expect(draft.totalCents).toMatchObject({
+      value: 4337,
+      sourceLineIndex: 1,
+      evidence: 'Zu zahlen 43,37 €',
+      confidence: 0.882,
+    });
   });
 
   it('parses relevant items, German decimals and quantity-based observed prices', () => {
@@ -98,6 +498,109 @@ describe('parseGermanReceipt', () => {
       { name: 'Bio E.Landbr.', quantity: 2, unitPriceCents: 139, lineTotalCents: 278 },
       { name: 'G&G Haferfloc', quantity: 2, unitPriceCents: 75, lineTotalCents: 150 },
       { name: 'G&G Erdnuss.C', quantity: 2, unitPriceCents: 189, lineTotalCents: 378 },
+    ]);
+  });
+
+  it('joins an immediately following detached quantity and unit price only when the line total matches', () => {
+    const draft = parseGermanReceipt([
+      { text: 'EDEKA', confidence: 0.98 },
+      { text: 'Haferdrink 2,98 A', confidence: 0.95 },
+      { text: '1,49 € x 2', confidence: 0.94 },
+      { text: 'Joghurt 0,89 A', confidence: 0.93 },
+      { text: '0,44 € x 2', confidence: 0.92 },
+    ]);
+
+    expect(draft.items).toMatchObject([
+      {
+        name: 'Haferdrink',
+        quantity: 2,
+        unit: 'Stück',
+        unitPriceCents: { value: 149, sourceLineIndex: 2 },
+        lineTotalCents: { value: 298 },
+      },
+      {
+        name: 'Joghurt',
+        quantity: null,
+        unitPriceCents: null,
+        lineTotalCents: { value: 89 },
+      },
+    ]);
+  });
+
+  it('accepts a leading quantity marker and rejects a detached price across pages', () => {
+    const draft = parseGermanReceipt([
+      { text: 'EDEKA', confidence: 0.98, pageIndex: 0 },
+      { text: 'Haferdrink 2,98 A', confidence: 0.95, pageIndex: 0 },
+      { text: '2 x 1,49', confidence: 0.94, pageIndex: 0 },
+      { text: 'Joghurt 0,88 A', confidence: 0.93, pageIndex: 0 },
+      { text: '2 x 0,44 €', confidence: 0.92, pageIndex: 1 },
+    ]);
+
+    expect(draft.items).toMatchObject([
+      {
+        name: 'Haferdrink',
+        quantity: 2,
+        unitPriceCents: { value: 149 },
+        lineTotalCents: { value: 298 },
+      },
+      {
+        name: 'Joghurt',
+        quantity: null,
+        unitPriceCents: null,
+        lineTotalCents: { value: 88 },
+      },
+    ]);
+  });
+
+  it('does not join an isolated paid-total label to an amount on another page', () => {
+    const draft = parseGermanReceipt([
+      { text: 'EDEKA', confidence: 0.98, pageIndex: 0 },
+      { text: 'Zu zahlen', confidence: 0.95, pageIndex: 0 },
+      { text: '43,37 €', confidence: 0.94, pageIndex: 1 },
+    ]);
+
+    expect(draft.totalCents.value).toBeNull();
+  });
+
+  it('traces only non-excluded article-region lines with their parser source indices', () => {
+    const traced: Array<{
+      sourceLineIndex: number;
+      pageIndex: number;
+      text: string;
+      boundingBox?: { x: number; y: number; width: number; height: number };
+    }> = [];
+    parseGermanReceipt(
+      [
+        { text: 'EDEKA', confidence: 0.98, pageIndex: 0 },
+        { text: '21.09.2026 14:32', confidence: 0.9, pageIndex: 0 },
+        {
+          text: 'Haferdrink 2,98 A',
+          confidence: 0.95,
+          pageIndex: 1,
+          boundingBox: { x: 0.1, y: 0.2, width: 0.8, height: 0.03 },
+        },
+        { text: 'unleserlicher Artikelrest', confidence: 0.6, pageIndex: 1 },
+        { text: '1234567890123', confidence: 0.6, pageIndex: 1 },
+        { text: 'Zu zahlen 2,98 €', confidence: 0.9, pageIndex: 1 },
+        { text: 'Visa 2,98 €', confidence: 0.9, pageIndex: 1 },
+      ],
+      { onArticleLines: (articleLines) => traced.push(...articleLines) },
+    );
+
+    expect(traced).toEqual([
+      {
+        sourceLineIndex: 2,
+        pageIndex: 1,
+        text: 'Haferdrink 2,98 A',
+        confidence: 0.95,
+        boundingBox: { x: 0.1, y: 0.2, width: 0.8, height: 0.03 },
+      },
+      {
+        sourceLineIndex: 3,
+        pageIndex: 1,
+        text: 'unleserlicher Artikelrest',
+        confidence: 0.6,
+      },
     ]);
   });
 
@@ -305,11 +808,11 @@ describe('parseGermanReceipt', () => {
 
     expect(draft.items[0]).toMatchObject({
       name: 'EINKAUFSTASCHE',
-      lineTotalCents: { value: 199 },
+      lineTotalCents: { value: null, needsReview: true },
     });
   });
 
-  it('repairs a split Rossmann total from the observed unit price and quantity', () => {
+  it('flags a conflicting printed total without inventing a replacement', () => {
     const draft = parseGermanReceipt([
       { text: 'ROSSMANN', confidence: 0.9 },
       {
@@ -324,11 +827,12 @@ describe('parseGermanReceipt', () => {
       name: 'MORE CHUNKY FLAVOI',
       quantity: 2,
       unitPriceCents: { value: 999 },
-      lineTotalCents: { value: 1998 },
+      lineTotalCents: { value: 398, needsReview: true },
+      needsReview: true,
     });
   });
 
-  it('pairs a separate observed Rossmann price column with barcode-prefixed articles', () => {
+  it('leaves a detached price list unresolved without spatial evidence', () => {
     const draft = parseGermanReceipt([
       { text: 'ROSSMANN', confidence: 0.99 },
       {
@@ -338,17 +842,18 @@ describe('parseGermanReceipt', () => {
       { text: '€1,99 A €19,98 B €0,65 A €1,79 A €0,65 A', confidence: 0.86 },
     ]);
 
+    expect(draft.items.every((item) => item.needsReview)).toBe(true);
     expect(
       draft.items.map(({ name, lineTotalCents }) => ({
         name,
         lineTotalCents: lineTotalCents.value,
       })),
     ).toEqual([
-      { name: 'MORE CHUNKY FLAVOI', lineTotalCents: 1998 },
-      { name: 'EINKAUFSTASCHE', lineTotalCents: 199 },
-      { name: 'ISANA MILDE SEIFE', lineTotalCents: 65 },
-      { name: 'PROKUDENT PLAQUE I', lineTotalCents: 179 },
-      { name: 'ISANA SEIFE PEACH', lineTotalCents: 65 },
+      { name: 'MORE CHUNKY FLAVOI', lineTotalCents: null },
+      { name: 'EINKAUFSTASCHE', lineTotalCents: null },
+      { name: 'ISANA MILDE SEIFE', lineTotalCents: null },
+      { name: 'PROKUDENT PLAQUE I', lineTotalCents: null },
+      { name: 'ISANA SEIFE PEACH', lineTotalCents: null },
     ]);
   });
 
@@ -572,7 +1077,7 @@ describe('parseGermanReceipt', () => {
     expect(draft.totalCents.value).toBe(1895);
   });
 
-  it('repairs a Rossmann euro glyph misread before a small article price', () => {
+  it('does not strip digits from a price above the subtotal', () => {
     const draft = parseGermanReceipt([
       { text: 'ROSSMANN', confidence: 0.99 },
       { text: 'ISANA SEIFE PEACH 60,65 (', confidence: 0.86 },
@@ -582,11 +1087,11 @@ describe('parseGermanReceipt', () => {
 
     expect(draft.items[0]).toMatchObject({
       name: 'ISANA SEIFE PEACH',
-      lineTotalCents: { value: 65, needsReview: true },
+      lineTotalCents: { value: null, needsReview: true },
     });
   });
 
-  it('applies Rossmann price-artifact repairs only to Rossmann receipts', () => {
+  it('preserves the same price irrespective of merchant', () => {
     const lines = [
       { text: 'Artikel 81,99 A', confidence: 0.96 },
       { text: 'Zwischensumme 90,00', confidence: 0.96 },
@@ -595,14 +1100,14 @@ describe('parseGermanReceipt', () => {
 
     const rossmann = parseGermanReceipt([{ text: 'ROSSMANN', confidence: 0.96 }, ...lines]);
 
-    expect(rossmann.items[0]?.lineTotalCents.value).toBe(199);
+    expect(rossmann.items[0]?.lineTotalCents.value).toBe(8199);
     for (const market of ['EDEKA', 'REWE']) {
       const draft = parseGermanReceipt([{ text: market, confidence: 0.96 }, ...lines]);
       expect(draft.items[0]?.lineTotalCents.value).toBe(8199);
     }
   });
 
-  it('repairs the JPEG Rossmann price fragments observed by native OCR', () => {
+  it('retains evidence instead of replacing price digits from ambiguous OCR', () => {
     const draft = parseGermanReceipt([
       { text: 'ROSSMANN', confidence: 0.99 },
       { text: '4068134176240 ISANA MILDE SEIFE 60,65 ₽', confidence: 0.86 },
@@ -618,9 +1123,9 @@ describe('parseGermanReceipt', () => {
         lineTotalCents: lineTotalCents.value,
       })),
     ).toEqual([
-      { name: 'ISANA MILDE SEIFE', lineTotalCents: 65 },
-      { name: 'PROKUDENT PLAQUE T', lineTotalCents: 179 },
-      { name: 'ISANA SEIFE PEACH', lineTotalCents: 65 },
+      { name: 'ISANA MILDE SEIFE', lineTotalCents: null },
+      { name: 'PROKUDENT PLAQUE T', lineTotalCents: null },
+      { name: 'ISANA SEIFE PEACH C0.', lineTotalCents: 165 },
     ]);
   });
 
@@ -635,7 +1140,7 @@ describe('parseGermanReceipt', () => {
     expect(draft.items[0]?.name).toBe('ISANA SEIFE PEACH C0.');
   });
 
-  it('repairs a split Rossmann euro-zero price only for Rossmann', () => {
+  it('never rewrites an observed decimal based on the retailer', () => {
     const lines = [
       { text: '4068134194732 ISANA SEIFE PEACH €0 1,65 A', confidence: 0.86 },
       { text: 'Zwischensumme €25,06', confidence: 0.86 },
@@ -644,7 +1149,7 @@ describe('parseGermanReceipt', () => {
 
     const rossmann = parseGermanReceipt([{ text: 'ROSSMANN', confidence: 0.99 }, ...lines]);
 
-    expect(rossmann.items[0]?.lineTotalCents.value).toBe(65);
+    expect(rossmann.items[0]?.lineTotalCents.value).toBe(165);
     for (const market of ['EDEKA', 'REWE']) {
       const draft = parseGermanReceipt([{ text: market, confidence: 0.99 }, ...lines]);
       expect(draft.items[0]?.lineTotalCents.value).toBe(165);
@@ -976,7 +1481,7 @@ describe('parseGermanReceipt', () => {
       });
     });
 
-    it('keeps article amounts above the paid total when a coupon line lowers it', () => {
+    it('retains both prices for review when a coupon lowers the total and the quantity is missing', () => {
       const draft = parseGermanReceipt([
         { text: 'ROSSMANN', confidence: 0.96 },
         { text: 'MORE CHUNKY FLAVOU €9,99 €19,98 B', confidence: 0.94 },
@@ -986,8 +1491,9 @@ describe('parseGermanReceipt', () => {
 
       expect(draft.items[0]).toMatchObject({
         name: 'MORE CHUNKY FLAVOU',
-        lineTotalCents: { value: 1998, needsReview: false },
-        needsReview: false,
+        quantity: null,
+        lineTotalCents: { value: 1998, needsReview: true },
+        needsReview: true,
       });
     });
 
@@ -1043,5 +1549,196 @@ describe('parseGermanReceipt', () => {
         needsReview: false,
       });
     });
+  });
+});
+
+describe('physical receipt columns', () => {
+  function block(text: string, x: number, y: number, width: number, height = 0.02) {
+    return { text, confidence: 0.99, boundingBox: { x, y, width, height } };
+  }
+  it.each([
+    ['ALDI', 0.012],
+    ['Kaufland', -0.012],
+  ] as const)(
+    'aligns a tilted price column at %s without filling a missing price',
+    (market, offset) => {
+      const draft = parseGermanReceipt(
+        [
+          block(market, 0.15, 0.02, 0.2),
+          block('Milch', 0.1, 0.1, 0.2),
+          block('1,19', 0.7, 0.1 + offset, 0.1),
+          block('Möhren', 0.1, 0.15, 0.2),
+          block('Äpfel', 0.1, 0.2, 0.2),
+          block('2,49', 0.7, 0.2 + offset, 0.1),
+          block('Joghurt', 0.1, 0.25, 0.2),
+          block('0,79', 0.7, 0.25 + offset, 0.1),
+        ].reverse(),
+      );
+      expect(draft.items.map((item) => [item.name, item.lineTotalCents.value])).toEqual([
+        ['Milch', 119],
+        ['Möhren', null],
+        ['Äpfel', 249],
+        ['Joghurt', 79],
+      ]);
+    },
+  );
+
+  it('keeps a second printed line separate from the next article and balances an uncertain total', () => {
+    const draft = parseGermanReceipt(
+      [
+        block('Kauf land', 0.15, 0.02, 0.2),
+        block('Milch', 0.13, 0.1, 0.2),
+        block('2 * 1,09', 0.14, 0.125, 0.19),
+        block('2,18 B', 0.7, 0.13, 0.1),
+        block('Joghurt', 0.13, 0.15, 0.25),
+        block('1,59 B', 0.7, 0.155, 0.1),
+        block('S', 0.1, 0.18, 0.11, 0.04),
+        block('3,77', 0.67, 0.18, 0.14, 0.04),
+        block('Kartenzahlung', 0.14, 0.225, 0.25),
+      ].reverse(),
+    );
+    expect(draft.items.map((item) => [item.name, item.lineTotalCents.value])).toEqual([
+      ['Milch', 218],
+      ['Joghurt', 159],
+    ]);
+    expect(draft.totalCents).toMatchObject({ value: 377, differenceCents: 0, needsReview: true });
+  });
+  it('never drops a large final product price when the footer hypothesis fails', () => {
+    const draft = parseGermanReceipt([
+      block('Kaufland', 0.15, 0.02, 0.2),
+      block('Milch', 0.13, 0.1, 0.2),
+      block('2,18 B', 0.7, 0.1, 0.1),
+      block('Joghurt', 0.13, 0.15, 0.25),
+      block('1,59 B', 0.7, 0.15, 0.1),
+      block('Käse', 0.1, 0.18, 0.11, 0.04),
+      block('4,99', 0.67, 0.18, 0.14, 0.04),
+      block('Kartenzahlung', 0.14, 0.225, 0.25),
+    ]);
+    expect(draft.items.map((item) => item.name)).toEqual(['Milch', 'Joghurt', 'Käse']);
+    expect(draft.totalCents.value).toBeNull();
+  });
+  it('requires a balanced total to keep a calculated amount with a damaged separator', () => {
+    const parse = (total: string) =>
+      parseGermanReceipt(`Kaufland\nBirnen\n3 * 1,20 8 60 B\nSumme ${total}`);
+    expect(parse('3,60').items[0].lineTotalCents).toMatchObject({ value: 360, needsReview: true });
+    expect(parse('8,60').items[0].lineTotalCents.value).toBeNull();
+  });
+  it('keeps a quantity row above an ALDI item, despite a tight gap to the preceding item', () => {
+    const draft = parseGermanReceipt([
+      block('A L D I', 0.28, 0.02, 0.15),
+      block('Haferdrink', 0.1, 0.2, 0.25),
+      block('1,99 € 1', 0.7, 0.205, 0.17),
+      block('3 x 0,49 €', 0.21, 0.222, 0.18),
+      block('Brötchen', 0.1, 0.247, 0.25),
+      block('1,47 € 2', 0.7, 0.25, 0.17),
+      block('Zu zahlen 3,46', 0.1, 0.28, 0.7),
+    ]);
+    expect(draft.items.map((item) => [item.name, item.quantity])).toEqual([
+      ['Haferdrink', null],
+      ['Brötchen', 3],
+    ]);
+    expect(draft.totalCents.differenceCents).toBe(0);
+  });
+});
+
+describe('receipt rows with separate quantity and price columns', () => {
+  it('joins a Kaufland price line to the name above and keeps inline multipliers', () => {
+    const draft = parseGermanReceipt(
+      [
+        'Kauf land',
+        'Preis EUR',
+        'Bio Milch 3 * 1,09 3,27 B',
+        'Käse 1kg',
+        '2 * 2,35 4,70 B',
+        'K Card Rabatt -0,70',
+        'Äpfel 1,00 B',
+        'Summe 8,27',
+      ].join('\n'),
+    );
+    expect(draft.market.value).toBe('KAUFLAND');
+    expect(
+      draft.items.map((item) => [
+        item.name,
+        item.quantity,
+        item.unitPriceCents?.value,
+        item.lineTotalCents.value,
+      ]),
+    ).toEqual([
+      ['Bio Milch', 3, 109, 327],
+      ['Käse 1kg', 2, 235, 470],
+      ['Äpfel', null, undefined, 100],
+    ]);
+    expect(draft.items[1].sourceLineIndex).toBe(3);
+    expect(draft.items[1].lineTotalCents.sourceLineIndex).toBe(4);
+    expect(draft.totalCents.differenceCents).toBe(0);
+  });
+
+  it('does not split a single price into a multiplier and a rate', () => {
+    const draft = parseGermanReceipt('Kaufland\nOlivenöl\n20,69 1,38 B');
+    expect(draft.items.some((item) => item.quantity === 2)).toBe(false);
+  });
+
+  it('binds ALDI rates only to the following product, even across equal totals', () => {
+    const draft = parseGermanReceipt(
+      [
+        'A L DI',
+        'Milch 1,80 € 1',
+        '3 x 0,60 €',
+        'Saft 1,80 € 2',
+        '3 x 0,25 €',
+        'PFANDWERT 0,25 0,75 € 2',
+        'Positionsrabatt 10% -0,18 €',
+        '2X1,30 €',
+        'Müsli 2,60 € 1',
+        'ZU ZAHLEN 6,77 €',
+      ].join('\n'),
+    );
+    expect(draft.market.value).toBe('ALDI');
+    expect(
+      draft.items.map((item) => [item.name, item.quantity, item.unitPriceCents?.value]),
+    ).toEqual([
+      ['Milch', null, undefined],
+      ['Saft', 3, 60],
+      ['Müsli', 2, 130],
+    ]);
+    expect(draft.excludedLines.map((line) => line.reason)).toEqual(['deposit', 'discount']);
+    expect(draft.totalCents.differenceCents).toBe(0);
+  });
+
+  it('does not assign a rate across a discount, a page break or a conflicting price', () => {
+    const draft = parseGermanReceipt(
+      [
+        'ALDI NORD',
+        '2 x 0,90 €',
+        'Rabatt -0,10',
+        'Reis 1,80',
+        '2 x 0,90 €',
+        'Birnen 1,81',
+        '2 x 0,90 €',
+        'Mehl 1,80',
+      ].map((text, index) => ({ text, pageIndex: index === 7 ? 1 : 0, confidence: 1 })),
+    );
+    expect(draft.items.map((i) => i.quantity)).toEqual([null, null, null]);
+    expect(draft.items[1].needsReview).toBe(true);
+    expect(draft.items[1].lineTotalCents.value).toBe(181);
+  });
+
+  it('keeps printed amounts on disagreement, missing multipliers and broken rates', () => {
+    const draft = parseGermanReceipt(
+      'Kaufland\nHaferflocken\n4 * 0,55 2,21 B\nMilch\n2 1,20 2,40 B\nQuark 2 *1 2,48 B',
+    );
+    expect(
+      draft.items.map((i) => [
+        i.name,
+        i.quantity,
+        i.unitPriceCents?.value,
+        i.lineTotalCents.value,
+        i.needsReview,
+      ]),
+    ).toEqual([
+      ['Haferflocken', 4, 55, 221, true],
+      ['Milch', 2, 120, 240, true],
+      ['Quark', 2, undefined, 248, true],
+    ]);
   });
 });

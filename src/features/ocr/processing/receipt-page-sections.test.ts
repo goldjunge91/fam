@@ -34,6 +34,19 @@ describe('three OCR sections per receipt photo', () => {
     recognize.mockRestore();
   });
 
+  it('maps words with their parent line and keeps one section at the boundary', () => {
+    const [upper, middle] = receiptSections(2400);
+    const line = (y: number) => ({
+      ...recognizedLine(y, 0.02),
+      elements: [{ text: 'Skyr', boundingBox: { x: 0.2, y, width: 0.1, height: 0.01 } }],
+    });
+    expect(projectSectionLines([line(800 / 860)], upper, 2400)).toEqual([]);
+    const [projected] = projectSectionLines([line(60 / 920)], middle, 2400);
+    expect(projected.elements?.[0].boundingBox.y).toBeCloseTo(1 / 3);
+    expect(projected.elements?.[0].boundingBox.height).toBeCloseTo(9.2 / 2400);
+    expect(projected.elements?.[0].boundingBox.x).toBe(0.2);
+  });
+
   it('covers the whole photo with overlap around both section boundaries', () => {
     expect(receiptSections(2400)).toEqual([
       { start: 0, end: 860, coreStart: 0, coreEnd: 800 },
@@ -42,24 +55,48 @@ describe('three OCR sections per receipt photo', () => {
     ]);
   });
 
-  it('upscales sections from the median printed line height within safe limits', () => {
-    const whole = {
+  it('estimates character dimensions from word boxes independently of row height', () => {
+    const sample = (width: number, height: number) => ({
       imageSize: { width: 1200, height: 2000 },
-      lines: [recognizedLine(0.1, 0.006), recognizedLine(0.2, 0.01)],
-    };
-    const smallLines = {
-      imageSize: { width: 1200, height: 2000 },
-      lines: [recognizedLine(0.1, 0.004)],
-    };
-    const largeLines = {
-      imageSize: { width: 1200, height: 2000 },
-      lines: [recognizedLine(0.1, 0.02)],
-    };
+      lines: [
+        {
+          ...recognizedLine(0.1, 0.06),
+          elements: [
+            {
+              text: 'Birnen',
+              boundingBox: { x: 0.1, y: 0.1, width: (6 * width) / 1200, height: height / 2000 },
+            },
+            { text: '1,99', boundingBox: { x: 0.75, y: 0.1, width: 0.01, height: 0.002 } },
+          ],
+        },
+      ],
+    });
+    expect(sectionUpscale(sample(10, 30), 1200, 800)).toBe(2);
+    expect(sectionUpscale(sample(20, 12), 1200, 800)).toBeCloseTo(20 / 12);
+    expect(sectionUpscale(sample(9, 24), 3000, 800)).toBeCloseTo(4096 / 3000);
+    expect(sectionUpscale(sample(16, 25), 1200, 800)).toBe(1);
+    expect(sectionUpscale(sample(45, 50), 1200, 800)).toBe(1);
+    expect(
+      sectionUpscale({ ...sample(10, 30), lines: [recognizedLine(0.1, 0.002)] }, 1200, 800),
+    ).toBe(1);
+  });
 
-    expect(sectionUpscale(whole, 1200, 800)).toBeCloseTo(1.6);
-    expect(sectionUpscale(smallLines, 3000, 800)).toBeCloseTo(4096 / 3000);
-    expect(sectionUpscale(smallLines, 1200, 800)).toBe(2);
-    expect(sectionUpscale(largeLines, 1200, 800)).toBe(1);
+  it('recovers the price column even when the receipt occupies the left side of the photo', () => {
+    const line = (text: string, x: number, y: number, width: number) => ({
+      text,
+      confidence: null,
+      boundingBox: { x, y, width, height: 0.02 },
+    });
+    const full = [
+      line('Birnen', 0.03, 0.1, 0.11),
+      line('2,49', 0.32, 0.1, 0.06),
+      line('Käse', 0.03, 0.2, 0.12),
+      line('1,', 0.32, 0.2, 0.03),
+      line('99', 0.35, 0.2, 0.03),
+    ];
+    const price = line('1,99', 0.32, 0.2, 0.06);
+    const merged = mergeReceiptOcrLines(full, [price, line('4,99', 0.86, 0.3, 0.06)]);
+    expect(merged.map((row) => row.text)).toEqual(['Birnen', '2,49', 'Käse', '1,99']);
   });
 
   it('does not upscale when the whole-image pass or measured lines are unavailable', () => {
@@ -98,7 +135,10 @@ describe('three OCR sections per receipt photo', () => {
     const whole = recognizedLine(0.32, 0.02);
     whole.text = 'Milch 1,29 €';
     whole.confidence = null;
-    const section = { ...whole, text: ' milch\u00a0 1,29   € ' };
+    const section = { ...whole, text: ' Milch 1,29 € ' };
+    for (const text of ['milch 1,29 €', 'Milch  1,29 €', 'Milch. 1,29 €']) {
+      expect(confirmByAgreement([whole], [{ ...whole, text }])[0].confidence).toBeNull();
+    }
 
     const confirmed = confirmByAgreement([whole], [section]);
 

@@ -2,7 +2,7 @@
 
 Die Akten verbinden vorhandene Prüfberichte, Notizen und lokale Belege. Ein Vorgang kann in mehreren Quellen vorkommen.
 
-Stand 27.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
+Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 
 - Die Monate beziehen sich auf den Lauf oder den letzten belegten Stand der Quelle.
 - „Aktenstand“ bezeichnet ausdrücklich das Datum der Quelle. Das tatsächliche Prüfdatum kann früher liegen.
@@ -12,10 +12,24 @@ Stand 27.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 83 Akten
+## 2026-12 · 98 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
+| Produktionsupdate auf dem iPhone | [fam-k8svw](2026-12/fam-k8svw.md) | TestFlight und CoreDevice bestätigen Build 167. Produktionsstart mit diesem Vorschaukanal blockiert. |
+| Tagebuch und Telemetrie | [fam-i3l3a](2026-12/fam-i3l3a.md) | Produktionsupdate im Simulator geprüft. Aktivierung und Widerruf bestanden. Build 167 nutzt den Vorschaukanal. |
+| Zeichengetreue Bontexte | [fam-9cbos](2026-12/fam-9cbos.md) | 30.12. Acht vollständige Aufnahmen auf Build 166. 80/98 Namen exakt, vorher 79. Vier Abweichungen ohne Hinweis. Zahlenwerte korrekt. Prüfzugang entfernt, Abschlusspaket gestartet. |
+| Wortabstände auf Bons | [fam-pdax4](2026-12/fam-pdax4.md) | 30.12. 84/98 Namen exakt, Kaufland 13/17. Alle 14 Abweichungen markiert. Zahlenwerte korrekt. Abschlusspaket ohne Prüfzugang auf Build 166 gestartet. |
+| Bonzeilen und Bildaufbereitung | [fam-1vbpa](2026-12/fam-1vbpa.md) | 30.12. 89/98 Namen exakt, Kaufland 14/17. Alle neun Abweichungen markiert. Zahlenwerte korrekt. Paket ohne Prüfzugang auf Build 166 gestartet. |
+| Bon-Kontrastvergleich | [fam-6kkp](2026-12/fam-6kkp.md) | Zwei vollständige Paare visuell bestätigt, 4218 Zusatzversuch nicht nachgewiesen, Bildlöschung bestanden |
+| Google ML Kit Bonprüfung | [fam-jzgbd](2026-12/fam-jzgbd.md) | 29.12. 36/36 Aufnahmen; sechs OCR-Summen fehlen trotz vorhandener Referenzen. Strikte Positionstreue niedrig; Preisrandprüfung offen. |
+| A-Preview-Update und Google-ML-Kit-Prüfung | [fam-sdgti](2026-12/fam-sdgti.md) | 29.12. 06:29 UTC, iPhone 1.0 (166). A ohne Prüfzugang gestartet. 4218 und 4220 mit 18/18 Zeilenpreisen und 13/18 vollständigen Positionen. Laufordner entfernt. |
+| Bonerkennung ohne Händlerregeln | [fam-eyyxp](2026-12/fam-eyyxp.md) | 29.12.2026 07:24 UTC. Start ohne Prüfzugang bestätigt. 64/64 Preise, 6/6 Endbeträge, je 15/15 Mengen und Stückpreise, 50/64 Namen. |
+| Bonprüfung mit Wortpositionen | [fam-jh361](2026-12/fam-jh361.md) | 29.12.2026 · iPhone 1.0 (166), acht vollständige Aufnahmen. 98/98 Zeilenpreise, 31/31 Mengen, 30/30 Einzelpreise, 83/98 Namen, 8/8 Endsummen. Update 0203e00b gestartet, Prüfordner fehlt. |
+| Artikelnamen auf mehrzeiligen Bons | [fam-0ey1k](2026-12/fam-0ey1k.md) | 29.12.2026 · iPhone 1.0 (166), acht Aufnahmen. 85/98 Namen, Kaufland 11/17, keine Verluste, Preise und Mengen unverändert. Update 33dce94f gestartet, Prüfordner fehlt. |
+| Lesefehler ohne Prüfhinweis | [fam-2oxqo](2026-12/fam-2oxqo.md) | 29.12.2026 · iPhone 1.0 (166), acht Aufnahmen. 88/98 Namen, 0 statt 3 unmarkierte Abweichungen. Update bf80194b gestartet. Prüfordner fehlt. |
+| Automatische Artikelnamen | [fam-wf2l0](2026-12/fam-wf2l0.md) | 29.12.2026 16:52 UTC. 57/64 Namen, 64/64 Preise, 6/6 Endbeträge. Bereinigter Start und fehlender Prüfordner bestätigt. |
+| Zeilen und Zeichengröße | [fam-2b94i](2026-12/fam-2b94i.md) | 58/64 Namen, 53/64 zeichengetreu. Alle 64 Zeilenpreise und sechs Endbeträge stimmen. Start und Bereinigung bestätigt. |
 | Profil mit Build 162 | [fam-og8pi](2026-12/fam-og8pi.md) | Build 162 mit dem korrigierten EAS-Update auf dem iPhone bestätigt. Zwei erfolgreiche Starts, null Fehlstarts. Datenschutz und Kinderprofile bestanden |
 | Lebensmittelregeln und Einwilligungen | [fam-wy2wp](2026-12/fam-wy2wp.md) | iOS-Simulator mit drei Rollen, Speichern, Widerruf, Entfernung, Tastatur und Namen bestanden. 270 Tests grün. Website und Datenbank live. iOS 1.0 (165) erfolgreich gebaut. |
 | Abgleich als normales Mitglied | [fam-vjgz](2026-12/fam-vjgz.md) | Bestanden, Fehlgeschlagen |

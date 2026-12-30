@@ -1,3 +1,4 @@
+import { marketHeading } from './market-layout';
 import type {
   ReceiptConfidence,
   ReceiptOcrBoundingBox,
@@ -6,6 +7,10 @@ import type {
 } from './types';
 
 type LayoutInput = readonly ReceiptOcrLine[] | readonly ReceiptOcrPage[];
+
+export type ReconstructedLine = ReceiptOcrLine & {
+  priceFragment?: { box: ReceiptOcrBoundingBox; text: string };
+};
 
 type PageEntry = {
   inputIndex: number;
@@ -27,7 +32,7 @@ type LineGroup = {
 };
 
 const LAYOUT_MONEY_PATTERN =
-  /(?:€|EUR)?\s*[-−+]?(?:(?:\d{1,3}(?:\.\d{3})+,\d{2})|(?:\d+[,.]\d{2}))/iu;
+  /(?:€|EUR)?\s*[-−+]?(?:(?:\d{1,3}(?:\.\d{3})+,\d{2})|(?:\d+[,.]\d{2}))(?!\d|\s*(?:kg|g|l|ml|cl)\b)/iu;
 
 // 070. Distinguishes page containers from individual OCR lines.
 function isReceiptOcrPage(value: ReceiptOcrLine | ReceiptOcrPage): value is ReceiptOcrPage {
@@ -84,7 +89,7 @@ function isStandaloneReceiptMetadata(text: string): boolean {
 }
 
 // 076. Selects left-side text fragments that can anchor an article row.
-function isPrimaryRowEntry(entry: PageEntry, maxRight: number): boolean {
+function isPrimaryRowEntry(entry: PageEntry, priceColumn: number | null): boolean {
   const text = normalizedText(entry.line.text);
   if (text.length === 0 || isColumnHeaderText(text) || isStandaloneReceiptMetadata(text)) {
     return false;
@@ -95,7 +100,7 @@ function isPrimaryRowEntry(entry: PageEntry, maxRight: number): boolean {
   if (!/\p{L}{2,}/u.test(textBeforeMoney)) return false;
 
   const box = entry.boundingBox;
-  return box === null || maxRight <= 0 || box.x / maxRight <= 0.5;
+  return box === null || priceColumn === null || box.x < priceColumn;
 }
 
 // 077. Returns the weakest known fragment confidence, or null when any is unknown.
@@ -162,7 +167,7 @@ function rowDistance(group: LineGroup, entry: PageEntry): number | null {
 }
 
 // 081. Checks whether two boxes overlap across at least half of the narrower width.
-function sharesHorizontalColumn(
+export function sharesHorizontalColumn(
   left: ReceiptOcrBoundingBox,
   right: ReceiptOcrBoundingBox,
 ): boolean {
@@ -344,9 +349,24 @@ function closestSecondaryRow(
     verticalOverlapRatio(previousPriceBox, currentPriceBox) < 0.5
   ) {
     const nextRow = nextRowAfter(candidates, previousPriceGroup, entry);
-    if (nextRow) return nextRow;
+    if (
+      nextRow &&
+      (rowDistance(nextRow, entry) ?? Infinity) <=
+        (rowDistance(nearest, entry) ?? 0) + currentPriceBox.height * 0.35
+    )
+      return nextRow;
   }
 
+  const alternative = ordered[1];
+  if (
+    currentPriceBox &&
+    alternative &&
+    LAYOUT_MONEY_PATTERN.test(entry.line.text) &&
+    Math.abs((rowDistance(nearest, entry) ?? 0) - (rowDistance(alternative, entry) ?? 0)) <=
+      currentPriceBox.height * 0.1
+  ) {
+    return undefined;
+  }
   if (!isLeadingCurrencyFragment(entry) || hasTrailingTaxCode(entry)) {
     return nearest;
   }
@@ -360,78 +380,182 @@ function closestSecondaryRow(
   return nearest;
 }
 
-// 095. Aligns a complete lowered price column with rows by their vertical order.
+// Prefer the most consistent price column. Break ties at the right edge.
+export function detectPriceColumn(
+  entries: readonly Pick<PageEntry, 'line' | 'boundingBox'>[],
+): ReceiptOcrBoundingBox | null {
+  const columns: ReceiptOcrBoundingBox[][] = [];
+  for (const { line, boundingBox: box } of entries) {
+    if (!box || box.width <= 0 || box.height <= 0) continue;
+    const text = normalizedText(line.text);
+    if (!LAYOUT_MONEY_PATTERN.test(text) || /\p{L}{2,}/u.test(text.replace(/\bEUR\b/giu, '')))
+      continue;
+    const column = columns.find(([anchor]) => sharesHorizontalColumn(anchor, box));
+    if (column) column.push(box);
+    else columns.push([box]);
+  }
+  const recurring = columns.filter((column) => column.length > 1);
+  const selected = (recurring.length ? recurring : columns).sort(
+    (left, right) => right.length - left.length || right[0].x - left[0].x,
+  )[0];
+  if (!selected) return null;
+  return {
+    ...selected[0],
+    x: median(selected.map((box) => box.x)),
+    width: median(selected.map((box) => box.width)),
+  };
+}
+
+// Match a recurring vertical displacement. Gaps remain gaps in either column.
 function alignedPriceColumn(
   groups: readonly LineGroup[],
   secondaryEntries: readonly PageEntry[],
-  maxRight: number,
+  column: ReceiptOcrBoundingBox | null,
 ): Map<PageEntry, LineGroup> {
   const result = new Map<PageEntry, LineGroup>();
-  const prices = secondaryEntries
-    .filter(
-      (entry) =>
-        entry.boundingBox !== null &&
-        entry.boundingBox.x >= maxRight * 0.7 &&
-        LAYOUT_MONEY_PATTERN.test(normalizedText(entry.line.text)),
-    )
-    .sort((left, right) => (left.boundingBox?.y ?? 0) - (right.boundingBox?.y ?? 0));
-  const priceHeight = median(prices.map(({ boundingBox }) => boundingBox?.height ?? 0));
-  if (priceHeight <= 0) return result;
+  if (!column) return result;
+  const prices = secondaryEntries.filter(
+    ({ line, boundingBox: box }) =>
+      box && sharesHorizontalColumn(box, column) && LAYOUT_MONEY_PATTERN.test(line.text),
+  );
+  const height = median(prices.map((price) => price.boundingBox?.height ?? 0));
+  if (height <= 0 || prices.length < 3) return result;
 
-  const runs: PageEntry[][] = [];
-  for (const price of prices) {
-    const run = runs.at(-1);
-    const previous = run?.at(-1)?.boundingBox;
+  const pairs = prices.flatMap((price) => {
     const box = price.boundingBox;
-    if (!box) continue;
-    if (!run || !previous || box.y - previous.y > priceHeight * 1.8) {
-      runs.push([price]);
-    } else {
-      run.push(price);
-    }
-  }
-
-  for (const run of runs) {
-    if (run.length < 4) continue;
-    const first = run[0]?.boundingBox;
-    const last = run.at(-1)?.boundingBox;
-    if (!first || !last) continue;
-    const firstCenter = first.y + first.height / 2;
-    const lastCenter = last.y + last.height / 2;
-    const rows = groups
-      .filter(
-        (group) =>
-          group.anchorCenter !== null &&
-          group.primaryRight !== null &&
-          group.primaryRight < first.x &&
-          group.anchorCenter >= firstCenter - priceHeight * 1.5 &&
-          group.anchorCenter <= lastCenter + priceHeight * 0.25,
-      )
-      .sort((left, right) => (left.anchorCenter ?? 0) - (right.anchorCenter ?? 0));
-    if (rows.length !== run.length) continue;
-    const offsets = run.map((price, index) => {
-      const box = price.boundingBox;
-      const center = box ? box.y + box.height / 2 : 0;
-      return center - (rows[index]?.anchorCenter ?? 0);
+    if (!box) return [];
+    const center = box.y + box.height / 2;
+    return groups.flatMap((row) => {
+      if (row.anchorCenter === null || row.primaryRight === null || row.primaryRight > box.x)
+        return [];
+      const offset = (center - row.anchorCenter) / height;
+      return Math.abs(offset) <= 1.15 ? [{ offset, price, row }] : [];
     });
-    const offset = median(offsets);
+  });
+  const offsets = new Set(pairs.map(({ offset }) => Math.round(offset * 10) / 10));
+  let best = { matches: [] as typeof pairs, cost: Infinity };
+  for (const offset of offsets) {
+    const candidates = pairs
+      .filter((pair) => Math.abs(pair.offset - offset) <= 0.55)
+      .sort((a, b) => Math.abs(a.offset - offset) - Math.abs(b.offset - offset));
+    const taken = new Set<PageEntry | LineGroup>();
+    const matches = [];
+    let cost = Math.abs(offset);
+    for (const pair of candidates) {
+      if (taken.has(pair.row) || taken.has(pair.price)) continue;
+      taken.add(pair.row);
+      taken.add(pair.price);
+      matches.push(pair);
+      cost += Math.abs(pair.offset - offset);
+    }
     if (
-      offset <= 0 ||
-      offset > priceHeight * 0.9 ||
-      offsets.some((value) => Math.abs(value - offset) > priceHeight * 0.55)
+      matches.length > best.matches.length ||
+      (matches.length === best.matches.length && cost < best.cost)
     ) {
-      continue;
+      best = { matches, cost };
     }
-    run.forEach((price, index) => {
-      const row = rows[index];
-      if (row) result.set(price, row);
-    });
   }
+  if (best.matches.length < Math.max(3, prices.length / 2)) return result;
+  for (const { price, row } of best.matches) result.set(price, row);
   return result;
 }
 
+// Join isolated quantity and rate fragments only for a unique nearby printed product.
+function alignMultipliers(assignments: Map<PageEntry, LineGroup>, entries: readonly PageEntry[]) {
+  const cents = (entry: PageEntry) => {
+    const match = normalizedText(entry.line.text).match(
+      /^(?:€|EUR|\p{L})?\s*(\d+)[.,](\d{2})(?:\s+[^\d+\-−]{1,3})?$/iu,
+    );
+    return match ? Number(match[1]) * 100 + Number(match[2]) : null;
+  };
+  const rates = entries.filter(
+    (entry) => !assignments.has(entry) && isLeadingCurrencyFragment(entry) && cents(entry) !== null,
+  );
+  for (const marker of entries) {
+    const quantity = Number(normalizedText(marker.line.text).match(/^(\d+)\s*[x×]$/iu)?.[1]);
+    const box = marker.boundingBox;
+    if (!box || !Number.isSafeInteger(quantity) || quantity <= 1) continue;
+    const matches = [];
+    for (const [amount, row] of assignments) {
+      const total = cents(amount);
+      if (
+        !total ||
+        !amount.boundingBox ||
+        row.left === null ||
+        box.x + box.width > row.left ||
+        !belongsToPrimaryRow(row, marker) ||
+        hasQuantityMarker(row)
+      )
+        continue;
+      for (const rate of rates) {
+        const unit = cents(rate);
+        if (
+          !rate.boundingBox ||
+          assignments.has(rate) ||
+          row.primaryRight === null ||
+          rate.boundingBox.x < row.primaryRight ||
+          rate.boundingBox.x + rate.boundingBox.width > amount.boundingBox.x ||
+          !belongsToPrimaryRow(row, rate) ||
+          !unit ||
+          quantity * unit !== total
+        )
+          continue;
+        matches.push({ row, rate });
+      }
+    }
+    const [match] = matches;
+    if (matches.length === 1 && match) {
+      assignments.set(marker, match.row);
+      assignments.set(match.rate, match.row);
+    }
+  }
+}
+
+function isColumnPrice(entry: PageEntry, column: ReceiptOcrBoundingBox | null) {
+  return (
+    column &&
+    entry.boundingBox &&
+    sharesHorizontalColumn(entry.boundingBox, column) &&
+    LAYOUT_MONEY_PATTERN.test(entry.line.text) &&
+    !isPrimaryRowEntry(entry, column.x)
+  );
+}
+
+// Keep standalone multiplier lines intact until the store's reading direction is known.
+function physicalRows(entries: PageEntry[], column: ReceiptOcrBoundingBox | null) {
+  const rows: LineGroup[] = [];
+  const prices: PageEntry[] = [];
+  function place(entry: PageEntry) {
+    const box = entry.boundingBox;
+    const target =
+      box &&
+      rows
+        .filter(
+          (row) =>
+            !hasHorizontalColumnConflict(row, entry) &&
+            (rowDistance(row, entry) ?? Infinity) < Math.min(row.anchorHeight ?? 0, box.height) / 2,
+        )
+        .sort(
+          (a, b) => (rowDistance(a, entry) ?? Infinity) - (rowDistance(b, entry) ?? Infinity),
+        )[0];
+    if (target) addToGroup(target, entry, true);
+    else rows.push(createGroup(entry, true));
+  }
+  // Keep quantity lines separate. Estimate tilt before attaching the price column.
+  for (const entry of entries) {
+    if (isColumnPrice(entry, column)) prices.push(entry);
+    else place(entry);
+  }
+  const aligned = alignedPriceColumn(rows, prices, column);
+  for (const [price, row] of aligned) addToGroup(row, price);
+  for (const price of prices) {
+    if (!aligned.has(price)) place(price);
+  }
+  return rows;
+}
+
 // 069. Groups fragments by row, sorting geometry and preserving source order for ties.
-function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
+function reconstructPage(entries: PageEntry[]): ReconstructedLine[] {
   entries.sort(
     (left, right) =>
       (left.boundingBox?.y ?? Number.POSITIVE_INFINITY) -
@@ -441,13 +565,12 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
       left.inputIndex - right.inputIndex,
   );
   const groups: LineGroup[] = [];
-  const maxRight = entries.reduce(
-    (currentMax, { boundingBox }) =>
-      boundingBox === null ? currentMax : Math.max(currentMax, boundingBox.x + boundingBox.width),
-    0,
-  );
-  const primaryEntries = entries.filter((entry) => isPrimaryRowEntry(entry, maxRight));
-  const secondaryEntries = entries.filter((entry) => !isPrimaryRowEntry(entry, maxRight));
+  const column = detectPriceColumn(entries);
+  if (entries.slice(0, 6).some(({ line }) => marketHeading(line.text))) {
+    return renderRows(physicalRows(entries, column), column);
+  }
+  const primaryEntries = entries.filter((entry) => isPrimaryRowEntry(entry, column?.x ?? null));
+  const secondaryEntries = entries.filter((entry) => !isPrimaryRowEntry(entry, column?.x ?? null));
 
   for (const entry of primaryEntries) {
     const group =
@@ -469,8 +592,9 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
     groups.push(createGroup(entry, true));
   }
 
-  const priceColumnRows = alignedPriceColumn(groups, secondaryEntries, maxRight);
+  const priceColumnRows = alignedPriceColumn(groups, secondaryEntries, column);
 
+  alignMultipliers(priceColumnRows, secondaryEntries);
   let previousSecondaryEntry: PageEntry | undefined;
   let previousSecondaryGroup: LineGroup | undefined;
   let previousPriceEntry: PageEntry | undefined;
@@ -486,7 +610,20 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
       continue;
     }
 
-    const candidates = groups.filter((candidate) => belongsToPrimaryRow(candidate, entry));
+    const isPrice = LAYOUT_MONEY_PATTERN.test(entry.line.text);
+    const candidates = groups.filter(
+      (candidate) =>
+        belongsToPrimaryRow(candidate, entry) &&
+        (!isPrice ||
+          !candidate.entries.some(
+            (other) =>
+              other.boundingBox &&
+              entry.boundingBox &&
+              sharesHorizontalColumn(other.boundingBox, entry.boundingBox) &&
+              LAYOUT_MONEY_PATTERN.test(other.line.text) &&
+              !hasQuantityMarker(candidate),
+          )),
+    );
     const nextEntry = secondaryEntries[secondaryIndex + 1];
     const nextEntryHasMoney =
       nextEntry !== undefined && LAYOUT_MONEY_PATTERN.test(normalizedText(nextEntry.line.text));
@@ -536,6 +673,10 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
     }
   }
 
+  return renderRows(groups, column);
+}
+
+function renderRows(groups: LineGroup[], column: ReceiptOcrBoundingBox | null) {
   return groups
     .sort((left, right) => {
       const leftGeometry = groupGeometry(left);
@@ -555,14 +696,19 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
         return left.inputIndex - right.inputIndex;
       });
       const text = entriesInReadingOrder
-        .map(({ line }) => normalizedText(line.text))
+        .map(({ line }) => line.text.trim())
         .filter((value) => value.length > 0)
         .join(' ');
       const geometry = groupGeometry(group);
       const firstLine = entriesInReadingOrder[0].line;
+      const price = entriesInReadingOrder.findLast((entry) => isColumnPrice(entry, column));
+      const priceFragment = price?.boundingBox
+        ? { box: price.boundingBox, text: normalizedText(price.line.text) }
+        : undefined;
 
       return {
         text,
+        ...(priceFragment ? { priceFragment } : {}),
         confidence: confidenceFor(entriesInReadingOrder),
         pageIndex: entriesInReadingOrder[0].pageIndex,
         ...(geometry
@@ -575,7 +721,7 @@ function reconstructPage(entries: PageEntry[]): ReceiptOcrLine[] {
               },
             }
           : { boundingBox: firstLine.boundingBox }),
-      } satisfies ReceiptOcrLine;
+      } satisfies ReconstructedLine;
     })
     .filter(({ text }) => text.length > 0);
 }
@@ -623,7 +769,7 @@ function pageEntries(
 }
 
 // 067. Orders pages and rebuilds their OCR fragments without adding unobserved text.
-export function reconstructReceiptLines(input: LayoutInput): readonly ReceiptOcrLine[] {
+export function reconstructReceiptLines(input: LayoutInput): readonly ReconstructedLine[] {
   return pageEntries(input)
     .sort((left, right) => {
       const leftPageIndex = left.page.pageIndex ?? left.entries[0]?.pageIndex ?? left.order;

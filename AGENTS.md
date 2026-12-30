@@ -42,6 +42,7 @@ Das ist absolut wichtig, Wende bei allen Erklärungen, Dokumentationen und techn
 
 - `AGENTS.md` besitzt Arbeitsweise, Tooling und Beitragsprozess.
 - `CONTEXT.md` besitzt Domänensprache und Datenbesitz.
+- Bei der [Bonerkennung](docs/specs/household-purchase-memory/SPEC-receipt-processing.md#layoutregeln) sind Regeln für Händlerlayouts erlaubt. Sonderregeln für einzelne Produkte oder Bons sind untersagt.
 
 Technisches Ist-Verhalten wird durch deklarative Schemas, Produktionscode und
 gezielte Tests belegt. Eine Abweichung von einem freigegebenen Vertrag wird

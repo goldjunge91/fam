@@ -1,7 +1,8 @@
-import { normalizedText, reconstructReceiptLines } from '../layout';
+import { type ReconstructedLine, reconstructReceiptLines } from '../layout';
 import type {
   ReceiptConfidence,
   ReceiptDraftField,
+  ReceiptOcrBoundingBox,
   ReceiptOcrLine,
   ReceiptOcrPage,
 } from '../types';
@@ -13,6 +14,9 @@ export type NormalizedLine = {
   index: number;
   text: string;
   confidence: ReceiptConfidence;
+  pageIndex?: number;
+  boundingBox?: ReceiptOcrBoundingBox;
+  priceFragment?: ReconstructedLine['priceFragment'];
 };
 
 export type MoneyToken = {
@@ -20,13 +24,6 @@ export type MoneyToken = {
   negative: boolean;
   start: number;
   end: number;
-  repaired?: boolean;
-};
-
-export type ObservedLineTotal = {
-  cents: number;
-  confidence: ReceiptConfidence;
-  evidence: string;
 };
 
 const BARCODE_TOKEN_PATTERN = /\b\d{8,14}\b/g;
@@ -63,7 +60,9 @@ function splitBarcodePrefixedLine(
     const barcodeSegment = line.text.slice(start, end).trim();
     const text =
       index === 0 && quantityPrefix ? `${quantityPrefix[1]}X ${barcodeSegment}` : barcodeSegment;
-    return text.length > 0 ? [{ text, confidence: line.confidence }] : [];
+    return text.length > 0
+      ? [{ text, confidence: line.confidence, pageIndex: line.pageIndex }]
+      : [];
   });
 
   return segments.length > 0 ? segments : [line];
@@ -74,14 +73,17 @@ export function normalizeInput(input: ParserInput): readonly NormalizedLine[] {
   const sourceLines =
     typeof input === 'string'
       ? input.split(/\r?\n/).map((text) => ({
-          text: normalizedText(text),
+          text: text.trim(),
           // Plain text has no native provider confidence. Keep it unknown instead
           // of presenting a non-OCR input as a certain recognition result.
           confidence: null,
         }))
       : reconstructReceiptLines(input).map((line) => ({
-          text: normalizedText(line.text),
+          text: line.text.trim(),
           confidence: normalizeConfidence(line.confidence),
+          ...(line.pageIndex !== undefined ? { pageIndex: line.pageIndex } : {}),
+          ...(line.priceFragment ? { priceFragment: line.priceFragment } : {}),
+          ...(line.boundingBox ? { boundingBox: line.boundingBox } : {}),
         }));
 
   return sourceLines.flatMap(splitBarcodePrefixedLine).map((line, index) => ({ ...line, index }));

@@ -28,6 +28,7 @@ export type ReceiptReviewState = {
   marketNeedsReview: boolean;
   dateNeedsReview: boolean;
   totalNeedsReview: boolean;
+  totalReviewReasons?: ReceiptDraft['totalCents']['reviewReasons'];
   items: readonly ReceiptReviewItemState[];
 };
 
@@ -153,6 +154,7 @@ export function createReceiptReviewState(
       draft.purchaseDate.needsReview ||
       draft.purchaseDate.confidence === null ||
       draft.purchaseDate.confidence < REVIEW_CONFIDENCE_THRESHOLD,
+    totalReviewReasons: draft.totalCents.reviewReasons,
     totalNeedsReview:
       draft.totalCents.needsReview ||
       draft.totalCents.confidence === null ||
@@ -278,6 +280,13 @@ export function updateReceiptReviewState(
   state: ReceiptReviewState,
   patch: ReceiptReviewStatePatch,
 ): ReceiptReviewState {
+  if (patch.totalCents !== undefined && patch.totalCents !== state.totalCents) {
+    return {
+      ...state,
+      ...patch,
+      totalReviewReasons: undefined,
+    };
+  }
   return { ...state, ...patch };
 }
 
@@ -292,6 +301,7 @@ export function updateReceiptReviewItem(
 
   return {
     ...state,
+    totalReviewReasons: patch.lineTotalCents !== undefined ? undefined : state.totalReviewReasons,
     items: state.items.map((item, itemIndex) =>
       itemIndex === index ? { ...item, ...patch } : item,
     ),
@@ -313,6 +323,7 @@ export function addReceiptReviewItem(
 
   return {
     ...state,
+    totalReviewReasons: undefined,
     items: [
       ...state.items,
       {
@@ -333,7 +344,11 @@ export function removeReceiptReviewItem(
   if (!state.items.some((item) => item.id === itemId)) {
     throw new Error('Receipt review item ID is invalid.');
   }
-  return { ...state, items: state.items.filter((item) => item.id !== itemId) };
+  return {
+    ...state,
+    totalReviewReasons: undefined,
+    items: state.items.filter((item) => item.id !== itemId),
+  };
 }
 
 function reviewedItem(

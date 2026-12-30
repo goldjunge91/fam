@@ -1,28 +1,121 @@
 import {
   amountCeilingCents,
+  checkBalance,
+  classifyExcludedLine,
   filterAmountsAboveCeiling,
   findDate,
   findSubtotalCents,
   findTotal,
+  parseMoneyTokens,
 } from './parser/common';
-import { normalizeInput, type ParserInput } from './parser/input';
-import { isLikelyReceiptItemLine, parseItems } from './parser/items';
+import { field, type NormalizedLine, normalizeInput, type ParserInput } from './parser/input';
+import { firstItemIndex, parseItems } from './parser/items';
 import { findMarket } from './parser/retailers';
-import type { ReceiptDraft, ReceiptDraftWarning } from './types';
+import {
+  assertEuroCents,
+  type ReceiptDraft,
+  type ReceiptDraftWarning,
+  type ReceiptOcrLine,
+} from './types';
+
+export type ReceiptParserArticleLine = Pick<
+  ReceiptOcrLine,
+  'text' | 'confidence' | 'boundingBox'
+> & { sourceLineIndex: number; pageIndex: number };
+
+export type ParseGermanReceiptOptions = {
+  onArticleLines?: (lines: readonly ReceiptParserArticleLine[]) => void;
+};
 
 // 065. Builds a receipt draft from normalized lines, detected market, date, total, and items.
-export function parseGermanReceipt(input: ParserInput): ReceiptDraft {
-  const lines = normalizeInput(input);
-  const firstItemLineIndex = lines.findIndex(isLikelyReceiptItemLine);
+export function parseGermanReceipt(
+  input: ParserInput,
+  options?: ParseGermanReceiptOptions,
+): ReceiptDraft {
+  return parseReceiptLines(normalizeInput(input), options);
+}
+
+// If the total label is damaged, require a prominent amount followed by payment evidence.
+function prominentTotal(lines: readonly NormalizedLine[]) {
+  const heights = lines
+    .flatMap((line) => (line.priceFragment ? [line.priceFragment.box.height] : []))
+    .sort((a, b) => a - b);
+  const median = heights[Math.floor(heights.length / 2)];
+  if (!median || heights.length < 3) return;
+  const candidates = lines.filter((line, i) => {
+    const next = lines[i + 1];
+    return (
+      next &&
+      next.pageIndex === line.pageIndex &&
+      classifyExcludedLine(next.text) === 'payment' &&
+      (line.priceFragment?.box.height ?? 0) > median * 1.5 &&
+      !classifyExcludedLine(line.text)
+    );
+  });
+  if (candidates.length !== 1) return;
+  const [line] = candidates;
+  const [token, extra] = parseMoneyTokens(line.text);
+  if (token && !extra && !token.negative)
+    return field(assertEuroCents(token.cents), null, line.index, line.text);
+}
+
+export function parseReceiptLines(
+  lines: readonly NormalizedLine[],
+  options?: ParseGermanReceiptOptions,
+): ReceiptDraft {
+  const firstItemLineIndex = firstItemIndex(lines);
   const headerLines = firstItemLineIndex === -1 ? lines : lines.slice(0, firstItemLineIndex);
   const market = findMarket(headerLines);
   const purchaseDate = findDate(lines);
-  const totalCents = findTotal(lines);
+  const printedTotal = findTotal(lines);
   const subtotalCents = findSubtotalCents(lines);
-  const parsedItems = parseItems(lines, market.value);
-  const ceilingCents = amountCeilingCents(lines, subtotalCents, totalCents.value);
-  const items = filterAmountsAboveCeiling(parsedItems.items, ceilingCents);
-  const { excludedLines } = parsedItems;
+  const fallback =
+    market.value === 'KAUFLAND' && printedTotal.value === null ? prominentTotal(lines) : undefined;
+  const readItems = (body: readonly NormalizedLine[]) =>
+    parseItems(body, firstItemLineIndex, options?.onArticleLines !== undefined, market.value);
+  let printed = fallback ?? printedTotal;
+  let parsedItems = readItems(
+    fallback ? lines.slice(0, fallback.sourceLineIndex ?? lines.length) : lines,
+  );
+  const balances = () =>
+    checkBalance(printed, parsedItems.items, parsedItems.excludedLines, lines).differenceCents ===
+    0;
+  if (fallback && !balances()) {
+    printed = printedTotal;
+    parsedItems = readItems(lines);
+  }
+  if (options?.onArticleLines && parsedItems.articleLineIndices) {
+    options.onArticleLines(
+      lines
+        .filter(
+          ({ index }) => firstItemLineIndex >= 0 && parsedItems.articleLineIndices?.includes(index),
+        )
+        .map(({ index, text, confidence, boundingBox, pageIndex }) => ({
+          sourceLineIndex: index,
+          pageIndex: pageIndex ?? 0,
+          text,
+          confidence,
+          ...(boundingBox ? { boundingBox } : {}),
+        })),
+    );
+  }
+  const { excludedLines, calculated } = parsedItems;
+  // A single missing line amount can only be verified by an independent receipt total.
+  const verified = calculated.size === 0 || (calculated.size === 1 && balances());
+  const amounts = verified
+    ? parsedItems.items
+    : parsedItems.items.map((item) =>
+        calculated.has(item)
+          ? {
+              ...item,
+              lineTotalCents: { ...item.lineTotalCents, value: null, needsReview: true },
+              needsReview: true,
+            }
+          : item,
+      );
+  const ceilingCents = amountCeilingCents(lines, subtotalCents, printed.value);
+  const items = filterAmountsAboveCeiling(amounts, ceilingCents);
+  const totalCents = checkBalance(printed, items, excludedLines, lines);
   const warnings: ReceiptDraftWarning[] = [];
 
   if (market.value === null) warnings.push('missing_market');

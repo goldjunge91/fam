@@ -14,19 +14,11 @@ import {
   isTaxCodeOnlyName,
   parseMoneyTokens,
 } from './common';
-import {
-  field,
-  type MoneyToken,
-  missingField,
-  type NormalizedLine,
-  type ObservedLineTotal,
-  scaleConfidence,
-} from './input';
-import { normalizeRossmannArtifacts } from './retailer-rules/rossmann';
+import { field, missingField, type NormalizedLine, scaleConfidence } from './input';
 import { isKnownMarketLine } from './retailers';
 
 // 102. Checks whether a normalized line can produce an item instead of metadata or an exclusion.
-export function isLikelyReceiptItemLine(line: NormalizedLine): boolean {
+function isLikelyReceiptItemLine(line: NormalizedLine): boolean {
   if (
     line.text.length === 0 ||
     FINAL_TOTAL_PATTERN.test(line.text) ||
@@ -51,6 +43,7 @@ function parseQuantityAndName(nameText: string): {
     ? nameText.slice(quantityMatch[0].length).trim()
     : nameText;
   const withoutCode = textAfterQuantity
+    .replace(/\s+\S*\*{2,}\S*(?:\s+\p{L})?$/u, '')
     .replace(/^(?:\*+\d{2,}\s+)?\d{8,14}(?=\s|$)\s*|^\*+\d{2,}(?=\s|$)\s*/u, '')
     .trim();
   const quantity = quantityMatch ? Number(quantityMatch[1].replace(',', '.')) : null;
@@ -87,30 +80,12 @@ function deriveQuantityFromPrices(unitPriceCents: number, lineTotalCents: number
   const quantity = lineTotalCents / unitPriceCents;
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
 
-  const roundedQuantity = Number(quantity.toFixed(6));
-  return Math.abs(unitPriceCents * roundedQuantity - lineTotalCents) < 0.001
-    ? roundedQuantity
-    : null;
+  return Number.isSafeInteger(quantity) ? quantity : null;
 }
 
-// 121. Builds one item from observed line text and optional separate price evidence.
-function parseItem(
-  line: NormalizedLine,
-  observedLineTotal?: ObservedLineTotal,
-  subtotalCents: number | null = null,
-  market: string | null = null,
-): ReceiptDraftItem | null {
-  const parsedTokens = parseMoneyTokens(line.text);
-  const rossmannArtifacts =
-    market === 'ROSSMANN'
-      ? normalizeRossmannArtifacts(
-          line,
-          parsedTokens,
-          subtotalCents,
-          isBarcodePrefixedItemLine(line.text),
-        )
-      : null;
-  const tokens = rossmannArtifacts?.tokens ?? parsedTokens;
+// Only use price evidence printed on the item row.
+function parseItem(line: NormalizedLine): ReceiptDraftItem | null {
+  const tokens = parseMoneyTokens(line.text);
   if (tokens.length === 0) {
     const { name, quantity, unit } = parseNameWithTruncatedUnitPrice(line.text);
     if (
@@ -123,19 +98,7 @@ function parseItem(
     }
 
     const itemConfidence = scaleConfidence(line.confidence, 0.95);
-    const lineTotalCents = observedLineTotal
-      ? field(
-          assertEuroCents(observedLineTotal.cents),
-          scaleConfidence(
-            observedLineTotal.confidence === null || line.confidence === null
-              ? null
-              : Math.min(observedLineTotal.confidence, line.confidence),
-            0.95,
-          ),
-          line.index,
-          `${line.text} ${observedLineTotal.evidence}`,
-        )
-      : missingField<EuroCents>(line);
+    const lineTotalCents = missingField<EuroCents>(line);
     return {
       name,
       quantity,
@@ -155,8 +118,17 @@ function parseItem(
   }
 
   const firstToken = tokens[0];
-  const nameText = line.text.slice(0, firstToken.start).trim();
-  const parsedName = parseNameWithTruncatedUnitPrice(rossmannArtifacts?.itemNamePrefix ?? nameText);
+  // A stray letter within a separate price box is not part of the article label.
+  const price = line.priceFragment;
+  const prefix = price?.text.match(/^\p{L}(?=\d+[.,]\d{2})/u)?.[0];
+  const end =
+    prefix &&
+    line.text.slice(0, firstToken.start).endsWith(` ${prefix}`) &&
+    line.text.slice(firstToken.start - 1).startsWith(price?.text ?? '')
+      ? firstToken.start - 1
+      : firstToken.start;
+  const nameText = line.text.slice(0, end).trim();
+  const parsedName = parseNameWithTruncatedUnitPrice(nameText);
   const trailingQuantityMatch = line.text
     .slice(firstToken.end, tokens.length > 1 ? finalToken.start : line.text.length)
     .match(/^\s*(?:€|EUR)?\s*[x×]\s*(\d+(?:[.,]\d+)?)/i);
@@ -171,11 +143,21 @@ function parseItem(
   const derivedQuantity = hasQuantityMarkerBeforeFinal
     ? deriveQuantityFromPrices(firstToken.cents, finalToken.cents)
     : null;
+  // A damaged currency or multiplication symbol still leaves three printed numbers.
+  const between = line.text.slice(firstToken.end, finalToken.start).trim();
+  const printed =
+    tokens.length === 2 && !firstToken.negative && firstToken.cents > 0
+      ? Number(between.match(/^[€\p{L}×](?:\s*[€\p{L}×])?\s+(\d+)$/iu)?.[1])
+      : NaN;
+  const verified =
+    Number.isSafeInteger(printed) && printed > 0 && printed * firstToken.cents === finalToken.cents
+      ? printed
+      : null;
   const quantity =
     parsedName.quantity ??
     (trailingQuantity !== null && Number.isFinite(trailingQuantity) && trailingQuantity > 0
       ? trailingQuantity
-      : derivedQuantity);
+      : (verified ?? derivedQuantity));
   const unit = quantity === null ? null : 'Stück';
   const name = parsedName.name;
   if (name.length === 0 || !/\p{L}/u.test(name) || isTaxCodeOnlyName(name)) {
@@ -185,54 +167,29 @@ function parseItem(
   const itemConfidence = scaleConfidence(line.confidence, 0.95);
   const hasTrailingQuantity = trailingQuantity !== null && quantity === trailingQuantity;
   const hasSeparateUnitAndLineTotal = quantity !== null && tokens.length > 1;
-  const textBetweenMoneyTokens = line.text.slice(firstToken.end, finalToken.start);
-  const hasUnparsedCurrencyFragment = /(?:€|EUR)\s*\d{1,3}\b/iu.test(textBetweenMoneyTokens);
-  const hasSplitQuantityTotal =
-    observedLineTotal === undefined &&
-    parsedName.quantity !== null &&
-    (tokens.length > 2 || hasUnparsedCurrencyFragment) &&
-    finalToken.cents < firstToken.cents &&
-    (tokens.length <= 2 || tokens.slice(1, -1).some((token) => token.cents >= firstToken.cents));
-  const derivedLineTotalValue = firstToken.cents * (parsedName.quantity ?? 0);
-  const derivedLineTotalCents =
-    hasSplitQuantityTotal && Number.isSafeInteger(derivedLineTotalValue)
-      ? assertEuroCents(derivedLineTotalValue)
-      : null;
+  const inconsistent =
+    (hasSeparateUnitAndLineTotal && Math.round(firstToken.cents * quantity) !== finalToken.cents) ||
+    (tokens.length > 1 && quantity === null) ||
+    tokens.length > 2 ||
+    (hasQuantityMarkerBeforeFinal && derivedQuantity !== null) ||
+    (verified !== null && trailingQuantity === null && parsedName.quantity === null);
+  const observed = field(assertEuroCents(finalToken.cents), itemConfidence, line.index, line.text);
   const lineTotalCents =
     hasTrailingQuantity && !hasSeparateUnitAndLineTotal
       ? missingField<EuroCents>(line)
-      : observedLineTotal
-        ? field(
-            assertEuroCents(observedLineTotal.cents),
-            observedLineTotal.confidence,
-            line.index,
-            `${line.text} ${observedLineTotal.evidence}`,
-          )
-        : derivedLineTotalCents !== null
-          ? {
-              ...field(
-                derivedLineTotalCents,
-                scaleConfidence(itemConfidence, 0.85),
-                line.index,
-                line.text,
-              ),
-              needsReview: true,
-            }
-          : field(assertEuroCents(finalToken.cents), itemConfidence, line.index, line.text);
+      : inconsistent
+        ? { ...observed, needsReview: true }
+        : observed;
   const unitPriceCents =
     quantity !== null && (tokens.length > 1 || hasTrailingQuantity)
       ? field(assertEuroCents(firstToken.cents), itemConfidence, line.index, line.text)
       : null;
 
-  const repairedLineTotalCents = finalToken.repaired
-    ? { ...lineTotalCents, needsReview: true }
-    : lineTotalCents;
-
   return {
     name,
     quantity,
     unit,
-    lineTotalCents: repairedLineTotalCents,
+    lineTotalCents,
     unitPriceCents,
     confidence: itemConfidence,
     sourceLineIndex: line.index,
@@ -240,112 +197,221 @@ function parseItem(
     needsReview:
       itemConfidence === null ||
       itemConfidence < RECEIPT_DRAFT_REVIEW_CONFIDENCE ||
-      lineTotalCents.value === null ||
+      lineTotalCents.needsReview ||
       parsedName.priceReview === true,
   };
 }
 
-// 122. Identifies item lines that begin with an optional quantity and barcode.
-function isBarcodePrefixedItemLine(text: string): boolean {
-  return /^(?:\d+(?:[.,]\d+)?\s*[x×]\s*)?\d{8,14}\b/iu.test(text.trim());
-}
+type DetachedUnitPrice = { quantity: number; unitPriceCents: EuroCents };
 
-// 123. Accepts a separated price row only when no unsupported text remains.
-function parsePriceColumn(line: NormalizedLine): readonly MoneyToken[] | null {
+// 124. Parses a bare quantity marker and unit price without accepting item or footer text.
+function parseDetachedUnitPrice(line: NormalizedLine): DetachedUnitPrice | null {
   const tokens = parseMoneyTokens(line.text);
-  if (tokens.length === 0 || tokens.some(({ negative }) => negative)) return null;
+  const token = tokens[0];
+  if (!token || token.negative || tokens.length !== 1) return null;
+  const withoutPrice = `${line.text.slice(0, token.start)}${' '.repeat(token.end - token.start)}${line.text.slice(token.end)}`;
 
-  let remainder = line.text;
-  for (const token of [...tokens].reverse()) {
-    remainder = `${remainder.slice(0, token.start)}${remainder.slice(token.end)}`;
-  }
+  const quantityMatches = [
+    ...withoutPrice.matchAll(/(?:[x×]\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*[x×])/giu),
+  ];
+  if (quantityMatches.length !== 1) return null;
+  const quantityMatch = quantityMatches[0];
+  if (!quantityMatch) return null;
+  const quantityText = quantityMatch[1] ?? quantityMatch[2];
+  if (!quantityText) return null;
+  const quantity = Number(quantityText.replace(',', '.'));
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
 
-  const unsupportedText = remainder
-    .replace(/\b(?:A|B|AW|BW)\b/gi, '')
-    .replace(/[€\s|/,:;()[\]{}*_+-]/g, '');
-  return unsupportedText.length === 0 ? tokens : null;
+  const remainder = `${line.text.slice(0, token.start)}${line.text.slice(token.end)}`
+    .replace(quantityMatch[0], '')
+    .replace(/\b(?:EUR|A|B|AW|BW)\b/giu, '')
+    .replace(/[€\s:*|/()[\]{}+-]/gu, '');
+  if (remainder.length > 0) return null;
+  return { quantity, unitPriceCents: assertEuroCents(token.cents) };
 }
 
-// 124. Matches a standalone price row to an adjacent run of barcode item lines.
-function separatedPriceAssignments(
-  lines: readonly NormalizedLine[],
-): ReadonlyMap<number, ObservedLineTotal> {
-  const assignments = new Map<number, ObservedLineTotal>();
-
-  let index = 0;
-  while (index < lines.length) {
-    if (!isBarcodePrefixedItemLine(lines[index]?.text ?? '')) {
-      index += 1;
-      continue;
+// Compare unpriced headings with the actual span of the following priced rows.
+export function firstItemIndex(lines: readonly NormalizedLine[]): number {
+  const first = lines.findIndex(isLikelyReceiptItemLine);
+  if (first < 0) return first;
+  const candidates: NormalizedLine[] = [];
+  const pricedRows: NormalizedLine[] = [];
+  for (const line of lines.slice(first)) {
+    if (line.pageIndex !== lines[first].pageIndex || isItemSectionEndLine(line.text)) break;
+    if (!isLikelyReceiptItemLine(line)) continue;
+    if (parseMoneyTokens(line.text).length > 0) {
+      pricedRows.push(line);
+      if (pricedRows.length === 2) break;
+    } else if (pricedRows.length === 0) {
+      candidates.push(line);
     }
-
-    const runStart = index;
-    while (index < lines.length && isBarcodePrefixedItemLine(lines[index]?.text ?? '')) {
-      index += 1;
-    }
-    const priceColumn = lines[index];
-    const priceTokens = priceColumn ? parsePriceColumn(priceColumn) : null;
-    const itemCount = index - runStart;
-    if (itemCount < 2 || !priceColumn || !priceTokens || priceTokens.length !== itemCount) continue;
-
-    const itemLines = lines.slice(runStart, index);
-    const remainingTokens = [...priceTokens];
-    const assignedTokens = new Map<number, MoneyToken>();
-    for (const [offset, itemLine] of itemLines.entries()) {
-      const quantity = parseQuantityAndName(itemLine.text).quantity;
-      if (quantity === null || !Number.isInteger(quantity) || quantity <= 1) continue;
-
-      const divisibleTokens = remainingTokens.filter((token) => token.cents % quantity === 0);
-      if (divisibleTokens.length !== 1) continue;
-
-      const [token] = divisibleTokens;
-      if (!token) continue;
-      assignedTokens.set(offset, token);
-      remainingTokens.splice(remainingTokens.indexOf(token), 1);
-    }
-
-    for (const offset of itemLines.keys()) {
-      if (assignedTokens.has(offset)) continue;
-      const token = remainingTokens.shift();
-      if (token) assignedTokens.set(offset, token);
-    }
-
-    for (const [offset, token] of assignedTokens) {
-      const itemLine = lines[runStart + offset];
-      if (!itemLine) continue;
-      assignments.set(itemLine.index, {
-        cents: token.cents,
-        confidence:
-          itemLine.confidence === null || priceColumn.confidence === null
-            ? null
-            : Math.min(itemLine.confidence, priceColumn.confidence),
-        evidence: priceColumn.text.slice(token.start, token.end),
-      });
-    }
-    index += 1;
   }
+  const [start, next] = pricedRows;
+  const a = start?.boundingBox;
+  const b = next?.boundingBox;
+  if (!a || !b || !candidates.length || b.y <= a.y) return first;
+  const height = Math.max(a.height, b.height);
+  const left = Math.max(a.x, b.x);
+  const right = Math.min(a.x + a.width, b.x + b.width);
+  for (const candidate of candidates) {
+    const box = candidate.boundingBox;
+    if (
+      !box ||
+      box.x <= left + height ||
+      box.x + box.width >= right ||
+      a.y - box.y - box.height <= Math.max(b.y - a.y, height) * 2
+    )
+      return candidate.index;
+  }
+  return start.index;
+}
 
-  return assignments;
+// Weight, rate and amount must all come from the same page. Round once to cents.
+function weightDetail(line: NormalizedLine, next?: NormalizedLine) {
+  const match = line.text.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml)\s*[x×]\s*(.*)$/iu);
+  if (!match) return null;
+  const quantity = Number(match[1].replace(',', '.'));
+  const unit = match[2].toLowerCase();
+  const inline = match[3] !== '';
+  const rate = inline ? line : next;
+  if (!rate || rate.pageIndex !== line.pageIndex) return null;
+  const text = inline ? match[3] : rate.text;
+  const tokens = parseMoneyTokens(text);
+  const price = tokens[0];
+  if (!price || tokens.length !== 1 || price.negative || quantity <= 0) return null;
+  const remainder = (text.slice(0, price.start) + text.slice(price.end)).trim();
+  const perUnit = remainder.match(/^(?:€|EUR|\p{L})?\s*\/\s*(kg|g|l|ml)$/iu);
+  if (!perUnit || perUnit[1].toLowerCase() !== unit) return null;
+  return { quantity, unit, price, rate, inline };
+}
+
+// Collapse only a unique overlapping observation confirmed by the printed subtotal.
+function reconcileOverlaps(items: ReceiptDraftItem[], lines: readonly NormalizedLine[]) {
+  const subtotal = findSubtotalCents(lines);
+  if (subtotal === null || items.some((item) => item.lineTotalCents.value === null)) return;
+  const excess = items.reduce((sum, item) => sum + (item.lineTotalCents.value ?? 0), 0) - subtotal;
+  if (excess <= 0) return;
+  const duplicates = items.filter((item, index) => {
+    const previous = items[index - 1];
+    if (
+      !previous ||
+      previous.lineTotalCents.value !== excess ||
+      item.lineTotalCents.value !== excess ||
+      item.quantity !== null ||
+      previous.quantity !== null
+    )
+      return false;
+    const a = lines[previous.sourceLineIndex];
+    const b = lines[item.sourceLineIndex];
+    if (a.pageIndex !== b.pageIndex || !a.boundingBox || !b.boundingBox) return false;
+    const firstPrice = a.priceFragment?.box;
+    const secondPrice = b.priceFragment?.box;
+    if (firstPrice && secondPrice) {
+      const overlap =
+        Math.min(firstPrice.y + firstPrice.height, secondPrice.y + secondPrice.height) -
+        Math.max(firstPrice.y, secondPrice.y);
+      return (
+        overlap >= Math.max(firstPrice.height, secondPrice.height) * 0.8 &&
+        Math.abs(firstPrice.x - secondPrice.x) <=
+          Math.min(firstPrice.width, secondPrice.width) * 0.2 &&
+        b.boundingBox.x > a.boundingBox.x
+      );
+    }
+    if (parseMoneyTokens(item.evidence).length < 2) return false;
+    const left = a.boundingBox;
+    const right = b.boundingBox;
+    return (
+      right.y < left.y + left.height &&
+      left.y < right.y + right.height &&
+      Math.abs(left.x + left.width - right.x - right.width) <= Math.max(left.height, right.height)
+    );
+  });
+  const [duplicate] = duplicates;
+  if (duplicates.length !== 1 || !duplicate) return;
+  const index = items.indexOf(duplicate);
+  const previous = items[index - 1];
+  items.splice(index - 1, 2, {
+    ...previous,
+    evidence: [previous.evidence, duplicate.evidence].join(' '),
+    needsReview: true,
+  });
+}
+
+function adjacent(a: NormalizedLine, b: NormalizedLine | undefined): b is NormalizedLine {
+  if (!b || b.pageIndex !== a.pageIndex || b.index !== a.index + 1) return false;
+  const first = a.boundingBox,
+    second = b.boundingBox;
+  if (!first || !second) return true;
+  return second.y - first.y <= 2 * Math.max(first.height, second.height);
+}
+
+// A Kaufland multiplier and both prices can share one line below the name.
+function kauflandPosition(nameLine: NormalizedLine, priceLine: NormalizedLine) {
+  const separate = priceLine !== nameLine;
+  const parts = priceLine.text.match(
+    /^(?:(.+?)\s+)?(\d+)(?=[\s*×x])\s*([*×x]?)\s*(\d+(?:[.,]\s*\d{2})?)\s+(\d+[,.]\s*\d{2}|\d+\s+\d{2})(?:\s*(?:€|EUR)?\s*[A-Z\d])?$/iu,
+  );
+  if (!parts || (separate ? parts[1] : !parts[1] || !parts[3])) return null;
+  const [, prefix, count, marker, rate, amount] = parts;
+  const quantity = Number(count);
+  const unit = parseMoneyTokens(rate)[0]?.cents;
+  const printed = parseMoneyTokens(amount)[0]?.cents;
+  const product = unit === undefined ? undefined : quantity * unit;
+  if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isSafeInteger(printed ?? product))
+    return null;
+  if (!marker && (printed === undefined || printed !== product)) return null;
+  // A missing separator is not a reliable price. Retain the calculation as a review candidate.
+  const total = printed ?? product;
+  if (total === undefined || (printed === undefined && total % 100 !== Number(amount.slice(-2))))
+    return null;
+  const name = separate ? nameLine.text : prefix;
+  if (!/\p{L}{2}/u.test(name) || isTaxCodeOnlyName(name)) return null;
+  const confirmed = !!marker && printed !== undefined && printed === product;
+  const confidence = confirmed ? scaleConfidence(priceLine.confidence, 0.95) : null;
+  const lineTotalCents = field(assertEuroCents(total), confidence, priceLine.index, priceLine.text);
+  const item = {
+    name,
+    quantity,
+    unit: 'Stück',
+    unitPriceCents:
+      unit === undefined
+        ? null
+        : field(assertEuroCents(unit), confidence, priceLine.index, priceLine.text),
+    lineTotalCents,
+    sourceLineIndex: nameLine.index,
+    confidence,
+    evidence: separate ? `${nameLine.text} ${priceLine.text}` : priceLine.text,
+    needsReview:
+      lineTotalCents.needsReview || (nameLine.confidence ?? 0) < RECEIPT_DRAFT_REVIEW_CONFIDENCE,
+  } satisfies ReceiptDraftItem;
+  return { item, calculated: printed === undefined };
 }
 
 // 125. Parses the item section and records recognized non-item lines with their evidence.
 export function parseItems(
   lines: readonly NormalizedLine[],
-  market: string | null,
+  articleSectionStartIndex = 0,
+  traceArticleLines = false,
+  market: string | null = null,
 ): {
   items: readonly ReceiptDraftItem[];
   excludedLines: readonly ReceiptDraftExcludedLine[];
+  calculated: ReadonlySet<ReceiptDraftItem>;
+  articleLineIndices?: readonly number[];
 } {
   const items: ReceiptDraftItem[] = [];
+  const calculated = new Set<ReceiptDraftItem>();
   const excludedLines: ReceiptDraftExcludedLine[] = [];
-  const separatedPrices = separatedPriceAssignments(lines);
-  const subtotalCents = findSubtotalCents(lines);
+  const articleLineIndices = traceArticleLines ? ([] as number[]) : null;
+  const leadingRate = market?.startsWith('ALDI');
   let itemSectionOpen = true;
+  let consumedRate = -1;
 
   for (const line of lines) {
+    if (line.index === consumedRate) continue;
     if (itemSectionOpen && items.length > 0 && isItemSectionEndLine(line.text)) {
       itemSectionOpen = false;
-      continue;
+      if (classifyExcludedLine(line.text) !== 'discount') continue;
     }
     if (!itemSectionOpen) {
       const reason = classifyExcludedLine(line.text);
@@ -368,7 +434,10 @@ export function parseItems(
       continue;
     }
 
-    if (isKnownMarketLine(line.text)) {
+    if (
+      isKnownMarketLine(line.text) ||
+      (line.index < articleSectionStartIndex && isLikelyReceiptItemLine(line))
+    ) {
       continue;
     }
 
@@ -383,11 +452,133 @@ export function parseItems(
       continue;
     }
 
-    const item = parseItem(line, separatedPrices.get(line.index), subtotalCents, market);
-    if (item !== null) {
-      items.push(item);
+    if (
+      articleLineIndices &&
+      line.index >= articleSectionStartIndex &&
+      !/\b\d{8,14}\b/u.test(line.text)
+    ) {
+      articleLineIndices.push(line.index);
     }
+
+    if (market === 'KAUFLAND') {
+      const next = lines[line.index + 1];
+      const separate = !parseMoneyTokens(line.text).length && adjacent(line, next);
+      const position = kauflandPosition(line, separate ? next : line);
+      if (position) {
+        if (separate) consumedRate = next.index;
+        if (position.calculated) calculated.add(position.item);
+        items.push(position.item);
+        continue;
+      }
+    }
+    const previousItem = items.at(-1);
+    const weight = weightDetail(line, lines[line.index + 1]);
+    if (
+      weight &&
+      previousItem &&
+      previousItem.sourceLineIndex + 1 === line.index &&
+      lines[previousItem.sourceLineIndex].pageIndex === line.pageIndex
+    ) {
+      if (!weight.inline) consumedRate = weight.rate.index;
+      const evidence = weight.inline ? line.text : [line.text, weight.rate.text].join(' ');
+      const matches =
+        previousItem.quantity === null &&
+        previousItem.unitPriceCents === null &&
+        Math.round(weight.quantity * weight.price.cents) === previousItem.lineTotalCents.value;
+      items[items.length - 1] = {
+        ...previousItem,
+        ...(matches
+          ? {
+              quantity: weight.quantity,
+              unit: weight.unit,
+              unitPriceCents: field(
+                assertEuroCents(weight.price.cents),
+                weight.rate.confidence,
+                weight.rate.index,
+                evidence,
+              ),
+            }
+          : {}),
+        evidence: [previousItem.evidence, evidence].join(' '),
+        needsReview:
+          previousItem.needsReview ||
+          !matches ||
+          (line.confidence ?? 0) < RECEIPT_DRAFT_REVIEW_CONFIDENCE ||
+          (weight.rate.confidence ?? 0) < RECEIPT_DRAFT_REVIEW_CONFIDENCE,
+      };
+      continue;
+    }
+    const detachedPrice = parseDetachedUnitPrice(line);
+    if (leadingRate && detachedPrice) continue;
+    if (
+      detachedPrice &&
+      previousItem &&
+      previousItem.sourceLineIndex + 1 === line.index &&
+      lines[previousItem.sourceLineIndex]?.pageIndex === line.pageIndex &&
+      previousItem.quantity === null &&
+      previousItem.unitPriceCents === null &&
+      previousItem.lineTotalCents.value !== null &&
+      Number.isSafeInteger(detachedPrice.unitPriceCents * detachedPrice.quantity) &&
+      detachedPrice.unitPriceCents * detachedPrice.quantity === previousItem.lineTotalCents.value
+    ) {
+      const confidence =
+        previousItem.confidence === null || line.confidence === null
+          ? null
+          : Math.min(previousItem.confidence, line.confidence);
+      items[items.length - 1] = {
+        ...previousItem,
+        quantity: detachedPrice.quantity,
+        unit: 'Stück',
+        unitPriceCents: field(detachedPrice.unitPriceCents, confidence, line.index, line.text),
+        evidence: `${previousItem.evidence} ${line.text}`,
+        needsReview:
+          previousItem.needsReview ||
+          confidence === null ||
+          confidence < RECEIPT_DRAFT_REVIEW_CONFIDENCE,
+      };
+      continue;
+    }
+
+    if (
+      detachedPrice &&
+      previousItem &&
+      previousItem.sourceLineIndex + 1 === line.index &&
+      lines[previousItem.sourceLineIndex]?.pageIndex === line.pageIndex
+    ) {
+      items[items.length - 1] = { ...previousItem, needsReview: true };
+      continue;
+    }
+    const item = parseItem(line);
+    if (!item) continue;
+    const prior = lines[line.index - 1];
+    const rate = leadingRate && prior && adjacent(prior, line) && parseDetachedUnitPrice(prior);
+    if (rate && item.quantity === null && item.unitPriceCents === null) {
+      if (rate.quantity * rate.unitPriceCents !== item.lineTotalCents.value) {
+        items.push({ ...item, needsReview: true });
+      } else {
+        const unitPriceCents = field(
+          rate.unitPriceCents,
+          prior.confidence,
+          prior.index,
+          prior.text,
+        );
+        items.push({
+          ...item,
+          quantity: rate.quantity,
+          unit: 'Stück',
+          unitPriceCents,
+          needsReview: item.needsReview || unitPriceCents.needsReview,
+          evidence: `${prior.text} ${item.evidence}`,
+        });
+      }
+    } else items.push(item);
   }
 
-  return { items, excludedLines };
+  reconcileOverlaps(items, lines);
+  return {
+    items,
+    calculated,
+    excludedLines,
+    ...(articleLineIndices ? { articleLineIndices } : {}),
+  };
 }

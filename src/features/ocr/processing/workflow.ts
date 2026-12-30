@@ -17,7 +17,8 @@ import type {
   ReceiptCaptureReviewSnapshot,
 } from '@/features/ocr/capture/domain/types';
 import { debugLogEvent } from '@/lib/observability/debug-log';
-import { parseGermanReceipt } from './domain/parser';
+import { parseReceiptLines } from './domain/parser';
+import { normalizeInput } from './domain/parser/input';
 import type { ReceiptDraft, ReceiptOcrLine } from './domain/types';
 import {
   getReceiptOcrAvailability,
@@ -26,7 +27,13 @@ import {
   type ReceiptOcrProvider,
   type ReceiptOcrResult,
 } from './native';
-import { recognizeReceiptPageSections } from './receipt-page-sections';
+import {
+  compareReceiptNames,
+  type ReceiptReadings,
+  receiptColumnPlan,
+  receiptNameTargets,
+} from './receipt-name-comparison';
+import { recognizeReceiptPageSections, rereadReceiptNames } from './receipt-page-sections';
 import { getReceiptReviewValidationErrors } from './review/model';
 
 export type ReceiptProcessingFailure = {
@@ -90,6 +97,7 @@ export async function processReceiptCapture(input: {
   onProgress?: (progress: ReceiptProcessingProgress) => void;
 }): Promise<ReceiptProcessingResult> {
   const lines: ReceiptOcrLine[] = [];
+  const readings: ReceiptReadings[] = [];
 
   try {
     input.onProgress?.({ phase: 'preparing', progress: 0 });
@@ -121,6 +129,8 @@ export async function processReceiptCapture(input: {
         provider: input.provider,
       });
       lines.push(...pageLines(result, pageIndex));
+      if (input.provider === 'google-mlkit' && result.readings)
+        readings[pageIndex] = result.readings;
     } catch (error: unknown) {
       const details = errorDetails(error);
       return {
@@ -132,7 +142,51 @@ export async function processReceiptCapture(input: {
   }
 
   try {
-    const draft = parseGermanReceipt(lines);
+    const layout = normalizeInput(lines);
+    const parsed = parseReceiptLines(layout);
+    for (const [pageIndex, page] of readings.entries()) {
+      if (!page) continue;
+      const targets = receiptNameTargets(parsed.items, layout, page, pageIndex);
+      if (!targets.length) continue;
+      page.retryRows = new Set(targets.map((target) => target.index));
+      page.retry = await rereadReceiptNames(
+        input.capture.pages[pageIndex].localUri,
+        targets.map((target) => target.box),
+        targets.flatMap((target) => target.words),
+      );
+      // Bound the extra work on long receipts. Each detail pass sees one name only.
+      const remaining = receiptNameTargets(parsed.items, layout, page, pageIndex).slice(0, 4);
+      if (!remaining.length) continue;
+      page.detailRows = new Set(remaining.map((target) => target.index));
+      const detail: ReceiptOcrResult['lines'][number][] = [];
+      for (const target of remaining) {
+        const words = await rereadReceiptNames(
+          input.capture.pages[pageIndex].localUri,
+          [target.box],
+          target.words,
+          true,
+        );
+        detail.push(...words);
+      }
+      page.detail = detail;
+    }
+    for (const [pageIndex, page] of readings.entries()) {
+      if (!page) continue;
+      const plan = receiptColumnPlan(parsed.items, layout, page, pageIndex);
+      page.unusualWidths = plan.unusual;
+      page.column = {};
+      for (const pass of plan.passes) {
+        page.column[pass] = await rereadReceiptNames(
+          input.capture.pages[pageIndex].localUri,
+          plan.words.map((word) => word.boundingBox),
+          plan.words,
+          false,
+          pass,
+        );
+      }
+    }
+    const selection = readings.length ? compareReceiptNames(parsed.items, layout, readings) : null;
+    const draft = selection ? { ...parsed, items: selection.items } : parsed;
     debugLogEvent('receipt.processing.completed', {
       page_count: input.capture.pages.length,
       ocr_line_count: lines.length,

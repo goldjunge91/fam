@@ -344,6 +344,37 @@ describe('processReceiptCapture', () => {
     recognizePage.mockRestore();
   });
 
+  it('takes the better name before review and never reparses prices from the extra pass', async () => {
+    const box = { x: 0.1, y: 0.2, width: 0.2, height: 0.02 };
+    const article = (text: string) => ({
+      text,
+      confidence: null,
+      boundingBox: box,
+      elements: [{ text, boundingBox: box }],
+    });
+    const source = article('Olivenö1');
+    const price = { text: '4,95', confidence: null, boundingBox: { ...box, x: 0.7 } };
+    const page = jest.spyOn(receiptSections, 'recognizeReceiptPageSections').mockResolvedValue({
+      lines: [source, price],
+      imageSize: { width: 900, height: 1600 },
+      readings: { whole: [source, price], sections: [article('Olivenöl')] },
+    });
+    const retry = jest
+      .spyOn(receiptSections, 'rereadReceiptNames')
+      .mockResolvedValue([article('Olivenöl'), { ...price, text: '8,99' }]);
+    try {
+      const result = await processReceiptCapture({ capture: capture(), provider: 'google-mlkit' });
+      expect(result).toMatchObject({
+        kind: 'success',
+        draft: { items: [{ name: 'Olivenöl', lineTotalCents: { value: 495 } }] },
+      });
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      page.mockRestore();
+      retry.mockRestore();
+    }
+  });
+
   it('returns a preparation failure with its original message and preparing progress', async () => {
     const getAvailability = jest
       .spyOn(receiptNative, 'getReceiptOcrAvailability')
