@@ -22,21 +22,34 @@ export async function fetchDiaryConsent(userId: string) {
 export function useDiaryConsent() {
   const { session } = useSession();
   const id = session?.user.id;
-  return useQuery({
+  const query = useQuery({
     queryKey: key(id),
     enabled: Boolean(id),
     queryFn: () => fetchDiaryConsent(id as string),
     staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     retry: 1,
   });
+  // Ein anderes Gerät kann zwischenzeitlich widerrufen haben.
+  const confirmed = query.isFetchedAfterMount && query.fetchStatus === 'idle' && query.isSuccess;
+  return {
+    data: confirmed ? query.data : undefined,
+    isError: query.isError,
+    refetch: query.refetch,
+  };
 }
 
 export function DiaryChoice() {
+  const query = useDiaryConsent();
+  return <DiaryDecision query={query} />;
+}
+
+function DiaryDecision({ query }: { query: ReturnType<typeof useDiaryConsent> }) {
   const { t } = useTranslation();
   const { session } = useSession();
   const userId = session?.user.id;
-  const query = useDiaryConsent();
   const client = useQueryClient();
   const decision = useMutation({
     mutationFn: async (granted: boolean) => {
@@ -53,7 +66,7 @@ export function DiaryChoice() {
   });
   if (query.isError)
     return <Button title={t('profile.health.retry')} onPress={() => void query.refetch()} />;
-  if (query.data === undefined) return <Txt variant="body">{t('household.children.loading')}</Txt>;
+  if (query.data === undefined) return <Txt variant="body">{t('common.loading')}</Txt>;
   return (
     <ContentCard title={t('profile.health.diary')}>
       <Txt variant="body">
@@ -89,7 +102,7 @@ export function DiaryGate({ children }: { children: ReactNode }) {
   if (consent.data === true && !consent.isError) return <>{children}</>;
   return (
     <Screen title={t('profile.health.diary')}>
-      <DiaryChoice />
+      <DiaryDecision query={consent} />
       <Button
         title={t('profile.health.skip')}
         variant="secondary"
