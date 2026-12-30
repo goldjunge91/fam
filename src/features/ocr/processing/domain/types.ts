@@ -80,11 +80,22 @@ export type ReceiptDraftExcludedLine = {
 
 export type ReceiptDraftWarning = 'missing_market' | 'missing_date' | 'missing_total' | 'no_items';
 
+export type TotalReviewReason =
+  | 'missing_total'
+  | 'unconfirmed_total'
+  | 'missing_line_amount'
+  | 'ambiguous_adjustment'
+  | 'conflicting_savings'
+  | 'balance_difference';
+
 export type ReceiptDraft = {
   currency: ReceiptCurrency;
   market: ReceiptDraftField<string>;
   purchaseDate: ReceiptDraftField<string>;
-  totalCents: ReceiptDraftField<EuroCents>;
+  totalCents: ReceiptDraftField<EuroCents> & {
+    reviewReasons?: readonly TotalReviewReason[];
+    differenceCents?: number | null;
+  };
   items: readonly ReceiptDraftItem[];
   excludedLines: readonly ReceiptDraftExcludedLine[];
   warnings: readonly ReceiptDraftWarning[];

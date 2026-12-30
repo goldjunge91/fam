@@ -18,6 +18,19 @@ function draft() {
 }
 
 describe('receipt review model', () => {
+  it('keeps the uncertainty of a balanced reading until the reviewer corrects it', () => {
+    const draft = parseGermanReceipt('Mehl 1,15\nSumme 1,15');
+    expect(draft.totalCents.differenceCents).toBe(0);
+    const state = createReceiptReviewState(draft);
+    expect(state).toMatchObject({
+      totalNeedsReview: true,
+      totalReviewReasons: ['unconfirmed_total'],
+    });
+    const corrected = updateReceiptReviewState(state, { totalCents: '1,25' });
+    expect(corrected.totalReviewReasons).toBeUndefined();
+    expect(applyReceiptReviewState(draft, corrected).totalCents.needsReview).toBe(false);
+  });
+
   it('creates editable EUR text from a parsed draft', () => {
     const state = createReceiptReviewState(draft());
 
@@ -172,6 +185,7 @@ describe('receipt review model', () => {
       lineTotalCents: '1,39',
     });
 
+    expect(state.totalReviewReasons).toBeUndefined();
     const snapshot = createReceiptReviewSnapshot(source, state);
     const restoredSource = restoreReceiptReviewDraft(snapshot);
     const restoredState = restoreReceiptReviewState(snapshot);

@@ -180,12 +180,41 @@ describe('receipt OCR native adapter', () => {
     );
   });
 
+  it.each([
+    undefined,
+    null,
+    {},
+    { x: 0.4, y: 0.1, width: 0, height: 0.01 },
+    { x: 0.7, y: 0.1, width: 0.1, height: 0.01 },
+  ])('keeps the line when word coordinates are missing or invalid (%j)', (box) => {
+    const line = {
+      text: 'Mais',
+      confidence: null,
+      boundingBox: { x: 0.1, y: 0.1, width: 0.3, height: 0.04 },
+    };
+    const result = normalizeReceiptOcrResult({
+      imageSize: { width: 1000, height: 2000 },
+      lines: [{ ...line, elements: [{ text: 'Mais', boundingBox: box }] }],
+    });
+    expect(result.lines).toEqual([line]);
+  });
+
   it('routes the receipt OCR contract through ML Kit when selected', async () => {
     mockIsGoogleMlKitAvailable.mockReturnValue(true);
     mockLoadImage.mockResolvedValue({ width: 1_000, height: 2_000, scale: 1 });
     mockRecognizeWithGoogleMlKit.mockResolvedValue({
       blocks: [
-        { lines: [{ text: 'EDEKA', boundingBox: { x: 100, y: 200, width: 300, height: 80 } }] },
+        {
+          lines: [
+            {
+              text: 'EDEKA',
+              boundingBox: { x: 100, y: 200, width: 300, height: 80 },
+              elements: [
+                { text: 'EDEKA', boundingBox: { x: 100, y: 200, width: 280, height: 75 } },
+              ],
+            },
+          ],
+        },
       ],
     });
 
@@ -201,6 +230,9 @@ describe('receipt OCR native adapter', () => {
           text: 'EDEKA',
           confidence: null,
           boundingBox: { x: 0.1, y: 0.1, width: 0.3, height: 0.04 },
+          elements: [
+            { text: 'EDEKA', boundingBox: { x: 0.1, y: 0.1, width: 0.28, height: 0.0375 } },
+          ],
         },
       ],
     });

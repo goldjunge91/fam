@@ -740,14 +740,14 @@
 - `src/features/ocr/processing/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
 - `src/features/ocr/processing/domain/fixtures/german-receipts.ts` — Fachlogik und Exporte ReceiptFixtureLine, REWE_RECEIPT_LINES, REWE_RECEIPT_TEXT.
 - `src/features/ocr/processing/domain/layout.test.ts` — Automatisierte Tests für layout: reconstructReceiptLines; reconstructs left and right columns with one separator and preserves page order; uses vertical overlap instead of provider order for fragments in one row.
-- `src/features/ocr/processing/domain/layout.ts` — Fachlogik und Exporte normalizedText, reconstructReceiptLines.
-- `src/features/ocr/processing/domain/parser/common.ts` — Fachlogik und Exporte FINAL_TOTAL_PATTERN, parseMoneyTokens, parseDate, findDate, findSubtotalCents, findTotal und 6 weitere.
-- `src/features/ocr/processing/domain/parser/input.ts` — Fachlogik und Exporte ParserInput, NormalizedLine, MoneyToken, ObservedLineTotal, normalizeConfidence, scaleConfidence und 4 weitere.
-- `src/features/ocr/processing/domain/parser/items.ts` — Fachlogik und Exporte isLikelyReceiptItemLine, parseItems.
-- `src/features/ocr/processing/domain/parser/retailer-rules/rossmann.ts` — Fachlogik und Exporte normalizeRossmannArtifacts.
-- `src/features/ocr/processing/domain/parser/retailers.ts` — Fachlogik und Exporte isKnownMarketLine, findMarket.
+- `src/features/ocr/processing/domain/layout.ts` erkennt Preisspalten und trennt eng benachbarte Druckzeilen bei ALDI und Kaufland.
+- `src/features/ocr/processing/domain/market-layout.ts` erkennt auch aufgeteilte Händlernamen im Bonkopf.
+- `src/features/ocr/processing/domain/parser/common.ts` prüft Beträge, Rabatte, Pfand und die Endsumme.
+- `src/features/ocr/processing/domain/parser/input.ts` — Normalisiert Belegzeilen, Seiten und beobachtete Geldbeträge.
+- `src/features/ocr/processing/domain/parser/items.ts` ordnet Mengen und Preise je nach Händler dem vorherigen oder folgenden Artikel zu.
+- `src/features/ocr/processing/domain/parser/retailers.ts` bestimmt den Händler aus dem Bonkopf.
 - `src/features/ocr/processing/domain/parser.test.ts` — Automatisierte Tests für parser: parseGermanReceipt; extracts market, ISO date and EUR total with source evidence and confidence; parses relevant items, German decimals and quantity-based observed prices.
-- `src/features/ocr/processing/domain/parser.ts` — Fachlogik und Exporte parseGermanReceipt.
+- `src/features/ocr/processing/domain/parser.ts` erstellt den Entwurf und prüft berechnete Beträge gegen die Endsumme.
 - `src/features/ocr/processing/domain/types.ts` — Typen und Verträge für ocr / processing / domain.
 - `src/features/ocr/processing/mlkit-fallback.test.ts` — Automatisierte Tests für mlkit fallback: ML Kit OCR fallback; reports the native recognizer unavailable and rejects recognition requests.
 - `src/features/ocr/processing/mlkit.ios.test.ts` — Automatisierte Tests für mlkit.ios: iOS Google ML Kit adapter; reports unavailable and throws a clear error when the native module is absent; treats native availability errors as unavailable.
@@ -757,9 +757,11 @@
 - `src/features/ocr/processing/native.ts` — Fachlogik und Exporte ReceiptOcrProvider, ReceiptOcrOptions, ReceiptOcrPrepareOptions, ReceiptOcrErrorCode, ReceiptOcrBoundingBox, ReceiptOcrLine und 10 weitere.
 - `src/features/ocr/processing/receipt-contrast.test.ts` — Automatisierte Tests für receipt contrast: receipt section contrast; enhances the supported %s pixel layout; keeps faint ink on both dark and bright paper readable.
 - `src/features/ocr/processing/receipt-contrast.ts` — Fachlogik und Exporte enhanceReceiptSection.
-- `src/features/ocr/processing/receipt-page-sections-runtime.test.ts` — Automatisierte Tests für receipt page sections runtime: receipt OCR section runtime; combines whole-image OCR with lines recognized from all three sections; uses section results when the whole-image recognizer finds no text.
-- `src/features/ocr/processing/receipt-page-sections.test.ts` — Automatisierte Tests für receipt page sections: three OCR sections per receipt photo; forwards the selected provider to receipt OCR; covers the whole photo with overlap around both section boundaries.
-- `src/features/ocr/processing/receipt-page-sections.ts` — Fachlogik und Exporte receiptSections, sectionUpscale, projectSectionLines, confirmByAgreement, mergeReceiptOcrLines, recognizeReceiptPageSections.
+- `src/features/ocr/processing/receipt-name-comparison.test.ts` prüft Wortbreiten, Zahlenfolgen, Packungsgrößen, Buchstabenkonflikte, Preise und getrennte Seiten.
+- `src/features/ocr/processing/receipt-name-comparison.ts` vergleicht Lesungen derselben Zeile und kennzeichnet auffällige Wortbreiten. Mengen und Preise bleiben unverändert.
+- `src/features/ocr/processing/receipt-page-sections-runtime.test.ts` prüft die Bildverarbeitung, die Zusatzlesung und die Bereinigung.
+- `src/features/ocr/processing/receipt-page-sections.test.ts` prüft Zeichenmaße, Zeilenpositionen und verschobene Preisspalten.
+- `src/features/ocr/processing/receipt-page-sections.ts` skaliert Bildbereiche anhand der Wortmaße und liest bei Bedarf die Namensspalte mit Google ML Kit.
 - `src/features/ocr/processing/review/model.test.ts` — Automatisierte Tests für model: receipt review model; creates editable EUR text from a parsed draft; applies manual corrections and clears review flags for corrected values.
 - `src/features/ocr/processing/review/model.ts` — Fachlogik und Exporte ReceiptReviewStoreOption, ReceiptReviewItemState, ReceiptReviewState, ReceiptReviewStatePatch, ReceiptReviewValidationCode, ReceiptReviewValidationError und 10 weitere.
 - `src/features/ocr/processing/review/receipt-capture-review-flow.test.tsx` — Automatisierte Tests für receipt capture review flow: ReceiptCaptureReviewFlow persistence; selects Apple Vision outside iOS and when ML Kit is unavailable; does not render a hidden flow before it is opened.
@@ -770,7 +772,7 @@
 - `src/features/ocr/processing/review/receipt-review-modal.test.tsx` — Automatisierte Tests für receipt review modal: ReceiptReviewModal; shows an accessible error and blocks confirmation without a store selection; publishes the initial review state to its owner when requested.
 - `src/features/ocr/processing/review/receipt-review-modal.tsx` — React-Native-Ansicht oder Komponente: ReceiptReviewModal.
 - `src/features/ocr/processing/workflow.test.ts` — Automatisierte Tests für workflow: finalizeReceiptReview; persists the exact reviewed values and keeps an asset failure retryable; rejects confirmation without an explicit existing store before any authority write.
-- `src/features/ocr/processing/workflow.ts` — Fachlogik und Exporte ReceiptProcessingFailure, ReceiptProcessingResult, ReceiptProcessingProgress, processReceiptCapture, ReceiptAuthorityWriter, ReceiptAssetUploader und 5 weitere.
+- `src/features/ocr/processing/workflow.ts` steuert Bonerkennung, zusätzliche Lesungen der Namensspalte, Prüfung und Speicherung.
 - `src/features/onboarding/.DS_Store` — macOS-Finder-Metadaten für diesen Ordner.
 - `src/features/onboarding/api.test.ts` — Automatisierte Tests für api: markOnboardingCompleted; writes the completion timestamp for the requested profile; returns the database error to its caller.
 - `src/features/onboarding/api.ts` — Datenzugriff und API-Aufrufe: markOnboardingCompleted.

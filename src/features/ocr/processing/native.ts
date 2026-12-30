@@ -80,7 +80,10 @@ export type ReceiptOcrBoundingBox = {
   height: number;
 };
 
+export type ReceiptOcrWord = { text: string; boundingBox: ReceiptOcrBoundingBox };
+
 export type ReceiptOcrLine = {
+  elements?: readonly ReceiptOcrWord[];
   text: string;
   confidence: number | null;
   boundingBox: ReceiptOcrBoundingBox;
@@ -450,6 +453,37 @@ function normalizeBoundingBox(
   };
 }
 
+function normalizeWords(
+  elements: unknown,
+  imageSize: ReceiptOcrResult['imageSize'],
+  line: ReceiptOcrBoundingBox,
+): ReceiptOcrWord[] | undefined {
+  if (!Array.isArray(elements) || !elements.length) return;
+  const words: ReceiptOcrWord[] = [];
+  for (const element of elements) {
+    if (!isRecord(element) || typeof element.text !== 'string' || !element.text.trim()) return;
+    try {
+      const box = normalizeBoundingBox(element.boundingBox, imageSize);
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      if (
+        !box.width ||
+        !box.height ||
+        x < line.x ||
+        x > line.x + line.width ||
+        y < line.y ||
+        y > line.y + line.height
+      )
+        return;
+      words.push({ text: element.text.trim(), boundingBox: box });
+    } catch (error) {
+      if (!(error instanceof ReceiptOcrError)) throw error;
+      return;
+    }
+  }
+  return words;
+}
+
 // 045. Validates one provider line, trims text, and normalizes confidence and bounds.
 function normalizeLine(
   value: unknown,
@@ -468,11 +502,9 @@ function normalizeLine(
     value.confidence === null || value.confidence === undefined
       ? null
       : bounded(finiteNumber(value.confidence, 'confidence'), 0, 1);
-  return {
-    text,
-    confidence,
-    boundingBox: normalizeBoundingBox(value.boundingBox, imageSize),
-  };
+  const boundingBox = normalizeBoundingBox(value.boundingBox, imageSize);
+  const elements = normalizeWords(value.elements, imageSize, boundingBox);
+  return { text, confidence, boundingBox, ...(elements && { elements }) };
 }
 
 // 046. Validates provider output, removes empty lines, and orders lines by their boxes.
@@ -571,6 +603,7 @@ export async function recognizeReceiptOcr(
             text: line.text,
             confidence: null,
             boundingBox: line.boundingBox,
+            elements: line.elements,
           })),
         ),
       });

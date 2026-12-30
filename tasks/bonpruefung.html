@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scrappy · Wie gut liest die App die Artikelnamen?</title>
+<style>
+:root{color-scheme:light dark;--paper:#fcf8f2;--ink:#342238;--muted:#715f6d;--rule:#ddcfd2;--good:#286259;--rest:#e5d7ca;--accent:#884262}
+@media(prefers-color-scheme:dark){:root{--paper:#221a23;--ink:#fff5ee;--muted:#d1becb;--rule:#524151;--good:#82d8c0;--rest:#544355;--accent:#f4abce}}
+*{box-sizing:border-box}body{max-width:48rem;padding:clamp(1rem,5vw,3rem);margin:auto;background:var(--paper);color:var(--ink);font:1rem/1.53 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;font-size:.84rem;font-weight:650;color:var(--accent);border-bottom:1px solid var(--rule);padding-bottom:1rem}
+h1{font-size:clamp(2rem,6.1vw,3.8rem);letter-spacing:-.05em;line-height:1.04;margin:.7em 0 .4em}h2{font-size:1.26rem;margin:2.1rem 0 .35rem;letter-spacing:-.025em}p{margin:.5rem 0 .9rem}
+small,footer{color:var(--muted);font-size:.88rem}fieldset{border:0;margin:1.3rem 0 0;padding:0;min-width:0}legend{font-weight:650;margin-bottom:.6rem}
+label{cursor:pointer;display:inline-flex;align-items:center;padding:.5rem .72rem .5rem 0;gap:.32rem}input{width:1.08rem;height:1.08rem;margin:0;accent-color:var(--accent)}
+section{display:none;margin:1.1rem 0 0}fieldset:has(#exact:checked) .exact,fieldset:has(#norm:checked) .norm,fieldset:has(#spaces:checked) .spaces{display:block}
+strong{font-size:2rem;color:var(--good);line-height:1.25}b{color:var(--accent)}.bar{margin:.55rem 0 .8rem;background:var(--rest);height:.85rem;overflow:hidden;border-radius:.2rem}.bar div{background:var(--good);height:100%}
+details{border-top:1px solid var(--rule);padding:.8rem 0}summary{cursor:pointer;font-weight:620}details p{font-size:.96rem;margin:.75rem 0 .2rem}footer{margin-top:2rem;border-top:1px solid var(--rule);padding-top:1rem}
+@media print{section{display:block}label{display:none}}
+</style>
+<header><span>Scrappy · Bonerkennung</span><span>29.12.2026</span></header>
+<main>
+<h1>Wie gut liest die App die Artikelnamen?</h1>
+<p>Alle 85 früheren Treffer bleiben erhalten. Drei weitere Namen stimmen jetzt. Alle 98 Zeilenpreise stimmen weiterhin.</p>
+<small>Acht vollständige Aufnahmen · sieben Einkäufe · iPhone 11 Pro Max · Scrappy 1.0 (166) · Google ML Kit</small>
+<fieldset>
+<legend>Wähle die Vergleichsregel</legend>
+<label><input name="rule" type="radio" id="exact">Zeichengetreu</label>
+<label><input name="rule" type="radio" id="norm" checked>Normalisiert</label>
+<label><input name="rule" type="radio" id="spaces">Ohne Wortabstände</label>
+<section class="exact"><strong>79 von 98</strong> · 80,6 %
+<div class="bar" aria-hidden="true"><div style="width:80.6122%"></div></div>
+<p>Vorher 76 von 98. Jedes Zeichen muss der Referenz entsprechen.</p></section>
+<section class="norm"><strong>88 von 98</strong> · 89,8 %
+<div class="bar" aria-hidden="true"><div style="width:89.7959%"></div></div>
+<p>Vorher 85 von 98. Der Vergleich vereinheitlicht Großschreibung, Akzente und Trennzeichen. Falsche Wortgrenzen zählen weiterhin als Abweichung.</p></section>
+<section class="spaces"><strong>88 von 98</strong> · 89,8 %
+<div class="bar" aria-hidden="true"><div style="width:89.7959%"></div></div>
+<p>Vorher 85 von 98. Dieser Zusatzvergleich ignoriert Wortabstände.</p></section>
+</fieldset>
+<small>Die Auswahl verändert nur die Auswertung der gespeicherten Werte. Kein neuer Scan.</small>
+<h2>Was hat sich geändert?</h2>
+<p>Scrappy prüft auffällige Wortbreiten bei gleichmäßiger Schrift. Bei widersprüchlichen Lesungen vergleicht die App die Namensspalte in verschiedenen Größen.</p>
+<details open><summary>Ergebnisse je Aufnahme um 19:34 und 23:25 UTC</summary><ul>
+<li>4218 · 13 → 13 von 13</li>
+<li>4219 · 16 → 17 von 19</li>
+<li>4220 · 3 → 3 von 5</li>
+<li>4231 · 16 → 16 von 17</li>
+<li>4232 · 1× · 5 → 5 von 5</li>
+<li>4232 · 2× · 5 → 5 von 5</li>
+<li>Kaufland · 11 → 13 von 17</li>
+<li>ALDI · 16 → 16 von 17</li></ul></details>
+<p>Die Referenz bleibt für beide Läufe gleich. Drei neue Treffer, kein verlorener Treffer.</p>
+<h2>Welche Abweichungen bleiben?</h2>
+<details open><summary>10 abweichende Namen, alle mit Hinweis</summary>
+<p>Die drei neuen Hinweise betreffen zuvor unmarkierte Abweichungen. Keine richtige Lesung erhielt einen zusätzlichen Hinweis.</p>
+<p>61 Positionen tragen einen Hinweis. Bei 51 davon stimmt der Name. Hinweise können auch Mengen oder Preise betreffen.</p></details>
+<details><summary>Sechs Endsummen mit Prüfhinweis</summary>
+<p>Alle acht Endbeträge stimmen mit der Referenz überein. Die sechs bisherigen Hinweise bleiben erhalten.</p></details>
+<details><summary>31 von 31 Mengen und 30 von 30 Einzelpreisen</summary>
+<p>Die Wertung zählt nur lesbare Angaben mit Vergleichswert. Ein unlesbarer Einzelpreis bleibt leer.</p></details>
+<h2>Wann lohnt sich eine Änderung?</h2>
+<details><summary>Eine Lesung erkennt ein zusätzliches Wort</summary>
+<p>Sind die benachbarten Wörter und die Position eindeutig, kann die vollständige beobachtete Lesart helfen. Preise und Mengen dürfen sich dabei nicht verschieben.</p></details>
+<details><summary>Zwei Lesungen widersprechen sich</summary>
+<p>Der Preis kann keine Schreibweise beweisen. Bei einem ungeklärten Konflikt bleibt der Name sichtbar und erhält einen Prüfhinweis.</p></details>
+<details><summary>Nur die bekannten Bilder schneiden besser ab</summary>
+<p>Erst andere Einkäufe können einen Nutzen bei neuen Bons zeigen. Zwei Fotos desselben Einkaufs bleiben in derselben Gruppe.</p></details>
+</main>
+<footer>Gerätevergleich vom 29.12.2026 um 23:25 UTC. Das Update ohne Prüfzugang startete um 23:26 UTC.</footer>
+</html>

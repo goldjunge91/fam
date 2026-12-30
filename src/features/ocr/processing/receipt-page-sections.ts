@@ -1,9 +1,10 @@
 import type * as ExpoFileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
-import { normalizedText } from './domain/layout';
-import type { ReceiptOcrLine, ReceiptOcrOptions, ReceiptOcrResult } from './native';
+import { detectPriceColumn, sharesHorizontalColumn } from './domain/layout';
+import type { ReceiptOcrLine, ReceiptOcrOptions, ReceiptOcrResult, ReceiptOcrWord } from './native';
 import { ReceiptOcrError, recognizeReceiptOcr, validateReceiptOcrUri } from './native';
-import { enhanceReceiptSection } from './receipt-contrast';
+import { enhanceReceiptSectionPercentile, type ReceiptSectionEnhancer } from './receipt-contrast';
+import type { ColumnPass, ReceiptReadings } from './receipt-name-comparison';
 
 type NitroImageModule = Pick<typeof import('react-native-nitro-image'), 'Images' | 'loadImage'>;
 
@@ -20,9 +21,18 @@ const MULTIPLIED_UNIT_PRICE = /\d{1,4}[,.]\d{2}\s*€\s*[x×]\b/iu;
 const PRICE_FRAGMENT = /^[\d.,€\s*+\-x×ABWEUR]+$/iu;
 const AGREED_CONFIDENCE = 0.9;
 const REVIEW_CONFIDENCE = 0.79;
-const TARGET_LINE_HEIGHT_PX = 32;
+// ML Kit recommends 16–24 pixels per character. The bridge exposes word boxes.
+const MIN_CHARACTER_PX = 16;
+const TARGET_CHARACTER_PX = 20;
 const MAX_SECTION_UPSCALE = 2;
 const MAX_SECTION_LONG_EDGE = 4_096;
+
+export type ReceiptSectionsQaDependencies = {
+  variantName: string;
+  enhanceSection: ReceiptSectionEnhancer;
+  onReadings?: (whole: readonly ReceiptOcrLine[], sections: readonly ReceiptOcrLine[]) => void;
+  onSectionResult?: (index: number, result: 'enhanced' | 'unmodified') => void;
+};
 
 // 059. Parses a complete printed decimal amount into integer euro cents.
 function completeAmountCents(text: string): number | null {
@@ -64,24 +74,53 @@ export function receiptSections(imageHeight: number): readonly ReceiptSection[] 
   });
 }
 
-// 065. Upscales small printed lines within the configured scale and long-edge limits.
+// Estimate character pitch and height from letters, excluding prices and isolated marks.
+function characterSize(
+  words: readonly ReceiptOcrWord[],
+  width: number,
+  height: number,
+  isolated = false,
+) {
+  const samples = words
+    .flatMap((word) => {
+      if (!isolated && !/^\p{L}+$/u.test(word.text)) return [];
+      if ((word.text.match(/\p{L}/gu)?.length ?? 0) < 3 || /\d[.,]\d/u.test(word.text)) return [];
+      const size = Math.min(
+        (word.boundingBox.width * width) / [...word.text].length,
+        word.boundingBox.height * height,
+      );
+      return size > 0 && Number.isFinite(size) ? [size] : [];
+    })
+    .sort((a, b) => a - b);
+  return samples[Math.floor(samples.length / 2)] ?? 0;
+}
+
+function scaledSize(size: number, width: number, height: number) {
+  return Math.min(
+    MAX_SECTION_UPSCALE,
+    MAX_SECTION_LONG_EDGE / Math.max(width, height),
+    size ? TARGET_CHARACTER_PX / size : 1,
+  );
+}
+
 export function sectionUpscale(
   whole: ReceiptOcrResult | null,
   sectionWidth: number,
   sectionHeight: number,
+  section?: ReceiptSection,
 ): number {
   if (!whole) return 1;
-  const heights = whole.lines
-    .map(({ boundingBox }) => boundingBox.height * whole.imageSize.height)
-    .filter((height) => height > 0)
-    .sort((left, right) => left - right);
-  const medianHeight = heights[Math.floor(heights.length / 2)];
-  if (!medianHeight || medianHeight >= TARGET_LINE_HEIGHT_PX) return 1;
-  const longEdgeCap = MAX_SECTION_LONG_EDGE / Math.max(sectionWidth, sectionHeight);
-  return Math.max(
-    1,
-    Math.min(MAX_SECTION_UPSCALE, TARGET_LINE_HEIGHT_PX / medianHeight, longEdgeCap),
-  );
+  const { width, height } = whole.imageSize;
+  const words = whole.lines.flatMap((line) => line.elements ?? []);
+  const local = section
+    ? words.filter(({ boundingBox: box }) => {
+        const center = (box.y + box.height / 2) * height;
+        return center >= section.coreStart && center < section.coreEnd;
+      })
+    : words;
+  const size = characterSize(local, width, height) || characterSize(words, width, height);
+  if (!size || size >= MIN_CHARACTER_PX) return 1;
+  return Math.max(1, scaledSize(size, sectionWidth, sectionHeight));
 }
 
 // 058. Projects section boxes onto the full image and keeps lines owned by that section core.
@@ -89,8 +128,16 @@ export function projectSectionLines(
   lines: readonly ReceiptOcrLine[],
   section: ReceiptSection,
   imageHeight: number,
+  horizontal?: { x: number; width: number },
 ): ReceiptOcrLine[] {
   const sectionHeight = section.end - section.start;
+  const project = (box: ReceiptOcrLine['boundingBox']) => ({
+    ...box,
+    x: horizontal ? horizontal.x + horizontal.width * box.x : box.x,
+    width: horizontal ? horizontal.width * box.width : box.width,
+    y: (section.start + box.y * sectionHeight) / imageHeight,
+    height: (box.height * sectionHeight) / imageHeight,
+  });
   return lines.flatMap((line) => {
     const center =
       section.start + (line.boundingBox.y + line.boundingBox.height / 2) * sectionHeight;
@@ -98,11 +145,13 @@ export function projectSectionLines(
     return [
       {
         ...line,
-        boundingBox: {
-          ...line.boundingBox,
-          y: (section.start + line.boundingBox.y * sectionHeight) / imageHeight,
-          height: (line.boundingBox.height * sectionHeight) / imageHeight,
-        },
+        boundingBox: project(line.boundingBox),
+        ...(line.elements && {
+          elements: line.elements.map((word) => ({
+            ...word,
+            boundingBox: project(word.boundingBox),
+          })),
+        }),
       },
     ];
   });
@@ -131,10 +180,9 @@ export function confirmByAgreement(
 ): ReceiptOcrLine[] {
   return whole.map((line) => {
     if (line.confidence !== null) return line;
-    const comparable = normalizedText(line.text).toLowerCase();
+    const comparable = line.text.trim();
     const agreed = sections.some(
-      (candidate) =>
-        overlapping(line, candidate) && normalizedText(candidate.text).toLowerCase() === comparable,
+      (candidate) => overlapping(line, candidate) && candidate.text.trim() === comparable,
     );
     return agreed ? { ...line, confidence: AGREED_CONFIDENCE } : line;
   });
@@ -146,14 +194,22 @@ export function mergeReceiptOcrLines(
   sections: readonly ReceiptOcrLine[],
 ): ReceiptOcrLine[] {
   let merged = [...whole];
+  const columnOf = (lines: readonly ReceiptOcrLine[]) =>
+    detectPriceColumn(lines.map((line) => ({ line, boundingBox: line.boundingBox })));
+  const column = columnOf(whole) ?? columnOf(sections);
   for (const candidate of sections) {
-    if (candidate.boundingBox.x < 0.5 && !MULTIPLIED_UNIT_PRICE.test(candidate.text)) {
-      continue;
-    }
     const amount = candidate.text.match(COMPLETE_AMOUNT)?.[0];
     if (!amount) continue;
     const matches = merged.filter((line) => overlapping(line, candidate));
     if (matches.some((line) => line.text.includes(amount))) continue;
+    const inColumn = column && sharesHorizontalColumn(column, candidate.boundingBox);
+    const replacesFragment = matches.some(
+      (line) => PRICE_FRAGMENT.test(line.text) && /\d/u.test(line.text),
+    );
+    if (!MULTIPLIED_UNIT_PRICE.test(candidate.text)) {
+      if (lineTotalCents(candidate.text) === null || !PRICE_FRAGMENT.test(candidate.text)) continue;
+      if (!inColumn && !replacesFragment && (column || !matches.length)) continue;
+    }
     const candidateAmountCents = completeAmountCents(candidate.text);
     const conflictingWholePrice =
       candidateAmountCents === null
@@ -187,12 +243,14 @@ export function mergeReceiptOcrLines(
 export async function recognizeReceiptPageSections(
   uri: string,
   options: ReceiptOcrOptions = {},
-): Promise<ReceiptOcrResult> {
+  qa?: ReceiptSectionsQaDependencies,
+): Promise<ReceiptOcrResult & { readings?: ReceiptReadings }> {
   const localUri = validateReceiptOcrUri(uri);
   const ocrOptions = {
     ...options,
     languages: options.languages ?? GERMAN_RECEIPT_OCR_OPTIONS.languages,
   };
+  const isMlKitQa = options.provider === 'google-mlkit' && qa !== undefined;
   let whole: ReceiptOcrResult | null = null;
   try {
     whole = await recognizeReceiptOcr(localUri, ocrOptions);
@@ -208,20 +266,26 @@ export async function recognizeReceiptPageSections(
     fileSystem = require('expo-file-system') as typeof ExpoFileSystem;
     image = await loadImage({ filePath: localUri.slice('file://'.length) });
   } catch {
+    if (options.provider === 'google-mlkit' && qa) {
+      throw new Error(`QA variant ${qa.variantName} could not load native image support`);
+    }
     if (whole) return whole;
     return recognizeReceiptOcr(localUri, ocrOptions);
   }
   if (image.height < 3) {
+    if (options.provider === 'google-mlkit' && qa) {
+      throw new Error(`QA variant ${qa.variantName} received an image too short to section`);
+    }
     if (whole) return whole;
     return recognizeReceiptOcr(localUri, ocrOptions);
   }
 
   const lines: ReceiptOcrLine[] = [];
-  for (const section of receiptSections(image.height)) {
+  for (const [sectionIndex, section] of receiptSections(image.height).entries()) {
     let cropUri: string;
     try {
       const crop = await image.cropAsync(0, section.start, image.width, section.end);
-      const scale = sectionUpscale(whole, crop.width, crop.height);
+      const scale = sectionUpscale(whole, crop.width, crop.height, section);
       const sized =
         scale === 1
           ? crop
@@ -229,15 +293,26 @@ export async function recognizeReceiptPageSections(
       let ocrImage = sized;
       if (Platform.OS === 'ios') {
         try {
-          const enhanced = enhanceReceiptSection(await sized.toRawPixelDataAsync());
-          if (enhanced) ocrImage = await Images.loadFromRawPixelDataAsync(enhanced);
-        } catch {
+          const enhance =
+            options.provider === 'google-mlkit'
+              ? (qa?.enhanceSection ?? enhanceReceiptSectionPercentile)
+              : enhanceReceiptSectionPercentile;
+          const enhanced = await enhance(await sized.toRawPixelDataAsync());
+          if (enhanced) {
+            ocrImage = await Images.loadFromRawPixelDataAsync(enhanced);
+            if (isMlKitQa && qa) qa.onSectionResult?.(sectionIndex, 'enhanced');
+          } else if (isMlKitQa && qa) {
+            qa.onSectionResult?.(sectionIndex, 'unmodified');
+          }
+        } catch (error) {
+          if (options.provider === 'google-mlkit' && qa) throw error;
           ocrImage = sized;
         }
       }
       const path = await ocrImage.saveToTemporaryFileAsync('png');
       cropUri = path.startsWith('file://') ? path : `file://${path}`;
-    } catch {
+    } catch (error) {
+      if (options.provider === 'google-mlkit' && qa) throw error;
       if (whole) return whole;
       return recognizeReceiptOcr(localUri, ocrOptions);
     }
@@ -253,11 +328,136 @@ export async function recognizeReceiptPageSections(
     }
   }
 
+  if (isMlKitQa) qa.onReadings?.(whole?.lines ?? [], lines);
   if (whole) {
-    return { ...whole, lines: mergeReceiptOcrLines(confirmByAgreement(whole.lines, lines), lines) };
+    return {
+      ...whole,
+      lines: mergeReceiptOcrLines(confirmByAgreement(whole.lines, lines), lines),
+      ...(options.provider === 'google-mlkit' && {
+        readings: { whole: whole.lines, sections: lines },
+      }),
+    };
   }
   if (lines.length > 0) {
     return { imageSize: { width: image.width, height: image.height }, lines };
   }
   return recognizeReceiptOcr(localUri, ocrOptions);
+}
+
+// The second scale is reserved for ambiguous names on rows already read at character pitch.
+// Its output never enters price or quantity parsing.
+export async function rereadReceiptNames(
+  uri: string,
+  boxes: readonly ReceiptOcrLine['boundingBox'][],
+  words: readonly ReceiptOcrWord[] = [],
+  measureHeight = false,
+  column?: ColumnPass,
+): Promise<readonly ReceiptOcrLine[]> {
+  if (!boxes.length) return [];
+  let temporary: ExpoFileSystem.File | undefined;
+  try {
+    const localUri = validateReceiptOcrUri(uri);
+    const { loadImage } = require('react-native-nitro-image') as NitroImageModule;
+    const { File } = require('expo-file-system') as typeof ExpoFileSystem;
+    const image = await loadImage({ filePath: localUri.slice('file://'.length) });
+    const heights = boxes.map((box) => box.height * image.height).sort((a, b) => a - b);
+    const height = heights[Math.floor(heights.length / 2)];
+    if (!height) return [];
+    const size = characterSize(words, image.width, image.height, measureHeight);
+    const wide = column === 'wide' || column === 'wideContrast';
+    const contrast = column === 'contrast' || column === 'wideContrast';
+    if (column && (!size || !words.length || (contrast && Platform.OS !== 'ios'))) return [];
+    const isolated = !!column || (measureHeight && boxes.length === 1 && words.length > 0);
+    const columns = words.map((w) => w.boundingBox);
+    const margin = size || height / 2;
+    const left = isolated
+      ? Math.max(0, Math.round(Math.min(...columns.map((b) => b.x)) * image.width - margin))
+      : 0;
+    const right = isolated
+      ? Math.min(
+          image.width,
+          // Leave room for a missed size and its separator. Parsing still owns the price.
+          Math.round(
+            Math.max(...columns.map((b) => b.x + b.width)) * image.width + margin * (wide ? 7 : 1),
+          ),
+        )
+      : image.width;
+    const rows = isolated ? columns : boxes;
+    const padding = isolated && !column ? height / 5 : height;
+    const start = Math.max(
+      0,
+      Math.floor(Math.min(...rows.map((b) => b.y)) * image.height - padding),
+    );
+    const end = Math.min(
+      image.height,
+      Math.ceil(Math.max(...rows.map((b) => b.y + b.height)) * image.height + padding),
+    );
+    if (right <= left || end <= start) return [];
+    const crop = await image.cropAsync(left, start, right, end);
+    const heightsPx = words
+      .filter((w) => /\p{L}/u.test(w.text))
+      .map((w) => w.boundingBox.height * image.height)
+      .sort((a, b) => a - b);
+    const wordHeight = heightsPx[Math.floor(heightsPx.length / 2)];
+    const primary = scaledSize(size, crop.width, crop.height);
+    if (measureHeight && (!wordHeight || !size)) return [];
+    const scale = column
+      ? Math.min(
+          MAX_SECTION_UPSCALE,
+          MAX_SECTION_LONG_EDGE / Math.max(crop.width, crop.height),
+          (wide ? TARGET_CHARACTER_PX : column === 'small' ? MIN_CHARACTER_PX : 24) / size,
+        )
+      : measureHeight
+        ? Math.min(
+            MAX_SECTION_UPSCALE,
+            MAX_SECTION_LONG_EDGE / Math.max(crop.width, crop.height),
+            Math.max(MIN_CHARACTER_PX / size, 24 / wordHeight),
+          )
+        : primary;
+    if (measureHeight && Math.abs(1 - scale / primary) < 0.1) return [];
+    // Separate narrow vertical strokes while keeping the original line height scale.
+    const scaleX = wide ? Math.min(scale * 1.35, MAX_SECTION_LONG_EDGE / crop.width) : scale;
+    const resized =
+      scale === 1 && scaleX === 1
+        ? crop
+        : await crop.resizeAsync(
+            Math.max(1, Math.round(crop.width * scaleX)),
+            Math.max(1, Math.round(crop.height * scale)),
+          );
+    let input = resized;
+    if ((measureHeight || contrast) && Platform.OS === 'ios') {
+      const { Images } = require('react-native-nitro-image') as NitroImageModule;
+      const enhanced = await enhanceReceiptSectionPercentile(await resized.toRawPixelDataAsync());
+      if (enhanced) input = await Images.loadFromRawPixelDataAsync(enhanced);
+      else if (contrast) return [];
+    }
+    const path = await input.saveToTemporaryFileAsync('png');
+    const fileUri = path.startsWith('file://') ? path : `file://${path}`;
+    temporary = new File(fileUri);
+    const { lines } = await recognizeReceiptOcr(fileUri, {
+      ...GERMAN_RECEIPT_OCR_OPTIONS,
+      provider: 'google-mlkit',
+    });
+    return projectSectionLines(
+      lines,
+      { start, end, coreStart: start, coreEnd: end },
+      image.height,
+      { x: left / image.width, width: (right - left) / image.width },
+    );
+  } catch {
+    return [];
+  } finally {
+    if (temporary) {
+      try {
+        temporary.delete();
+      } catch {
+        // A purged cache entry is harmless. Retry a transient deletion failure once.
+        try {
+          if (temporary.exists) temporary.delete();
+        } catch {
+          /* Preserve the draft. */
+        }
+      }
+    }
+  }
 }

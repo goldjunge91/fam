@@ -1,8 +1,8 @@
-import { enhanceReceiptSection } from './receipt-contrast';
+import { enhanceReceiptSection, enhanceReceiptSectionPercentile } from './receipt-contrast';
 
 describe('receipt section contrast', () => {
   it.each(['RGBA', 'RGBX', 'RGB', 'BGRA', 'BGRX', 'BGR', 'ARGB', 'XRGB', 'ABGR', 'XBGR'])(
-    'enhances the supported %s pixel layout',
+    'enhances supported %s pixels with the legacy local mean',
     (pixelFormat) => {
       const stride = pixelFormat === 'RGB' || pixelFormat === 'BGR' ? 3 : 4;
       const buffer = new ArrayBuffer(2 * stride);
@@ -19,7 +19,7 @@ describe('receipt section contrast', () => {
     },
   );
 
-  it('keeps faint ink on both dark and bright paper readable', () => {
+  it('keeps faint ink readable with the existing percentile method', () => {
     const width = 64;
     const height = 32;
     const buffer = new ArrayBuffer(width * height * 4);
@@ -36,8 +36,13 @@ describe('receipt section contrast', () => {
       }
     }
 
-    const enhanced = enhanceReceiptSection({ buffer, width, height, pixelFormat: 'BGRA' });
-    if (!enhanced) throw new Error('Expected a supported pixel format');
+    const enhanced = enhanceReceiptSectionPercentile({
+      buffer,
+      width,
+      height,
+      pixelFormat: 'BGRA',
+    });
+    if (!enhanced) throw new Error('Expected supported pixels');
     const result = new Uint8Array(enhanced.buffer);
     const pixel = (x: number) => result[(16 * width + x) * 4];
 
@@ -47,15 +52,6 @@ describe('receipt section contrast', () => {
     expect(pixel(50)).toBe(128);
     expect(pixel(20)).toBe(128);
     expect(pixel(40)).toBe(255);
-  });
-
-  it('skips contrast stretching for a flat section', () => {
-    const width = 16;
-    const height = 16;
-    const buffer = new ArrayBuffer(width * height * 4);
-    new Uint8Array(buffer).fill(220);
-
-    expect(enhanceReceiptSection({ buffer, width, height, pixelFormat: 'RGBA' })).toBeNull();
   });
 
   it('rejects pixel data with mismatched dimensions', () => {

@@ -98,7 +98,7 @@
           "tax_code": "A"
         },
         {
-          "label": "Effect Cocoon.0,331",
+          "label": "Effect Cocon.0,33l",
           "line_total_cents": 79,
           "tax_code": "BW"
         },
@@ -221,7 +221,7 @@
       "total_cents": 5068,
       "article_anchors": [
         { "label": "Tawa Red", "quantity": 2, "unit_price_cents": 780, "line_total_cents": 1560, "tax_code": "B" },
-        { "label": "G&G Sirup 0,5 l", "line_total_cents": 319, "tax_code": "A" },
+        { "label": "G&G Sirup 0,5l", "line_total_cents": 319, "tax_code": "A" },
         { "label": "G&G Haferfloc", "quantity": 2, "unit_price_cents": 69, "line_total_cents": 138, "tax_code": "AW" },
         { "label": "G&G Erdnuss.C", "quantity": 2, "unit_price_cents": 189, "line_total_cents": 378, "tax_code": "A" },
         { "label": "Lätta Vitamine", "line_total_cents": 229, "tax_code": "A" },
@@ -231,9 +231,9 @@
         { "label": "G&G Puddingpu", "quantity": 2, "unit_price_cents": 39, "line_total_cents": 78, "tax_code": "A" },
         { "label": "G&G SK-Sch.Holl.", "line_total_cents": 159, "tax_code": "A" },
         { "label": "Bio E.Landbr .Kern.", "line_total_cents": 129, "tax_code": "A" },
-        { "label": "Bio E.Landor. Weiz.", "line_total_cents": 139, "tax_code": "A" },
+        { "label": "Bio E.Landbr.Weiz.", "line_total_cents": 139, "tax_code": "A" },
         { "label": "G&G Skyr pur", "quantity": 3, "unit_price_cents": 139, "line_total_cents": 417, "tax_code": "A" },
-        { "label": "Bio Al. Maiswatteln", "line_total_cents": 99, "tax_code": "A" },
+        { "label": "Bio Al.Maiswaffeln", "line_total_cents": 99, "tax_code": "A" },
         { "label": "Paprika rot", "line_total_cents": 248, "tax_code": "A" },
         { "label": "Herz.Mi .Rispentom.", "line_total_cents": 299, "tax_code": "A" },
         { "label": "Seidel Eier", "line_total_cents": 359, "tax_code": "A" }

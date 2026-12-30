@@ -187,9 +187,26 @@ Fragmente deshalb pro Seite rekonstruiert:
 5. Seitenreihenfolge erhalten;
 6. Rohfragmente nur transient halten.
 
-Die Toleranzwerte werden an den drei Realbildern festgelegt und mit reinen
-Domain-Tests abgesichert. Die Rekonstruktion darf keine Preise oder Wörter
-erfinden.
+Die Rekonstruktion leitet Abstände aus der Schriftgröße und den Textpositionen auf dem jeweiligen Bon ab.
+Sie darf keine Preise oder Wörter erfinden.
+
+### Layoutregeln
+
+**Keine Sonderregeln für einzelne Produkte oder Bons.**
+Diese Vorgabe gilt für die Bildaufbereitung, die Zeilenzuordnung und die Auswahl der erkannten Namen.
+
+- Händlerregeln dürfen den Bonkopf, die Spalten, die Zeilenfolge und die Schreibweise von Mengen und Preisen auswerten.
+- Bei Kaufland können Menge, Einzelpreis und Zeilenpreis gemeinsam unter dem Artikelnamen stehen.
+- Bei ALDI kann die Mengenzeile vor dem zugehörigen Artikel stehen.
+- Produktnamen, Marken, Artikelnummern und bekannte Lesefehler dürfen keine produktspezifische Korrektur auslösen.
+- Auch Dateinamen, feste Positionsnummern und bekannte Preisfolgen dürfen keine Ausnahmen für einzelne Bons auslösen.
+- Die App darf einen anderen Namen nur aus einer belegten Lesung derselben Position übernehmen.
+- Der Artikelname folgt dem Aufdruck, einschließlich Großschreibung, Umlauten, Abkürzungen, Satzzeichen und inneren Abständen.
+- Spaltenabstände zu Preis und Menge gehören nicht zum Namen. Eine aufgedruckte Packungsgröße im Namen bleibt erhalten.
+- Die App darf keine Zeichen aus dem Produktkatalog oder aus vermuteten Einheiten ergänzen.
+- Die Abnahme vergleicht jeden Namen zeichengetreu mit der Referenz an derselben Position. Jede Abweichung zählt als Fehler.
+- Bei ungeklärten Widersprüchen behält die App den ursprünglichen Namen und kennzeichnet ihn zur Prüfung.
+- Referenzdaten dienen ausschließlich der Auswertung. Die App darf daraus keine Namen oder Preise ergänzen.
 
 ## 8. Parser contract
 
@@ -316,6 +333,9 @@ Artikelverknüpfungen.
 
 ### Reine Tests
 
+- Prüfe jede neue Händlerregel mit unterschiedlichen Artikeln im gleichen Layout.
+  Tausche dafür Namen und Beträge aus. Die Zuordnung muss weiterhin stimmen.
+- Prüfe denselben Artikel in einer anderen Zeilenfolge. Die Zuordnung muss dem jeweiligen Layout folgen.
 - Provideroutput normalisieren, inklusive `confidence: null`.
 - Bounding-Box-Reihenfolge und Spaltenzusammenführung.
 - Parser für die drei Goldtranskripte und fokussierte Grenzfälle.
