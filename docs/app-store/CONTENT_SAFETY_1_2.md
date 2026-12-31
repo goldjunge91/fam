@@ -103,8 +103,8 @@ Die Übung ersetzt keinen Nachweis dieser Funktionen.
 ## Mitgliedschaft und Bildzugriff am 26. Dezember 2026
 
 Die [Haushaltssperre](../testing/geraetepruefungen/2026-12/fam-xevd.md) entfernte das geöffnete Rezept am 26.12. ohne Neustart aus der Ansicht.
-Die [ursprüngliche Testsitzung](../testing/geraetepruefungen/2026-12/fam-17d5.md) erhielt beide Bilder noch nach 75 Sekunden über direkte Downloads.
-Eine frische Sitzung erhielt zweimal HTTP 404. Die maximale Dauer bleibt unbekannt.
+Die [ursprüngliche Testsitzung](../testing/geraetepruefungen/2026-12/fam-17d5.md) erhielt beide Bilder nach 75 Sekunden über direkte Downloads.
+Eine frische Sitzung erhielt zweimal HTTP 404. Die 75 Sekunden sind kein Höchstwert.
 Um 22:32 UTC meldete der Zwischenspeicher bei beiden alten Anfragen einen Treffer. Neue Abrufe erhielten keine Bilddaten.
 Die App sperrte beide Bilder. Das gezielte Leeren des Zwischenspeichers scheiterte mit HTTP 403. Das Testmitglied ist wieder aufgenommen.
 Das Testmitglied trat erst nach Aufhebung der Sperre erneut bei. Der Simulator zeigte anschließend beide Abos aktiv.
@@ -124,7 +124,7 @@ Die Änderung betrifft neue Abrufe der App. Sie widerruft keine bereits ausgeste
 - **KI-Antworten:** `synced_by_user_id` nennt das synchronisierende Konto. Es nennt keinen menschlichen Autor der Modellantwort.
 - **Sperren** über die lokale Administrator-API funktionierten. Die Bedienung durch einen Administrator auf iOS bleibt offen.
 - **Auth-Ban:** Das alte JWT liest weiter. Token-Refresh und neue Anmeldung scheitern. Der neue Trigger stoppt geteilte Schreibwege sofort. Die lokale JWT-Laufzeit beträgt 3600 Sekunden.
-- **Betrieb:** Marco übernimmt die Meldungen ohne Vertretung. Der Ablauf steht in `CONTENT_MODERATION_RUNBOOK.md`; seine praktische Probe fehlt.
+- **Betrieb:** Marco übernimmt die Meldungen ohne Vertretung. Tickets #6 und #7 belegen den praktischen Ablauf. Ein Dauer- und Vertretungsnachweis fehlt.
 - **Kontakt:** Marco wählt `https://scrappy.tozzi-test.de/support` für Release 1.0. Die Seite ist erreichbar und nennt `scrappy@tozzi.info`.
 - **Abnahme:** Ein freigegebener Release-Kandidat braucht eine iOS-Prüfung mit Meldung, Sperre und Ablehnung.
 
@@ -155,9 +155,9 @@ Das vorhandene Feedbackticketsystem zeigt dem meldenden Konto Eingang, Status un
 
 Der Betreiber nutzt für Status und Antworten den vorhandenen Staff-Weg über Supabase Studio oder eine kontrollierte Serverumgebung. Er kopiert keine privaten Inhalte in neue Tickets.
 
-Marco übernimmt die Meldungen allein. Der Weg für dringende Meldungen braucht eine praktische Probe.
+Marco übernimmt die Meldungen allein. Ticket #7 erprobte die interne Eskalation mit einer harmlosen Übung.
 
-Der Ablauf ist noch nicht praktisch abgenommen. [Supabase erklärt die Restlaufzeit bestehender Tokens](https://supabase.com/docs/guides/auth/managing-user-data).
+Die iOS-Abnahme bleibt offen. [Supabase erklärt die Restlaufzeit bestehender Tokens](https://supabase.com/docs/guides/auth/managing-user-data).
 
 Am 23.12.2026 lieferte `https://scrappy.tozzi-test.de/support` HTTP 200 und nannte `scrappy@tozzi.info`. Marco bestätigte diese Release-Domain. `https://fam-app.de/support` scheiterte beim TLS-Handshake.
 
@@ -167,7 +167,7 @@ Diese Notizen dürfen erst nach einer iOS-Abnahme in App Store Connect stehen. S
 
 | Schutzweg aus Richtlinie 1.2 | Geplanter Prüfschritt im Testkonto | Stand |
 | --- | --- | --- |
-| Filter vor Veröffentlichung | Gesperrten Beispieltext in Chat, Rezept und Produkt speichern. | Server blockiert alle drei. Hinweise fehlen oder nennen die Verbindung als Ursache (fam-j587). |
+| Filter vor Veröffentlichung | Gesperrten Beispieltext in Chat, Rezept und Produkt speichern. | Der Server blockiert alle drei. `fam-j587` bestätigt die Hinweise im Simulator. Build 162 zeigte den Rezept-Hinweis beim Weiter-Schritt. |
 | Melden und Reaktion | Sechs Ziele melden, Antwort und Produktentfernung prüfen. | Lokale Tickets #8 bis #13 korrekt. Antwort und Entfernung sichtbar. Gehostete Teamantwort auf #5 auf Build 155 bestätigt. |
 | Missbräuchliches Konto blockieren | Bei offenem Rezept sperren, zwei Einladungen und Bildspeicher prüfen. | Neue Zugriffe scheitern. Sichtbare alte Inhalte und bestehende Links bleiben problematisch. Beitritt nach Entsperrung erfolgreich. |
 | Kontakt | Einstellungen, Datenschutz und Support öffnen. | Safari lädt die Kontaktseite aus dem Simulator. [Build 155](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestätigte den Kontaktweg am 25.12. |
@@ -178,17 +178,34 @@ Das [Simulatorprotokoll vom 23. Dezember](../testing/geraetepruefungen/2026-12/f
 
 ## Release-Gates
 
-- Der Server weist das geprüfte Textmuster ab. Andere Formulierungen und die Rückmeldung in der Store-App bleiben offen.
+- Der Server weist das geprüfte Textmuster ab. Build 162 zeigt den Rezept-Hinweis beim Weiter-Schritt. Andere Formulierungen bleiben ungetestet.
 - Am 26.12. bestätigte der [Simulator](../testing/geraetepruefungen/2026-12/fam-j587.md) die Hinweise bei Produkt, Rezept und Chat. Die Eingaben blieben bearbeitbar.
 - **Rezeptbilder:** Migration `20261223033705` sperrte Uploads und Ersetzungen. Die Folgemigration [20261223090042](../../supabase/migrations/20261223090042_declarative_sync.sql) erlaubt beide Aktionen für berechtigte Haushaltsmitglieder. Die App kann wieder Katalogbilder kopieren. Die Meldewege bleiben bestehen.
 - **NEEDS EVIDENCE:** Produkt-Schnellvorschläge und weitere reine Anzeigen brauchen eine Sichtprüfung auf erreichbare Meldewege.
 - **DEPLOYED:** Der Betreiber kann manuelle Produkte mit `hide_manual_product` global neutralisieren. Der lokale Spiegel übernimmt den Status und entfernt Treffer nach Sync. Bereits gespeicherte Freitextkopien bleiben bis zur gesonderten Bereinigung offen.
 - **NEEDS EVIDENCE:** Ein Auth-Ban stoppt vorhandene JWTs nicht sofort. Der lokale Test bestätigt weiter lesbare Profildaten, abgewiesenen Refresh und gesperrte geteilte Schreibwege. Der Produktionsvergleich meldet keine Abweichung bei `auth.jwt_expiry = 3600`. Realtime und andere Lesewege brauchen eine Geräteprüfung.
-- Die laufende App zeigte weiterhin Rezepttitel und Foto. Nach Neustart öffnete sie die Haushaltsauswahl. Siehe `fam-xevd`. Die frühere Android-Beobachtung bleibt separat offen.
-- Die [Antwortprobe am 26.12.](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestand. Für tägliche Sichtung und Eskalation fehlt ein praktischer Nachweis.
-- **NEEDS EVIDENCE:** Die Tischübung vom 28.12. beschreibt den Ablauf für dringende Bildmeldungen. Sie ersetzt keine echte Betreiberreaktion und keinen Nachweis täglicher Sichtung.
+- `fam-xevd` zeigte am 26.12. nach zwei Sekunden keinen Rezepttitel und kein Foto mehr. Die frühere Beobachtung vom 23.12. bleibt zeitlich getrennt dokumentiert.
+- Die [Antwortprobe am 26.12.](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md) bestand. Für tägliche Sichtung fehlt ein Dauer- und Vertretungsnachweis.
+- **INFO:** Die Tischübung vom 28.12. beschreibt den Ablauf für dringende Bildmeldungen. Ticket #7 erprobte die interne Eskalation mit einem harmlosen Übungsfall.
+- **BESTANDEN:** Die Betreiberprobe am 28.12. meldete, entfernte und beantwortete das neue Rezept „Kartoffelsuppe mit Möhren“ mit Ticket #6. Die Mitgliedschaft blieb unverändert.
+- **BESTANDEN:** Die aggregierte Sichtung um 02:54 UTC fand zwei beantwortete Meldungen und keine offene Meldung vom Typ `report`. Ticket #7 erhöhte die Zahl danach auf drei. Tickettexte blieben ungelesen.
+- **BESTANDEN:** Die dringende praktische Betreiberprobe mit Ticket #7 lief intern durch. Beide Staff-Antworten waren dem Meldenden sichtbar. Ein eigenes Rezept wurde entfernt, ohne eine echte Gefahr darzustellen.
+
+## Restkriterien mit vorhandenen Nachweisen
+
+- **Produktmeldung:** Ticket #12 meldete ein manuelles Produkt. `hide_manual_product` entfernte es aus der lokalen Suche. Siehe [fam-ouhz](../testing/geraetepruefungen/2026-12/fam-ouhz.md).
+- **Berechtigung:** Das pgTAP-Protokoll `49_content_reports.test.sql` prüft Zielzuordnung und den Ausschluss fremder Konten. Der Simulator bestätigte sechs Meldeziele.
+- **Einladungssperre:** Alte und neue Einladungen scheiterten während der Haushaltssperre. Der erneute Beitritt gelang nach der Entsperrung. Siehe [fam-xevd](../testing/geraetepruefungen/2026-12/fam-xevd.md) und [fam-ouhz](../testing/geraetepruefungen/2026-12/fam-ouhz.md).
+- **Betreiberantwort:** Ticket #6 belegt den vollständigen Ablauf ohne Sperre.
+- **BESTANDEN:** Die kombinierte iOS-Abnahme ist für Build 162 belegt. Der physische Start, Ticket #5 und der Text-Hinweis beim Weiter-Schritt sind dokumentiert.
+- **GRENZE:** Der direkte Meldeweg wurde auf Build 162 nicht erneut geöffnet. Der Chat-Meldeweg ist auf Build 155 physisch und im Git-Abgleich belegt. Alte Bildantworten bleiben als akzeptiertes Restrisiko dokumentiert.
+
+Die gezielte Textprüfung auf `fam-j587` zeigte den Hinweis bei Produkt, Rezeptentwurf und Chat im Simulator.
+Der frühere Lauf `fam-ouhz` bleibt als historische Beobachtung erhalten.
+Der physische Build-162-Lauf am 28.12. zeigte den Rezept-Hinweis beim Weiter-Schritt.
+Die Eingabe blieb lokal und wurde verworfen. Die identitätsfreie Prüfung bestand mit 8 von 8 Fällen.
 - **DEPLOYED:** Der Live-Read vom 23.12.2026 um 07:52 UTC bestätigte Nutzungsregeln und Meldehinweis auf AGB und Support.
-- **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. Prüfzugang für KI sowie der Ablauf im iOS-Release-Kandidaten bleiben offen.
+- **NEEDS EVIDENCE:** Kontaktseite und Release-Domain sind geprüft. Prüfzugang für KI bleibt offen. Apple-Freigabe und dauerhafte Betreiberbesetzung sind keine technischen Abnahmekriterien dieses Beads.
 
 Am 23.12.2026 gingen zunächst zwölf generierte Migrationen auf Produktion. Um 09:04 UTC folgte die Freigabe der Rezeptbilder unter `fam-ebd5`.
 Die Rechteprüfung auf Produktion bestand. Der Probelauf meldete keine offenen Migrationen.
@@ -211,6 +228,6 @@ Die automatisierten Tests prüfen den geänderten App-Code. Die historischen Ger
   Die Änderung widerruft keine bereits ausgestellten Links. Hochladen, Ersetzen und Melden bleiben verfügbar.
   Die direkte Gegenprobe lieferte alte Antworten mindestens nach 75 Sekunden und später als CDN-HIT.
   Neue Bildabrufe und die App-Ansicht waren gesperrt. Die maximale Dauer alter Antworten bleibt unbekannt.
-  Der Fall ist daher für den Release-Sicherheitsnachweis relevant, aber kein Nachweis für die tägliche Moderationsbesetzung.
+  Marco akzeptiert dieses Restlimit ausdrücklich. Es bleibt als Release-Risiko dokumentiert.
 - `fam-j587` prüft dieselben fünf Textmuster vor dem lokalen Speichern oder Senden.
   Produktformular, Rezeptassistent und Chat zeigen einen Korrekturhinweis. Der Server prüft weiterhin unabhängig.

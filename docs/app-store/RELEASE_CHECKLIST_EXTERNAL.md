@@ -1,11 +1,15 @@
 # Scrappy für iOS veröffentlichen
 
+## TestFlight vom 30. Dezember 2026
+
+Die [Prüfung von Build 168](../testing/geraetepruefungen/2026-12/fam-yesna.md) bestätigt den Start und die Sperre in vier Ansichten. Die Bonprüfung ergab zwei überzählige Zeilen und ein leeres Marktfeld. Die Endsumme stimmt.
+
 ## Produktionsupdate vom 30. Dezember 2026
 
 Die [CI für 307bfe0d](https://github.com/goldjunge91/fam/actions/runs/52680701357) bestand.
 Die Produktionsdatenbank enthält die Migration `20261230034528_diary_withdrawal_guards`. Die Rechteprüfung bestand.
 Das [iOS-Update für Runtime 1.0](https://expo.dev/accounts/goldjunge91/projects/fam/updates/81b99166-5482-46d7-a350-accdd4244fa1) enthält zusätzlich die Sentry- und Telemetrieänderungen aus `7ac33b34`.
-PR 395 übernimmt die vier Dateien aus dem Release-Arbeitsbaum.
+PR #395 enthält die vier Dateien aus dem Release-Arbeitsbaum.
 
 Die [Geräteakte](../testing/geraetepruefungen/2026-12/fam-i3l3a.md) belegt den Paketvergleich und die Prüfung im iOS-Simulator.
 Die [iPhone-Prüfung](../testing/geraetepruefungen/2026-12/fam-k8svw.md) belegt Build 167 auf preview-testflight. Der Produktionsstart bleibt offen.
@@ -13,8 +17,21 @@ Der Lauf umfasste keinen nativen Build und keine Apple-Einreichung.
 
 ## Frühere Einreichung und Updates
 
-Scrappy 1.0 wartet mit Build 162 auf Apples Prüfung.
+Der historische Apple-Nachweis betrifft Scrappy 1.0 mit Build 162.
 Die Einreichung vom 26.12. um 21:34:51 UTC ersetzt Build 155.
+
+Am 28.12. prüfte der interne Geräteabgleich den Stand für Scrappy 1.0 Build 166
+auf einem iPhone 11 Pro Max mit iOS 27.0.1. Build 166 wurde dabei nicht gestartet.
+Der ausgelesene Zähler mit drei Starts und null Fehlstarts gehört zum alten
+Update `01a2ba10…`. Dieser Lauf ist kein neuer Apple-Store-Upload.
+
+Um 08:34:15 UTC ersetzte die EAS-Gruppe
+`81c4c44d-14f0-4b5b-a1b1-27d6b250d163` die vorherige Auslieferung.
+Das Update `01a2bbc9-0663-7cbb-a3c4-4b548c0a24f1` nutzt Runtime 1.0
+und production. Quellhashes und Manifest-Hash entsprachen dem lokalen Export.
+Das Paket hatte 18.269.910 Bytes. Beide Abrufe antworteten mit HTTP 200.
+CoreDevice 1011 blockierte die Geräteabnahme bis 08:34:47 UTC.
+Es gab keinen Startnachweis und keine neue Apple-Einreichung.
 
 Am 28.12. lieferte EAS den [App-Code von 165](../testing/geraetepruefungen/2026-12/fam-og8pi.md) für iOS 1.0 auf dem Kanal production aus.
 Das bei Apple hinterlegte Paket 162 blieb unverändert. Beim ersten Start kann der eingebaute Stand aktiv bleiben.
@@ -339,7 +356,7 @@ Der [Folgelauf am 25.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.12.md) d
 | GitHub CI | [Lauf 51388557205](https://github.com/goldjunge91/fam/actions/runs/51388557205) für `4eec5144` bestand einschließlich `Unit-Coverage`. | Beim ersten Versuch fehlte das erste Vorratsereignis nach fünf Sekunden. Beim zweiten Versuch bestanden alle 336 Integrationstests ohne Codeänderung. |
 | Simulator | [Lauf 51335817320](https://github.com/goldjunge91/fam/actions/runs/51335817320) lieferte `development-local` 1.0 (1). Nach dem Update gelangen beide Starts bis zur Anmeldung. | [Start mit Altbestand](../testing/geraetepruefungen/2026-12/fam-nh70.md). Die [sechs Fachprüfungen](../testing/geraetepruefungen/2026-12/fam-ouhz.md) betreffen `c43482ad`. |
 | Supabase und Gateway | Produktion und `c43482ad` enthalten die Freigabe der Rezeptbilder mit Migration `20261223090042`. | Die Abnahme der Store-Version bleibt offen. |
-| Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. | Die Sichtbarkeit ist bestätigt. Teamantwort auf 155 bestätigt. Tägliche Sichtung und Eskalation bleiben offen. |
+| Nutzungsregeln und Kontakt | AGB und Support zeigen die Regeln und den Meldeweg laut aktuellem Live-Read. Die Rezepte zu den Tickets #6 und #7 wurden am 28.12. entfernt. Beide Tickets bleiben im Verlauf und sind beantwortet. | Die kombinierte technische Abnahme ist bestätigt. Aggregiert waren drei Meldungen beantwortet und keine Meldung offen. Der Text-Hinweis beim Weiter-Schritt bestand auf Build 162. Der Chat-Meldeweg ist physisch auf Build 155 und per Git-Abgleich belegt. Die interne Eskalationsübung war kein echter Notfall. Die Haushaltssperre ist in fam-xevd belegt. |
 
 Codex prüfte die externen Systeme am 23.12.2026. Die Zuordnung von Build 155 erfolgte um 18:22 UTC.
 
@@ -375,7 +392,7 @@ Automatische Tests decken die folgenden Änderungen ab. Auf Build 155 bestätigt
 
 - `fam-xevd` aktualisiert die aktive Haushaltsliste bei Rechteverlust. Die Rezeptansicht blendet fremde oder nicht verfügbare Daten aus.
 - `fam-17d5` lädt private Rezeptbilder über die angemeldete Sitzung. Alte Links können bis zum Ablauf funktionieren.
-- `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar. [Drei Simulatorfälle am 26.12. bestanden.](../testing/geraetepruefungen/2026-12/fam-j587.md)
+- `fam-j587` prüft Produkt, Rezept und Chat vor dem Speichern oder Senden. Betroffene Eingaben bleiben bearbeitbar. [Drei Simulatorfälle am 26.12. bestanden.](../testing/geraetepruefungen/2026-12/fam-j587.md) Der ältere Lauf `fam-ouhz` wird dadurch für diese Hinweise überholt.
 - `fam-gfic` beschreibt auf Deutsch und Englisch die verschlüsselte Sitzung und den getrennt geschützten Schlüssel. [Gerätelauf am 25.12.](../testing/geraetepruefungen/2026-12/fam-ruy5.11.md) [Beide Sprachen am 26.12.](../testing/geraetepruefungen/2026-12/fam-gfic.md)
 
 ## Vor der manuellen Veröffentlichung
@@ -546,7 +563,7 @@ Codex prüfte die Serverdaten und die Projekteinstellungen. Dieser Lauf umfasste
 - Die Kundensuche bei RevenueCat lieferte keinen Treffer zur Benutzer-ID. Die Projekteinstellung entscheidet über den Testzugang.
 - Das [RevenueCat-Dashboard](https://app.revenuecat.com/projects/ca17095c/settings) zeigte unter „Sandbox testing access“ den Wert `Anybody`.
 - Damit umfasst die bestehende Freigabe das Prüfkonto. Codex änderte keine RevenueCat-Einstellung und gewährte keine Abos.
-- Das Projekt sieht vor der Veröffentlichung eine [Beschränkung auf bekannte Tester](../revenuecat/revenuecat-webhook.md) vor. Der aktuelle Modus erlaubt alle Testkonten.
+- Für den aktuellen Release-Teststand bleibt `Sandbox testing access` gemäß Marcos ausdrücklicher Freigabe auf `Anybody`. Eine spätere öffentliche Testumgebung muss die [Beschränkung auf bekannte Tester](../revenuecat/revenuecat-webhook.md) aktivieren.
 - Bei einem Wechsel müssen die Freigaben das Apple-Prüfkonto und alle weiterhin benötigten Testkonten einschließen.
 - Apple speicherte um 21:06:39 UTC die [englischen Prüfhinweise](../architecture/PRIVACY_LABELS.md#prüfhinweise-für-apple) zum deutschen Store, beiden Testkäufen und der KI-Einwilligung.
 - Der Vergleich bestätigte den vollständigen Text und unveränderte Kontakt- und Anmeldefelder. Alle sieben Einträge blieben auf `READY_FOR_REVIEW`.
@@ -595,13 +612,13 @@ Die [Quellenübersicht](../testing/geraetepruefungen/README.md) und das [vollst�
 - [Einwilligung und sichtbare Beschriftung](../testing/geraetepruefungen/2026-12/fam-z6xs.md), [Beschriftungskorrektur](../testing/geraetepruefungen/2026-12/fam-h4vw.md) und [KI-Datenschutzhinweis](../testing/geraetepruefungen/2026-12/fam-87kd.md): lokale Einwilligungs- und Linkabläufe bestanden. Sie belegen keinen Store-Build oder Produktionszustand.
 - [Direktlink zum KI-Angebot](../testing/geraetepruefungen/2026-12/fam-530o.md): der spätere iPhone-17-Pro-Max-Simulatorstand bestand. Er ist kein physischer Store-Build.
 - [Gemeinsame iOS-Abnahme](../testing/geraetepruefungen/2026-12/fam-omom.md): mehrere Einkaufs-, Vorrats-, Rezept- und Bonabläufe bestanden auf iPhone 12 mini unter `b69f5e33`. Der Gerätetyp ist nicht belegt. Das ist kein aktueller 1.0-Build.
-- [Offenes Guideline-1.2-Gate](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md): aktuelle iOS-Abnahme fehlt.
+- [Guideline-1.2-Nachweis](../testing/geraetepruefungen/2026-12/fam-rvzb.2.1.md): kombinierte technische Abnahme für Build 162 belegt. Dauerhafte Betreiberbesetzung und Apple-Freigabe bleiben getrennte Fragen.
 - [Offline-Abgleich mit zwei Geräten](../testing/geraetepruefungen/2026-10/fam-uip7.md), [Bonbild löschen](../testing/geraetepruefungen/2026-09/fam-qgxy.1.md) und [90 Sekunden Flugmodus](../testing/geraetepruefungen/2026-09/fam-3bzj.2.md): historische lokale Belege. Beim Flugmodus-Lauf wichen die Positionssummen vom Bonbetrag ab.
 - [Abmelden und Relaunch](../testing/geraetepruefungen/2026-09/fam-uqat.12.md) sowie [12/12 Planungsflächen](../testing/geraetepruefungen/2026-10/fam-arl3.md): ältere Funktionsprüfungen, keine aktuelle Store-Abnahme.
 - Weitere historische Ansichten: [Tastenzustände](../testing/geraetepruefungen/2026-10/fam-epoa.md), [Vorratssuche](../testing/geraetepruefungen/2026-10/fam-sp58.md), [fam-ho6e](../testing/geraetepruefungen/2026-10/fam-ho6e.md) und [Bonablauf](../testing/geraetepruefungen/2026-10/fam-3bzj.3.md). Die jeweiligen Protokolle enthalten genaue Grenzen.
 - [Gateway v134](../testing/geraetepruefungen/2026-12/fam-lt99.md) bestätigt frühere erfolgreiche Groq-Aufrufe. Der kombinierte Ablauf mit Einwilligung und aktivem Abo auf v143 bleibt offen.
 
-- [Zwei aktive Offline-Installationen](../testing/geraetepruefungen/2026-12/fam-3ukk.md) bestanden H5 und E3a am 19. Dezember. VoiceOver auf einem physischen iPhone bleibt gesondert offen.
+- [Zwei aktive Offline-Installationen](../testing/geraetepruefungen/2026-12/fam-3ukk.md) bestanden H5 und E3a am 19. Dezember. Der physische Lauf vom 28. Dezember bestätigte den Nachkaufvorschlag und den Verlauf nach Verbrauch. VoiceOver einschließlich Fokusfolge wurde auf Wunsch ausgelassen und ist nicht als bestanden belegt.
 - [Passwortwiederherstellung](../testing/geraetepruefungen/2026-11/fam-x7rc.md) gelang am echten iPhone mit Code und direktem App-Link.
 
 Die alten Prüfungen bleiben für ihre beschriebenen Schritte gültig. Der neue Rechteentzug betrifft den lokalen Datenbestand und die Synchronisierung.
@@ -775,7 +792,7 @@ Der Scan belegt weder, dass betroffene Funktionen in der App erreichbar sind, no
 
 Apple Guideline 1.2 nennt ausdrücklich Apps zur KI-Inhaltserstellung. Sie verlangt Inhaltsfilter, Meldungen mit zügiger Bearbeitung, Nutzersperren und Kontaktangaben. Die App erzeugt KI-Rezepte und teilt Haushaltsinhalte mit Mitgliedern. Der Stand auf `main` enthält Meldeaktionen und Haushaltssperren. Der lokale App-Code und Supabase erlauben wieder Rezeptbilder im eigenen Haushalt. Der [Abgleich](CONTENT_SAFETY_1_2.md) nennt alle geprüften Wege und offenen Gates.
 
-Der Textfilter bleibt aktiv. Supabase prüft die Schreibrechte für Rezeptbilder. Eine automatische Bildprüfung findet nicht statt. AGB und Support zeigen laut Live-Read die Regeln und den Meldeweg. Die Antwortprobe auf Build 155 bestand. Tägliche Sichtung, Eskalation und breitere Textprüfung bleiben offen. Das Release bleibt bis zu dieser Abnahme blockiert.
+Der Textfilter bleibt aktiv. Supabase prüft die Schreibrechte für Rezeptbilder. Eine automatische Bildprüfung findet nicht statt. AGB und Support zeigen laut Live-Read die Regeln und den Meldeweg. Die Antwortprobe auf Build 155 bestand. Die interne Eskalation ist durch Ticket #7 als Übung belegt. Tägliche Sichtung bleibt Betreiberpflicht. Breitere Textprüfung und alte Bildantworten bleiben als Grenzen dokumentiert. Die technische Abnahme ist abgeschlossen; Apple entscheidet separat.
 
 Guideline 1.2.1 betrifft eine kuratierte Creator-Community mit Werkzeugen zum Veröffentlichen und Monetarisieren von Creator-Erfahrungen. Der aktuelle Code belegt keine solche Community. Eine Pflicht nach 1.2.1 wird daher nicht allein aus KI oder privater Haushaltsfreigabe abgeleitet.
 
@@ -828,3 +845,20 @@ Am 23. Dezember 2026 geprüft.
 - [BIS-Regel für Massenmarkt-Verschlüsselung](https://www.bis.gov/learn-support/encryption-controls/mass-market)
 - [BIS: Verschlüsselungsartikel, die nicht dem EAR unterliegen](https://media.bis.gov/learn-support/encryption-controls/encryption-items-not-subject-to-ear)
 - [Apple: Händlerstatus nach dem EU-DSA](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/)
+
+### Abhängigkeits-Nachprüfung nach integrierter Werkzeugaktualisierung · 28.12.2026
+
+- Der finale OSV-Abgleich nutzte `https://api.osv.dev/v1/querybatch`.
+- Vollständiger Graph: 1.808 Versionen, 0 fehlend, 20 hohe Paare, 0 kritische Paare.
+- Produktionsgraph: 830 Versionen, 0 fehlend, 16 hohe Paare, 0 kritische Paare.
+- Produktionsgruppen: `@xmldom/xmldom@0.7.13` mit 13, `domutils@3.2.2` mit 2 und `decode-uri-component@0.2.2` mit 1 Paar.
+- Werkzeuggruppen: `image-size@1.2.1` mit 2, `parse5@7.3.0` mit 1 und `zod@3.25.76` mit 1 Paar.
+- Integriert: `tar@8.2.3`, `cmake-js@9.0.0` und WebTransport-Pakete `1.6.14`.
+- `@swmansion/argent` bleibt `0.18.0`. Es gibt keinen Override.
+- Argent meldete bei `--version` und `--help` Erfolg. Die lokale Installation nutzte `--ignore-scripts`.
+- Quiche ist keine `trustedDependency`. Eine native WebTransport-Binärdatei fehlt lokal.
+- Der native Transport wurde nicht geprüft. Es gab keinen Build und kein Deployment.
+- IPA 162 und OTA-Quellstand 165 enthalten keine eindeutige aktive Kette für fremde SVG-, CSS- oder URI-Daten.
+- `check:functions`, `typecheck`, `check` sowie die Website-, Telemetry- und Sentry-Suiten bestanden.
+- Die 20 Paare bleiben als Wartungsgrenze dokumentiert. Sie gelten nicht als pauschal akzeptiert.
+- Supabase Advisor, Passwortschutz und der fehlende positive KI-Nachweis für Build 162 bleiben getrennte, dokumentierte Grenzen.
