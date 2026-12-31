@@ -1,7 +1,11 @@
 import { Platform } from 'react-native';
 import type { ReceiptOcrLine, ReceiptOcrResult } from './native';
 import { enhanceReceiptSectionPercentile } from './receipt-contrast';
-import { recognizeReceiptPageSections, rereadReceiptNames } from './receipt-page-sections';
+import {
+  recognizeReceiptPageSections,
+  rereadReceiptNames,
+  scanNameColumn,
+} from './receipt-page-sections';
 
 const mockRecognizeReceiptOcr = jest.fn();
 const mockLoadImage = jest.fn();
@@ -75,6 +79,40 @@ function image() {
 }
 
 describe('receipt OCR section runtime', () => {
+  it('reads an isolated size and cleans up the file on a failing provider', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+    const box = line('Milch').boundingBox;
+    const options = { thin: false, decimal: false, faded: false, sizes: [{ box, extend: true }] };
+    mockLoadImage.mockResolvedValue(image());
+    mockRecognizeReceiptOcr.mockResolvedValue(result([line('Milch 0,5l')]));
+    expect(
+      (await scanNameColumn('file:///cache/receipt.jpg', [box], options)).sizes?.get(box),
+    ).toEqual(['Milch 0,5l']);
+    expect(mockFileDelete).toHaveBeenCalledTimes(5);
+    mockFileDelete.mockClear();
+    mockRecognizeReceiptOcr.mockRejectedValue(new Error('unavailable'));
+    expect((await scanNameColumn('file:///cache/receipt.jpg', [box], options)).literal).toEqual([]);
+    expect(mockFileDelete).toHaveBeenCalledTimes(5);
+    mockRecognizeReceiptOcr.mockReset();
+  });
+  it('keeps literal and language-corrected observations separate and removes all column copies', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+    const options = { thin: false, decimal: false, faded: false };
+    mockLoadImage.mockResolvedValue(image());
+    mockRecognizeReceiptOcr.mockResolvedValue(result([line('Birnen')]));
+    const scans = await scanNameColumn(
+      'file:///cache/receipt.jpg',
+      [line('Birnen').boundingBox],
+      options,
+    );
+    expect(scans.literal[0][0].text).toBe('Birnen');
+    expect(scans.corrected[0][0].text).toBe('Birnen');
+    expect(mockRecognizeReceiptOcr).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ usesLanguageCorrection: false }),
+    );
+    expect(mockFileDelete).toHaveBeenCalledTimes(4);
+  });
   beforeEach(() => {
     mockRecognizeReceiptOcr.mockReset();
     mockLoadImage.mockReset().mockResolvedValue(image());
@@ -401,6 +439,43 @@ describe('receipt OCR section runtime', () => {
         },
       ),
     ).rejects.toThrow('too short to section');
+  });
+
+  it.each([-90, 90] as const)(
+    'uses the readable quarter turn %i and cleans up attempts',
+    async (angle) => {
+      const upright = {
+        ...image(),
+        resizeAsync: jest.fn(async () => ({
+          saveToTemporaryFileAsync: async () => '/cache/scaled.png',
+        })),
+        saveToTemporaryFileAsync: jest.fn(async () => '/cache/turned.png'),
+      };
+      const rotateAsync = jest.fn(async () => upright);
+      mockLoadImage.mockResolvedValue({ ...image(), width: 900, height: 400, rotateAsync });
+      const good = result([line('Birnen 1,59'), line('Summe 1,59', 0.6)]);
+      mockRecognizeReceiptOcr.mockResolvedValueOnce(result([line('EUR')]));
+      if (angle === 90) mockRecognizeReceiptOcr.mockRejectedValueOnce(new Error('no reading'));
+      mockRecognizeReceiptOcr.mockResolvedValueOnce(good).mockResolvedValue(result());
+      const read = await recognizeReceiptPageSections('file:///receipt.jpg', {
+        provider: 'google-mlkit',
+      });
+      expect(read.lines).toEqual(good.lines);
+      expect(read.readings?.rotation).toBe(angle);
+      expect(rotateAsync).toHaveBeenLastCalledWith(angle, false);
+      expect(upright.cropAsync).toHaveBeenCalledTimes(3);
+      expect(upright.resizeAsync).toHaveBeenCalledTimes(2);
+      expect(read.readings?.scaled).toHaveLength(2);
+      expect(mockFileDelete).toHaveBeenCalledTimes(angle === 90 ? 7 : 6);
+    },
+  );
+
+  it('keeps already readable landscape images and skips the rotation cost', async () => {
+    const rotateAsync = jest.fn();
+    mockLoadImage.mockResolvedValue({ ...image(), width: 900, height: 400, rotateAsync });
+    mockRecognizeReceiptOcr.mockResolvedValue(result([line('Brot 2,19'), line('Summe 2,19', 0.6)]));
+    await recognizeReceiptPageSections('file:///receipt.jpg');
+    expect(rotateAsync).not.toHaveBeenCalled();
   });
 
   it('leaves Android section processing unchanged', async () => {

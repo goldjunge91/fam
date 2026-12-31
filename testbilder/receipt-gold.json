@@ -230,12 +230,12 @@
         { "label": "G&G Salami leicht", "line_total_cents": 209, "tax_code": "A" },
         { "label": "G&G Puddingpu", "quantity": 2, "unit_price_cents": 39, "line_total_cents": 78, "tax_code": "A" },
         { "label": "G&G SK-Sch.Holl.", "line_total_cents": 159, "tax_code": "A" },
-        { "label": "Bio E.Landbr .Kern.", "line_total_cents": 129, "tax_code": "A" },
+        { "label": "Bio E.Landbr.Kern.", "line_total_cents": 129, "tax_code": "A" },
         { "label": "Bio E.Landbr.Weiz.", "line_total_cents": 139, "tax_code": "A" },
         { "label": "G&G Skyr pur", "quantity": 3, "unit_price_cents": 139, "line_total_cents": 417, "tax_code": "A" },
         { "label": "Bio Al.Maiswaffeln", "line_total_cents": 99, "tax_code": "A" },
         { "label": "Paprika rot", "line_total_cents": 248, "tax_code": "A" },
-        { "label": "Herz.Mi .Rispentom.", "line_total_cents": 299, "tax_code": "A" },
+        { "label": "Herz.Mi.Rispentom.", "line_total_cents": 299, "tax_code": "A" },
         { "label": "Seidel Eier", "line_total_cents": 359, "tax_code": "A" }
       ],
       "excluded_lines": [

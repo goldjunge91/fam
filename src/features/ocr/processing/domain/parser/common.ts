@@ -20,7 +20,8 @@ type TotalCandidate = {
 
 const MONEY_PATTERN =
   /(?<![\d.])(?:€|EUR)?\s*[-−+]?(?:(?:\d{1,3}(?:\.\d{3})+,\d{2})|(?:\d+\s*[,.]\s*\d{2}))(?![\d.]|\s*(?:kg|g|l|ml|cl)\b)/gi;
-const DATE_PATTERN = /\b(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})\b/;
+const DATE_PATTERN =
+  /\b(\d{4}|\d{1,2})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{4}|\d{1,2})(?=\b|T[0-2]\d:[0-5]\d)/iu;
 export const FINAL_TOTAL_PATTERN =
   /\b(?:gesamt(?:summe|betrag)?|summe|zu\s+zahlen|zahlbetrag|endbetrag|rechnungsbetrag|total)\b/i;
 const ITEM_SECTION_END_PATTERN =
@@ -62,7 +63,7 @@ const TOTAL_LABELS = [
 ] as const;
 const SAVINGS_LINE_PATTERN = /\b(?:gespart|rabatt|nachlass|coupon|gutschein)\b/i;
 const ADDRESS_OR_RECEIPT_METADATA_PATTERN =
-  /(?:straße|str\.?|weg|platz|filiale|markt|frischecenter|tel\.?|telefon|www\.|http|bon(?:-?nr)?|beleg(?:-?nr)?|kasse|kd\s*nr|kunden(?:nummer|nr)|zwischensumme|subtotal|posten|duplikat|öffnungszeiten|umtausch|rückzahlung|kassenbon|kartenkonto|steuerreferenz|filialfinder|ust\s*-?\s*id|gmbh)\b/i;
+  /(?:filiale|markt|frischecenter|tel\.?|telefon|www\.|http|bon(?:-?nr)?|beleg(?:-?nr)?|kasse|kd\s*nr|kunden(?:nummer|nr)|zwischensumme|subtotal|posten|duplikat|öffnungszeiten|umtausch|rückzahlung|kassenbon|kartenkonto|steuerreferenz|filialfinder|ust\s*-?\s*id|gmbh)\b/i;
 const BARCODE_TOKEN_SEARCH_PATTERN = /\b\d{8,14}\b/;
 const TAX_RATE_ROW_PATTERN = /^\s*(?:A|B|AW|BW)\s+\d{1,2}\s*%\b/i;
 const TAX_CODE_ONLY_PATTERN = /^(?:A|B|AW|BW)(?:\s+\d{1,2}\s*%)?$/i;
@@ -125,12 +126,13 @@ export function parseDate(text: string): string | null {
     return null;
   }
 
-  const [, first, second, third] = match;
+  const [, first, , second, third] = match;
   const isIso = first.length === 4;
+  if (isIso ? third.length > 2 : third.length !== 2 && third.length !== 4) return null;
   const year = Number(isIso ? first : third);
-  const month = Number(isIso ? second : second);
+  const month = Number(second);
   const day = Number(isIso ? third : first);
-  const normalizedYear = year < 100 ? 2000 + year : year;
+  const normalizedYear = !isIso && third.length === 2 ? 2000 + year : year;
   const date = new Date(Date.UTC(normalizedYear, month - 1, day));
 
   if (
@@ -257,6 +259,22 @@ export function adjustmentCents(line: ReceiptDraftExcludedLine): number | null {
   if (line.reason !== 'deposit' && line.reason !== 'discount' && line.reason !== 'coupon')
     return null;
   const tokens = parseMoneyTokens(line.evidence);
+  if (line.reason === 'deposit' && /^pfand\b/iu.test(line.evidence) && tokens.length >= 2) {
+    const [rate, total] = tokens.slice(-2);
+    const between = line.evidence.slice(rate.end, total.start).trim();
+    const count = between.match(/^[x×]\s*(\d+)?$/iu)?.[1];
+    if (
+      tokens.length <= 3 &&
+      tokens.every((token) => !token.negative) &&
+      tokens[0].cents === rate.cents &&
+      rate.cents > 0 &&
+      total.cents > 0 &&
+      (count
+        ? Number(count) * rate.cents === total.cents
+        : /^[x×]$/iu.test(between) && total.cents % rate.cents === 0)
+    )
+      return total.cents;
+  }
   // A deposit row may repeat the rate in its label before the charged amount.
   if (line.reason === 'deposit' && /^pfandwert\b/iu.test(line.evidence) && tokens.length === 2) {
     const [rate, total] = tokens;
@@ -445,6 +463,7 @@ export function isMetadataLine(text: string): boolean {
     parseDate(text) !== null ||
     /^(?:preis\s+)?EUR$/iu.test(text) ||
     /^DE\s*\d{9}$/iu.test(text) ||
+    (/(?:straße|str\.?|weg|platz)\b/iu.test(text) && parseMoneyTokens(text).length === 0) ||
     ADDRESS_OR_RECEIPT_METADATA_PATTERN.test(text)
   );
 }

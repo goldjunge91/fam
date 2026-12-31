@@ -564,6 +564,43 @@ describe('receipt name evidence', () => {
     expect(receiptColumnPlan(batch, rows, page, 1).words).toEqual([]);
   });
 
+  it('keeps ambiguous adjacent unit strokes reviewable on the same page only', () => {
+    const batch = ['Saft 0,331', 'Milch 11'].map((name, i) => ({
+      ...items[0],
+      name,
+      sourceLineIndex: i,
+    }));
+    const page = { whole: [], sections: [] };
+    const read = (pageIndex: number) =>
+      compareReceiptNames(
+        batch,
+        [
+          { ...layout[0], pageIndex: 0 },
+          { ...layout[0], index: 1, pageIndex },
+        ],
+        [page, page],
+      ).items[1];
+    expect(read(0)).toEqual({ ...batch[1], needsReview: true });
+    expect(read(1)).toEqual(batch[1]);
+  });
+
+  it('checks neighbouring strokes after rejoining an observed decimal size', () => {
+    const source = reading('Saft 0, 331', [0.12, 0.26, 0.3]);
+    const joined = reading('Saft 0,331', [0.12, 0.29]);
+    const batch = [
+      { ...items[0], name: source.text },
+      { ...items[0], name: 'Milch 11', sourceLineIndex: 1 },
+    ];
+    const rows = [
+      layout[0],
+      { ...layout[0], index: 1, boundingBox: { ...whole.boundingBox, y: 0.19 } },
+    ];
+    const page = { whole: [source], sections: [joined], retry: [joined], retryRows: new Set([0]) };
+    const result = compareReceiptNames(batch, rows, [page]).items;
+    expect(result[0].name).toBe(joined.text);
+    expect(result[1]).toEqual({ ...batch[1], needsReview: true });
+  });
+
   it('flags a disputed numeric suffix only with aligned evidence and keeps the original digits', () => {
     const source = reading('Milch 11', [0.12, 0.31]);
     const input = [{ ...items[0], name: source.text }];

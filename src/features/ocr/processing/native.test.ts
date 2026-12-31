@@ -11,10 +11,8 @@ jest.mock('expo-ai-kit', () => ({
   recognizeText: (...args: unknown[]) => mockRecognizeText(...args),
 }));
 
-jest.mock('expo-image', () => ({
-  Image: {
-    loadAsync: (...args: unknown[]) => mockLoadImage(...args),
-  },
+jest.mock('react-native-nitro-image', () => ({
+  loadImage: (...args: unknown[]) => mockLoadImage(...args),
 }));
 
 jest.mock('./mlkit', () => ({
@@ -138,7 +136,7 @@ describe('receipt OCR native adapter', () => {
     mockGetVisionAvailability.mockResolvedValue({
       textRecognition: { status: 'available' },
     });
-    mockLoadImage.mockResolvedValue({ width: 1600, height: 1200, scale: 1 });
+    mockLoadImage.mockResolvedValue({ width: 1600, height: 1200 });
     mockRecognizeText.mockResolvedValue({
       text: 'EDEKA',
       blocks: [
@@ -169,7 +167,7 @@ describe('receipt OCR native adapter', () => {
     });
 
     expect(mockPrepareVision).not.toHaveBeenCalled();
-    expect(mockLoadImage).toHaveBeenCalledWith({ uri: 'file:///tmp/receipt.jpg' });
+    expect(mockLoadImage).toHaveBeenCalledWith({ filePath: '/tmp/receipt.jpg' });
     expect(mockRecognizeText).toHaveBeenCalledWith(
       { uri: 'file:///tmp/receipt.jpg' },
       expect.objectContaining({
@@ -177,6 +175,14 @@ describe('receipt OCR native adapter', () => {
         recognitionLevel: 'accurate',
         usesLanguageCorrection: true,
       }),
+    );
+    await recognizeReceiptOcr('file:///cache/receipt.jpg', {
+      languages: ['de-DE'],
+      usesLanguageCorrection: false,
+    });
+    expect(mockRecognizeText).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ usesLanguageCorrection: false }),
     );
   });
 
@@ -201,7 +207,7 @@ describe('receipt OCR native adapter', () => {
 
   it('routes the receipt OCR contract through ML Kit when selected', async () => {
     mockIsGoogleMlKitAvailable.mockReturnValue(true);
-    mockLoadImage.mockResolvedValue({ width: 1_000, height: 2_000, scale: 1 });
+    mockLoadImage.mockResolvedValue({ width: 1_000, height: 2_000 });
     mockRecognizeWithGoogleMlKit.mockResolvedValue({
       blocks: [
         {
@@ -237,6 +243,7 @@ describe('receipt OCR native adapter', () => {
       ],
     });
 
+    expect(mockLoadImage).toHaveBeenCalledWith({ filePath: '/tmp/receipt.jpg' });
     expect(mockRecognizeWithGoogleMlKit).toHaveBeenCalledWith('file:///tmp/receipt.jpg');
     expect(mockPrepareVision).not.toHaveBeenCalled();
     expect(mockRecognizeText).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ import type {
 } from '@/features/ocr/capture/domain/types';
 import { debugLogEvent } from '@/lib/observability/debug-log';
 import { parseReceiptLines } from './domain/parser';
+import { parseMoneyTokens } from './domain/parser/common';
 import { normalizeInput } from './domain/parser/input';
 import type { ReceiptDraft, ReceiptOcrLine } from './domain/types';
 import {
@@ -33,7 +34,13 @@ import {
   receiptColumnPlan,
   receiptNameTargets,
 } from './receipt-name-comparison';
-import { recognizeReceiptPageSections, rereadReceiptNames } from './receipt-page-sections';
+import { applyNameReadings, locateReceiptNames } from './receipt-name-consensus';
+import {
+  recognizeReceiptPageSections,
+  rereadReceiptNames,
+  scanNameColumn,
+} from './receipt-page-sections';
+import { planPrintedRows } from './receipt-print';
 import { getReceiptReviewValidationErrors } from './review/model';
 
 export type ReceiptProcessingFailure = {
@@ -87,6 +94,76 @@ function pageLines(result: ReceiptOcrResult, pageIndex: number): ReceiptOcrLine[
     boundingBox: line.boundingBox,
     pageIndex,
   }));
+}
+
+// Require two independent observations at the same price and position.
+// A collision can attach one name to both prices. Only move it when the
+// second reading locates that exact text on the adjacent row.
+function rotatedNames(
+  original: ReceiptDraft,
+  draft: ReceiptDraft,
+  layout: ReturnType<typeof normalizeInput>,
+  page: ReceiptReadings,
+) {
+  if (!page.rotation || !page.scaled?.length || draft.totalCents.value === null) return draft;
+  const scans = [...page.scaled, page.sections].map((lines) => {
+    const rows = normalizeInput(lines);
+    const parsed = parseReceiptLines(rows);
+    if (
+      parsed.totalCents.value !== draft.totalCents.value ||
+      parsed.items.length !== draft.items.length
+    )
+      return undefined;
+    return parsed.items.map((item, i) => {
+      const box = rows[item.sourceLineIndex].boundingBox;
+      const sourceBox = layout[draft.items[i].sourceLineIndex].boundingBox;
+      if (
+        !box ||
+        !sourceBox ||
+        item.lineTotalCents.value === null ||
+        item.lineTotalCents.value !== draft.items[i].lineTotalCents.value ||
+        Math.abs(box.y - sourceBox.y) > Math.max(box.height, sourceBox.height) ||
+        Math.abs(box.x - sourceBox.x) > sourceBox.height
+      )
+        return undefined;
+      return item.name;
+    });
+  });
+  const confirmed = draft.items.map((_, i) => {
+    const alternatives = scans.flatMap((scan) => (scan?.[i] ? [scan[i]] : []));
+    return alternatives.find((name, j) => alternatives.indexOf(name) !== j);
+  });
+  const items = draft.items.map((item, i) => {
+    const repeated = confirmed[i];
+    if (repeated)
+      return repeated === item.name ? item : { ...item, name: repeated, needsReview: true };
+    const previous = draft.items[i - 1];
+    const upper = confirmed[i - 1];
+    if (!previous || !upper || upper === previous.name) return item;
+    const a = layout[previous.sourceLineIndex].boundingBox;
+    const b = layout[item.sourceLineIndex].boundingBox;
+    if (!a || !b || Math.abs(a.y - b.y) >= Math.min(a.height, b.height) / 4) return item;
+
+    // The price boxes can cross on a slant. Verify the original label in
+    // the left column below the independently confirmed upper label.
+    const labels = page.whole
+      .filter(
+        ({ boundingBox: box }) =>
+          Math.abs(box.x - a.x) < box.height &&
+          box.y >= Math.min(a.y, b.y) &&
+          box.y + box.height / 2 <= Math.max(a.y + a.height, b.y + b.height),
+      )
+      .sort((left, right) => left.boundingBox.y - right.boundingBox.y);
+    if (
+      labels.length !== 2 ||
+      labels[0].text !== upper ||
+      labels[1].text !== original.items[i - 1].name ||
+      labels[1].boundingBox.y - labels[0].boundingBox.y < labels[0].boundingBox.height / 2
+    )
+      return item;
+    return { ...item, name: previous.name, needsReview: true };
+  });
+  return { ...draft, items };
 }
 
 // 020. Recognizes captured pages in order and parses one transient receipt draft.
@@ -143,7 +220,51 @@ export async function processReceiptCapture(input: {
 
   try {
     const layout = normalizeInput(lines);
-    const parsed = parseReceiptLines(layout);
+    let parsed = parseReceiptLines(layout);
+    // Restore a missing multiplied amount only from the same printed row.
+    if (
+      readings.length === 1 &&
+      readings[0]?.sections.length &&
+      parsed.items.some((item) => item.lineTotalCents.value === null)
+    ) {
+      const sections = normalizeInput(readings[0].sections);
+      const alternate = parseReceiptLines(sections);
+      if (
+        alternate.totalCents.value !== null &&
+        alternate.totalCents.value === parsed.totalCents.value &&
+        alternate.totalCents.differenceCents === 0
+      ) {
+        const repaired = layout.slice();
+        for (const item of parsed.items) {
+          if (item.lineTotalCents.value !== null) continue;
+          const row = layout[item.sourceLineIndex];
+          const box = row.boundingBox;
+          if (!box || row.pageIndex !== 0) continue;
+          const matches = alternate.items.filter((alt) => {
+            const other = sections[alt.sourceLineIndex].boundingBox;
+            const rate = alt.unitPriceCents?.value;
+            return (
+              other &&
+              alt.name === item.name &&
+              alt.quantity &&
+              rate &&
+              rate * alt.quantity === alt.lineTotalCents.value &&
+              parseMoneyTokens(row.text).some((token) => token.cents === rate) &&
+              Math.abs(box.y - other.y) < Math.min(box.height, other.height) / 2
+            );
+          });
+          if (matches.length === 1)
+            repaired[row.index] = {
+              ...sections[matches[0].sourceLineIndex],
+              index: row.index,
+              pageIndex: 0,
+              confidence: null,
+            };
+        }
+        const checked = parseReceiptLines(repaired);
+        if (checked.totalCents.differenceCents === 0) parsed = checked;
+      }
+    }
     for (const [pageIndex, page] of readings.entries()) {
       if (!page) continue;
       const targets = receiptNameTargets(parsed.items, layout, page, pageIndex);
@@ -153,6 +274,9 @@ export async function processReceiptCapture(input: {
         input.capture.pages[pageIndex].localUri,
         targets.map((target) => target.box),
         targets.flatMap((target) => target.words),
+        false,
+        undefined,
+        page.rotation,
       );
       // Bound the extra work on long receipts. Each detail pass sees one name only.
       const remaining = receiptNameTargets(parsed.items, layout, page, pageIndex).slice(0, 4);
@@ -165,6 +289,8 @@ export async function processReceiptCapture(input: {
           [target.box],
           target.words,
           true,
+          undefined,
+          page.rotation,
         );
         detail.push(...words);
       }
@@ -182,11 +308,51 @@ export async function processReceiptCapture(input: {
           plan.words,
           false,
           pass,
+          page.rotation,
         );
       }
     }
     const selection = readings.length ? compareReceiptNames(parsed.items, layout, readings) : null;
-    const draft = selection ? { ...parsed, items: selection.items } : parsed;
+    const selected = selection ? { ...parsed, items: selection.items } : parsed;
+    let draft =
+      readings.length === 1 && readings[0]
+        ? rotatedNames(parsed, selected, layout, readings[0])
+        : selected;
+    const page = readings[0];
+    if (
+      readings.length === 1 &&
+      page &&
+      !page.rotation &&
+      draft.items.some((item) => item.needsReview)
+    ) {
+      const anchors = locateReceiptNames(parsed, layout, page);
+      const boxes = anchors.filter((box) => box !== undefined);
+      if (boxes.length) {
+        const scans = await scanNameColumn(input.capture.pages[0].localUri, boxes, {
+          print: planPrintedRows(draft.items, anchors),
+          sizes: draft.items
+            .flatMap((item, i) => {
+              const box = anchors[i];
+              if (!item.needsReview || !box || /\d\p{L}$/u.test(item.name)) return [];
+              const extend = /\d[.,]\d1\s+\d+[,.]\d{2}/u.test(layout[item.sourceLineIndex].text);
+              return extend || /\s\d+1$/u.test(item.name) ? [{ box, extend }] : [];
+            })
+            .slice(0, 3),
+          thin: draft.items.some((item) => item.needsReview && /\p{L}l\p{L}/u.test(item.name)),
+          decimal: draft.items.some(
+            (item) =>
+              item.needsReview && /\d[.,]\s*\d+1\b/u.test(layout[item.sourceLineIndex].text),
+          ),
+          faded: draft.items.some(
+            (item, index) =>
+              item.needsReview &&
+              item.name !== parsed.items[index].name &&
+              parsed.items[index].name.replaceAll(' ', '') === item.name,
+          ),
+        });
+        draft = applyNameReadings(draft, parsed, layout, anchors, page, scans);
+      }
+    }
     debugLogEvent('receipt.processing.completed', {
       page_count: input.capture.pages.length,
       ocr_line_count: lines.length,

@@ -2,7 +2,7 @@
 
 Die Akten verbinden vorhandene Prüfberichte, Notizen und lokale Belege. Ein Vorgang kann in mehreren Quellen vorkommen.
 
-Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
+Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 
 - Die Monate beziehen sich auf den Lauf oder den letzten belegten Stand der Quelle.
 - „Aktenstand“ bezeichnet ausdrücklich das Datum der Quelle. Das tatsächliche Prüfdatum kann früher liegen.
@@ -12,10 +12,16 @@ Stand 30.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 98 Akten
+## 2026-12 · 104 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
+| Bonvarianten | [fam-du8rp](2026-12/fam-du8rp.md) | 31.12. Build 169, 18 Händler und Summen, 218 Preise. Reguläre Vorschau per USB bestätigt. |
+| Neun abweichende Artikelpositionen | [fam-3eaem](2026-12/fam-3eaem.md) | 31.12. Build 169, 98/98 Namen der acht PNG-Dateien aus dem Gesamtlauf. |
+| Artikelnamen | [fam-g23fg](2026-12/fam-g23fg.md) | 31.12. Build 169, 218 von 218 Namen auf 18 Bildern bestätigt. Reguläre Vorschau wieder aktiv und Testdaten bereinigt. |
+| Lidl und Querformat | [fam-mhnyw](2026-12/fam-mhnyw.md) | 31.12. Build 169, Lidl mit fünf Warenzeilen, Pfand und 11,83 EUR. Händler zur Prüfung. Spätere Ergebnisse unter [fam-g23fg](2026-12/fam-g23fg.md). Reguläre Vorschau gestartet. |
+| Kaufdatum | [fam-13x43](2026-12/fam-13x43.md) | 31.12. Build 169, zwei Läufe mit jeweils drei korrekten Zeitstempeln und 15 offenen Datumsfeldern. Reguläre Vorschau gestartet. |
+| Bonkopf und Stückpreise | [fam-k2pun](2026-12/fam-k2pun.md) | 31.12. Build 168 per OTA mit 98/98 Referenzbeträgen. Lidl zunächst fehlgeschlagen. Erneute Prüfung mit Build 169 siehe [fam-mhnyw](2026-12/fam-mhnyw.md). |
 | Produktionsupdate auf dem iPhone | [fam-k8svw](2026-12/fam-k8svw.md) | TestFlight und CoreDevice bestätigen Build 167. Produktionsstart mit diesem Vorschaukanal blockiert. |
 | Tagebuch und Telemetrie | [fam-i3l3a](2026-12/fam-i3l3a.md) | Produktionsupdate im Simulator geprüft. Aktivierung und Widerruf bestanden. Build 167 nutzt den Vorschaukanal. |
 | Zeichengetreue Bontexte | [fam-9cbos](2026-12/fam-9cbos.md) | 30.12. Acht vollständige Aufnahmen auf Build 166. 80/98 Namen exakt, vorher 79. Vier Abweichungen ohne Hinweis. Zahlenwerte korrekt. Prüfzugang entfernt, Abschlusspaket gestartet. |

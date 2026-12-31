@@ -4,6 +4,8 @@ import type { ReceiptOcrBoundingBox as Box, ReceiptDraftItem } from './domain/ty
 import type { ReceiptOcrLine, ReceiptOcrWord } from './native';
 
 export type ReceiptReadings = {
+  rotation?: -90 | 90;
+  scaled?: readonly (readonly ReceiptOcrLine[])[];
   unusualWidths?: ReadonlySet<number>;
   column?: Partial<Record<ColumnPass, readonly ReceiptOcrLine[]>>;
   whole: readonly ReceiptOcrLine[];
@@ -404,6 +406,7 @@ function unusualWidth(word: ReceiptOcrWord, pitch: number) {
   return delta >= 1.5 || (delta <= -1 && /\p{L}[Il]\p{L}/u.test(word.text));
 }
 
+const decimalStroke = /\d+[,.]\d+1$/u;
 const thinSuffix = /\s1{2,}$/u;
 const printedSize = /^\d+(?:[.,]\d+)?(?:kg|mg|ml|cl|dl|g|l)$/iu;
 export type ColumnPass = 'small' | 'large' | 'contrast' | 'wide' | 'wideContrast';
@@ -614,7 +617,13 @@ export function compareReceiptNames(
     if (new Set(endings.flat().map((span) => span.text)).size > 1) return conflict();
     if (!changes.length && !tight && !accent && !extended && !split && !sizeReading) {
       const spacingDispute = aligned.some((span) => punctuationConflict(source.text, span.text));
-      if (spacingDispute || page.unusualWidths?.has(row.index))
+      if (
+        spacingDispute ||
+        page.unusualWidths?.has(row.index) ||
+        (!thinSuffix.test(source.text) &&
+          [...aligned, ...broader].some((span) => span.text !== source.text)) ||
+        decimalStroke.test(source.text)
+      )
         return { ...item, needsReview: true };
       if (!thinSuffix.test(source.text)) return item;
       const small = findMatches(page.column?.small ?? []);
@@ -727,5 +736,19 @@ export function compareReceiptNames(
     }
     return conflict();
   });
+  // Check adjacent size suffixes after resolving spacing in the decimal field.
+  // Leave the digits intact even if the final stroke resembles a unit.
+  for (const [i, item] of selected.entries()) {
+    if (item.needsReview || !thinSuffix.test(item.name)) continue;
+    if (
+      [i - 1, i + 1].some(
+        (j) =>
+          selected[j] &&
+          rows[j]?.pageIndex === rows[i]?.pageIndex &&
+          decimalStroke.test(selected[j].name),
+      )
+    )
+      selected[i] = { ...item, needsReview: true };
+  }
   return { items: selected, stats, alternatives };
 }

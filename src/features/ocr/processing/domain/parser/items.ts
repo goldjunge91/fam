@@ -230,9 +230,32 @@ function parseDetachedUnitPrice(line: NormalizedLine): DetachedUnitPrice | null 
   return { quantity, unitPriceCents: assertEuroCents(token.cents) };
 }
 
+// A five-digit prefix alone could also be an article number. Require address context.
+function contactBlockEnd(lines: readonly NormalizedLine[]): number {
+  for (const line of lines) {
+    if (line.pageIndex !== lines[0].pageIndex || isItemSectionEndLine(line.text)) break;
+    if (parseMoneyTokens(line.text).length && isLikelyReceiptItemLine(line)) break;
+    if (!/^(?:D-)?\d{5}\s+\p{L}[\p{L}\p{M} .’'()-]*$/iu.test(line.text)) continue;
+    const previous = lines[line.index - 1]?.text ?? '';
+    const next = lines[line.index + 1];
+    const street = /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|ring|gasse)\s*\d+/iu;
+    const contact = /^(?:tel(?:efon)?\b[.:\s]*\+?\d|(?:https?:\/\/|www\.)\S+)/iu;
+    if (
+      street.test(previous) ||
+      (next && next.pageIndex === line.pageIndex && contact.test(next.text))
+    ) {
+      return line.index + 1;
+    }
+  }
+  return 0;
+}
+
 // Compare unpriced headings with the actual span of the following priced rows.
 export function firstItemIndex(lines: readonly NormalizedLine[]): number {
-  const first = lines.findIndex(isLikelyReceiptItemLine);
+  const afterContact = contactBlockEnd(lines);
+  const first = lines.findIndex(
+    (line) => line.index >= afterContact && isLikelyReceiptItemLine(line),
+  );
   if (first < 0) return first;
   const candidates: NormalizedLine[] = [];
   const pricedRows: NormalizedLine[] = [];
@@ -251,6 +274,41 @@ export function firstItemIndex(lines: readonly NormalizedLine[]): number {
   const b = next?.boundingBox;
   if (!a || !b || !candidates.length || b.y <= a.y) return first;
   const height = Math.max(a.height, b.height);
+  // A centered slogan above the barcode table is outside the product column.
+  const table = lines
+    .slice(first)
+    .filter((line) => line.pageIndex === lines[first].pageIndex && /\b\d{8,14}\b/u.test(line.text));
+  const banner = lines[first].boundingBox;
+  if (
+    banner &&
+    lines
+      .slice(0, first)
+      .some((line) => line.pageIndex === lines[first].pageIndex && isKnownMarketLine(line.text)) &&
+    !parseMoneyTokens(lines[first].text).length &&
+    table.length >= 3 &&
+    table[0].index === first + 1 &&
+    banner.x > a.x + height &&
+    banner.x + banner.width < a.x + a.width - height &&
+    banner.y + banner.height < (table[0].boundingBox?.y ?? 0)
+  )
+    return table[0].index;
+  const currency = lines
+    .slice(first, start.index)
+    .find(
+      (line) =>
+        /^EUR$/iu.test(line.text) && line.boundingBox && line.boundingBox.x > a.x + a.width / 2,
+    );
+  if (
+    currency &&
+    candidates.every(
+      (c) =>
+        c.index < currency.index &&
+        c.boundingBox &&
+        c.boundingBox.x > a.x + height &&
+        c.boundingBox.x + c.boundingBox.width < a.x + a.width - height,
+    )
+  )
+    return start.index;
   const left = Math.max(a.x, b.x);
   const right = Math.min(a.x + a.width, b.x + b.width);
   for (const candidate of candidates) {
@@ -283,6 +341,134 @@ function weightDetail(line: NormalizedLine, next?: NormalizedLine) {
   const perUnit = remainder.match(/^(?:€|EUR|\p{L})?\s*\/\s*(kg|g|l|ml)$/iu);
   if (!perUnit || perUnit[1].toLowerCase() !== unit) return null;
   return { quantity, unit, price, rate, inline };
+}
+
+// On a slanted barcode table the first price may land on the following row.
+// Require a detached rate which proves the next printed total and a separate last price.
+function alignBarcodePrices(items: ReceiptDraftItem[], lines: readonly NormalizedLine[]) {
+  for (let i = 2; i < items.length; i++) {
+    const [missing, next, last] = items.slice(i - 2, i + 1);
+    const qty = last.quantity;
+    const total = last.unitPriceCents;
+    if (
+      missing.lineTotalCents.value !== null ||
+      missing.quantity !== null ||
+      next.lineTotalCents.value === null ||
+      next.quantity !== null ||
+      !total?.value ||
+      !qty ||
+      qty <= 1 ||
+      !Number.isInteger(qty) ||
+      last.lineTotalCents.value === null ||
+      last.sourceLineIndex !== next.sourceLineIndex + 2
+    )
+      continue;
+    const rows = [missing, next, last].map((item) => lines[item.sourceLineIndex]);
+    const [first, second, third] = rows;
+    if (
+      !rows.every(
+        (row) =>
+          row.pageIndex === first.pageIndex && row.boundingBox && /\b\d{8,14}\b/u.test(row.text),
+      ) ||
+      !second.priceFragment ||
+      !third.priceFragment ||
+      !first.boundingBox ||
+      second.priceFragment.box.y > first.boundingBox.y + first.boundingBox.height
+    )
+      continue;
+    const rate = lines[second.index + 1];
+    if (
+      rate.pageIndex !== first.pageIndex ||
+      !/^(?:€|EUR)?\s*\d+[,.]\d{2}$/iu.test(rate.text) ||
+      !rate.boundingBox ||
+      rate.boundingBox.x >= second.priceFragment.box.x
+    )
+      continue;
+    const [token] = parseMoneyTokens(rate.text);
+    if (!token || token.cents * qty !== total.value) continue;
+    items[i - 2] = {
+      ...missing,
+      lineTotalCents: { ...next.lineTotalCents, needsReview: true },
+      needsReview: true,
+    };
+    items[i - 1] = {
+      ...next,
+      quantity: qty,
+      unit: last.unit,
+      unitPriceCents: field(assertEuroCents(token.cents), null, rate.index, rate.text),
+      lineTotalCents: { ...total, needsReview: true },
+      needsReview: true,
+    };
+    items[i] = { ...last, quantity: null, unit: null, unitPriceCents: null, needsReview: true };
+  }
+}
+
+// Only a single matching pair can explain the entire excess after discounts and deposits.
+export function reconcileUnitPrice(
+  items: readonly ReceiptDraftItem[],
+  lines: readonly NormalizedLine[],
+  excess: number,
+  subtotal: number | null,
+  requireColumnEvidence = false,
+): readonly ReceiptDraftItem[] {
+  if (subtotal !== null) {
+    const gross = items.reduce((sum, item) => sum + (item.lineTotalCents.value ?? 0), 0);
+    if (gross - excess !== subtotal) return items;
+  }
+  let match: { start: number; full: ReceiptDraftItem } | undefined;
+  for (let i = 1; i < items.length; i++) {
+    const left = items[i - 1];
+    const right = items[i];
+    const [full, partial] = left.quantity === null ? [right, left] : [left, right];
+    if (
+      full.quantity === null ||
+      full.quantity <= 1 ||
+      !Number.isInteger(full.quantity) ||
+      full.unit !== 'Stück' ||
+      full.unitPriceCents?.value !== excess ||
+      full.quantity * excess !== full.lineTotalCents.value ||
+      partial.quantity !== null ||
+      partial.lineTotalCents.value !== excess ||
+      partial.name !== full.name ||
+      parseMoneyTokens(partial.evidence).length !== 1
+    )
+      continue;
+    const a = lines[left.sourceLineIndex];
+    const b = lines[right.sourceLineIndex];
+    if (a.pageIndex !== b.pageIndex || b.index !== a.index + 1) continue;
+    const first = a.boundingBox;
+    const second = b.boundingBox;
+    if (requireColumnEvidence) {
+      const price = lines[full.sourceLineIndex].priceFragment?.box;
+      const short = lines[partial.sourceLineIndex].boundingBox;
+      if (
+        !price ||
+        !short ||
+        !first ||
+        !second ||
+        short.x + short.width > price.x ||
+        Math.abs(first.x - second.x) > Math.min(first.height, second.height) ||
+        Math.abs(first.y - second.y) > Math.min(first.height, second.height) / 3
+      )
+        continue;
+    }
+    if (first && second) {
+      const overlap =
+        Math.min(first.y + first.height, second.y + second.height) - Math.max(first.y, second.y);
+      if (overlap < Math.min(first.height, second.height) / 2) continue;
+    }
+    if (match) return items;
+    match = { start: i - 1, full };
+  }
+  if (!match) return items;
+  const { start, full } = match;
+  const result = items.slice();
+  result.splice(start, 2, {
+    ...full,
+    evidence: [items[start].evidence, items[start + 1].evidence].join(' '),
+    needsReview: true,
+  });
+  return result;
 }
 
 // Collapse only a unique overlapping observation confirmed by the printed subtotal.
@@ -436,7 +622,8 @@ export function parseItems(
 
     if (
       isKnownMarketLine(line.text) ||
-      (line.index < articleSectionStartIndex && isLikelyReceiptItemLine(line))
+      ((articleSectionStartIndex < 0 || line.index < articleSectionStartIndex) &&
+        isLikelyReceiptItemLine(line))
     ) {
       continue;
     }
@@ -574,6 +761,7 @@ export function parseItems(
     } else items.push(item);
   }
 
+  alignBarcodePrices(items, lines);
   reconcileOverlaps(items, lines);
   return {
     items,
