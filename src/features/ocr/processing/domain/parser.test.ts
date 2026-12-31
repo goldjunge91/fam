@@ -1,6 +1,6 @@
 import receiptGold from '../../../../../testbilder/receipt-gold.json';
 import { REWE_RECEIPT_LINES, REWE_RECEIPT_TEXT } from './fixtures/german-receipts';
-import { parseGermanReceipt } from './parser';
+import { parseGermanReceipt, parseReceiptLines } from './parser';
 
 function formatEuroCents(cents: number): string {
   return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
@@ -28,6 +28,96 @@ function goldArticleLine(anchor: GoldArticleAnchor): string {
 }
 
 describe('parseGermanReceipt', () => {
+  it.each([
+    ['Pfand 0,25 EW 0,25 x 2 0,50 B', 0],
+    ['Pfand 0,25 × 0,50 B', 0],
+    ['Pfand 0,25 EW 0,25 x 3 0,50 B', null],
+    ['Pfand 0,15 EW 0,25 x 2 0,50 B', null],
+    ['Pfand 0,25 x 0,51 B', null],
+  ])('counts the printed deposit once when the rate agrees in %s', (deposit, difference) => {
+    const draft = parseGermanReceipt(
+      ['LIDL', 'Apfelsaft 1,29 x 2 2,58 A', deposit, 'Zu zahlen 3,08'].join('\n'),
+    );
+    expect(draft.items).toMatchObject([
+      { name: 'Apfelsaft', quantity: 2, unitPriceCents: { value: 129 } },
+    ]);
+    expect(draft.excludedLines).toContainEqual(expect.objectContaining({ reason: 'deposit' }));
+    expect(draft.totalCents.differenceCents).toBe(difference);
+  });
+
+  it.each([
+    ['Start: 2026-09-10T15:10:39Z', '2026-09-10'],
+    ['2024-02-29T23:59:59-03:00', '2024-02-29'],
+    ['2026 - 12 - 29T17:29:49', '2026-12-29'],
+    ['Datum 1. 2. 26 10:30', '2026-02-01'],
+    ['2025-02-29T14:00:00', null],
+    ['2026-05-04Tage', null],
+    ['11.02.2', null],
+    ['03.04.123', null],
+    ['1232026-12-14T08:30', null],
+  ])('validates the printed date without time zone conversion in %s', (text, date) => {
+    const draft = parseGermanReceipt(['Milch 1,29', 'Summe 1,29', text].join('\n'));
+    expect(draft.purchaseDate.value).toBe(date);
+    expect(draft.purchaseDate.evidence).toBe(date ? text : null);
+    expect(draft.purchaseDate.needsReview).toBe(true);
+  });
+
+  it('keeps street-like abbreviations inside a priced article and skips the actual street', () => {
+    const draft = parseGermanReceipt(
+      'Hauptstr. 15\n24103 Kiel\nEUR\nApfelstr. Zimt 0,89 x 2 1,78 A\nPfand 0,15 EW 0,15 x 2 0,30 B\nZu zahlen 2,08\nKarte 2,08',
+    );
+    expect(draft.items).toMatchObject([
+      { name: 'Apfelstr. Zimt', quantity: 2, lineTotalCents: { value: 178 } },
+    ]);
+    expect(draft.totalCents.differenceCents).toBe(0);
+    expect(draft.market).toMatchObject({ value: 'LIDL', needsReview: true, confidence: null });
+  });
+
+  it('requires matching receipt layout and respects a printed merchant', () => {
+    const receipt =
+      'EUR\nBananen 0,49 x 2 0,98 A\nBirnen 0,50 x 3 1,50 A\nZu zahlen 2,48\nKarte 2,48';
+    expect(parseGermanReceipt(receipt).market.value).toBe('LIDL');
+    expect(parseGermanReceipt(`REWE\n${receipt}`).market.value).toBe('REWE');
+    expect(parseGermanReceipt(receipt.replace('Karte 2,48', 'Karte 2,45')).market.value).toBeNull();
+    expect(parseGermanReceipt(receipt.replace('0,49 x 2 ', '')).market.value).toBeNull();
+    expect(parseGermanReceipt(receipt.replace('EUR\n', '')).market.value).toBeNull();
+  });
+
+  it.each([
+    ['Birnen 1,29 € x 2 2,58 AW', 'Äpfel 0,79 € x 3 2,37 A', '4,95'],
+    ['Möhren 0,69 € x 2 1,38 A', 'Brot 2,19 € x 2 4,38*B', '5,76'],
+  ])('suggests a cropped store header only with supporting columns for %s', (a, b, amount) => {
+    const body = ['EUR', a, b, `Summe ${amount}`];
+    const parse = (lines: string[]) => parseGermanReceipt(lines.join('\n')).market;
+    expect(parse(body)).toMatchObject({ value: 'EDEKA', confidence: null, needsReview: true });
+    expect(parse(['REWE', ...body]).value).toBe('REWE');
+    expect(parse(body.slice(1)).value).toBeNull();
+    expect(parse(body.map((text) => text.replace(/AW|\*B/u, 'A'))).value).toBeNull();
+    expect(parse(['EUR', a, `Summe ${amount}`]).value).toBeNull();
+    expect(
+      parseGermanReceipt(
+        body.map((text, i) => ({ text, confidence: 0.9, pageIndex: i < 2 ? 0 : 1 })),
+      ).market.value,
+    ).toBeNull();
+  });
+
+  it('ignores a centered unpriced heading before the currency column', () => {
+    const row = (text: string, x: number, y: number, width: number) => ({
+      text,
+      confidence: null,
+      boundingBox: { x, y, width, height: 0.03 },
+    });
+    const receipt = [
+      row('EDEKA', 0.3, 0.01, 0.4),
+      row('Kopie', 0.41, 0.1, 0.18),
+      row('EUR', 0.75, 0.15, 0.1),
+      row('Zwiebeln 1,29', 0.1, 0.17, 0.8),
+      row('Lauch 1,19', 0.1, 0.21, 0.8),
+    ];
+    expect(parseGermanReceipt(receipt).items.map((it) => it.name)).toEqual(['Zwiebeln', 'Lauch']);
+    receipt[1] = row('Birnen', 0.1, 0.1, 0.2);
+    expect(parseGermanReceipt(receipt).items[0].name).toBe('Birnen');
+  });
   it('distinguishes printed package measures from euro amounts', () => {
     const draft = parseGermanReceipt('Apfelsaft 0,75 l 1,29\nKartoffeln 2,50 kg 3,99\nGesamt 5,28');
     expect(draft.items.map((item) => [item.name, item.lineTotalCents.value])).toEqual([
@@ -124,6 +214,23 @@ describe('parseGermanReceipt', () => {
         });
         expect(draft.excludedLines.map((line) => line.reason)).toEqual(['coupon']);
         expect(draft.totalCents.differenceCents).toBe(0);
+      });
+
+      it('uses the price column for an overlapping repeated rate with unclear coupons', () => {
+        const read = (y: number, width: number) =>
+          parseGermanReceipt([
+            line('Linsen 1,25 € x 2', 0.1, 0.2, 0.44),
+            line('2,50', 0.74, 0.2, 0.1),
+            line('Linsen 1,25', 0.1, y, width),
+            line('Äpfel', 0.1, 0.26, 0.26),
+            line('1,40', 0.74, 0.26, 0.1),
+            line('Coupon', 0.1, 0.3, 0.23),
+            line('Summe 3,90', 0.1, 0.37, 0.74),
+          ]);
+        expect(read(0.205, 0.4).items.map((item) => item.name)).toEqual(['Linsen', 'Äpfel']);
+        expect(read(0.205, 0.4).totalCents.reviewReasons).toContain('ambiguous_adjustment');
+        expect(read(0.205, 0.74).items).toHaveLength(3);
+        expect(read(0.24, 0.4).items).toHaveLength(3);
       });
 
       it('checks both the subtotal and the discounted final amount', () => {
@@ -870,6 +977,47 @@ describe('parseGermanReceipt', () => {
     expect(draft.warnings).toEqual(expect.arrayContaining(['missing_date', 'missing_total']));
   });
 
+  it('separates a centered banner and restores a displaced price using the detached rate', () => {
+    const line = (
+      index: number,
+      text: string,
+      x: number,
+      y: number,
+      width: number,
+      price?: string,
+    ) => ({
+      index,
+      text,
+      confidence: null,
+      boundingBox: { x, y, width, height: 0.03 },
+      priceFragment: price
+        ? { box: { x: 0.85, y: y - 0.01, width: 0.08, height: 0.015 }, text: price }
+        : undefined,
+    });
+    const read = (rate: string) =>
+      parseReceiptLines([
+        line(0, 'ROSSMANN', 0.25, 0.04, 0.5),
+        line(1, 'Herzlich willkommen', 0.3, 0.08, 0.4),
+        line(2, '1234567890123 Milch', 0.12, 0.14, 0.41),
+        line(3, '2345678901234 Haferflocken 1,79', 0.13, 0.17, 0.8, '1,79'),
+        line(4, rate, 0.68, 0.18, 0.08),
+        line(5, '2X 3456789012345 Linsen 2,58 0,95', 0.11, 0.19, 0.82, '0,95'),
+        line(6, 'Summe 5,32', 0.12, 0.3, 0.81),
+      ]).items;
+    expect(
+      read('1,29').map((it) => [
+        it.name,
+        it.lineTotalCents.value,
+        it.quantity,
+        it.unitPriceCents?.value,
+      ]),
+    ).toEqual([
+      ['Milch', 179, null, undefined],
+      ['Haferflocken', 258, 2, 129],
+      ['Linsen', 95, null, undefined],
+    ]);
+    expect(read('1,39')[0].lineTotalCents.value).toBeNull();
+  });
   it('splits a real Rossmann OCR line containing several barcode-prefixed articles', () => {
     const draft = parseGermanReceipt([
       { text: 'ROSSMANN', confidence: 0.99 },

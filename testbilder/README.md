@@ -33,6 +33,20 @@ Vier Abschriften folgen jetzt dem Aufdruck. Die ältere Auswertung mit 50 Treffe
 Mit denselben gespeicherten Ergebnissen ergeben sich jetzt 52 Treffer.
 Der [Gerätevergleich](../docs/testing/geraetepruefungen/2026-12/fam-wf2l0.md) trennt diese Korrektur von den fünf zusätzlichen Treffern im Scanner.
 
+## Bildabgleich vom 31.12.2026
+
+Der Vergleich umfasst die fünf Varianten von 4231 und beide Zoomstufen von 4232 in jeweils zwei Formaten.
+Die Punkte belegen je eine Zeichenstelle. Die folgenden Buchstaben beginnen direkt daneben.
+Die Abstände zwischen Wörtern wie in `Bio E.` belegen dagegen eine zusätzliche Zeichenstelle.
+
+| Bild | Frühere Abschrift | Aufdruck |
+|---|---|---|
+| 4231 | `Bio E.Landbr .Kern.` | `Bio E.Landbr.Kern.` |
+| 4231 | `Herz.Mi .Rispentom.` | `Herz.Mi.Rispentom.` |
+| 4232 | `Angin. Kirsch. Tabl.` | `Angin.Kirsch.Tabl.` |
+
+Die [Prüfakte](../docs/testing/geraetepruefungen/2026-12/fam-g23fg.md) trennt den Abgleich der Abschriften von Änderungen an der Erkennung.
+
 ## Unabhängiger Vergleich mit Google ML Kit
 
 Sechs vollständige Aufnahmen zeigen fünf verschiedene Einkäufe.

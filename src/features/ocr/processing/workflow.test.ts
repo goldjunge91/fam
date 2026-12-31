@@ -344,6 +344,74 @@ describe('processReceiptCapture', () => {
     recognizePage.mockRestore();
   });
 
+  const row = (text: string, y: number) => ({
+    text,
+    confidence: null,
+    boundingBox: { x: 0.1, y, width: 0.75, height: 0.03 },
+  });
+  async function readRows(
+    lines: ReturnType<typeof row>[],
+    sections: typeof lines,
+    scaled?: (typeof lines)[],
+    whole = lines,
+  ) {
+    const page = jest.spyOn(receiptSections, 'recognizeReceiptPageSections').mockResolvedValue({
+      lines,
+      imageSize: { width: 900, height: 1600 },
+      readings: { whole, sections, scaled, rotation: scaled ? 90 : undefined },
+    });
+    try {
+      const result = await processReceiptCapture({ capture: capture(), provider: 'google-mlkit' });
+      if (result.kind !== 'success') throw new Error('Expected receipt draft');
+      return result.draft.items;
+    } finally {
+      page.mockRestore();
+    }
+  }
+  it('selects two agreeing rotated names only at the same price and position', async () => {
+    const lines = [row('Birnen 1,25', 0.15), row('Milch 1,50', 0.25), row('Summe 2,75', 0.35)];
+    const correct = [row('Bohnen 1,25', 0.15), ...lines.slice(1)];
+    const compare = (other: typeof lines) => readRows(lines, correct, [other]);
+    expect((await compare(correct))[0]).toMatchObject({
+      name: 'Bohnen',
+      needsReview: true,
+      lineTotalCents: { value: 125 },
+    });
+    for (const first of [row('Bohnen 1,15', 0.15), row('Bohnen 1,25', 0.05), lines[0]]) {
+      expect((await compare([first, ...lines.slice(1)]))[0].name).toBe('Birnen');
+    }
+    expect((await compare(correct.slice(0, 2)))[0].name).toBe('Birnen');
+  });
+  it('moves a crossed name only when both labels occur in order in the original column', async () => {
+    const lines = [
+      row('Milch 1,25', 0.15),
+      row('Bohnen lose 1,50', 0.156),
+      row('Summe 2,75', 0.35),
+    ];
+    const section = [row('Bohnen 1,25', 0.15), row('Milch frisch 1,50', 0.17), lines[2]];
+    const scaled = [section[0], row('Milch 1,50', 0.17), lines[2]];
+    const compare = (second: string) =>
+      readRows(lines, section, [scaled], [row('Bohnen', 0.15), row(second, 0.17)]);
+    expect((await compare('Milch')).map((item) => item.name)).toEqual(['Bohnen', 'Milch']);
+    expect((await compare('Käse')).map((item) => item.name)).toEqual(['Bohnen', 'Bohnen lose']);
+  });
+
+  it('recovers a missing line total only when the printed unit price and balance agree', async () => {
+    const lines = [row('Äpfel 1,29', 0.1), row('Möhren 0,85 € x 2', 0.2), row('Summe 2,99', 0.35)];
+    const compare = (item: (typeof lines)[number]) => readRows(lines, [lines[0], item, lines[2]]);
+    expect((await compare(row('Möhren 0,85 € x 2 1,70 B', 0.2)))[1]).toMatchObject({
+      quantity: 2,
+      lineTotalCents: { value: 170 },
+    });
+    for (const item of [
+      row('Möhren 0,85 € x 2 1,70 B', 0.28),
+      row('Bohnen 0,85 € x 2 1,70 B', 0.2),
+      row('Möhren 0,75 € x 2 1,50 B', 0.2),
+    ]) {
+      expect((await compare(item))[1].lineTotalCents.value).toBeNull();
+    }
+  });
+
   it('takes the better name before review and never reparses prices from the extra pass', async () => {
     const box = { x: 0.1, y: 0.2, width: 0.2, height: 0.02 };
     const article = (text: string) => ({

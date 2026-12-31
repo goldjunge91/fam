@@ -10,6 +10,7 @@ export type ReceiptOcrProvider = 'apple-vision' | 'google-mlkit';
 export type ReceiptOcrOptions = {
   languages?: readonly string[];
   provider?: ReceiptOcrProvider;
+  usesLanguageCorrection?: boolean;
 };
 
 export type ReceiptOcrPrepareOptions = ReceiptOcrOptions & {
@@ -103,7 +104,7 @@ type ExpoAiKitApi = Pick<
   typeof import('expo-ai-kit'),
   'getVisionAvailability' | 'prepareVision' | 'recognizeText'
 >;
-type ExpoImageApi = Pick<typeof import('expo-image'), 'Image'>;
+type LocalImages = Pick<typeof import('react-native-nitro-image'), 'loadImage'>;
 type ExpoLocalizationApi = Pick<typeof import('expo-localization'), 'getLocales'>;
 
 let expoAiKitApi: ExpoAiKitApi | null | undefined;
@@ -148,10 +149,10 @@ function normalizeProviderConfidence(value: number | null | undefined): number |
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-// 025. Loads expo-image or reports that local image dimensions are unavailable.
-function loadExpoImage(): ExpoImageApi {
+// Read local files directly. The display image loader caches every temporary crop on disk.
+function loadLocalImages(): LocalImages {
   try {
-    return require('expo-image') as ExpoImageApi;
+    return require('react-native-nitro-image') as LocalImages;
   } catch (error) {
     throw new ReceiptOcrError(
       'NATIVE_MODULE_UNAVAILABLE',
@@ -161,11 +162,8 @@ function loadExpoImage(): ExpoImageApi {
   }
 }
 
-// 026. Converts a logical image dimension and scale into validated pixel units.
-function imagePixelDimension(value: unknown, scale: unknown, field: string): number {
-  const logicalDimension = finiteNumber(value, field);
-  const imageScale = finiteNumber(scale, 'image scale');
-  const pixelDimension = logicalDimension * imageScale;
+function imagePixelDimension(value: unknown, field: string): number {
+  const pixelDimension = finiteNumber(value, field);
   if (!Number.isSafeInteger(pixelDimension) || pixelDimension <= 0) {
     throw new ReceiptOcrError('IMAGE_DECODE_FAILED', 'Native image returned invalid dimensions');
   }
@@ -175,11 +173,11 @@ function imagePixelDimension(value: unknown, scale: unknown, field: string): num
 // 027. Reads pixel dimensions from the local normalized receipt image.
 async function readReceiptImageSize(uri: string): Promise<{ width: number; height: number }> {
   try {
-    const { Image } = loadExpoImage();
-    const image = await Image.loadAsync({ uri });
+    const { loadImage } = loadLocalImages();
+    const image = await loadImage({ filePath: uri.slice('file://'.length) });
     return {
-      width: imagePixelDimension(image.width, image.scale, 'image width'),
-      height: imagePixelDimension(image.height, image.scale, 'image height'),
+      width: imagePixelDimension(image.width, 'image width'),
+      height: imagePixelDimension(image.height, 'image height'),
     };
   } catch (error) {
     if (error instanceof ReceiptOcrError) {
@@ -206,7 +204,7 @@ function createExpoAiKitAdapter(api: ExpoAiKitApi): ReceiptOcrNativeModule {
         {
           languages,
           recognitionLevel: 'accurate',
-          usesLanguageCorrection: true,
+          usesLanguageCorrection: options.usesLanguageCorrection ?? true,
         },
       );
 
@@ -568,6 +566,7 @@ function normalizeOptions(options: ReceiptOcrOptions | undefined): ReceiptOcrOpt
     ...(options.languages === undefined
       ? {}
       : { languages: options.languages.map((language) => language.trim()) }),
+    ...(options.usesLanguageCorrection === false ? { usesLanguageCorrection: false } : {}),
     provider: options.provider === 'google-mlkit' ? 'google-mlkit' : 'apple-vision',
   };
 }

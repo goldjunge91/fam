@@ -10,7 +10,7 @@ import {
 } from './parser/common';
 import { field, type NormalizedLine, normalizeInput, type ParserInput } from './parser/input';
 import { firstItemIndex, parseItems, reconcileUnitPrice } from './parser/items';
-import { findMarket } from './parser/retailers';
+import { edekaLayoutHint, findMarket, lidlLayoutHint } from './parser/retailers';
 import {
   assertEuroCents,
   type ReceiptDraft,
@@ -65,9 +65,15 @@ export function parseReceiptLines(
 ): ReceiptDraft {
   const firstItemLineIndex = firstItemIndex(lines);
   const headerLines = firstItemLineIndex === -1 ? lines : lines.slice(0, firstItemLineIndex);
-  const market = findMarket(headerLines);
+  const header = findMarket(headerLines);
   const purchaseDate = findDate(lines);
   const printedTotal = findTotal(lines);
+  const market =
+    header.value === null
+      ? (lidlLayoutHint(lines, printedTotal.sourceLineIndex) ??
+        edekaLayoutHint(lines, printedTotal.sourceLineIndex) ??
+        header)
+      : header;
   const subtotalCents = findSubtotalCents(lines);
   const fallback =
     market.value === 'KAUFLAND' && printedTotal.value === null ? prominentTotal(lines) : undefined;
@@ -116,8 +122,17 @@ export function parseReceiptLines(
   const ceilingCents = amountCeilingCents(lines, subtotalCents, printed.value);
   const observed = filterAmountsAboveCeiling(amounts, ceilingCents);
   const balance = checkBalance(printed, observed, excludedLines, lines);
-  const excess = balance.differenceCents ?? 0;
-  const items = excess > 0 ? reconcileUnitPrice(observed, lines, excess, subtotalCents) : observed;
+  // Unpriced coupon captions can prevent reconciliation. The gross amount alone
+  // is only supporting evidence when the short row ends before the price column.
+  const excess =
+    balance.differenceCents ??
+    (printed.value !== null && observed.every((item) => item.lineTotalCents.value !== null)
+      ? observed.reduce((sum, item) => sum + (item.lineTotalCents.value ?? 0), 0) - printed.value
+      : 0);
+  const items =
+    excess > 0
+      ? reconcileUnitPrice(observed, lines, excess, subtotalCents, balance.differenceCents === null)
+      : observed;
   const totalCents =
     items === observed ? balance : checkBalance(printed, items, excludedLines, lines);
   const warnings: ReceiptDraftWarning[] = [];
