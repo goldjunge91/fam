@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseConfigFileTextToJson } from 'typescript';
 
 import worker from './worker';
 
@@ -38,6 +39,16 @@ function createMockAssets() {
     }),
   };
 }
+
+describe('Cloudflare Worker previews', () => {
+  it('enables branch previews with static assets and no production bindings', () => {
+    const file = path.join(__dirname, 'wrangler.jsonc');
+    const { config, error } = parseConfigFileTextToJson(file, fs.readFileSync(file, 'utf8'));
+    expect(error).toBeUndefined();
+    expect(config).toMatchObject({ assets: { binding: 'ASSETS' } });
+    expect(config.previews).toEqual({});
+  });
+});
 
 describe('website worker legal variable injection', () => {
   it('fails closed with 503 on legal routes when required legal env variables are missing', async () => {
