@@ -1,9 +1,50 @@
 # App-Store- & Play-Store-Formulare: App Privacy & Data Safety
 
-> Stand 26. Dezember 2026. Der [Netzwerkvergleich auf Build 161](#netzwerkvergleich-auf-build-161) ergänzt die veröffentlichten Angaben.
-> App Store Connect bestätigt [Version 1.0 mit Build 162](../testing/geraetepruefungen/2026-12/fam-ym4fc.md) seit 21:35 UTC.
-> Alle 42 Datenschutzdateien stimmen mit 161 überein. Die Netzwerkmessung stammt von 161.
+> Stand 28. Dezember 2026. Der [Netzwerkvergleich auf Build 161](#netzwerkvergleich-auf-build-161) bleibt ein historischer Beleg.
+> Der historische Apple-Nachweis bestätigt [Version 1.0 mit Build 162](../testing/geraetepruefungen/2026-12/fam-ym4fc.md) seit 21:35 UTC.
+> Alle 42 Datenschutzdateien stimmten damals mit 161 überein. Die Netzwerkmessung stammt von 161.
 > Maßgebliche Quellen: [DATENSCHUTZ.md](DATENSCHUTZ.md), [app.json](../../app.json) (`NSPrivacyCollectedDataTypes`), [legal-urls.ts](../../src/lib/config/legal-urls.ts).
+
+## Aktueller Sentry-Abgleich vom 28. Dezember 2026
+
+Die historische Messung auf Build 161 bleibt unverändert. Sie beschreibt den
+damaligen Netzwerkstand und die damaligen Sentry-Felder.
+
+Die spätere lokale Abnahme prüfte die aktuellen JavaScript-Hooks mit einem
+abgefangenen Sentry-Core-Transport. 17 von 17 gezielten Fällen bestanden.
+Biome und der korrigierte Typecheck bestanden um 08:29:14 UTC.
+Ein früherer Typecheck meldete nach dem Versand einen Sentry-Trace-Typfehler.
+Rohdaten enthielten die Marker. Gefilterte Pakete entfernten sie. Trace-IDs
+blieben erhalten. Der Lauf nutzte keinen Geräte-Netzwerkverkehr.
+
+Der aktuelle React-Native-Wrapper 7.11.0 deaktiviert Netzwerk-Breadcrumbs,
+Netzwerk-Tracking und die Erfassung fehlgeschlagener Requests. Native
+Crashdiagnose bleibt aktiv. Diese Abnahme ändert die historische Build-161-
+Messung nicht und beweist keine vollständige native Bereinigung.
+
+## Geräte- und Auslieferungsabgleich Build 166 vom 28. Dezember 2026
+
+Der alte Update-Eintrag `01a2ba10…` enthielt drei erfolgreiche Starts und null
+Fehlstarts. Dieser Zähler gehört nicht zu Build 166.
+Im neuen Lauf wurde Build 166 nicht gestartet.
+
+GitHub-Lauf `52212874351` belegt Build 166 aus `98b9622b`.
+Die einzige Differenz zur Basis `82e647b3` war `AGENTS.md`.
+Die EAS-Erstauslieferung lief um 08:22:55 UTC auf iOS Runtime 1.0 production.
+Manifest und 18.269.911 Bytes waren identisch.
+
+Um 08:34:15 UTC ersetzte die EAS-Gruppe
+`81c4c44d-14f0-4b5b-a1b1-27d6b250d163` diese Auslieferung.
+Das Update `01a2bbc9-0663-7cbb-a3c4-4b548c0a24f1` blieb auf Runtime 1.0
+und production. Quellhashes und Manifest-Hash entsprachen dem lokalen Export.
+Das Paket hatte 18.269.910 Bytes. Beide Abrufe antworteten mit HTTP 200.
+CoreDevice 1011 meldete um 08:32:36 und 08:34:47 UTC erneut ein unerreichbares
+iPhone. Build 166 wurde nicht gestartet. Es gab keine neue Apple-Einreichung.
+
+Die unabhängige lokale Prüfung um 08:29:14 UTC bestand mit 31 Tests,
+Typecheck, Biome und `git diff --check`. Der Typecheck-Nachtrag korrigierte
+ein unvollständiges Trace-ID-Paar. Der entfernte CI-Lauf `52212874300` blieb
+unverändert rot. Eine spätere Auslieferung bleibt ein eigener Nachweis.
 
 ## 1. URLs für App Store Connect & Google Play Console
 

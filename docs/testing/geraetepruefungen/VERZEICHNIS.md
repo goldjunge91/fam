@@ -12,7 +12,7 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 104 Akten
+## 2026-12 · 107 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
@@ -22,6 +22,9 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Lidl und Querformat | [fam-mhnyw](2026-12/fam-mhnyw.md) | 31.12. Build 169, Lidl mit fünf Warenzeilen, Pfand und 11,83 EUR. Händler zur Prüfung. Spätere Ergebnisse unter [fam-g23fg](2026-12/fam-g23fg.md). Reguläre Vorschau gestartet. |
 | Kaufdatum | [fam-13x43](2026-12/fam-13x43.md) | 31.12. Build 169, zwei Läufe mit jeweils drei korrekten Zeitstempeln und 15 offenen Datumsfeldern. Reguläre Vorschau gestartet. |
 | Bonkopf und Stückpreise | [fam-k2pun](2026-12/fam-k2pun.md) | 31.12. Build 168 per OTA mit 98/98 Referenzbeträgen. Lidl zunächst fehlgeschlagen. Erneute Prüfung mit Build 169 siehe [fam-mhnyw](2026-12/fam-mhnyw.md). |
+| TestFlight nach PR 395 | [fam-yesna](2026-12/fam-yesna.md) | Build 168 geprüft. Endsumme korrekt. Ortszeile und zusätzlicher Stückpreis als Artikel. Marktfeld leer. |
+| Begrenzter Produktionsabgleich nach RevenueCat-TRANSFER | [fam-aja5](2026-12/fam-aja5.md) | 28.12. Beide bestehenden QA-Konten, gemeinsamer Haushalt und abgelaufene Plus-/AI-Statuswerte bestätigt. Keine Änderungen oder KI-Anfrage |
+| Sentry-Vertrags- und Projektprüfung | [fam-xs5t](2026-12/fam-xs5t.md) | 28.12. `fam-xs5t` fachlich abgeschlossen. DPA 5.1.0 angenommen, acht gezielte Regeln aktiv. Sentry-Feldabgleich in Build 166 zeigte drei Fehlerereignisse ohne Transaktionen. Preview-Update für `preview-testflight` und Runtime 1.0 veröffentlicht und bytegleich geprüft. iPhone 11 Pro Max aktivierte das Update um 11:15:34.862 UTC und startete es erneut um 11:17:23.872 UTC. Zwei Erfolge, null Fehlstarts. EAS Insights meldete 1 Download, 0 Fehlstarts und 1 eindeutigen Nutzer. Groq-Qwen-Vertragsfrage bleibt separat in `fam-nzgvt` BLOCKIERT. |
 | Produktionsupdate auf dem iPhone | [fam-k8svw](2026-12/fam-k8svw.md) | TestFlight und CoreDevice bestätigen Build 167. Produktionsstart mit diesem Vorschaukanal blockiert. |
 | Tagebuch und Telemetrie | [fam-i3l3a](2026-12/fam-i3l3a.md) | Produktionsupdate im Simulator geprüft. Aktivierung und Widerruf bestanden. Build 167 nutzt den Vorschaukanal. |
 | Zeichengetreue Bontexte | [fam-9cbos](2026-12/fam-9cbos.md) | 30.12. Acht vollständige Aufnahmen auf Build 166. 80/98 Namen exakt, vorher 79. Vier Abweichungen ohne Hinweis. Zahlenwerte korrekt. Prüfzugang entfernt, Abschlusspaket gestartet. |
@@ -52,7 +55,7 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | App-Links und Kaufpreise | [fam-rvzb.2](2026-12/fam-rvzb.2.md) | 27.12. 00:53 UTC · 1.0 (162) eingereicht. Sieben Positionen und 24 C2-Bilder bestätigt. Optionale Kopfzeile und Suche in beiden Sprachen leer. |
 | Datenschutz in beiden Sprachen | [fam-gfic](2026-12/fam-gfic.md) | 26.12. Verschlüsselte Sitzung und geschützter Schlüssel in beiden Sprachen bestätigt. |
 | Hinweise bei gesperrten Texten | [fam-j587](2026-12/fam-j587.md) | 26.12. Produkt, Rezept und Chat im Simulator bestanden. Keine passenden Einträge im Haushalt. |
-| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | 26.12. Ticket #5 auf 155 beantwortet. Auf 162 um 22:31 UTC Liste, Teamantwort und Status bestätigt. |
+| Apple Guideline 1.2: Inhaltsmeldungen und Haushaltssperren | [fam-rvzb.2.1](2026-12/fam-rvzb.2.1.md) | 28.12. Kombinierte technische Abnahme belegt: Tickets #6 und #7 beantwortet, Rezepte entfernt, 3 beantwortete Meldungen, keine offene Meldung, Text-Hinweis beim Weiter-Schritt auf Build 162 bestanden. Chat-Meldeweg und Haushaltssperre sind historisch belegt. |
 | Apple Watch für Scrappy 1.0, Store-Aufnahmen DE und EN | [fam-rvzb.2.2](2026-12/fam-rvzb.2.2.md) | Simulator, lokale Beispieldaten |
 | Englische Einkaufsliste und Kategoriefarben auf iPhone und Watch | [fam-wh1bu](2026-12/fam-wh1bu.md) | 27 Farben separat geprüft. Folgelauf unter [fam-vwy0m](2026-12/fam-vwy0m.md). [Installationswechsel](2026-12/fam-btp6r.md) am 26.12. bestanden. |
 | Englische Filter, Einzahl und automatische Zuordnung | [fam-vwy0m](2026-12/fam-vwy0m.md) | Nach Korrektur bestanden. Drei automatische Bereiche, Farben und Abgleich mit Live-Demokonto bestätigt. |
@@ -85,7 +88,7 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Kochfrage nach Korrektur der Nullmengen | [fam-hhv4](2026-12/fam-hhv4.md) | 24.12. Wechsel zum Simulator. Sieben Vorratsmengen korrekt. Modellfehler, unstimmiger Rezepttitel und falscher Einkaufsbedarf bei gespeicherten Rezepten. |
 | Kochfrage mit und ohne Einkauf | [fam-czja, fam-om09, fam-3p3e](2026-12/fam-czja.md) | 24.12. Beide Varianten im Simulator bestanden. 500 g Reis und 350 g Spinat erkannt. Alle sieben Versuche mit Video. |
 | Kochschritte und Zutatenmengen | [fam-0zac](2026-12/fam-0zac.md) | Bestanden |
-| Lange Gruppennamen in der Kopfzeile | [fam-i9qg](2026-12/fam-i9qg.md) | Blockiert |
+| Lange Gruppennamen in der Kopfzeile | [fam-i9qg](2026-12/fam-i9qg.md) | 28.12. iOS-Langtitel bei 73 Prozent bestanden, Rückstellung auf 9 Prozent durch Luna-OCR bestätigt. Android-Teil zurückgestellt |
 | Literangabe bei sehr großer Schrift | [fam-twiq](2026-12/fam-twiq.md) | Bestanden |
 | Mengen im neuen Rezeptentwurf | [fam-dnhp](2026-12/fam-dnhp.md) | Bestanden |
 | Nachkauf mit zwei Haushaltskonten | [fam-qom1](2026-12/fam-qom1.md) | Bestanden, Blockiert |
@@ -117,7 +120,7 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 | Wiederholung bei fehlerhafter Anbieterantwort | [fam-jbqx](2026-12/fam-jbqx.md) | Bestanden |
 | Wochenplan mit Groq | [fam-rbpj](2026-12/fam-rbpj.md) | Bestanden |
 | Zoom am Artikelpunkt | [fam-69cz](2026-12/fam-69cz.md) | Bestanden |
-| Zwei Offline-Installationen und Nachkauf | [fam-3ukk](2026-12/fam-3ukk.md) | Bestanden |
+| Zwei Offline-Installationen und Nachkauf | [fam-3ukk](2026-12/fam-3ukk.md) | H5/E3a historisch bestanden. Physisch bestätigt: Vorschlag und Verlauf nach Verbrauch. VoiceOver und Fokusfolge auf Wunsch ausgelassen. |
 | Übergabe vom Chef-Koch an den Assistenten | [fam-wcli](2026-12/fam-wcli.md) | Bestanden |
 | Übersicht in heller und dunkler Darstellung | [fam-tpbz](2026-12/fam-tpbz.md) | Bestanden, Fehlgeschlagen |
 

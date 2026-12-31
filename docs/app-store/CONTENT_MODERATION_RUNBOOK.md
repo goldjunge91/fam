@@ -91,13 +91,29 @@ flowchart TD
 
 Die Übung belegt den Ablauf als Runbook. Sie belegt keine tägliche Sichtung, keine Reaktionszeit und keinen echten Vollzug.
 
+Die Betreiberprobe am 28.12. belegte den Vollzug für ein neues synthetisches Rezept.
+Der Betreiber meldete, entfernte und beantwortete das Rezept ohne Haushaltssperre.
+Ticket #6 blieb im Verlauf sichtbar. Die Mitgliedschaft blieb unverändert.
+Die Staff-Antworten in Ticket #6 und Ticket #7 waren den Meldenden sichtbar.
+Die Sichtung um 02:54 UTC las nur Tickettypen und Statuswerte.
+Sie fand drei beantwortete Meldungen und keine offene Meldung vom Typ `report`.
+Eine dringende praktische Betreiberprobe mit Ticket #7 lief danach intern vollständig durch.
+Sie entfernte ein eigenes Rezept und antwortete im selben Ticket.
+Beide Staff-Antworten waren dem Meldenden sichtbar.
+Keine externe Stelle wurde kontaktiert. Keine Kontosperre erfolgte.
+Die Übung war kein echter Notfall.
+Der direkte Chat-Meldeweg ist auf dem physischen Gerät vom 25.12. belegt.
+Der Git-Abgleich bestätigt den unveränderten Meldeweg bis zum aktuellen Stand.
+Eine erneute Einzelprüfung jedes Zieltyps auf Build 162 ist nicht erforderlich.
+Die Haushaltssperre und Einladungssperre sind durch [fam-xevd](../testing/geraetepruefungen/2026-12/fam-xevd.md) belegt.
+
 ## Maßnahmen nach Ziel
 
 | Ziel | Maßnahme | Kontrollschritt |
 | --- | --- | --- |
 | Chatnachricht | Entferne die betroffene Nachricht oder den Thread in der kontrollierten Serverumgebung. | Lade den Thread erneut. Prüfe lokale Wiederveröffentlichung. |
 | Rezept | Entferne oder korrigiere das Rezept mit seinen Unterzeilen. | Prüfe Outbox und weitere Haushaltsansichten. |
-| Rezeptbild | Entferne das Storage-Objekt und den Rezeptverweis. | Prüfe Bildpfad und erneute Uploads. Prüfe bei einer Kontosperre auch Schreibversuche aus bestehenden Sitzungen. |
+| Rezeptbild | Entferne das Storage-Objekt und den Rezeptverweis. | Prüfe Bildpfad und erneute Uploads. Bereits ausgelieferte Antworten können fortbestehen. |
 | Manuelles Produkt | Rufe `hide_manual_product` mit Secret API Key auf. | Prüfe neutralen Namen, leere Marke und lokale Suche. |
 | Haushaltsmetadaten | Korrigiere das betroffene Feld. | Prüfe die Ansicht eines zweiten Mitglieds. |
 | Account | Setze einen Auth-Ban und entferne betroffene Haushaltsmitgliedschaften. | Prüfe vorhandenes JWT, Refresh und neue Anmeldung. |

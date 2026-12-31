@@ -65,8 +65,14 @@ Profile aufgelöst, bevor ein Datenbankzugriff erfolgt.
   Rate-Limits begrenzt.
 - Die Sperrung erfolgt über die RevenueCat-Allowlist oder die Rotation des
   Test-Keys. Kein App-Release nötig.
-- Vor dem öffentlichen Release: Den Allowlist-Modus in RevenueCat prüfen und
-  auf bekannte Tester beschränken.
+- Betriebsentscheidung für diesen Release-Teststand: Sandbox Testing Access
+  bleibt auf `Anybody`. Marco hat diese Einstellung ausdrücklich freigegeben.
+  Die Freigabe gilt nur für die bestehende Testumgebung und ändert nicht die
+  Produktionsberechtigung, die Webhook-Signatur oder die serverseitigen
+  Entitlement-Prüfungen.
+- Eine spätere öffentliche Testumgebung muss den Allowlist-Modus erneut prüfen.
+  Diese allgemeine Empfehlung bleibt bestehen, ist aber für die ausdrücklich
+  freigegebene Sandbox-Ausnahme nicht anzuwenden.
 
 ## Komplett neu aufsetzen
 
@@ -114,10 +120,12 @@ Die Reihenfolge für ein neues RevenueCat-/Supabase-Setup ist:
    Function-URL und dem HMAC-Secret einrichten. Die Details stehen in den
    folgenden Abschnitten.
 6. Mit dem Test Store einen erfolgreichen, abgebrochenen und fehlgeschlagenen
-   Kauf gegen das gehostete Backend durchspielen. Test-Store-Käufe wirken dort
-   produktiv (siehe „Produktions- und Test-Store-Parität"). Vor einem Release
-   zusätzlich mindestens einen Sandbox-Kauf über den echten Store testen und
-   den Allowlist-Modus von Sandbox Testing Access prüfen.
+   Ablauf gegen das gehostete Backend durchspielen. Test-Store-Ereignisse
+   wirken dort produktiv (siehe „Produktions- und Test-Store-Parität"). Vor
+   einem Release zusätzlich mindestens einen Sandbox-Ablauf über den echten
+   Store testen. Für diesen Release-Teststand bleibt Sandbox Testing Access
+   gemäß Marcos Freigabe auf `Anybody`; eine spätere öffentliche Testumgebung
+   muss den Allowlist-Modus erneut prüfen.
 
 ## Endpoint und Authentifizierung
 
@@ -273,10 +281,12 @@ Transfer-Replay, veraltete Transfers und API-Fehler ab.
   `REVENUECAT_WEBHOOK_SECRET` gehören ausschließlich in Server-Secrets. Beide
   dürfen nicht in Git oder `EXPO_PUBLIC_*`-Variablen auftauchen.
 - **Umgebung:** Der produktive Dashboard-Webhook empfängt Production und
-  Sandbox. Sandbox Testing Access in RevenueCat muss auf dem Allowlist-Modus
-  stehen und auf bekannte Tester beschränkt sein. StoreKit-Sandbox-Käufe aus
-  TestFlight gelten ebenfalls als aktiv. Ein fehlendes Transfer-Environment
-  ist nur zusammen mit dem bestätigten Status aller beteiligten IDs sicher.
+  Sandbox. Für den geprüften Release-Teststand bleibt Sandbox Testing Access
+  gemäß Marcos ausdrücklicher Freigabe auf `Anybody`. Eine spätere öffentliche
+  Testumgebung muss auf den Allowlist-Modus mit bekannten Testern wechseln.
+  StoreKit-Sandbox-Ereignisse aus TestFlight gelten ebenfalls als aktiv. Ein
+  fehlendes Transfer-Environment ist nur zusammen mit dem bestätigten Status
+  aller beteiligten IDs sicher.
 - **Identität:** In RevenueCat muss `app_user_id` für Lifecycle-Events die
   Supabase-User-UUID sein. Der Haushalt kommt nur aus
   `subscriber_attributes.household_id` und wird serverseitig gegen
