@@ -9,7 +9,7 @@ import {
   parseMoneyTokens,
 } from './parser/common';
 import { field, type NormalizedLine, normalizeInput, type ParserInput } from './parser/input';
-import { firstItemIndex, parseItems } from './parser/items';
+import { firstItemIndex, parseItems, reconcileUnitPrice } from './parser/items';
 import { findMarket } from './parser/retailers';
 import {
   assertEuroCents,
@@ -114,8 +114,12 @@ export function parseReceiptLines(
           : item,
       );
   const ceilingCents = amountCeilingCents(lines, subtotalCents, printed.value);
-  const items = filterAmountsAboveCeiling(amounts, ceilingCents);
-  const totalCents = checkBalance(printed, items, excludedLines, lines);
+  const observed = filterAmountsAboveCeiling(amounts, ceilingCents);
+  const balance = checkBalance(printed, observed, excludedLines, lines);
+  const excess = balance.differenceCents ?? 0;
+  const items = excess > 0 ? reconcileUnitPrice(observed, lines, excess, subtotalCents) : observed;
+  const totalCents =
+    items === observed ? balance : checkBalance(printed, items, excludedLines, lines);
   const warnings: ReceiptDraftWarning[] = [];
 
   if (market.value === null) warnings.push('missing_market');

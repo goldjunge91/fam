@@ -44,6 +44,132 @@ describe('parseGermanReceipt', () => {
       boundingBox: { x, y, width, height: 0.025 },
     });
 
+    describe('contact blocks', () => {
+      it('retains the store website after a postal row and leaves an unreadable date open', () => {
+        const trace = jest.fn();
+        const draft = parseGermanReceipt(
+          'Frischecenter\nHauptstraße 5\n24103 Kiel\nTel. 0431\nwww.edeka.de\nHaferflocken 1,29\nSumme 1,29',
+          { onArticleLines: trace },
+        );
+        expect(draft.market).toMatchObject({ value: 'EDEKA', sourceLineIndex: 4 });
+        expect(draft.items.map((item) => item.name)).toEqual(['Haferflocken']);
+        expect(trace).toHaveBeenCalledWith([expect.objectContaining({ sourceLineIndex: 5 })]);
+        expect(draft.purchaseDate).toMatchObject({ value: null, needsReview: true });
+        expect(draft.warnings).toEqual(['missing_date']);
+      });
+
+      it.each([
+        ['L I D L', 'LIDL'],
+        ['E D E K A', 'EDEKA'],
+      ])(
+        'reads the spaced logo %s and stops at the address even above a single item',
+        (logo, market) => {
+          const draft = parseGermanReceipt([
+            line(logo, 0.1, 0.04, 0.42),
+            line('Lebensmittelhandel', 0.1, 0.08, 0.51),
+            line('Hauptstr. 7', 0.1, 0.12, 0.39),
+            line('D-60311 Frankfurt am Main', 0.1, 0.16, 0.52),
+            line('12345 Möhren 1,99', 0.1, 0.2, 0.76),
+          ]);
+          expect(draft.market).toMatchObject({ value: market, evidence: logo });
+          expect(draft.items.map((item) => item.name)).toEqual(['12345 Möhren']);
+        },
+      );
+
+      it('keeps unpriced articles after the address and ignores brands in the body', () => {
+        const draft = parseGermanReceipt(
+          'Marktplatz 4\n53111 Bonn\n12345 Birnen\nREWE Bio Milch 1,29',
+        );
+        expect(draft.items.map((item) => item.name)).toEqual(['12345 Birnen', 'REWE Bio Milch']);
+        expect(draft.market.value).toBeNull();
+      });
+
+      it('uses the following contact line when the street is missing', () => {
+        const draft = parseGermanReceipt('24103 Kiel\nTel. 0431\nwww.edeka.de\nMilch 1,29');
+        expect(draft.market.value).toBe('EDEKA');
+        expect(draft.items.map((item) => item.name)).toEqual(['Milch']);
+      });
+
+      it('does not discard an unpriced purchase before a website', () => {
+        const draft = parseGermanReceipt('Birnen\nwww.lidl.de\nSumme 2,50');
+        expect(draft.items.map((item) => item.name)).toEqual(['Birnen']);
+        expect(draft.market.value).toBeNull();
+      });
+
+      it('does not turn a header alone into a shopping list', () => {
+        const draft = parseGermanReceipt('Lidl\nHauptstraße 8\n01067 Dresden');
+        expect(draft.items).toHaveLength(0);
+        expect(draft.warnings).toContain('no_items');
+      });
+    });
+
+    describe('repeated unit prices', () => {
+      it('counts a split quantity row once and balances the coupon separately', () => {
+        const draft = parseGermanReceipt([
+          line('Linsen', 0.1, 0.2, 0.25),
+          line('1,25 € x 2', 0.45, 0.2, 0.2),
+          line('2,50', 0.74, 0.2, 0.1),
+          line('Linsen 1,25', 0.1, 0.207, 0.44),
+          line('Apfelsaft 1,40', 0.1, 0.26, 0.74),
+          line('Coupon -0,20', 0.1, 0.3, 0.74),
+          line('Summe 3,70', 0.1, 0.38, 0.74),
+        ]);
+        expect(draft.items.map((item) => item.name)).toEqual(['Linsen', 'Apfelsaft']);
+        expect(draft.items[0]).toMatchObject({
+          quantity: 2,
+          unitPriceCents: { value: 125 },
+          lineTotalCents: { value: 250 },
+          needsReview: true,
+          sourceLineIndex: 0,
+        });
+        expect(draft.excludedLines.map((line) => line.reason)).toEqual(['coupon']);
+        expect(draft.totalCents.differenceCents).toBe(0);
+      });
+
+      it('checks both the subtotal and the discounted final amount', () => {
+        const draft = parseGermanReceipt(
+          'Kaffee 3,99 € x 2 7,98\nKaffee 3,99\nZwischensumme 7,98\nCoupon -1,00\nSumme 6,98',
+        );
+        expect(draft.items).toHaveLength(1);
+        expect(draft.items[0]?.lineTotalCents.value).toBe(798);
+        expect(draft.totalCents).toMatchObject({ value: 698, differenceCents: 0 });
+      });
+
+      it('retains the full row when the partial observation comes first', () => {
+        const draft = parseGermanReceipt('Quark 0,89\nQuark 0,89 € x 3 2,67\nSumme 2,67');
+        expect(draft.items).toHaveLength(1);
+        expect(draft.items[0]).toMatchObject({ name: 'Quark', quantity: 3, sourceLineIndex: 1 });
+      });
+
+      it.each([
+        'Quark 0,89\nSumme 3,56',
+        'Quark 0,89',
+        'Quark 0,89\nCoupon\nSumme 2,67',
+        'Quark 0,89\nSumme 2,68',
+        'Quark 0,89\nZwischensumme 3,56\nSumme 2,67',
+        'Quark 0,89\nBirnen\nSumme 2,67',
+        'Joghurt 0,89\nSumme 2,67',
+        'Quark 0,89\nQuark 0,89 € x 3 2,67\nSumme 5,34',
+      ])('keeps distinct or ambiguous observations with %s', (suffix) => {
+        const draft = parseGermanReceipt(['Quark 0,89 € x 3 2,67', suffix].join('\n'));
+        expect(draft.items[1]?.lineTotalCents.value).toBe(89);
+      });
+
+      it.each([
+        [0.26, 0],
+        [0.224, 0],
+        [0.2, 1],
+      ])('respects distinct rows and pages at %s/%s', (y, page) => {
+        const draft = parseGermanReceipt([
+          line('Käse 1,20 € x 2 2,40', 0.1, 0.2, 0.75),
+          line('Käse 1,20', 0.1, y, 0.75, page),
+          line('Summe 2,40', 0.1, 0.34, 0.75, page),
+        ]);
+        expect(draft.items).toHaveLength(2);
+        expect(draft.totalCents.differenceCents).toBe(120);
+      });
+    });
+
     it('detects an isolated heading without relying on a postal code or shop', () => {
       const draft = parseGermanReceipt([
         line('Willkommen in der Markthalle', 0.32, 0.08, 0.33),

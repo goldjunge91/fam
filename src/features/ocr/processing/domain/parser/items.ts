@@ -230,9 +230,32 @@ function parseDetachedUnitPrice(line: NormalizedLine): DetachedUnitPrice | null 
   return { quantity, unitPriceCents: assertEuroCents(token.cents) };
 }
 
+// A five-digit prefix alone could also be an article number. Require address context.
+function contactBlockEnd(lines: readonly NormalizedLine[]): number {
+  for (const line of lines) {
+    if (line.pageIndex !== lines[0].pageIndex || isItemSectionEndLine(line.text)) break;
+    if (parseMoneyTokens(line.text).length && isLikelyReceiptItemLine(line)) break;
+    if (!/^(?:D-)?\d{5}\s+\p{L}[\p{L}\p{M} .’'()-]*$/iu.test(line.text)) continue;
+    const previous = lines[line.index - 1]?.text ?? '';
+    const next = lines[line.index + 1];
+    const street = /(?:stra(?:ß|ss)e|str\.?|weg|platz|allee|ring|gasse)\s*\d+/iu;
+    const contact = /^(?:tel(?:efon)?\b[.:\s]*\+?\d|(?:https?:\/\/|www\.)\S+)/iu;
+    if (
+      street.test(previous) ||
+      (next && next.pageIndex === line.pageIndex && contact.test(next.text))
+    ) {
+      return line.index + 1;
+    }
+  }
+  return 0;
+}
+
 // Compare unpriced headings with the actual span of the following priced rows.
 export function firstItemIndex(lines: readonly NormalizedLine[]): number {
-  const first = lines.findIndex(isLikelyReceiptItemLine);
+  const afterContact = contactBlockEnd(lines);
+  const first = lines.findIndex(
+    (line) => line.index >= afterContact && isLikelyReceiptItemLine(line),
+  );
   if (first < 0) return first;
   const candidates: NormalizedLine[] = [];
   const pricedRows: NormalizedLine[] = [];
@@ -283,6 +306,59 @@ function weightDetail(line: NormalizedLine, next?: NormalizedLine) {
   const perUnit = remainder.match(/^(?:€|EUR|\p{L})?\s*\/\s*(kg|g|l|ml)$/iu);
   if (!perUnit || perUnit[1].toLowerCase() !== unit) return null;
   return { quantity, unit, price, rate, inline };
+}
+
+// Only a single matching pair can explain the entire excess after discounts and deposits.
+export function reconcileUnitPrice(
+  items: readonly ReceiptDraftItem[],
+  lines: readonly NormalizedLine[],
+  excess: number,
+  subtotal: number | null,
+): readonly ReceiptDraftItem[] {
+  if (subtotal !== null) {
+    const gross = items.reduce((sum, item) => sum + (item.lineTotalCents.value ?? 0), 0);
+    if (gross - excess !== subtotal) return items;
+  }
+  let match: { start: number; full: ReceiptDraftItem } | undefined;
+  for (let i = 1; i < items.length; i++) {
+    const left = items[i - 1];
+    const right = items[i];
+    const [full, partial] = left.quantity === null ? [right, left] : [left, right];
+    if (
+      full.quantity === null ||
+      full.quantity <= 1 ||
+      !Number.isInteger(full.quantity) ||
+      full.unit !== 'Stück' ||
+      full.unitPriceCents?.value !== excess ||
+      full.quantity * excess !== full.lineTotalCents.value ||
+      partial.quantity !== null ||
+      partial.lineTotalCents.value !== excess ||
+      partial.name !== full.name ||
+      parseMoneyTokens(partial.evidence).length !== 1
+    )
+      continue;
+    const a = lines[left.sourceLineIndex];
+    const b = lines[right.sourceLineIndex];
+    if (a.pageIndex !== b.pageIndex || b.index !== a.index + 1) continue;
+    const first = a.boundingBox;
+    const second = b.boundingBox;
+    if (first && second) {
+      const overlap =
+        Math.min(first.y + first.height, second.y + second.height) - Math.max(first.y, second.y);
+      if (overlap < Math.min(first.height, second.height) / 2) continue;
+    }
+    if (match) return items;
+    match = { start: i - 1, full };
+  }
+  if (!match) return items;
+  const { start, full } = match;
+  const result = items.slice();
+  result.splice(start, 2, {
+    ...full,
+    evidence: [items[start].evidence, items[start + 1].evidence].join(' '),
+    needsReview: true,
+  });
+  return result;
 }
 
 // Collapse only a unique overlapping observation confirmed by the printed subtotal.
@@ -436,7 +512,8 @@ export function parseItems(
 
     if (
       isKnownMarketLine(line.text) ||
-      (line.index < articleSectionStartIndex && isLikelyReceiptItemLine(line))
+      ((articleSectionStartIndex < 0 || line.index < articleSectionStartIndex) &&
+        isLikelyReceiptItemLine(line))
     ) {
       continue;
     }

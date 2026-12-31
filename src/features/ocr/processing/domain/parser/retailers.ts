@@ -5,9 +5,9 @@ import { emptyField, field, type NormalizedLine, scaleConfidence } from './input
 const MARKET_ALIASES = [
   { pattern: /\baldi\s*(?:süd|sued)\b/i, value: 'ALDI SÜD' },
   { pattern: /\baldi\s+nord\b/i, value: 'ALDI NORD' },
-  { pattern: /\bedeka\b/i, value: 'EDEKA' },
+  { pattern: /\be\s*d\s*e\s*k\s*a\b/i, value: 'EDEKA' },
   { pattern: /\bkaufland\b/i, value: 'KAUFLAND' },
-  { pattern: /\blidl\b/i, value: 'LIDL' },
+  { pattern: /\bl\s*i\s*d\s*l\b/i, value: 'LIDL' },
   { pattern: /\bnetto\b/i, value: 'NETTO' },
   { pattern: /\bpenny\b/i, value: 'PENNY' },
   { pattern: /\brewe\b/i, value: 'REWE' },
