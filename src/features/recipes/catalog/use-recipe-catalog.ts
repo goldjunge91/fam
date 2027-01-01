@@ -1,8 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Crypto from 'expo-crypto';
+import { useTranslation } from 'react-i18next';
 import { useSession } from '@/features/auth/session-provider';
 import { useActiveHousehold } from '@/features/household/active-household-provider';
 import { useAddProductMutation } from '@/features/inventory/use-product-mutations';
+import type { IngredientMappingSourceContext } from '@/features/recipes/domain/ingredient-mapping';
 import {
   calculateServingNutrition,
   type NutritionTotal,
@@ -11,6 +14,7 @@ import {
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import { useAddComponentMutation, useAddItemMutation } from '../hooks/use-recipe-components';
 import {
+  useAddStepImageMutation,
   useAddStepIngredientMutation,
   useAddStepMutation,
   useUpdateStepMutation,
@@ -21,9 +25,13 @@ import {
   useDeleteRecipeMutation,
   useUpdateRecipeMutation,
 } from '../hooks/use-recipes';
+import { readCatalogSnapshot } from './catalog-translation';
 import { getCatalogCoverPath, isCatalogStoragePath } from './recipe-catalog-image';
 
 export type CatalogRecipe = {
+  source_version?: number | null;
+  requested_locale?: 'de' | 'en';
+  resolved_locale?: 'de' | 'en';
   id: string;
   external_id: string;
   slug: string;
@@ -64,6 +72,8 @@ export type CatalogComponent = {
   position: number;
 };
 export type CatalogItem = {
+  sourceText?: string;
+  ingredientSource?: IngredientMappingSourceContext;
   id: string;
   component_id: string;
   recipe_id: string;
@@ -111,14 +121,19 @@ export type CatalogDetail = {
   steps: CatalogStep[];
   stepIngredients: CatalogStepIngredient[];
   images: CatalogImage[];
-  stepImages: { step_id: string; storage_path: string; position: number }[];
+  stepImages: {
+    step_id: string;
+    storage_path: string;
+    position: number;
+    alt_text?: string | null;
+  }[];
   productsById: Map<string, { name: string } & ProductNutritionRow>;
   nutrition: NutritionTotal;
 };
 
 export const CATALOG_RECIPE_PAGE_SIZE = 20;
 const CATALOG_RECIPE_LIST_COLUMNS =
-  'id, external_id, slug, title, cook_time_minutes, difficulty, dish_types, dietary_tags, default_servings, status, sort_order';
+  'id, external_id, slug, title, cook_time_minutes, difficulty, dish_types, dietary_tags, default_servings, status, sort_order, requested_locale, resolved_locale, source_version';
 
 export type CatalogRecipeQueryOptions = {
   dishTypes?: readonly string[];
@@ -132,6 +147,7 @@ export type CatalogRecipePage = {
 
 type CatalogRecipePageRequest = CatalogRecipeQueryOptions & {
   offset: number;
+  language: 'de' | 'en';
 };
 
 export function getCatalogImageReference(
@@ -191,21 +207,28 @@ function escapeIlikePattern(value: string) {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
+function useCatalogLanguage() {
+  const { i18n } = useTranslation();
+  return (i18n.resolvedLanguage ?? i18n.language)?.split(/[-_]/)[0] === 'en' ? 'en' : 'de';
+}
+
 async function fetchCatalogRecipePage({
+  language,
   offset,
   dishTypes,
   searchQuery,
 }: CatalogRecipePageRequest): Promise<CatalogRecipePage> {
   let request = client()
-    .from('catalog_recipes')
+    .from('localized_catalog_recipes')
     .select(CATALOG_RECIPE_LIST_COLUMNS)
+    .eq('requested_locale', language)
     .eq('status', 'published');
 
   if (dishTypes?.length) request = request.overlaps('dish_types', [...dishTypes]);
 
   const normalizedSearchQuery = searchQuery?.trim();
   if (normalizedSearchQuery) {
-    request = request.ilike('title', `%${escapeIlikePattern(normalizedSearchQuery)}%`);
+    request = request.ilike('search_titles', `%${escapeIlikePattern(normalizedSearchQuery)}%`);
   }
 
   const { data, error } = await request
@@ -302,56 +325,118 @@ function validateCopyDetail(detail: CatalogDetail) {
 }
 
 export function useCatalogRecipes(options: CatalogRecipeQueryOptions = {}) {
+  const language = useCatalogLanguage();
   const dishTypes = options.dishTypes ?? [];
   const searchQuery = options.searchQuery?.trim() ?? '';
 
   return useInfiniteQuery({
-    queryKey: ['catalog-recipes', dishTypes.join(','), searchQuery],
+    queryKey: ['catalog-recipes', language, dishTypes.join(','), searchQuery],
+    staleTime: 0,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      fetchCatalogRecipePage({ offset: pageParam, dishTypes, searchQuery }),
+      fetchCatalogRecipePage({ offset: pageParam, dishTypes, searchQuery, language }),
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       getNextCatalogPageParam(lastPage, lastPageParam),
     select: (result) => result.pages.flatMap((page) => page.recipes),
   });
 }
 
+async function readOriginal(db: SupabaseClient, recipe: CatalogRecipe) {
+  const [components, items, steps, stepIngredients, images] = await Promise.all([
+    db.from('catalog_recipe_components').select('*').eq('recipe_id', recipe.id).order('position'),
+    db
+      .from('catalog_recipe_component_items')
+      .select('*')
+      .eq('recipe_id', recipe.id)
+      .order('position'),
+    db.from('catalog_recipe_steps').select('*').eq('recipe_id', recipe.id).order('position'),
+    db
+      .from('catalog_recipe_step_ingredients')
+      .select('*')
+      .eq('recipe_id', recipe.id)
+      .order('position'),
+    db.from('catalog_recipe_images').select('*').eq('recipe_id', recipe.id).order('position'),
+  ]);
+  for (const result of [components, items, steps, stepIngredients, images])
+    if (result.error) throw result.error;
+  const catalogItems = (items.data ?? []) as CatalogItem[];
+  const stepRows = (steps.data ?? []) as CatalogStep[];
+  const stepImages = stepRows.length
+    ? ((
+        await db
+          .from('catalog_recipe_step_images')
+          .select('step_id, storage_path, position, alt_text')
+          .in(
+            'step_id',
+            stepRows.map((step) => step.id),
+          )
+          .order('position')
+      ).data ?? [])
+    : [];
+  return {
+    recipe: {
+      ...(recipe as CatalogRecipe),
+      cover_image_path: getCatalogCoverPath(
+        recipe as CatalogRecipe,
+        getCatalogImageReference(images.data?.[0]),
+      ),
+    },
+    components: (components.data ?? []) as CatalogComponent[],
+    items: catalogItems,
+    steps: stepRows,
+    stepIngredients: (stepIngredients.data ?? []) as CatalogStepIngredient[],
+    images: (images.data ?? []) as CatalogImage[],
+    stepImages: stepImages as CatalogDetail['stepImages'],
+  };
+}
+
+type LocalizedRecipe = Pick<
+  CatalogRecipe,
+  'source_version' | 'resolved_locale' | 'requested_locale'
+> & {
+  original: CatalogRecipe;
+  content: unknown;
+  updated_at: string;
+};
+
 export function useCatalogRecipe(slug: string | undefined) {
-  return useQuery({
-    queryKey: ['catalog-recipe', slug],
+  const language = useCatalogLanguage();
+  const entry = useQuery({
+    queryKey: ['catalog-recipe', slug, language],
     enabled: !!slug,
-    queryFn: async (): Promise<CatalogDetail | null> => {
-      if (!slug) return null;
-      const db = client();
-      const { data: recipe, error } = await db
-        .from('catalog_recipes')
-        .select('*')
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await client()
+        .from('localized_catalog_recipes')
+        .select('original,content,source_version,requested_locale,resolved_locale,updated_at')
+        .eq('requested_locale', language)
         .eq('slug', slug)
-        .eq('status', 'published')
-        .single();
+        .maybeSingle<LocalizedRecipe>();
       if (error) throw error;
-      const [components, items, steps, stepIngredients, images] = await Promise.all([
-        db
-          .from('catalog_recipe_components')
-          .select('*')
-          .eq('recipe_id', recipe.id)
-          .order('position'),
-        db
-          .from('catalog_recipe_component_items')
-          .select('*')
-          .eq('recipe_id', recipe.id)
-          .order('position'),
-        db.from('catalog_recipe_steps').select('*').eq('recipe_id', recipe.id).order('position'),
-        db
-          .from('catalog_recipe_step_ingredients')
-          .select('*')
-          .eq('recipe_id', recipe.id)
-          .order('position'),
-        db.from('catalog_recipe_images').select('*').eq('recipe_id', recipe.id).order('position'),
-      ]);
-      for (const result of [components, items, steps, stepIngredients, images])
-        if (result.error) throw result.error;
-      const catalogItems = (items.data ?? []) as CatalogItem[];
+      return data;
+    },
+  });
+  const row = entry.data;
+  const detail = useQuery({
+    queryKey: [
+      'catalog-recipe-detail',
+      slug,
+      language,
+      row?.resolved_locale,
+      row?.source_version,
+      row?.updated_at,
+    ],
+    enabled: !!row,
+    queryFn: async (): Promise<CatalogDetail | null> => {
+      if (!row) return null;
+      const db = client();
+      const { original, content, ...metadata } = row;
+      const recipe = { ...original, ...metadata };
+      const snapshot = content
+        ? readCatalogSnapshot(recipe, content)
+        : await readOriginal(db, recipe);
+      const catalogItems = snapshot.items;
       const productIds = [
         ...new Set(catalogItems.flatMap((item) => (item.product_id ? [item.product_id] : []))),
       ];
@@ -362,22 +447,9 @@ export function useCatalogRecipe(slug: string | undefined) {
             .in('id', productIds)
         : { data: [], error: null };
       if (products.error) throw products.error;
-      const stepRows = (steps.data ?? []) as CatalogStep[];
-      const stepImages = stepRows.length
-        ? ((
-            await db
-              .from('catalog_recipe_step_images')
-              .select('step_id, storage_path, position')
-              .in(
-                'step_id',
-                stepRows.map((step) => step.id),
-              )
-              .order('position')
-          ).data ?? [])
-        : [];
       const productRows = (products.data ?? []) as ({ name: string } & ProductNutritionRow)[];
       const productsById = new Map(productRows.map((product) => [product.id, product]));
-      const nutritionComponents = (components.data ?? []).map((component) => ({
+      const nutritionComponents = snapshot.components.map((component) => ({
         id: component.id as string,
         serving_grams:
           component.serving_grams ??
@@ -386,26 +458,15 @@ export function useCatalogRecipe(slug: string | undefined) {
             .reduce((sum, item) => sum + item.grams, 0),
       }));
       const nutrition = calculateServingNutrition(nutritionComponents, catalogItems, productsById);
-
-      return {
-        recipe: {
-          ...(recipe as CatalogRecipe),
-          cover_image_path: getCatalogCoverPath(
-            recipe as CatalogRecipe,
-            getCatalogImageReference(images.data?.[0]),
-          ),
-        },
-        components: (components.data ?? []) as CatalogComponent[],
-        items: catalogItems,
-        steps: stepRows,
-        stepIngredients: (stepIngredients.data ?? []) as CatalogStepIngredient[],
-        images: (images.data ?? []) as CatalogImage[],
-        stepImages: stepImages as { step_id: string; storage_path: string; position: number }[],
-        productsById,
-        nutrition,
-      };
+      return { ...snapshot, productsById, nutrition };
     },
   });
+  return {
+    ...detail,
+    isLoading: entry.isLoading || detail.isLoading,
+    error: entry.error ?? detail.error,
+    data: row ? detail.data : null,
+  };
 }
 
 export function useCatalogImageUrl(path: string | null | undefined) {
@@ -440,6 +501,7 @@ export function useCopyCatalogRecipeMutation() {
   const addComponent = useAddComponentMutation();
   const addItem = useAddItemMutation();
   const addStep = useAddStepMutation();
+  const addStepImage = useAddStepImageMutation();
   const addStepIngredient = useAddStepIngredientMutation();
   const addProduct = useAddProductMutation();
   const deleteRecipe = useDeleteRecipeMutation();
@@ -600,6 +662,9 @@ export function useCopyCatalogRecipeMutation() {
             unit: item.unit,
             optional: item.optional,
             note: item.note,
+            ...(item.sourceText
+              ? { source_text: item.sourceText, ingredientSource: item.ingredientSource }
+              : {}),
           });
           itemIds.set(item.id, created.id);
         }
@@ -615,14 +680,30 @@ export function useCopyCatalogRecipeMutation() {
             image_path: null,
           });
           stepIds.set(step.id, created.id);
-          const stepImage = detail.stepImages.find((image) => image.step_id === step.id);
-          if (stepImage) {
+          const images = detail.stepImages
+            .filter((image) => image.step_id === step.id)
+            .sort((a, b) => a.position - b.position);
+          for (const [position, stepImage] of images.entries()) {
+            const imageId = images.length > 1 ? Crypto.randomUUID() : null;
             const imagePath = await copyAsset(
               'recipe-catalog',
               stepImage.storage_path,
               'recipe-step-images',
-              `${activeHouseholdId}/${created.id}.jpg`,
+              imageId
+                ? `${activeHouseholdId}/${created.id}/${imageId}.jpg`
+                : `${activeHouseholdId}/${created.id}.jpg`,
             );
+            if (imageId) {
+              await addStepImage.mutateAsync({
+                id: imageId,
+                step_id: created.id,
+                recipe_id: recipe.id,
+                household_id: activeHouseholdId,
+                position,
+                storage_path: imagePath,
+              });
+              continue;
+            }
             await updateStep.mutateAsync({
               id: created.id,
               recipe_id: recipe.id,

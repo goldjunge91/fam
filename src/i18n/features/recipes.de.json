@@ -97,6 +97,7 @@
     "illustration": "Illustration für {{title}}"
   },
   "catalog": {
+    "originalGerman": "Dieses Rezept gibt es nur auf Deutsch.",
     "title": "Entdecken",
     "back": "Zurück",
     "heading": "Rezepte für euch",

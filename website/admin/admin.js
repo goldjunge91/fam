@@ -1,8 +1,16 @@
-const SESSION_KEY = 'fam-admin-session';
 const numberFormat = new Intl.NumberFormat('de-DE');
+const {
+  ApiError,
+  authenticatedGet,
+  authenticatedPost,
+  clearSession,
+  consumeInviteRedirect,
+  readSession,
+  request: apiRequest,
+  startSession,
+} = window.ScrappyAdminAuth;
 
 const elements = {
-  accountRole: document.getElementById('account-role'),
   emptyState: document.getElementById('empty-state'),
   inviteButton: document.getElementById('invite-button'),
   inviteError: document.getElementById('invite-error'),
@@ -20,7 +28,6 @@ const elements = {
   password: document.getElementById('password'),
   refreshButton: document.getElementById('refresh-button'),
   searchInput: document.getElementById('user-search'),
-  signOutButton: document.getElementById('sign-out-button'),
   totalCredits: document.getElementById('total-credits'),
   suggestionCredits: document.getElementById('suggestion-credits'),
   recipeCredits: document.getElementById('recipe-credits'),
@@ -33,176 +40,7 @@ const elements = {
 
 let users = [];
 let accountsWithUsage = 0;
-
-class ApiError extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-function readSession() {
-  try {
-    const value = sessionStorage.getItem(SESSION_KEY);
-    if (!value) return null;
-    const session = JSON.parse(value);
-    if (
-      typeof session.accessToken !== 'string' ||
-      typeof session.refreshToken !== 'string' ||
-      typeof session.expiresAt !== 'number' ||
-      !Number.isFinite(session.expiresAt)
-    ) {
-      sessionStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-    return session;
-  } catch {
-    sessionStorage.removeItem(SESSION_KEY);
-    return null;
-  }
-}
-
-function saveSession(value) {
-  if (
-    typeof value?.access_token !== 'string' ||
-    typeof value?.refresh_token !== 'string' ||
-    typeof value?.expires_in !== 'number' ||
-    !Number.isFinite(value.expires_in) ||
-    value.expires_in <= 0
-  ) {
-    throw new ApiError(502, 'invalid_session');
-  }
-  const session = {
-    accessToken: value.access_token,
-    refreshToken: value.refresh_token,
-    expiresAt: Date.now() + value.expires_in * 1000,
-  };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
-}
-
-function clearSession() {
-  sessionStorage.removeItem(SESSION_KEY);
-}
-
-function consumeInviteRedirect() {
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  if (params.get('type') !== 'invite') return { recognized: false, valid: false };
-
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-  clearSession();
-  try {
-    saveSession({
-      access_token: params.get('access_token'),
-      refresh_token: params.get('refresh_token'),
-      expires_in: Number(params.get('expires_in')),
-    });
-    return { recognized: true, valid: true };
-  } catch {
-    clearSession();
-    return { recognized: true, valid: false };
-  }
-}
-
-async function apiRequest(path, options = {}) {
-  const response = await fetch(path, {
-    cache: 'no-store',
-    ...options,
-    headers: {
-      Accept: 'application/json',
-      ...options.headers,
-    },
-  });
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (!response.ok) {
-    throw new ApiError(response.status, payload?.error ?? 'request_failed');
-  }
-  return payload;
-}
-
-async function refreshSession(session) {
-  try {
-    const payload = await apiRequest('/api/admin/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refreshToken }),
-    });
-    return saveSession(payload);
-  } catch (error) {
-    clearSession();
-    throw error;
-  }
-}
-
-async function validSession() {
-  const session = readSession();
-  if (!session) throw new ApiError(401, 'session_expired');
-  if (session.expiresAt <= Date.now() + 60_000) return refreshSession(session);
-  return session;
-}
-
-async function authenticatedRequest(path, options = {}) {
-  let session = await validSession();
-  let response;
-  try {
-    response = await fetch(path, {
-      cache: 'no-store',
-      ...options,
-      headers: {
-        ...options.headers,
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-    });
-  } catch {
-    throw new ApiError(0, 'network_error');
-  }
-
-  if (response.status === 401) {
-    session = await refreshSession(session);
-    try {
-      response = await fetch(path, {
-        cache: 'no-store',
-        ...options,
-        headers: {
-          ...options.headers,
-          Authorization: `Bearer ${session.accessToken}`,
-        },
-      });
-    } catch {
-      throw new ApiError(0, 'network_error');
-    }
-  }
-
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) clearSession();
-    throw new ApiError(response.status, payload?.error ?? 'request_failed');
-  }
-  return payload;
-}
-
-function authenticatedGet(path) {
-  return authenticatedRequest(path);
-}
-
-function authenticatedPost(path, body) {
-  return authenticatedRequest(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
+let usageRequestId = 0;
 
 function setLoginError(message) {
   elements.loginError.textContent = message;
@@ -215,27 +53,51 @@ function setPageStatus(message, kind = 'info') {
   elements.pageStatus.hidden = !message;
 }
 
-function showDashboard() {
+function clearUsageState() {
+  usageRequestId += 1;
+  users = [];
+  accountsWithUsage = 0;
+  elements.totalCredits.textContent = '0';
+  elements.suggestionCredits.textContent = '0';
+  elements.recipeCredits.textContent = '0';
+  elements.voiceCredits.textContent = '0';
+  elements.userCount.textContent = '';
+  elements.searchInput.value = '';
+  elements.userList.replaceChildren();
+  elements.userList.setAttribute('aria-busy', 'false');
+  elements.refreshButton.disabled = false;
+  elements.emptyState.hidden = true;
+  elements.updatedAt.textContent = '';
+  elements.pageTitle.textContent = 'KI-Nutzung';
+  elements.pageStatus.textContent = '';
+  elements.pageStatus.hidden = true;
+  window.ScrappyAdminNav.hide();
+}
+
+function showDashboard(staffSession) {
+  window.ScrappyAdminNav.show(staffSession, signOut);
   elements.loginPanel.hidden = true;
   elements.invitePanel.hidden = true;
   elements.usagePanel.hidden = false;
-  elements.accountRole.hidden = false;
 }
 
 function showLogin(message = '') {
+  clearUsageState();
+  elements.loginForm.reset();
+  elements.inviteForm.reset();
   elements.loginPanel.hidden = false;
   elements.invitePanel.hidden = true;
   elements.usagePanel.hidden = true;
-  elements.accountRole.hidden = true;
   setLoginError(message);
 }
 
 function showInvite(message = '', valid = true) {
+  clearUsageState();
+  elements.loginForm.reset();
   elements.loginPanel.hidden = true;
   elements.invitePanel.hidden = false;
   elements.inviteForm.hidden = !valid;
   elements.usagePanel.hidden = true;
-  elements.accountRole.hidden = true;
   elements.inviteError.textContent = message;
   elements.inviteError.hidden = !message;
 }
@@ -340,24 +202,59 @@ function updateDashboard(data) {
 }
 
 async function loadUsage() {
+  const requestId = ++usageRequestId;
+  const generation = window.ScrappyAdminAuth.getGeneration();
   const month = elements.monthPicker.value || new Date().toISOString().slice(0, 7);
   setPageStatus('Nutzungsdaten werden geladen.');
   elements.userList.setAttribute('aria-busy', 'true');
   elements.refreshButton.disabled = true;
   try {
     const data = await authenticatedGet(`/api/admin/usage?month=${encodeURIComponent(month)}`);
+    if (generation !== window.ScrappyAdminAuth.getGeneration() || requestId !== usageRequestId)
+      return;
     updateDashboard(data);
     setPageStatus('');
   } catch (error) {
+    if (generation !== window.ScrappyAdminAuth.getGeneration()) {
+      if (!readSession() && !elements.usagePanel.hidden) {
+        showLogin('Deine Sitzung ist abgelaufen oder dieses Konto hat keine Plattformfreigabe.');
+      }
+      return;
+    }
+    if (requestId !== usageRequestId) return;
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      showLogin('Deine Sitzung ist abgelaufen oder dieses Konto hat keine Adminfreigabe.');
+      showLogin('Deine Sitzung ist abgelaufen oder dieses Konto hat keine Plattformfreigabe.');
       return;
     }
     setPageStatus('Die Nutzungsdaten konnten nicht geladen werden. Versuch es erneut.', 'error');
   } finally {
-    elements.userList.setAttribute('aria-busy', 'false');
-    elements.refreshButton.disabled = false;
+    if (generation === window.ScrappyAdminAuth.getGeneration() && requestId === usageRequestId) {
+      elements.userList.setAttribute('aria-busy', 'false');
+      elements.refreshButton.disabled = false;
+    }
   }
+}
+
+async function openSignedInArea(replaceRecipeRoute = false) {
+  const staffSession = await authenticatedGet('/api/admin/auth/session');
+  if (
+    staffSession.recipeRole === 'admin' &&
+    new URLSearchParams(window.location.search).get('bereich') === 'mitarbeiter'
+  ) {
+    window.location.replace('/admin/mitarbeiter/');
+    return;
+  }
+  if (staffSession.platformRole !== 'supa-admin') {
+    if (staffSession.recipeRole) {
+      const navigate = replaceRecipeRoute ? window.location.replace : window.location.assign;
+      navigate.call(window.location, '/admin/rezepte/');
+      return;
+    }
+    throw new ApiError(403, 'staff_access_required');
+  }
+  showDashboard(staffSession);
+  elements.monthPicker.value = new Date().toISOString().slice(0, 7);
+  await loadUsage();
 }
 
 async function submitLogin(event) {
@@ -375,16 +272,14 @@ async function submitLogin(event) {
         password: String(form.get('password') ?? ''),
       }),
     });
-    saveSession(session);
+    startSession(session);
     elements.password.value = '';
-    showDashboard();
-    elements.monthPicker.value = new Date().toISOString().slice(0, 7);
-    await loadUsage();
+    await openSignedInArea();
   } catch (error) {
     clearSession();
     setLoginError(
       error instanceof ApiError && error.status === 403
-        ? 'Dieses Konto ist nicht für den Adminbereich freigeschaltet.'
+        ? 'Dieses Konto ist nicht für einen Verwaltungsbereich freigeschaltet.'
         : 'Anmeldung fehlgeschlagen. Prüfe deine Zugangsdaten und versuche es erneut.',
     );
   } finally {
@@ -410,15 +305,13 @@ async function submitInvite(event) {
       password: elements.invitePassword.value,
     });
     elements.inviteForm.reset();
-    showDashboard();
-    elements.monthPicker.value = new Date().toISOString().slice(0, 7);
-    await loadUsage();
+    await openSignedInArea();
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       clearSession();
       showInvite(
         error.status === 403
-          ? 'Dieses Konto hat keine Freigabe für den Adminbereich.'
+          ? 'Dieses Konto hat keine Freigabe für diesen Bereich.'
           : 'Der Einladungslink ist abgelaufen. Bitte lass eine neue Einladung senden.',
         false,
       );
@@ -438,6 +331,8 @@ async function submitInvite(event) {
 async function signOut() {
   const session = readSession();
   clearSession();
+  elements.loginForm.reset();
+  showLogin();
   if (session) {
     try {
       await apiRequest('/api/admin/auth/logout', {
@@ -448,15 +343,20 @@ async function signOut() {
       // Clearing the tab session still ends access from this page.
     }
   }
-  users = [];
-  elements.loginForm.reset();
-  showLogin();
+}
+
+async function restoreDashboard() {
+  try {
+    await openSignedInArea(true);
+  } catch {
+    clearSession();
+    showLogin('Deine Sitzung ist abgelaufen oder dieses Konto hat keine Plattformfreigabe.');
+  }
 }
 
 elements.loginForm.addEventListener('submit', submitLogin);
 elements.inviteForm.addEventListener('submit', submitInvite);
 elements.refreshButton.addEventListener('click', loadUsage);
-elements.signOutButton.addEventListener('click', signOut);
 elements.searchInput.addEventListener('input', renderUsers);
 elements.monthPicker.addEventListener('change', loadUsage);
 
@@ -464,12 +364,13 @@ const inviteRedirect = consumeInviteRedirect();
 
 if (inviteRedirect.recognized) {
   showInvite(
-    inviteRedirect.valid ? '' : 'Der Einladungslink ist ungültig oder abgelaufen. Bitte lass eine neue Einladung senden.',
+    inviteRedirect.valid
+      ? ''
+      : 'Der Einladungslink ist ungültig oder abgelaufen. Bitte lass eine neue Einladung senden.',
     inviteRedirect.valid,
   );
 } else if (readSession()) {
-  showDashboard();
-  loadUsage();
+  restoreDashboard();
 } else {
   showLogin();
 }

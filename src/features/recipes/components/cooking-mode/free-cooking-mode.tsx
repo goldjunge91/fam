@@ -8,7 +8,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { AccessibleHeading } from '@/components/ui/accessible-heading';
 import { Press, Txt } from '@/constants/ui';
 import { getUnitLabel } from '@/lib/units';
-import { flattenRecipeItems } from '../../domain/ingredient-mentions';
+import { catalogIngredientName, flattenRecipeItems } from '../../domain/ingredient-mentions';
 import {
   replaceIngredientInText,
   replaceIngredientName,
@@ -248,6 +248,7 @@ function IngredientGroups({
             {items.map((item, index) => {
               const product = item.product_id ? data.productsById.get(item.product_id) : undefined;
               const originalName =
+                catalogIngredientName(item) ??
                 product?.name ??
                 item.sourceText?.trim() ??
                 item.ingredient_name ??

@@ -55,7 +55,11 @@ export function RecipeCatalogScreen() {
   const renderItem = useCallback(
     ({ item }: { item: CatalogRecipe }) => (
       <RecipePreviewCard
-        title={item.title}
+        title={
+          item.requested_locale === 'en' && item.resolved_locale === 'de'
+            ? `${item.title} · DE`
+            : item.title
+        }
         coverImagePath={getCatalogCoverPath(item)}
         coverSource="catalog"
         cookTimeMinutes={item.cook_time_minutes}

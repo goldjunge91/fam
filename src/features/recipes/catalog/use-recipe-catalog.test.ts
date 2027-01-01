@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
+import { i18n } from '@/i18n';
 import { getSupabase } from '@/lib/backend/supabase/remote-client';
 import {
   CATALOG_RECIPE_PAGE_SIZE,
@@ -86,7 +87,7 @@ beforeEach(() => {
   const recipeBuilder = createRecipeBuilder();
   const imageBuilder = createImageBuilder();
   mockFrom.mockImplementation((table: string) =>
-    table === 'catalog_recipes' ? recipeBuilder : imageBuilder,
+    table === 'localized_catalog_recipes' ? recipeBuilder : imageBuilder,
   );
   mockRecipeRange.mockReturnValue({ data: [], error: null });
   mockImageOrder.mockReturnValue({ data: [], error: null });
@@ -101,6 +102,33 @@ afterEach(() => {
 });
 
 describe('useCatalogRecipes', () => {
+  it('trennt deutsche und englische Seiten und sucht jeweils in beiden Titeln', async () => {
+    const previous = i18n.language;
+    const builder = createRecipeBuilder();
+    mockFrom.mockImplementation((table: string) =>
+      table === 'localized_catalog_recipes' ? builder : createImageBuilder(),
+    );
+    try {
+      await i18n.changeLanguage('de');
+      const { result, unmount } = await renderHook(
+        () => useCatalogRecipes({ searchQuery: 'Banana' }),
+        { wrapper: QueryProviders },
+      );
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(builder.eq).toHaveBeenCalledWith('requested_locale', 'de');
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await waitFor(() => expect(builder.eq).toHaveBeenCalledWith('requested_locale', 'en'));
+      expect(mockRecipeIlike).toHaveBeenCalledTimes(2);
+      expect(mockRecipeIlike).toHaveBeenLastCalledWith('search_titles', '%Banana%');
+      expect(queryClient.getQueriesData({ queryKey: ['catalog-recipes'] })).toHaveLength(2);
+      await unmount();
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
+  });
+
   it('fragt eine Mahlzeitenkategorie mit stabiler Sortierung und Seitenbereich ab', async () => {
     mockRecipeRange.mockReturnValue({
       data: [makeCatalogRow('breakfast-1', 1)],
@@ -115,7 +143,7 @@ describe('useCatalogRecipes', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockRecipeOverlaps).toHaveBeenCalledWith('dish_types', ['breakfast']);
-    expect(mockRecipeIlike).toHaveBeenCalledWith('title', '%Porridge%');
+    expect(mockRecipeIlike).toHaveBeenCalledWith('search_titles', '%Porridge%');
     expect(mockRecipeOrder).toHaveBeenNthCalledWith(1, 'sort_order', { ascending: true });
     expect(mockRecipeOrder).toHaveBeenNthCalledWith(2, 'title', { ascending: true });
     expect(mockRecipeOrder).toHaveBeenNthCalledWith(3, 'id', { ascending: true });

@@ -13,11 +13,14 @@ const mockAddProduct = jest.fn();
 const mockDeleteRecipe = jest.fn();
 const mockUpdateRecipe = jest.fn();
 const mockUpdateStep = jest.fn();
+const mockAddStepImage = jest.fn();
 const mockStorageCopy = jest.fn();
 const mockStorageRemove = jest.fn();
 const mockStorageFrom = jest.fn(() => ({ copy: mockStorageCopy, remove: mockStorageRemove }));
 let mockHouseholdId: string | null = 'household-1';
 let mockUserId: string | null = 'user-1';
+
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual('node:crypto').randomUUID }));
 
 jest.mock('@/features/auth/session-provider', () => ({
   useSession: () => ({ session: mockUserId ? { user: { id: mockUserId } } : null }),
@@ -40,6 +43,7 @@ jest.mock('@/features/recipes/hooks/use-recipe-steps', () => ({
   useAddStepIngredientMutation: () => ({ mutateAsync: mockAddStepIngredient }),
   useAddStepMutation: () => ({ mutateAsync: mockAddStep }),
   useUpdateStepMutation: () => ({ mutateAsync: mockUpdateStep }),
+  useAddStepImageMutation: () => ({ mutateAsync: mockAddStepImage }),
 }));
 
 jest.mock('@/features/recipes/hooks/use-recipes', () => ({
@@ -380,6 +384,39 @@ describe('useCopyCatalogRecipeMutation', () => {
     expect(queryClient.getQueryState(['recipes', 'household-1'])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(['recipe-detail', 'household-recipe-1'])?.isInvalidated).toBe(
       true,
+    );
+  });
+
+  it('übernimmt drei unsortierte Schrittbilder in der richtigen Reihenfolge', async () => {
+    const source = validSource({
+      steps: [
+        {
+          id: 'step-1',
+          recipe_id: 'catalog-1',
+          position: 0,
+          text: 'Schichten',
+          timer_minutes: null,
+        },
+      ],
+      stepImages: [11, 3, 8].map((position) => ({
+        step_id: 'step-1',
+        storage_path: `catalog/step-${position}.jpg`,
+        position,
+      })),
+    });
+    const { result } = await renderHook(() => useCopyCatalogRecipeMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(source);
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockStorageCopy.mock.calls.map(([path]) => path)).toEqual([
+      'catalog/step-3.jpg',
+      'catalog/step-8.jpg',
+      'catalog/step-11.jpg',
+    ]);
+    expect(mockAddStepImage.mock.calls.map(([image]) => image.position)).toEqual([0, 1, 2]);
+    expect(mockAddStepImage.mock.calls.map(([image]) => image.storage_path)).toEqual(
+      mockStorageCopy.mock.calls.map(([, target]) => target),
     );
   });
 

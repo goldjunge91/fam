@@ -120,7 +120,10 @@ function templateEntry(template: CatalogRecipe, t: TFunction): RecipeEntry {
     id: template.id,
     kind: 'catalog',
     slug: template.slug,
-    title: template.title,
+    title:
+      template.requested_locale === 'en' && template.resolved_locale === 'de'
+        ? `${template.title} · DE`
+        : template.title,
     coverImagePath: template.cover_image_path,
     cookTimeMinutes: template.cook_time_minutes,
     difficultyLabel: recipeDifficultyLabel(t, template.difficulty),
@@ -469,7 +472,7 @@ export function RecipesScreen() {
     hasNextPage: hasNextCatalogPage,
     isFetchingNextPage: isFetchingNextCatalogPage,
     isFetchNextPageError: isFetchNextCatalogPageError,
-  } = useCatalogRecipes();
+  } = useCatalogRecipes({ searchQuery });
   const { favorites } = useRecipeFavorites();
 
   const query = searchQuery.trim().toLocaleLowerCase('de');
@@ -482,13 +485,9 @@ export function RecipesScreen() {
     [recipes, query, t],
   );
 
-  const searchedTemplates = useMemo(
-    () => templates.filter((t) => !query || t.title.toLocaleLowerCase('de').includes(query)),
-    [templates, query],
-  );
   const templateEntries = useMemo(
-    () => searchedTemplates.map((template) => templateEntry(template, t)),
-    [searchedTemplates, t],
+    () => templates.map((template) => templateEntry(template, t)),
+    [templates, t],
   );
 
   const filteredTemplateEntries = useMemo(() => {
@@ -497,7 +496,7 @@ export function RecipesScreen() {
       ? CATEGORY_TILES.find((t) => t.key === templateCategoryFilter)
       : null;
     const bucket = templateCalorieFilter !== null ? CALORIE_BUCKETS[templateCalorieFilter] : null;
-    return searchedTemplates
+    return templates
       .filter(
         (t) =>
           !tile ||
@@ -510,7 +509,7 @@ export function RecipesScreen() {
       )
       .map((template) => templateEntry(template, t))
       .filter((entry) => !bucket || matchesTemplateCalorieBucket(entry, bucket));
-  }, [searchedTemplates, templateEntries, templateCategoryFilter, templateCalorieFilter, t]);
+  }, [templates, templateEntries, templateCategoryFilter, templateCalorieFilter, t]);
 
   const allEntries = [...householdEntries, ...templateEntries];
   const availableTags = [...new Set(recipes.flatMap((recipe) => recipe.hashtags))].sort((a, b) =>

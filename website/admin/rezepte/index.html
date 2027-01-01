@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'none'">
+    <title>Rezeptredaktion · Scrappy Verwaltung</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/rezepte/recipes.css">
+    <link rel="stylesheet" href="/admin/rezepte/gallery.css">
+    <link rel="stylesheet" href="/admin/rezepte/products.css">
+    <script src="/admin/admin-auth.js" defer></script>
+    <script src="/admin/admin-nav.js" defer></script>
+    <script src="/admin/rezepte/recipe-domain.js" defer></script>
+    <script src="/admin/rezepte/review-domain.js" defer></script>
+    <script src="/admin/rezepte/editor-tabs.js" defer></script>
+    <script src="/admin/rezepte/import-images.js" defer></script>
+    <script src="/admin/rezepte/imports.js" defer></script>
+    <script src="/admin/rezepte/gallery.js" defer></script>
+    <script src="/admin/rezepte/products.js" defer></script>
+    <script src="/admin/rezepte/editor.js" defer></script>
+    <script src="/admin/rezepte/reviews.js" defer></script>
+    <script src="/admin/rezepte/publication-domain.js" defer></script>
+    <script src="/admin/rezepte/publications.js" defer></script>
+    <script src="/admin/rezepte/recipes.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Zum Inhalt</a>
+    <div class="admin-shell">
+      <aside class="sidebar" aria-label="Verwaltung"></aside>
+
+      <main class="main" id="main">
+        <section class="login-panel" id="recipe-login-panel" aria-labelledby="recipe-login-title">
+          <p class="eyebrow">Interne Verwaltung</p>
+          <h1 id="recipe-login-title">Rezeptredaktion</h1>
+          <p class="login-copy">Melde dich mit einem freigegebenen Rezeptkonto an.</p>
+          <form id="recipe-login-form" class="login-form">
+            <label for="recipe-email">E-Mail</label>
+            <input id="recipe-email" name="email" type="email" autocomplete="username" required>
+            <label for="recipe-password">Passwort</label>
+            <input id="recipe-password" name="password" type="password" autocomplete="current-password" required>
+            <p class="form-error" id="recipe-login-error" role="alert" hidden></p>
+            <button class="button-primary" id="recipe-login-button" type="submit">Anmelden</button>
+          </form>
+        </section>
+
+        <section class="login-panel" id="recipe-invite-panel" aria-labelledby="recipe-invite-title" hidden>
+          <p class="eyebrow">Interne Verwaltung</p>
+          <h1 id="recipe-invite-title">Einladung annehmen</h1>
+          <p class="login-copy">Lege ein Passwort für den Rezeptbereich fest.</p>
+          <p class="form-error" id="recipe-invite-error" role="alert" hidden></p>
+          <form id="recipe-invite-form" class="login-form">
+            <label for="recipe-invite-password">Neues Passwort</label>
+            <input id="recipe-invite-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+            <label for="recipe-invite-password-confirm">Passwort wiederholen</label>
+            <input id="recipe-invite-password-confirm" name="password-confirm" type="password" autocomplete="new-password" minlength="10" required>
+            <button class="button-primary" id="recipe-invite-button" type="submit">Passwort festlegen</button>
+          </form>
+        </section>
+
+        <section class="recipe-panel" id="recipe-panel" aria-labelledby="recipe-page-title" hidden>
+          <header class="recipe-header">
+            <div>
+              <h1 id="recipe-page-title">Rezeptredaktion</h1>
+            </div>
+            <div class="recipe-actions">
+              <button class="button-quiet" id="recipe-check-access" type="button">Zugang prüfen</button>
+              <button class="button-quiet" id="recipe-import" type="button" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 14v6h16v-6"/></svg> Datei importieren</button>
+              <button class="button-primary" id="recipe-new-button" type="button" hidden>Neues Rezept</button>
+            </div>
+          </header>
+          <section class="recipe-list-panel" id="recipe-list-panel" aria-label="Rezepte">
+            <div class="editor-tabs" id="gallery-tabs" aria-label="Rezeptstatus"></div>
+            <div class="gallery-tools">
+              <input id="recipe-search" class="recipe-search" type="search" aria-label="Rezept suchen" placeholder="Rezept suchen" autocomplete="off">
+              <select id="gallery-language" aria-label="Sprache"><option value="">Alle Sprachen</option><option value="both">Deutsch und Englisch</option><option value="missing">Englischer Titel fehlt</option></select>
+              <span id="gallery-count"></span>
+            </div>
+            <p class="recipe-list-status" id="recipe-list-status" role="status" aria-live="polite"></p>
+            <ul class="recipe-list" id="recipe-list" aria-busy="false"></ul>
+            <p class="recipe-empty" id="recipe-empty" hidden>Keine Rezepte gefunden.</p>
+            <div id="gallery-pages" class="gallery-tools"></div>
+          </section>
+
+          <section id="file-panel" hidden aria-labelledby="file-title">
+            <button type="button" id="file-back" class="button-quiet">‹ Alle Rezepte</button>
+            <header class="recipe-header"><h1 id="file-title" tabindex="-1">Dateiimport</h1><span>1 · Dateien　 /　 2 · Abgleich　 /　 3 · Entwürfe</span></header>
+            <div id="file-drop">
+              <strong>Rezeptdateien hier ablegen oder auswählen</strong>
+              <p>Rezeptformat JSON v1 oder v2 · maximal 100 MB je Datei. Lege die deutsche Datei zuerst ab.</p>
+              <label>Deutsch <input id="file-de" type="file" accept=".json,application/json"></label>
+              <label>Englisch (optional) <input id="file-en" type="file" accept=".json,application/json"></label>
+              <label>Bilddateien (optional) <input id="file-images" type="file" multiple accept="image/jpeg,image/png,image/webp"></label>
+              <label>Bildordner (optional) <input id="file-folder" type="file" multiple webkitdirectory></label>
+              <p>Wähle passende Bilder oder einen Ordner. Ohne lokale Datei nutzt der Import zugelassene HTTPS-Adressen.</p>
+              <button type="button" id="file-read" class="button-primary">Dateien prüfen</button>
+            </div>
+            <p id="file-status" role="status"></p>
+            <div id="file-preview" hidden>
+              <div class="gallery-tools"><strong id="file-names"></strong><button class="button-quiet" type="button" id="file-reset">Andere Dateien</button></div>
+              <div id="file-counts"></div>
+              <label id="file-media-option"><input id="file-with-images" type="checkbox" checked> Bilder und Quellen übernehmen</label>
+              <p class="file-note">Die Auswahl bleibt privat. Prüfe die Bildrechte im Entwurf vor der Freigabe.</p>
+              <div class="gallery-tools"><input id="file-search" class="recipe-search" type="search" aria-label="Titel oder Kennung" placeholder="Titel oder Kennung"><button class="button-quiet" type="button" id="file-all" hidden>Alle Treffer auswählen</button><button class="button-quiet" type="button" id="file-select">Sichtbare auswählen</button></div>
+              <div id="file-rows"></div>
+              <div id="file-pages" class="gallery-tools"></div>
+              <div class="file-footer">
+                <label id="file-consent" hidden><input type="checkbox" id="file-restore"> Ausgewählte Rezepte aus dem Archiv holen. Sie bleiben unveröffentlicht.</label>
+                <div class="gallery-tools"><strong id="file-selected"></strong><button class="button-primary" type="button" id="file-start">Entwürfe anlegen</button><button type="button" id="file-stop" class="button-quiet" hidden>Stoppen</button></div>
+                <span id="file-progress" role="status"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="recipe-editor-panel" id="recipe-editor-panel" aria-labelledby="recipe-editor-title" hidden>
+            <header class="editor-header">
+              <button class="button-quiet" id="recipe-back-button" type="button">Zurück zu Rezepten</button>
+              <img id="editor-cover" hidden alt="">
+              <div class="editor-header-title">
+                <p class="eyebrow" id="recipe-editor-meta">Entwurf</p>
+                <h2 id="recipe-editor-title">Neues Rezept</h2>
+                <small id="editor-summary"></small>
+              </div>
+              <div class="recipe-actions">
+                <span class="save-state" id="recipe-save-state" role="status" aria-live="polite">Noch nicht gespeichert</span>
+                <button class="button-primary" id="recipe-save-button" type="button">Entwurf speichern</button>
+              </div>
+            </header>
+            <p class="editor-notice" id="recipe-editor-notice" role="status" aria-live="polite" hidden></p>
+
+            <div class="editor-tabs" role="tablist" aria-label="Rezept bearbeiten">
+              <button type="button" role="tab" id="basics-tab" aria-controls="basics-panel" aria-selected="true">Grunddaten</button>
+              <button type="button" role="tab" id="ingredients-tab" aria-controls="ingredients-panel" aria-selected="false" tabindex="-1">Zutaten</button>
+              <button type="button" role="tab" id="steps-tab" aria-controls="steps-panel" aria-selected="false" tabindex="-1">Zubereitung</button>
+              <button type="button" role="tab" id="images-tab" aria-controls="images-panel" aria-selected="false" tabindex="-1">Bilder</button>
+              <button type="button" role="tab" id="review-tab" aria-controls="review-panel" aria-selected="false" tabindex="-1">Prüfung</button>
+              <button type="button" role="tab" id="language-tab" aria-controls="language-panel" aria-selected="false" tabindex="-1">Sprachen</button>
+              <button type="button" role="tab" id="publication-tab" aria-controls="publication-panel" aria-selected="false" tabindex="-1">Freigabe</button>
+            </div>
+            <div class="recipe-editor-layout">
+              <div class="recipe-editor-fields">
+                <section class="editor-section" role="tabpanel" id="basics-panel" aria-labelledby="basics-tab">
+                  <header class="editor-section-header">
+                    <h3 id="recipe-basics-title">Grunddaten</h3>
+                  </header>
+                  <div class="editor-form-grid">
+                    <label class="editor-field"><span>Titel · Deutsch</span><input id="recipe-title" autocomplete="off"></label>
+                    <label class="editor-field"><span>Titel · English</span><input id="recipe-title-en" autocomplete="off"></label>
+                    <label class="editor-field"><span>Beschreibung · Deutsch</span><textarea id="recipe-instructions" maxlength="2000" rows="2"></textarea></label>
+                    <label class="editor-field"><span>Beschreibung · English</span><textarea id="recipe-instructions-en" maxlength="2000" rows="2"></textarea></label>
+                    <label class="editor-field"><span>Portionen</span><input id="recipe-servings" type="number" min="1" step="1" inputmode="numeric"></label>
+                    <label class="editor-field"><span>Vorbereitung · Minuten</span><input id="recipe-prep-time" type="number" min="1" step="1" inputmode="numeric"></label>
+                    <label class="editor-field"><span>Kochzeit · Minuten</span><input id="recipe-cook-time" type="number" min="1" step="1" inputmode="numeric"></label>
+                    <label class="editor-field"><span>Quelle</span><input id="recipe-source" autocomplete="url"></label>
+                    <label class="editor-field editor-field-wide"><span>Bild- und Textlizenz</span><input id="recipe-license" autocomplete="off"></label>
+                  </div>
+                </section>
+
+                <section class="editor-section" role="tabpanel" id="ingredients-panel" aria-labelledby="ingredients-tab" hidden>
+                  <header class="editor-section-header">
+                    <div><h3 id="recipe-components-title">Zutaten</h3><p>Wähle für jede Zutat das Produkt und die Kochschritte.</p></div>
+                    <button class="button-quiet" id="recipe-add-component" type="button">Gruppe hinzufügen</button>
+                  </header>
+                  <div class="component-list" id="recipe-components"></div>
+                </section>
+
+                <section class="editor-section" role="tabpanel" id="steps-panel" aria-labelledby="steps-tab" hidden>
+                  <header class="editor-section-header">
+                    <div><h3 id="recipe-steps-title">Zubereitung</h3><p>Mit @ kannst du eine Zutat und eine Teilmenge einsetzen.</p></div>
+                    <button class="button-quiet" id="recipe-add-step" type="button">Schritt hinzufügen</button>
+                  </header>
+                  <div class="step-list" id="recipe-steps"></div>
+                </section>
+
+                <section class="editor-section" role="tabpanel" id="images-panel" aria-labelledby="images-tab" hidden>
+                  <header class="editor-section-header">
+                    <div><h3 id="recipe-images-title">Bilder und Rechte</h3><p>Die Bilddatei bleibt privat. Quelle und Rechte gehören zum Entwurf.</p></div>
+                  </header>
+                  <label class="upload-field" for="recipe-cover-upload">Bild auswählen</label>
+                  <input id="recipe-cover-upload" type="file" accept="image/jpeg,image/png,image/webp">
+                  <div class="recipe-images" id="recipe-images"></div>
+                </section>
+
+                <section class="editor-section review-section" role="tabpanel" id="review-panel" aria-labelledby="review-tab" hidden>
+                  <div id="recipe-review-content" aria-live="polite"></div>
+                </section>
+
+                <section class="editor-section language-section" role="tabpanel" id="language-panel" aria-labelledby="language-tab" hidden>
+                  <div id="recipe-language-content" aria-live="polite"></div>
+                </section>
+
+                <section class="editor-section publication-section" role="tabpanel" id="publication-panel" aria-labelledby="publication-tab" hidden>
+                  <div id="recipe-publication-content" aria-live="polite"></div>
+                </section>
+              </div>
+
+              <aside class="recipe-preview" aria-labelledby="recipe-preview-title">
+                <header class="preview-header">
+                  <h3 id="recipe-preview-title">Vorschau</h3>
+                  <fieldset class="preview-language" aria-label="Vorschau-Sprache">
+                    <button type="button" data-preview-language="de" aria-pressed="true">DE</button>
+                    <button type="button" data-preview-language="en" aria-pressed="false">EN</button>
+                  </fieldset>
+                </header>
+                <div id="recipe-preview" class="preview-content"></div>
+                <div id="recipe-validation" class="validation-list" aria-live="polite"></div>
+              </aside>
+            </div>
+          </section>
+
+          <dialog id="recipe-conflict-dialog" class="recipe-conflict-dialog" aria-labelledby="recipe-conflict-title">
+            <div class="dialogheader"><h2 id="recipe-conflict-title">Gleichzeitig bearbeitet</h2></div>
+            <div class="content">
+              <p>Der Server enthält inzwischen eine neuere Fassung. Lade sie oder speichere deine Fassung bewusst darüber.</p>
+              <p class="conflict-version" id="recipe-conflict-version"></p>
+            </div>
+            <div class="dialogfooter">
+              <button class="button-quiet" id="recipe-conflict-load" type="button">Serverfassung laden</button>
+              <button class="button-primary" id="recipe-conflict-overwrite" type="button">Meine Fassung speichern</button>
+            </div>
+          </dialog>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -97,6 +97,7 @@
     "illustration": "Illustration for {{title}}"
   },
   "catalog": {
+    "originalGerman": "This recipe is available in German only.",
     "title": "Discover",
     "back": "Back",
     "heading": "Recipes for you",

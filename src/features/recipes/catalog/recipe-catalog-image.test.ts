@@ -19,6 +19,12 @@ describe('isCatalogStoragePath', () => {
 });
 
 describe('getCatalogCoverPath', () => {
+  it('verwendet das geprüfte Titelbild auch bei bestehenden Vorlagen', () => {
+    const source = { external_id: 'template:porridge', cover_image_path: null };
+    expect(getCatalogCoverPath(source, 'editor/porridge/cover.jpeg')).toBe(
+      'editor/porridge/cover.jpeg',
+    );
+  });
   it('resolves a template cover from its trimmed template id', () => {
     expect(
       getCatalogCoverPath({ external_id: 'template:  soup-42  ', cover_image_path: null }),

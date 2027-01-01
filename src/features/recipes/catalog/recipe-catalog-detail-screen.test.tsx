@@ -348,6 +348,39 @@ it('behält einen langen Katalogtitel vollständig als zugänglichen Seitentitel
   expect(screen.queryByText(title)).not.toBeOnTheScreen();
 });
 
+it('zeigt mehrere Lasagnebilder mit eigenen Bildbeschreibungen am selben Schritt', async () => {
+  mockDetail = makeDetail({
+    stepImages: [
+      {
+        step_id: 'step-1',
+        storage_path: 'catalog/step-06.jpg',
+        position: 0,
+        alt_text: 'Lasagneplatten im Topf',
+      },
+      {
+        step_id: 'step-1',
+        storage_path: 'catalog/step-07.jpg',
+        position: 1,
+        alt_text: 'Lasagneplatten auf einem Tuch',
+      },
+    ],
+  });
+  mockIsLoading = false;
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
+  expect(screen.getByLabelText('Lasagneplatten im Topf')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Lasagneplatten auf einem Tuch')).toBeOnTheScreen();
+});
+
+it('kennzeichnet das ganze deutsche Original bei fehlender englischer Freigabe', async () => {
+  mockDetail = makeDetail();
+  mockDetail.recipe.requested_locale = 'en';
+  mockDetail.recipe.resolved_locale = 'de';
+  mockIsLoading = false;
+  await render(<RecipeCatalogDetailScreen />, { wrapper: SafeAreaWrapper });
+  expect(screen.getByText('Dieses Rezept gibt es nur auf Deutsch.')).toBeOnTheScreen();
+  expect(screen.getByText('Alles würzen und backen.')).toBeOnTheScreen();
+});
+
 it('zeigt Details, skaliert Zutaten, erweitert Tags und öffnet Kochmodus sowie Favorit', async () => {
   const user = userEvent.setup();
   mockDetail = makeDetail();

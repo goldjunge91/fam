@@ -4,6 +4,11 @@
   "main": "./worker.ts",
   "compatibility_date": "2026-08-26",
   "keep_vars": true,
+  "preview_urls": false,
+  "vars": {
+    "RECIPE_IMAGE_HOSTS": "cdn.jsdelivr.net,upload.wikimedia.org,images.unsplash.com,images.pexels.com,www.themealdb.com,www.thespruceeats.com,www.tasteofhome.com,www.simplyrecipes.com,www.allrecipes.com,www.seriouseats.com,assets.epicurious.com,assets.bonappetit.com,cdn.apartmenttherapy.info,www.eatingwell.com,hips.hearstapps.com,img.sndimg.com,i.pinimg.com,static01.nyt.com,www.eatwell101.com,www.themediterraneandish.com",
+    "BOOTSTRAP_ADMIN_EMAIL": "m.tozzi91@icloud.com"
+  },
   "previews": {},
   "observability": {
     "enabled": true

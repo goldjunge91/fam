@@ -17,6 +17,16 @@ function buildMentionPattern(ingredients: MentionableIngredient[]): RegExp {
   return new RegExp(`@(${knownAlternatives}|[\\p{L}]+)(\\d{1,4})?`, 'giu');
 }
 
+export function catalogIngredientName(item: {
+  sourceText?: string | null;
+  ingredientSource?: { source: string; sourceId: string } | null;
+}) {
+  const source = item.ingredientSource;
+  return source?.source === 'recipe_text' && source.sourceId.startsWith('catalog:')
+    ? item.sourceText?.trim() || undefined
+    : undefined;
+}
+
 export function flattenRecipeItems(
   items: readonly {
     id: string;
@@ -24,6 +34,7 @@ export function flattenRecipeItems(
     ingredient_name?: string | null;
     source_text?: string | null;
     sourceText?: string | null;
+    ingredientSource?: { source: string; sourceId: string } | null;
     unit: string | null;
     quantity: number | null;
   }[],
@@ -33,6 +44,7 @@ export function flattenRecipeItems(
   for (const item of items) {
     const product = item.product_id ? productsById.get(item.product_id) : undefined;
     const name =
+      catalogIngredientName(item) ??
       product?.name ??
       item.source_text?.trim() ??
       item.sourceText?.trim() ??

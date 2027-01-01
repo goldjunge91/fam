@@ -17,6 +17,11 @@ insert into storage.buckets (id, name, public, file_size_limit)
 values ('recipe-step-images', 'recipe-step-images', false, 5242880)
 on conflict (id) do nothing;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('recipe-editor', 'recipe-editor', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('recipe-catalog', 'recipe-catalog', false, 5242880)
 on conflict (id) do nothing;
@@ -107,6 +112,34 @@ on conflict (id) do update set
   source = excluded.source;
 
 
+
+-- ============================================================
+-- Lasagne-Pilot aus dem lokalen Open-Food-Facts-Auszug. Der Auszug enthält
+-- für diese Produkte keine Nährwerte. Ergänzte Werte und Quellen stehen in
+-- tools/batch-import/lasagna-nutrition.md. Bereits bekannte Barcodes behalten ihre ID.
+insert into public.products
+  (id, barcode, name, brand, kcal_per_100, protein_g_per_100, carbs_g_per_100,
+   fat_g_per_100, fiber_g_per_100, sugar_g_per_100, salt_g_per_100, source)
+values
+  ('ec322111-e45b-4760-9248-2fa5489acc0d', '8005110060007', 'Geschälte Tomaten', 'Mutti', 22, 1.1, 3.6, 0.5, 1.5, 2.9, 0.01, 'off'),
+  ('8f4ce863-6d58-4615-b355-8ee606bed74c', '4012414037134', 'Basilikum', 'Papenburger, Papenburger Bio-Kräuter', 23, 3.15, 0.31, 0.64, 1.6, 0.31, 0.01, 'off'),
+  ('554d66a6-15e9-40c7-868f-6287a240a100', '4388844250628', 'Zucchini', 'REWE bio', 22, 1.3, 3, 0.29, 1.1, 2, 0, 'off'),
+  ('24eef50d-7701-4332-a3a6-207c69e3ef0a', '4337256239639', 'Aubergine', 'Rewe', 19, 0.57, 3.02, 0.18, 1.4, 2.69, 0.01, 'off'),
+  ('1e85a07a-1e66-4726-b906-3bdf00c4cc84', '4000007080650', 'Babyspinat', 'L''insalata dell''orto SRL', 29, 2.6, 2.3, 0.5, 2.4, 0.32, 0.17, 'off'),
+  ('68557780-50b7-4ecb-8f13-b600603e4a92', '4388840221288', 'Schwarzer Pfeffer', 'ja!', 304, 10.92, 46.07, 2.77, 25.5, 0.67, 0.03, 'off'),
+  ('d6725c44-c3c9-4c43-9241-3b7716d15370', '4063367315565', 'Lasagneplatten', 'KBio', 348, 12, 71, 1.1, 3, 3.5, 0, 'off'),
+  ('3982ad1d-0091-4cbd-825b-ed3991bd912b', '4311501747605', 'Ricotta', 'Edeka', 181, 9.2, 4.5, 14, 0, 4.5, 0.3, 'off'),
+  ('49dc4b9e-dc0d-44ba-a432-5ab8dbf57b8b', '4311596469864', 'Mozzarella gerieben', 'Gut & Günstig', 337, 25.5, 2.5, 25, 0.2, 0.7, 1.1, 'off'),
+  ('94100c37-637f-46c7-99d0-9103295f8f9c', '4000915107807', 'Parmesan', 'bio verde', 402, 32, 0, 30, 0, 0, 1.6, 'off')
+on conflict (barcode) do update set
+  kcal_per_100 = coalesce(public.products.kcal_per_100, excluded.kcal_per_100),
+  protein_g_per_100 = coalesce(public.products.protein_g_per_100, excluded.protein_g_per_100),
+  carbs_g_per_100 = coalesce(public.products.carbs_g_per_100, excluded.carbs_g_per_100),
+  fat_g_per_100 = coalesce(public.products.fat_g_per_100, excluded.fat_g_per_100),
+  fiber_g_per_100 = coalesce(public.products.fiber_g_per_100, excluded.fiber_g_per_100),
+  sugar_g_per_100 = coalesce(public.products.sugar_g_per_100, excluded.sugar_g_per_100),
+  salt_g_per_100 = coalesce(public.products.salt_g_per_100, excluded.salt_g_per_100)
+where public.products.id = excluded.id;
 
 -- ============================================================
 -- Rezeptvorlagen (#Recipe-Templates): admin-kuratierte Bibliothek,

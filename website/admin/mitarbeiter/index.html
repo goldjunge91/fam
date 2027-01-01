@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'none'">
+    <title>Mitarbeiter · Scrappy Verwaltung</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/rezepte/recipes.css">
+    <script src="/admin/admin-auth.js" defer></script>
+    <script src="/admin/admin-nav.js" defer></script>
+    <script src="/admin/mitarbeiter/staff.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Zum Inhalt</a>
+    <div class="admin-shell">
+      <aside class="sidebar" aria-label="Verwaltung"></aside>
+
+      <main class="main" id="main">
+        <p class="status-message" id="staff-status" role="status">Zugang wird geprüft.</p>
+        <section class="recipe-panel" id="staff-panel" aria-labelledby="staff-title" hidden>
+          <header class="staff-header">
+            <div>
+              <h1 id="staff-title">Mitarbeiter</h1>
+              <p>Lade Mitarbeiter ein und verwalte ihre Rezeptrechte.</p>
+            </div>
+            <button class="button-quiet" id="staff-refresh" type="button">Liste aktualisieren</button>
+          </header>
+          <h2 class="staff-heading">Einladen</h2>
+          <form class="staff-invite" id="staff-invite-form">
+            <label for="staff-email">E-Mail</label>
+            <input id="staff-email" name="email" type="email" autocomplete="off" required>
+            <label for="staff-role">Rolle</label>
+            <select id="staff-role" name="role" required>
+              <option value="editor">Redaktion</option>
+              <option value="reviewer">Prüfung</option>
+              <option value="admin">Administration</option>
+            </select>
+            <button class="button-primary" id="staff-invite-button" type="submit">Einladung senden</button>
+          </form>
+          <p class="staff-feedback" id="staff-feedback" role="status" aria-live="polite" hidden></p>
+          <h2 class="staff-heading">Team und Rollen</h2>
+          <ul class="staff-list" id="staff-list" aria-busy="false"></ul>
+          <p class="empty-state" id="staff-empty" hidden>Es gibt noch keine Rezeptmitarbeiter.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

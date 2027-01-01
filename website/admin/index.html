@@ -5,36 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="referrer" content="no-referrer">
-    <title>fam Admin · KI-Nutzung</title>
+    <title>KI-Nutzung · Scrappy Verwaltung</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/admin/admin.css">
+    <script src="/admin/admin-auth.js" defer></script>
+    <script src="/admin/admin-nav.js" defer></script>
     <script src="/admin/admin.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Zum Inhalt</a>
     <div class="admin-shell">
-      <aside class="sidebar" aria-label="Adminbereich">
-        <a class="brand" href="/" aria-label="fam Admin Startseite">
-          <span class="brand-mark" aria-hidden="true">f</span>
-          <span>fam <small>Admin</small></span>
-        </a>
-        <p class="side-label">Verwaltung</p>
-        <nav class="admin-nav" aria-label="Adminnavigation">
-          <a href="#overview"><span aria-hidden="true">⌂</span>Übersicht</a>
-          <a href="#users"><span aria-hidden="true">◎</span>Nutzer</a>
-          <a href="#users" aria-current="page"><span aria-hidden="true">◷</span>KI-Nutzung</a>
-        </nav>
-        <div class="account-role" id="account-role" hidden>
-          Plattformrolle
-          <strong>supa-admin</strong>
-        </div>
-      </aside>
+      <aside class="sidebar" aria-label="Verwaltung"></aside>
 
       <main class="main" id="main">
         <section class="login-panel" id="login-panel" aria-labelledby="login-title">
           <p class="eyebrow">Interne Verwaltung</p>
           <h1 id="login-title">Anmelden</h1>
-          <p class="login-copy">Melde dich mit deinem Fam-Konto an. Zugriff erhalten nur Konten mit der Plattformrolle supa-admin.</p>
+          <p class="login-copy">Melde dich mit einem freigegebenen Konto an.</p>
           <form id="login-form" class="login-form">
             <label for="email">E-Mail</label>
             <input id="email" name="email" type="email" autocomplete="username" required>
@@ -62,14 +49,12 @@
         <section class="usage-panel" id="usage-panel" aria-labelledby="page-title" hidden>
           <header class="page-header">
             <div>
-              <p class="eyebrow">Interne Verwaltung</p>
               <h1 id="page-title">KI-Nutzung</h1>
             </div>
             <div class="header-actions">
               <label class="visually-hidden" for="month-picker">Monat auswählen</label>
               <input id="month-picker" class="period-picker" type="month">
               <button class="button-quiet" id="refresh-button" type="button">Aktualisieren</button>
-              <button class="button-quiet" id="sign-out-button" type="button">Abmelden</button>
             </div>
           </header>
           <p class="lede">Monatliche KI-Credits je Konto, nach Aktion aufgeteilt. Erstattete Anfragen sind abgezogen.</p>

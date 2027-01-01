@@ -601,6 +601,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "catalog_recipe_component_items_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "catalog_recipe_component_items_sub_component_id_fkey";
             columns: ["sub_component_id"];
             isOneToOne: false;
@@ -644,6 +651,13 @@ export type Database = {
             columns: ["recipe_id"];
             isOneToOne: false;
             referencedRelation: "catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_components_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
             referencedColumns: ["id"];
           },
         ];
@@ -703,6 +717,13 @@ export type Database = {
             referencedRelation: "catalog_recipes";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "catalog_recipe_images_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
+            referencedColumns: ["id"];
+          },
         ];
       };
       catalog_recipe_step_images: {
@@ -740,6 +761,13 @@ export type Database = {
             columns: ["recipe_id"];
             isOneToOne: false;
             referencedRelation: "catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_step_images_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
             referencedColumns: ["id"];
           },
           {
@@ -787,6 +815,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "catalog_recipe_step_ingredients_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "catalog_recipe_step_ingredients_step_id_fkey";
             columns: ["step_id"];
             isOneToOne: false;
@@ -831,6 +866,67 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "catalog_recipes";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_steps_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      catalog_recipe_texts: {
+        Row: {
+          content: NonNullable<Json>;
+          locale: string;
+          recipe_id: string;
+          source_version: number;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: NonNullable<Json>;
+          locale: string;
+          recipe_id: string;
+          source_version: number;
+          title: string;
+        };
+        Update: {
+          content?: NonNullable<Json>;
+          locale?: string;
+          recipe_id?: string;
+          source_version?: number;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "catalog_recipe_texts_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_texts_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "localized_catalog_recipes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_texts_recipe_id_source_version_fkey";
+            columns: ["recipe_id", "source_version"];
+            isOneToOne: false;
+            referencedRelation: "recipe_editor_drafts";
+            referencedColumns: ["recipe_id", "version"];
+          },
+          {
+            foreignKeyName: "catalog_recipe_texts_recipe_id_source_version_fkey";
+            columns: ["recipe_id", "source_version"];
+            isOneToOne: false;
+            referencedRelation: "recipe_editor_versions";
+            referencedColumns: ["recipe_id", "version"];
           },
         ];
       };
@@ -4912,6 +5008,37 @@ export type Database = {
           },
         ];
       };
+      recipe_editor_versions: {
+        Row: {
+          author_id: string;
+          created_at: string;
+          document: NonNullable<Json>;
+          owner_id: string;
+          recipe_id: string;
+          reviewer_id: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id: string;
+          created_at?: string;
+          document: NonNullable<Json>;
+          owner_id: string;
+          recipe_id: string;
+          reviewer_id?: string | null;
+          version: number;
+        };
+        Update: {
+          author_id?: string;
+          created_at?: string;
+          document?: NonNullable<Json>;
+          owner_id?: string;
+          recipe_id?: string;
+          reviewer_id?: string | null;
+          version?: number;
+        };
+        Relationships: [];
+      };
       recipe_publications: {
         Row: {
           actor_account_id: string | null;
@@ -7011,6 +7138,43 @@ export type Database = {
         };
         Relationships: [];
       };
+      localized_catalog_recipes: {
+        Row: {
+          content: Json | null;
+          cook_time_minutes: number | null;
+          default_servings: number;
+          dietary_tags: string[];
+          difficulty: string | null;
+          dish_types: string[];
+          external_id: string;
+          id: string;
+          original: Json | null;
+          requested_locale: string | null;
+          resolved_locale: string | null;
+          search_titles: string | null;
+          slug: string;
+          sort_order: number;
+          source_version: number | null;
+          status: string;
+          title: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
+      recipe_editor_drafts: {
+        Row: {
+          author_id: string;
+          created_at: string;
+          document: NonNullable<Json>;
+          owner_id: string;
+          recipe_id: string;
+          reviewer_id: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       adjust_fridge_item_quantity: {
@@ -7038,6 +7202,24 @@ export type Database = {
           p_subscriber_user_id: string;
         };
         Returns: boolean;
+      };
+      apply_recipe_publication: {
+        Args: { p_entry: Json; p_locales: Json };
+        Returns: {
+          author_id: string;
+          created_at: string;
+          document: NonNullable<Json>;
+          owner_id: string;
+          recipe_id: string;
+          reviewer_id: string | null;
+          version: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "recipe_editor_versions";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
       };
       apply_shopping_run: {
         Args: {

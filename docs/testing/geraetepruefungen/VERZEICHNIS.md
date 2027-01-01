@@ -2,7 +2,7 @@
 
 Die Akten verbinden vorhandene Prüfberichte, Notizen und lokale Belege. Ein Vorgang kann in mehreren Quellen vorkommen.
 
-Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
+Stand 01.01.2027 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../../app-store/RELEASE_CHECKLIST_EXTERNAL.md)
 
 - Die Monate beziehen sich auf den Lauf oder den letzten belegten Stand der Quelle.
 - „Aktenstand“ bezeichnet ausdrücklich das Datum der Quelle. Das tatsächliche Prüfdatum kann früher liegen.
@@ -12,10 +12,18 @@ Stand 31.12.2026 · [Quellen und Grenzen](README.md) · [Freigabe für iOS](../.
 - Der ergänzende Beads-Export für `fam-lt99` umfasste 1.787 Einträge und 148 Kommentare einschließlich der laufenden Aufarbeitung.
 - `bd memories` dokumentiert früheren Notizverlust bei `fam-qt4m`, `fam-3bzj`, `fam-29cr` und `fam-hl91`. Erhaltene Teilbelege bleiben gültig.
 
-## 2026-12 · 107 Akten
+## 2027-01 · 2 Akten
 
 | Funktion oder Bericht | Akte | Ergebnisse in der Akte |
 |---|---|---|
+| Bildimport in der Rezeptredaktion | [fam-nfqla](2027-01/fam-nfqla.md) | Bildimport auf Cloudflare zu 100 Prozent aktiv. Version 298569fc-4887-4e85-b358-33cd2677b81c. 185 Website-Tests und 37 HTTP-Prüfungen bestanden. |
+| Rezeptredaktion und Pilot | [fam-wtcc7](2027-01/fam-wtcc7.md) | Kriterien 1 bis 5 und technische Pilotfälle bestanden. Fünf Kochprüfungen und fünf englische Freigaben fehlen im produktiven Editor. |
+
+## 2026-12 · 108 Akten
+
+| Funktion oder Bericht | Akte | Ergebnisse in der Akte |
+|---|---|---|
+| Rezeptverwaltung im Mitarbeiterbereich | [fam-wtcc7](2026-12/fam-wtcc7.md) | 31.12. Desktop und lokale Katalogprüfung bestanden. Vier simulierte Freigaben, fünf private Entwürfe. Fachliche Abnahme offen. |
 | Bonvarianten | [fam-du8rp](2026-12/fam-du8rp.md) | 31.12. Build 169, 18 Händler und Summen, 218 Preise. Reguläre Vorschau per USB bestätigt. |
 | Neun abweichende Artikelpositionen | [fam-3eaem](2026-12/fam-3eaem.md) | 31.12. Build 169, 98/98 Namen der acht PNG-Dateien aus dem Gesamtlauf. |
 | Artikelnamen | [fam-g23fg](2026-12/fam-g23fg.md) | 31.12. Build 169, 218 von 218 Namen auf 18 Bildern bestätigt. Reguläre Vorschau wieder aktiv und Testdaten bereinigt. |

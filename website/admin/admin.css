@@ -1,12 +1,13 @@
 :root {
   color-scheme: light;
-  --bg: #f8f4ef;
-  --surface: #fbf7f2;
-  --soft: #e9e1e7;
+  --accent: #814057;
+  --bg: #fcfaf8;
+  --border: #e6ddd8;
+  --muted: #6b6066;
+  --soft: #f3e7ec;
+  --surface: #f6f1ed;
+  --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --ink: #2d2830;
-  --muted: #786f79;
-  --border: #e4dde3;
-  --accent: #8b5e63;
   --suggestions: #8b5e63;
   --recipes: #a88ba6;
   --voice: #c59677;
@@ -58,10 +59,14 @@ a {
 .admin-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 218px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 24px 18px;
@@ -73,9 +78,10 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 18px;
-  font-weight: 760;
-  letter-spacing: -0.04em;
+  color: var(--accent);
+  font: bold 29px / 1.2 var(--serif);
+  letter-spacing: -0.035em;
+  padding-inline: 8px;
   text-decoration: none;
 }
 
@@ -90,49 +96,50 @@ a {
   font: italic 22px / 1 Georgia, serif;
 }
 
-.brand small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.side-label {
-  margin: 43px 0 8px 10px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .admin-nav {
   display: grid;
-  gap: 3px;
+  gap: 5px;
+  margin: 36px 0;
 }
 
 .admin-nav a {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
-  gap: 10px;
-  padding: 0 11px;
-  border-radius: 5px;
-  color: var(--muted);
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--ink);
   text-decoration: none;
+  font-weight: 520;
+}
+
+.admin-nav a:hover {
+  background: var(--bg);
 }
 
 .admin-nav a[aria-current] {
   background: var(--soft);
-  color: var(--ink);
+  color: var(--accent);
+  box-shadow: inset 3px 0 currentColor;
   font-weight: 680;
 }
 
-.admin-nav a span {
-  width: 18px;
-  color: var(--accent);
-  font-size: 15px;
-  text-align: center;
+.admin-nav svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+  fill: none;
+}
+
+.account-role button {
+  width: 100%;
+  margin-top: 16px;
+  background: transparent;
 }
 
 .account-role {
@@ -495,7 +502,7 @@ h1 {
 
 @media (max-width: 850px) {
   .admin-shell {
-    grid-template-columns: 180px minmax(0, 1fr);
+    grid-template-columns: 216px minmax(0, 1fr);
   }
 
   .main {
@@ -522,6 +529,8 @@ h1 {
   }
 
   .sidebar {
+    position: static;
+    height: auto;
     display: grid;
     grid-template-columns: 1fr;
     align-items: center;
@@ -530,15 +539,22 @@ h1 {
     border-bottom: 1px solid var(--border);
   }
 
-  .side-label,
   .account-role {
-    display: none !important;
+    grid-area: 1 / 1;
+    justify-self: end;
+    padding: 0;
+    border: 0;
+    font-size: 0;
   }
+
+  .brand { grid-area: 1 / 1; justify-self: start; }
+  .account-role strong { display: none; }
+  .account-role button { margin: 0; font-size: 14px; }
 
   .admin-nav {
     display: flex;
     gap: 4px;
-    margin-top: 10px;
+    margin: 10px 0 0;
     overflow-x: auto;
   }
 

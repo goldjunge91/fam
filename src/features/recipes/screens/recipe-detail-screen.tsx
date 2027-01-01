@@ -33,7 +33,11 @@ import { RecipeRatingSheet } from '../components/recipe-rating-sheet';
 import { RecipeShoppingSheet } from '../components/recipe-shopping-sheet';
 import { StepRichContent } from '../components/step-rich-content';
 import { useRecipeCoverUrl } from '../data/household-recipe-images';
-import { flattenRecipeItems, type MentionableIngredient } from '../domain/ingredient-mentions';
+import {
+  catalogIngredientName,
+  flattenRecipeItems,
+  type MentionableIngredient,
+} from '../domain/ingredient-mentions';
 import { calculateServingNutrition, scaleServing } from '../domain/nutrition';
 import { useRecipeFavorites } from '../domain/recipe-favorites';
 import { useRecipeRating } from '../domain/recipe-ratings';
@@ -568,6 +572,7 @@ function IngredientGroups({ data, servings }: { data: RecipeDetail; servings: nu
             {items.map((item, index) => {
               const product = item.product_id ? data.productsById.get(item.product_id) : undefined;
               const originalName =
+                catalogIngredientName(item) ??
                 product?.name ??
                 item.sourceText?.trim() ??
                 item.ingredient_name?.trim() ??
@@ -1090,6 +1095,7 @@ export function RecipeDetailScreen() {
                     ? data.productsById.get(item.product_id)
                     : undefined;
                   const ingredientName =
+                    catalogIngredientName(item) ??
                     product?.name ??
                     item.sourceText?.trim() ??
                     item.ingredient_name?.trim() ??

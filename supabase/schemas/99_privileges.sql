@@ -34,6 +34,17 @@ grant select on public.ai_consents to authenticated, service_role;
 revoke execute on function public.set_ai_consent(integer, boolean) from public, anon;
 grant execute on function public.set_ai_consent(integer, boolean) to authenticated;
 
+revoke all on public.recipe_editor_versions, public.recipe_editor_drafts from public, anon, authenticated, service_role;
+grant select, insert on public.recipe_editor_versions to service_role;
+grant select on public.recipe_editor_drafts to service_role;
+revoke all on public.catalog_recipe_texts from public, anon, authenticated, service_role;
+grant select on public.catalog_recipe_texts to authenticated, service_role;
+revoke all on public.localized_catalog_recipes from public, anon, authenticated, service_role;
+grant select on public.localized_catalog_recipes to authenticated, service_role;
+revoke execute on function private.protect_catalog_recipe() from public, anon, authenticated;
+revoke execute on function public.apply_recipe_publication(jsonb,jsonb) from public, anon, authenticated;
+grant execute on function public.apply_recipe_publication(jsonb,jsonb) to service_role;
+
 grant delete, select, update on public.profiles to authenticated;
 grant delete, insert, select, update on public.profiles to service_role;
 revoke all on public.profiles from anon;

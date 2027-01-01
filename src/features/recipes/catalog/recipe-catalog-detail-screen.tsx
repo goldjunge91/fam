@@ -329,20 +329,38 @@ function DetailFact({
   );
 }
 
+function CatalogStepImage({
+  image,
+  index,
+}: {
+  image: CatalogDetail['stepImages'][number];
+  index: number;
+}) {
+  const { t } = useTranslation();
+  const { data: imageUrl } = useCatalogImageUrl(image.storage_path);
+  return imageUrl ? (
+    <Image
+      source={{ uri: imageUrl }}
+      contentFit="cover"
+      accessibilityLabel={image.alt_text || t('recipes.detail.stepImage', { step: index + 1 })}
+      style={{ width: '100%', height: 180, borderRadius: radius.md }}
+    />
+  ) : null;
+}
+
 function CatalogStepItem({
   step,
   index,
   isLast,
-  imagePath,
+  images,
 }: {
   step: CatalogStep;
   index: number;
   isLast: boolean;
-  imagePath: string | null;
+  images: CatalogDetail['stepImages'];
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const { data: imageUrl } = useCatalogImageUrl(imagePath);
 
   return (
     <View
@@ -350,14 +368,9 @@ function CatalogStepItem({
         styles.step,
         !isLast ? { borderBottomColor: colors.border, borderBottomWidth: 1 } : undefined,
       ]}>
-      {imageUrl ? (
-        <Image
-          source={{ uri: imageUrl }}
-          contentFit="cover"
-          accessibilityLabel={t('recipes.detail.stepImage', { step: index + 1 })}
-          style={{ width: '100%', height: 180, borderRadius: radius.md }}
-        />
-      ) : null}
+      {images.map((image) => (
+        <CatalogStepImage key={image.storage_path} image={image} index={index} />
+      ))}
       <View style={styles.stepContent}>
         <Txt variant="heading" tone="primary" style={styles.stepIndex}>
           {index + 1}
@@ -419,6 +432,7 @@ function IngredientGroups({ detail, servings }: { detail: CatalogDetail; serving
                 ? detail.productsById.get(item.product_id)
                 : undefined;
               const name =
+                item.sourceText ??
                 product?.name ??
                 item.ingredient_name ??
                 (item.sub_component_id ? componentNames.get(item.sub_component_id) : undefined) ??
@@ -541,6 +555,9 @@ export function RecipeCatalogDetailScreen() {
         <View style={styles.hero}>
           <HeroArtwork coverUrl={coverUrl} title={recipe.title} />
         </View>
+        {recipe.requested_locale === 'en' && recipe.resolved_locale === 'de' ? (
+          <Txt variant="caption">{t('recipes.catalog.originalGerman')}</Txt>
+        ) : null}
 
         <View
           style={[
@@ -701,10 +718,7 @@ export function RecipeCatalogDetailScreen() {
                     step={step}
                     index={index}
                     isLast={index === detail.steps.length - 1}
-                    imagePath={
-                      detail.stepImages.find((image) => image.step_id === step.id)?.storage_path ??
-                      null
-                    }
+                    images={detail.stepImages.filter((image) => image.step_id === step.id)}
                   />
                 ))}
               </View>

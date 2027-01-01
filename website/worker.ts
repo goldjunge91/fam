@@ -1,8 +1,12 @@
+import { recipeDraftRequest } from './recipe-drafts';
+
 type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
+  BOOTSTRAP_ADMIN_EMAIL?: string;
+  RECIPE_IMAGE_HOSTS?: string;
   LEGAL_NAME?: string;
   LEGAL_STREET?: string;
   LEGAL_POSTAL_CITY?: string;
@@ -18,6 +22,7 @@ interface SupabaseConfig {
   url: string;
   publishableKey: string;
   secretKey?: string;
+  bootstrapAdminEmail?: string;
 }
 
 interface AuthUser {
@@ -63,6 +68,10 @@ interface UserCredits {
 
 const PAGE_SIZE = 1000;
 const AUTH_ROLE = 'supa-admin';
+const RECIPE_ROLES = ['editor', 'reviewer', 'admin'] as const;
+type RecipeRole = (typeof RECIPE_ROLES)[number];
+const RECIPE_ADMIN_URL = 'https://scrappy.tozzi-test.de/admin/rezepte/';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -75,7 +84,7 @@ function responseJson(value: unknown, status = 200): Response {
       'Cache-Control': 'no-store, max-age=0',
       'Content-Type': 'application/json; charset=utf-8',
       'Referrer-Policy': 'no-referrer',
-      'Vary': 'Authorization',
+      Vary: 'Authorization',
       'X-Content-Type-Options': 'nosniff',
     },
   });
@@ -97,7 +106,13 @@ function configFrom(env: Env, includeSecret = false): SupabaseConfig | null {
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY?.trim();
   const secretKey = env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !publishableKey || (includeSecret && !secretKey)) return null;
-  return { url, publishableKey, ...(secretKey ? { secretKey } : {}) };
+  const bootstrapAdminEmail = env.BOOTSTRAP_ADMIN_EMAIL?.trim();
+  return {
+    url,
+    publishableKey,
+    ...(secretKey ? { secretKey } : {}),
+    ...(bootstrapAdminEmail ? { bootstrapAdminEmail } : {}),
+  };
 }
 
 async function readRequestJson(request: Request): Promise<JsonRecord | null> {
@@ -163,6 +178,16 @@ function isSupaAdmin(user: AuthUser): boolean {
   return user.appMetadata.platform_role === AUTH_ROLE;
 }
 
+function recipeRole(user: AuthUser): RecipeRole | null {
+  if (isSupaAdmin(user)) return 'admin';
+  const role = user.appMetadata.recipe_role;
+  return RECIPE_ROLES.find((value) => value === role) ?? null;
+}
+
+function hasStaffAccess(user: AuthUser): boolean {
+  return isSupaAdmin(user) || recipeRole(user) !== null;
+}
+
 function bearerToken(request: Request): string | null {
   const value = request.headers.get('Authorization');
   const match = value?.match(/^Bearer\s+([^\s]+)$/i);
@@ -190,7 +215,7 @@ async function requestSupabaseUser(
 }
 
 async function endSupabaseSession(config: SupabaseConfig, accessToken: string): Promise<void> {
-  await fetch(new URL('/auth/v1/logout', config.url), {
+  await fetch(new URL('/auth/v1/logout?scope=local', config.url), {
     method: 'POST',
     headers: {
       apikey: config.publishableKey,
@@ -198,6 +223,37 @@ async function endSupabaseSession(config: SupabaseConfig, accessToken: string): 
     },
     cache: 'no-store',
   });
+}
+
+async function claimBootstrapAdmin(
+  config: SupabaseConfig,
+  user: AuthUser,
+): Promise<AuthUser | null> {
+  if (!config.secretKey || !user.email) return null;
+  const configuredEmail = (config.bootstrapAdminEmail ?? '').trim().toLowerCase();
+  if (!configuredEmail || user.email.trim().toLowerCase() !== configuredEmail) return null;
+  if (user.appMetadata.platform_admin_bootstrap_claimed_at) return null;
+
+  const appMetadata = {
+    ...user.appMetadata,
+    ...(isSupaAdmin(user) ? {} : { platform_role: AUTH_ROLE }),
+    platform_admin_bootstrap_claimed_at: new Date().toISOString(),
+  };
+  const response = await fetch(
+    new URL(`/auth/v1/admin/users/${encodeURIComponent(user.id)}`, config.url),
+    {
+      method: 'PUT',
+      headers: {
+        ...adminHeaders(config.secretKey),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ app_metadata: appMetadata }),
+      cache: 'no-store',
+    },
+  );
+  if (!response.ok) return null;
+  const updatedUser = parseAdminUser(await readResponseJson(response));
+  return updatedUser && isSupaAdmin(updatedUser) ? updatedUser : null;
 }
 
 async function signIn(request: Request, config: SupabaseConfig): Promise<Response> {
@@ -229,10 +285,11 @@ async function signIn(request: Request, config: SupabaseConfig): Promise<Respons
   const session = parseAuthSession(await readResponseJson(response));
   if (!session) return responseJson({ error: 'sign_in_failed' }, 401);
 
-  const user = await requestSupabaseUser(config, session.accessToken);
-  if (!user || !isSupaAdmin(user)) {
+  let user = await requestSupabaseUser(config, session.accessToken);
+  if (user) user = (await claimBootstrapAdmin(config, user)) ?? user;
+  if (!user || !hasStaffAccess(user)) {
     await endSupabaseSession(config, session.accessToken);
-    return responseJson({ error: 'admin_access_required' }, 403);
+    return responseJson({ error: 'staff_access_required' }, 403);
   }
   return sessionResponse(session);
 }
@@ -260,9 +317,9 @@ async function refreshSession(request: Request, config: SupabaseConfig): Promise
   if (!session) return responseJson({ error: 'session_expired' }, 401);
 
   const user = await requestSupabaseUser(config, session.accessToken);
-  if (!user || !isSupaAdmin(user)) {
+  if (!user || !hasStaffAccess(user)) {
     await endSupabaseSession(config, session.accessToken);
-    return responseJson({ error: 'admin_access_required' }, 403);
+    return responseJson({ error: 'staff_access_required' }, 403);
   }
   return sessionResponse(session);
 }
@@ -277,6 +334,32 @@ async function signOut(request: Request, config: SupabaseConfig): Promise<Respon
     }
   }
   return responseEmpty();
+}
+
+async function readStaffSession(request: Request, config: SupabaseConfig): Promise<Response> {
+  const authorization = await assertStaffSession(request, config);
+  if ('response' in authorization) return authorization.response;
+  return responseJson({
+    userId: authorization.user.id,
+    platformRole: isSupaAdmin(authorization.user) ? AUTH_ROLE : null,
+    recipeRole: recipeRole(authorization.user),
+  });
+}
+
+async function assertStaffSession(
+  request: Request,
+  config: SupabaseConfig,
+): Promise<{ user: AuthUser } | { response: Response }> {
+  const accessToken = bearerToken(request);
+  if (!accessToken || accessToken.length > 8192) {
+    return { response: responseJson({ error: 'unauthorized' }, 401) };
+  }
+  const user = await requestSupabaseUser(config, accessToken);
+  if (!user) return { response: responseJson({ error: 'unauthorized' }, 401) };
+  if (!hasStaffAccess(user)) {
+    return { response: responseJson({ error: 'staff_access_required' }, 403) };
+  }
+  return { user };
 }
 
 async function assertSupaAdmin(
@@ -298,7 +381,7 @@ async function assertSupaAdmin(
 async function acceptInvite(request: Request, config: SupabaseConfig): Promise<Response> {
   if (!sameOrigin(request)) return responseJson({ error: 'forbidden' }, 403);
   const accessToken = bearerToken(request);
-  const authorization = await assertSupaAdmin(request, config);
+  const authorization = await assertStaffSession(request, config);
   if ('response' in authorization) return authorization.response;
   if (!accessToken) return responseJson({ error: 'unauthorized' }, 401);
 
@@ -327,6 +410,18 @@ async function acceptInvite(request: Request, config: SupabaseConfig): Promise<R
     return responseJson({ error: 'invite_accept_failed' }, 502);
   }
   return responseJson({ success: true });
+}
+
+async function assertRecipeAdmin(
+  request: Request,
+  config: SupabaseConfig,
+): Promise<{ user: AuthUser } | { response: Response }> {
+  const authorization = await assertStaffSession(request, config);
+  if ('response' in authorization) return authorization;
+  if (recipeRole(authorization.user) !== 'admin') {
+    return { response: responseJson({ error: 'recipe_admin_required' }, 403) };
+  }
+  return authorization;
 }
 
 function adminHeaders(secretKey: string): HeadersInit {
@@ -474,7 +569,11 @@ function currentUtcMonth(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-async function listBookings(config: SupabaseConfig, start: string, end: string): Promise<CreditBooking[]> {
+async function listBookings(
+  config: SupabaseConfig,
+  start: string,
+  end: string,
+): Promise<CreditBooking[]> {
   return listRestRows(
     config,
     'ai_credit_bookings',
@@ -486,7 +585,10 @@ async function listBookings(config: SupabaseConfig, start: string, end: string):
   );
 }
 
-async function listRefunds(config: SupabaseConfig, bookings: CreditBooking[]): Promise<CreditRefund[]> {
+async function listRefunds(
+  config: SupabaseConfig,
+  bookings: CreditBooking[],
+): Promise<CreditRefund[]> {
   const refunds: CreditRefund[] = [];
   const requestIds = [...new Set(bookings.map((booking) => booking.requestId))];
   for (let index = 0; index < requestIds.length; index += 100) {
@@ -505,8 +607,13 @@ async function listRefunds(config: SupabaseConfig, bookings: CreditBooking[]): P
   return refunds;
 }
 
-function userCreditsById(bookings: CreditBooking[], refunds: CreditRefund[]): Map<string, UserCredits> {
-  const refunded = new Set(refunds.map((refund) => `${refund.subscriberUserId}:${refund.requestId}`));
+function userCreditsById(
+  bookings: CreditBooking[],
+  refunds: CreditRefund[],
+): Map<string, UserCredits> {
+  const refunded = new Set(
+    refunds.map((refund) => `${refund.subscriberUserId}:${refund.requestId}`),
+  );
   const totals = new Map<string, UserCredits>();
   for (const booking of bookings) {
     if (refunded.has(`${booking.subscriberUserId}:${booking.requestId}`)) continue;
@@ -535,7 +642,10 @@ async function readUsage(config: SupabaseConfig, month: string): Promise<Respons
 
   const users = await listAuthUsers(config);
   const [profiles, bookings] = await Promise.all([
-    listProfiles(config, users.map((user) => user.id)),
+    listProfiles(
+      config,
+      users.map((user) => user.id),
+    ),
     listBookings(config, bounds.start, bounds.end),
   ]);
   const refunds = await listRefunds(config, bookings);
@@ -552,7 +662,10 @@ async function readUsage(config: SupabaseConfig, month: string): Promise<Respons
       credits,
     };
   });
-  rows.sort((left, right) => right.credits.total - left.credits.total || left.name.localeCompare(right.name, 'de'));
+  rows.sort(
+    (left, right) =>
+      right.credits.total - left.credits.total || left.name.localeCompare(right.name, 'de'),
+  );
 
   const totals = rows.reduce(
     (sum, user) => ({
@@ -568,6 +681,182 @@ async function readUsage(config: SupabaseConfig, month: string): Promise<Respons
   return responseJson({ month, totals, users: rows });
 }
 
+async function listRecipeStaff(request: Request, config: SupabaseConfig): Promise<Response> {
+  const authorization = await assertRecipeAdmin(request, config);
+  if ('response' in authorization) return authorization.response;
+  if (!config.secretKey) return responseJson({ error: 'admin_service_not_configured' }, 503);
+  try {
+    const users = await listAuthUsers(config);
+    const staff = users
+      .filter(isRecipeStaffMember)
+      .map((user) => ({
+        id: user.id,
+        email: user.email ?? '',
+        role: recipeRole(user),
+        ...(isSupaAdmin(user) ? { platformAdmin: true } : {}),
+      }))
+      .sort((left, right) => left.email.localeCompare(right.email, 'en'));
+    return responseJson({ staff });
+  } catch {
+    return responseJson({ error: 'recipe_staff_unavailable' }, 502);
+  }
+}
+
+function isRecipeStaffMember(user: AuthUser): boolean {
+  return (
+    isSupaAdmin(user) || recipeRole(user) !== null || user.appMetadata.recipe_role === 'disabled'
+  );
+}
+
+async function saveRecipeRole(
+  config: SupabaseConfig,
+  userId: string,
+  role: RecipeRole | null,
+): Promise<AuthUser | null> {
+  if (!config.secretKey) return null;
+  const response = await fetch(
+    new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, config.url),
+    {
+      method: 'PUT',
+      headers: {
+        ...adminHeaders(config.secretKey),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ app_metadata: { recipe_role: role ?? 'disabled' } }),
+      cache: 'no-store',
+    },
+  );
+  if (!response.ok) return null;
+  const user = parseAdminUser(await readResponseJson(response));
+  return user &&
+    user.id.toLowerCase() === userId &&
+    user.appMetadata.recipe_role === (role ?? 'disabled')
+    ? user
+    : null;
+}
+
+async function readAdminUser(config: SupabaseConfig, userId: string): Promise<AuthUser | null> {
+  if (!config.secretKey) return null;
+  const response = await fetch(
+    new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, config.url),
+    { headers: adminHeaders(config.secretKey), cache: 'no-store' },
+  );
+  if (!response.ok) return null;
+  return parseAdminUser(await readResponseJson(response));
+}
+
+async function updateRecipeStaffRole(
+  request: Request,
+  config: SupabaseConfig,
+  userId: string,
+): Promise<Response> {
+  if (!sameOrigin(request)) return responseJson({ error: 'forbidden' }, 403);
+  const authorization = await assertRecipeAdmin(request, config);
+  if ('response' in authorization) return authorization.response;
+  if (!config.secretKey) return responseJson({ error: 'admin_service_not_configured' }, 503);
+  if (!validUserId(userId)) return responseJson({ error: 'invalid_user_id' }, 400);
+  const body = await readRequestJson(request);
+  const rawRole = body?.role;
+  const role = rawRole === null ? null : (RECIPE_ROLES.find((value) => value === rawRole) ?? null);
+  if (rawRole !== null && role === null) return responseJson({ error: 'invalid_recipe_role' }, 400);
+
+  try {
+    const normalizedUserId = userId.toLowerCase();
+    const target = await readAdminUser(config, normalizedUserId);
+    if (!target || !isRecipeStaffMember(target)) {
+      return responseJson({ error: 'recipe_staff_not_found' }, 404);
+    }
+    if (isSupaAdmin(target)) {
+      if (role !== 'admin') {
+        return responseJson({ error: 'platform_admin_recipe_role_cannot_be_lowered' }, 409);
+      }
+      return responseJson({
+        id: target.id,
+        email: target.email ?? '',
+        role: 'admin',
+        platformAdmin: true,
+      });
+    }
+    if (normalizedUserId === authorization.user.id.toLowerCase() && role !== 'admin') {
+      const users = await listAuthUsers(config);
+      const hasOtherAdmin = users.some(
+        (user) => user.id.toLowerCase() !== normalizedUserId && recipeRole(user) === 'admin',
+      );
+      if (!hasOtherAdmin) return responseJson({ error: 'last_recipe_admin' }, 409);
+    }
+    const user = await saveRecipeRole(config, normalizedUserId, role);
+    if (!user) return responseJson({ error: 'recipe_role_update_failed' }, 502);
+    return responseJson({ id: user.id, email: user.email ?? '', role: recipeRole(user) });
+  } catch {
+    return responseJson({ error: 'recipe_role_update_failed' }, 502);
+  }
+}
+
+async function inviteRecipeStaff(request: Request, config: SupabaseConfig): Promise<Response> {
+  if (!sameOrigin(request)) return responseJson({ error: 'forbidden' }, 403);
+  const authorization = await assertRecipeAdmin(request, config);
+  if ('response' in authorization) return authorization.response;
+  if (!config.secretKey) return responseJson({ error: 'admin_service_not_configured' }, 503);
+  const body = await readRequestJson(request);
+  const email = typeof body?.email === 'string' ? body.email.trim() : '';
+  const role = RECIPE_ROLES.find((value) => value === body?.role);
+  if (email.length > 320 || !EMAIL_PATTERN.test(email) || !role) {
+    return responseJson({ error: 'invalid_invite' }, 400);
+  }
+
+  const inviteUrl = new URL('/auth/v1/invite', config.url);
+  inviteUrl.searchParams.set('redirect_to', RECIPE_ADMIN_URL);
+  let user: AuthUser | null = null;
+  try {
+    const response = await fetch(inviteUrl, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders(config.secretKey),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email }),
+      cache: 'no-store',
+    });
+    if (!response.ok) return responseJson({ error: 'invite_failed' }, 502);
+    user = parseAdminUser(await readResponseJson(response));
+    if (!user) return responseJson({ error: 'invite_failed' }, 502);
+  } catch {
+    return responseJson({ error: 'invite_failed' }, 502);
+  }
+
+  try {
+    if (isSupaAdmin(user)) {
+      if (role !== 'admin') {
+        return responseJson(
+          {
+            error: 'platform_admin_recipe_role_cannot_be_lowered',
+            invitationSent: true,
+            userId: user.id,
+          },
+          409,
+        );
+      }
+      return responseJson(
+        { id: user.id, email: user.email ?? email, role: 'admin', platformAdmin: true },
+        201,
+      );
+    }
+    const updatedUser = await saveRecipeRole(config, user.id.toLowerCase(), role);
+    if (!updatedUser) {
+      return responseJson(
+        { error: 'invite_role_assignment_failed', invitationSent: true, userId: user.id },
+        502,
+      );
+    }
+    return responseJson({ id: updatedUser.id, email: updatedUser.email ?? email, role }, 201);
+  } catch {
+    return responseJson(
+      { error: 'invite_role_assignment_failed', invitationSent: true, userId: user.id },
+      502,
+    );
+  }
+}
+
 async function handleAdminApi(request: Request, env: Env, path: string): Promise<Response> {
   const config = configFrom(env);
   if (!config) return responseJson({ error: 'admin_service_not_configured' }, 503);
@@ -577,6 +866,9 @@ async function handleAdminApi(request: Request, env: Env, path: string): Promise
   }
   if (path === '/api/admin/auth/refresh' && request.method === 'POST') {
     return refreshSession(request, config);
+  }
+  if (path === '/api/admin/auth/session' && request.method === 'GET') {
+    return readStaffSession(request, config);
   }
   if (path === '/api/admin/auth/accept-invite' && request.method === 'POST') {
     return acceptInvite(request, config);
@@ -596,13 +888,59 @@ async function handleAdminApi(request: Request, env: Env, path: string): Promise
       return responseJson({ error: 'admin_data_unavailable' }, 502);
     }
   }
+  if (path === '/api/admin/recipes/staff' && request.method === 'GET') {
+    return listRecipeStaff(request, config);
+  }
+  if (path === '/api/admin/recipes/staff/invite' && request.method === 'POST') {
+    return inviteRecipeStaff(request, config);
+  }
+  const staffRoleMatch = path.match(/^\/api\/admin\/recipes\/staff\/([0-9a-f-]+)$/i);
+  if (staffRoleMatch && request.method === 'PUT') {
+    return updateRecipeStaffRole(request, config, staffRoleMatch[1]);
+  }
+  if (path === '/api/admin/recipes' || path.startsWith('/api/admin/recipes/')) {
+    if (!sameOrigin(request)) return responseJson({ error: 'forbidden' }, 403);
+    const authorization = await assertStaffSession(request, config);
+    if ('response' in authorization) return authorization.response;
+    const role = recipeRole(authorization.user);
+    if (!role) return responseJson({ error: 'recipe_access_required' }, 403);
+    if (!config.secretKey) return responseJson({ error: 'admin_service_not_configured' }, 503);
+    return recipeDraftRequest(request, {
+      imageHosts: env.RECIPE_IMAGE_HOSTS,
+      userId: authorization.user.id,
+      email: authorization.user.email,
+      role,
+      platformAdmin: isSupaAdmin(authorization.user),
+      recheckPublisher: async () => {
+        const latest = await assertStaffSession(request, config);
+        if ('response' in latest) return latest.response;
+        if (latest.user.id !== authorization.user.id || recipeRole(latest.user) !== 'admin')
+          return responseJson({ error: 'recipe_admin_required' }, 403);
+        return null;
+      },
+      recheckPlatformAdmin: async () => {
+        const latest = await assertStaffSession(request, config);
+        if ('response' in latest) return latest.response;
+        if (latest.user.id !== authorization.user.id || !isSupaAdmin(latest.user))
+          return responseJson({ error: 'platform_admin_required' }, 403);
+        return null;
+      },
+      findReviewer: async (email) => {
+        const users = await listAuthUsers(config);
+        const candidate = users.find((user) => user.email?.toLowerCase() === email);
+        if (!candidate) return null;
+        const assignedRole = recipeRole(candidate);
+        return assignedRole === 'admin' || assignedRole === 'reviewer' ? candidate.id : null;
+      },
+      url: config.url,
+      secretKey: config.secretKey,
+    });
+  }
   return responseJson({ error: 'not_found' }, 404);
 }
 
 const DEFAULT_LEGAL_COUNTRY = 'Deutschland';
 const DEFAULT_LEGAL_WEBSITE_URL = 'https://scrappy.tozzi-test.de';
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 const LEGAL_ASSET_PATHS: Record<string, string> = {
   '/impressum': '/impressum.html',
   '/impressum.html': '/impressum.html',
@@ -736,7 +1074,8 @@ const worker = {
     if (url.pathname.startsWith('/api/admin/')) {
       return handleAdminApi(request, env, url.pathname);
     }
-    const normalizedPath = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    const normalizedPath =
+      url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     const legalAssetPath = LEGAL_ASSET_PATHS[normalizedPath];
     if (legalAssetPath) {
       return handleLegalPage(request, env, legalAssetPath);

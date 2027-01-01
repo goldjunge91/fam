@@ -916,6 +916,7 @@
 - `src/features/recipes/catalog/recipe-catalog-detail-screen.test.tsx` — Automatisierte Tests für recipe catalog detail screen: zeigt den Ladezustand, solange das Katalogrezept fehlt; behält einen langen Katalogtitel vollständig als zugänglichen Seitentitel; zeigt Details, skaliert Zutaten, erweitert Tags und öffnet Kochmodus sowie Favorit.
 - `src/features/recipes/catalog/recipe-catalog-detail-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeCatalogDetailScreen.
 - `src/features/recipes/catalog/recipe-catalog-image.test.ts` — Automatisierte Tests für recipe catalog image: isCatalogStoragePath; does not treat an external image URL as a Storage object path; recognizes a catalog Storage path.
+- `src/features/recipes/catalog/catalog-translation.ts` liest eine vollständige Sprachfassung mit Produkt- und Schrittzuordnungen.
 - `src/features/recipes/catalog/recipe-catalog-image.ts` — Fachlogik und Exporte isCatalogStoragePath, getCatalogCoverPath.
 - `src/features/recipes/catalog/recipe-catalog-screen.test.tsx` — Automatisierte Tests für recipe catalog screen: zeigt Lade-, Fehler- und Leerzustände im Katalog; zeigt eine leere Mitteilung, listet Rezepte und lädt nur wenn eine Seite verfügbar ist; verhindert paralleles oder unnoetiges Laden weiterer Katalogseiten.
 - `src/features/recipes/catalog/recipe-catalog-screen.tsx` — React-Native-Ansicht oder Komponente: RecipeCatalogScreen.

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mehrsprachige Rezepte · Freigabe ausprobieren</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9f5ee;color:#392a38;font:17px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:clamp(20px,5vw,58px)}h1,h2{font:normal clamp(32px,5vw,48px)/1.08 Georgia,serif;margin:15px 0}
+h2{font-size:32px}p{margin:8px 0 18px}.eyebrow,header{font-weight:700;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#704259}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #c8b7b9;padding-bottom:14px}
+section{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(20px,4vw,48px);margin-top:32px}
+article{background:#fffdf9;border-top:5px solid #834e69;padding:22px;align-self:start}label{display:block;font-weight:600;margin:0 0 20px}
+select,button{font:inherit;color:inherit;background:#fffdf9;border:1px solid #a68d98;border-radius:6px;padding:10px;min-height:44px}
+select{display:block;width:100%;margin-top:6px;font-weight:400}button{cursor:pointer;font-size:14px;letter-spacing:normal}
+input{width:20px;height:20px;vertical-align:middle;accent-color:#734260;margin:0 8px 0 0}
+:focus-visible{outline:3px solid #874269;outline-offset:3px}ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;border-bottom:1px solid #e8dfd9;padding:7px 0;gap:10px}
+#why{border-left:3px solid #834e69;padding:0 0 0 14px;font-size:16px}footer{margin-top:30px;font-size:14px}
+@media(max-width:700px){section{grid-template-columns:1fr}article{padding:18px}main{padding:20px}}
+</style>
+<main>
+<header>Scrappy · Katalogentwurf <button type="reset" form="options">Zurücksetzen</button></header>
+<h1>Welches Rezept erscheint?</h1>
+<p>Wechsle die Sprache und den Prüfstand. Die Vorschau zeigt, was eine Person im Katalog sehen würde.</p>
+<section>
+<form id="options">
+<label>App-Sprache<select id="language"><option value="de">Deutsch</option><option value="en" selected>Englisch</option></select></label>
+<label>Stand der englischen Fassung<select id="review">
+<option value="ready">Geprüft und freigegeben</option><option value="missing">Ein Schritt fehlt</option><option value="mixed">Deutscher Text im Schritt</option>
+<option value="wrong">Menge im Text widerspricht der Zutat</option><option value="pending">Prüfung steht aus</option>
+</select></label>
+<label>Deutsche Grundfassung<select id="base"><option value="same">Freigegeben</option><option value="changed">Neue Menge freigegeben</option><option value="draft">Erster Entwurf</option><option value="archived">Archiviert</option></select></label>
+<label>Portionen<select id="portions"><option>1</option><option selected>2</option><option>4</option></select></label>
+</form>
+<div aria-live="polite">
+<article>
+<div id="state" class="eyebrow"></div>
+<div id="recipe">
+<h2 id="title"></h2>
+<ul id="items"></ul>
+<ol><li style="display:list-item" id="step1"></li><li style="display:list-item" id="step2"></li></ol>
+</div>
+</article>
+<p id="why"></p>
+</div>
+</section>
+<footer>Frei erfundenes Mengenbeispiel für Bananen-Porridge. Das Beispiel läuft lokal und ändert keine App-Daten.</footer>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+const reasons={
+ missing:'In der Übersetzung fehlt ein Schritt.',
+ mixed:'Die Sprachprüfung hat einen deutschen Satz gefunden.',
+ wrong:'Die Mengenangabe im Text stimmt nicht mit dem Rezept überein.',
+ pending:'Die redaktionelle Freigabe fehlt.'
+};
+function render(){
+ const base=get('base').value, review=get('review').value, language=get('language').value;
+ const hidden=['draft','archived'].includes(base);
+ const reason=base==='changed'?'Die neue Menge erfordert eine erneute Prüfung der Übersetzung.':reasons[review];
+ const en=language==='en' && !reason;
+ get('recipe').hidden=hidden;
+ if(hidden){
+   get('state').textContent='Kein Katalogeintrag';
+   get('why').textContent=base==='archived'?'Das Archiv sperrt alle Sprachfassungen. Vorhandene Haushaltskopien bleiben erhalten.':'Die Redaktion hat das Rezept noch nicht veröffentlicht.';
+   return;
+ }
+ get('state').textContent=en?'Englisch · freigegeben':language==='de'?'Deutsch · freigegeben':'Deutsch · Originalsprache';
+ get('why').textContent=language==='de'?'Die deutsche Fassung ist freigegeben.':reason?reason+' Die App zeigt das vollständige deutsche Rezept.':'Die englische Fassung passt zur aktuellen Rezeptversion.';
+ const n=Number(get('portions').value);
+ get('recipe').lang=en?'en':'de';
+ get('title').textContent=en?'Banana porridge':'Bananen-Porridge';
+ const items=[[en?'Rolled oats':'Haferflocken',n*(base==='changed'?60:50)+' g'],[en?'Milk':'Milch',n*200+' ml'],[en?(n===1?'Banana':'Bananas'):(n===1?'Banane':'Bananen'),n]];
+ get('items').replaceChildren(...items.map(([name,amount])=>{
+   const li=document.createElement('li'),b=document.createElement('b');
+   b.textContent=amount;li.append(name,b);return li;
+ }));
+ get('step1').textContent=en?'Simmer the oats in the milk for five minutes, stirring regularly.':'Haferflocken in der Milch fünf Minuten köcheln lassen. Regelmäßig umrühren.';
+ get('step2').textContent=en?(n===1?'Slice the banana':'Slice the bananas')+' and serve on top.':(n===1?'Banane':'Bananen')+' in Scheiben schneiden und darauf verteilen.';
+}
+get('options').addEventListener('change',render);
+get('options').addEventListener('reset',()=>queueMicrotask(render));
+render();
+</script>
+</html>
