@@ -38,6 +38,28 @@ Große Schrift darf Inhalte umbrechen. Aktionen bleiben erreichbar.
 Neue dekorative Untertitel werden nicht eingeführt. Änderungen an konkreter
 Header-Copy oder Anordnung benötigen die Mockauswahl nach AGENTS.md.
 
+## Globaler Schnellzugriff auf iOS
+
+Für den iOS-Entwurf gilt seit dem 2. Januar 2027 **Variante C**.
+Die native Umsetzung und die Prüfung auf dem iPhone stehen noch aus.
+
+![Variante C mit weißem Plus auf mauve getöntem Glas neben der Tab-Bar im hellen und dunklen Modus](../ios-schnellzugriff-c.png)
+
+Das Plus behält die Akzentfarbe aus A und die Position aus B.
+So bleibt die Aktion gut erkennbar und die Liste gewinnt gegenüber A eine Zeile im gezeigten Beispiel.
+
+- Die neutrale Tab-Bar enthält ausschließlich Navigationsziele.
+- Eine separate runde Glastaste mit Mauve-Tönung und weißem Plus öffnet das Schnellmenü.
+- Die Taste sitzt standardmäßig rechts neben der Tab-Bar. Die [Einstellung für die Seite](../../../src/features/navigation/fab-position-settings.ts) bleibt erhalten.
+- Taste und Tab-Bar teilen sich eine Zeile. Im geschlossenen Zustand bleiben Inhalte und lokale Aktionen frei.
+- Das Menü zeigt die [verfügbaren Schnellaktionen](../../../src/features/navigation/speed-dial-menu.tsx). Lokale Aktionen wie „Artikel hinzufügen“ öffnen direkt das zugehörige Formular.
+- Beim Öffnen dreht sich das Plus zum Kreuz. Ein Tipp auf das Kreuz oder den Hintergrund schließt das Menü.
+- Die Liste behält ihre Position. Bei reduzierter Bewegung wechselt das Symbol ohne Drehung oder Skalierung.
+
+Für die Geräteprüfung gelten [Interaktion](./07-buttons-and-interaction.md) und [Barrierefreiheit](./10-accessibility-and-states.md).
+Prüfe beide Farbschemata, beide Seiten, große Schrift und VoiceOver.
+Prüfe besonders den Symbolkontrast, die letzte Listenzeile und die getrennten Berührungsflächen neben der Tab-Bar.
+
 ## Scrollen, Insets und Tastatur
 
 - Pro Inhaltsbereich verantwortet genau ein Container das Scrollen. FlashList
